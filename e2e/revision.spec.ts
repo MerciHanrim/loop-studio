@@ -755,6 +755,87 @@ test.describe('loop-revision/1 — Slice 2 per-hunk apply', () => {
     expect(await nodeInitial(page, sid)).toBe(42)
   })
 
+  // #625 item 5 — what Review keeps and what it starts over, pinned before its two
+  // set-state effects go: a new proposal resets the view, the confirmation and the
+  // error; the hand-made selection lasts until the plan is computed again
+  const actions = (page: Page) => page.locator('.review__actions')
+  const primary = (page: Page) => actions(page).locator('.btn--primary')
+
+  test('a new proposal arriving starts Review over: no confirmation armed, no error, the whole view', async ({ page }) => {
+    const { sid, text } = await editedProposal(page)
+    const second = await page.evaluate(
+      async ([t, id]) => {
+        const M = await import('/src/model/revision.ts')
+        const f = JSON.parse(t)
+        f.nodes = f.nodes.filter((n: { id: string }) => n.id !== 'p_new')
+        f.nodes.find((n: { id: string }) => n.id === id).data.initial = 43
+        f.project.contentDigest = M.digestOfCanonical(M.canonicalContent({ nodes: f.nodes, edges: f.edges }))
+        return JSON.stringify(f)
+      },
+      [text, sid] as const,
+    )
+    await setFile(page, 'p.json', text)
+    await expect(primary(page)).toHaveText('Apply proposal')
+    // the target edited after Review opened: the whole Apply asks first
+    await addNode(page, 'gate')
+    await primary(page).click()
+    await expect(primary(page)).toHaveText('Apply anyway')
+    await expect(page.locator('.review__warn')).toHaveCount(1)
+    await setFile(page, 'q.json', second)
+    await expect(primary(page)).toHaveText('Apply proposal')
+    await expect(page.locator('.review__warn')).toHaveCount(0)
+    // the list of changes, then another proposal: back to the whole view
+    await actions(page).getByRole('button', { name: 'Choose changes' }).click()
+    await expect(page.locator('.review__hunk')).toHaveCount(1)
+    await setFile(page, 'p.json', text)
+    await expect(primary(page)).toHaveText('Apply proposal')
+    await expect(page.locator('.review__hunk')).toHaveCount(0)
+    await expect(actions(page).getByRole('button', { name: 'Choose changes' })).toBeVisible()
+  })
+
+  // Observation (#625 item 5, not decided): a recompute checks a hunk unchecked by
+  // hand again, with no note, and the next Apply takes it. Pinned as it is today;
+  // a decision to keep the person's choices changes the last two expectations.
+  test('a selection made by hand lasts through the whole view and back; a recomputed plan starts it from the defaults', async ({ page }) => {
+    const { text } = await editedProposal(page)
+    await setFile(page, 'p.json', text)
+    await actions(page).getByRole('button', { name: 'Choose changes' }).click()
+    const add = page.locator('.review__hunk', { hasText: 'Add node' }).locator('input[type=checkbox]')
+    await add.uncheck()
+    await expect(primary(page)).toHaveText('Apply 1 selected')
+    await actions(page).getByRole('button', { name: 'Whole proposal' }).click()
+    await expect(primary(page)).toHaveText('Apply proposal')
+    await actions(page).getByRole('button', { name: 'Choose changes' }).click()
+    await expect(add).not.toBeChecked()
+    await expect(primary(page)).toHaveText('Apply 1 selected')
+    // the target edited behind Review: the plan is computed again, from its defaults
+    await addNode(page, 'gate')
+    await expect(add).toBeChecked()
+    await expect(primary(page)).toHaveText('Apply 2 selected')
+  })
+
+  test('"Apply anyway" stays armed when the document changes after it; the next press is refused and arms again; the one after applies', async ({ page }) => {
+    const { text } = await editedProposal(page)
+    await setFile(page, 'p.json', text)
+    await addNode(page, 'gate')
+    await primary(page).click()
+    await expect(primary(page)).toHaveText('Apply anyway')
+    // a saved-frames change behind Review moves the target (it does not bump simulationRev)
+    await page.evaluate(() =>
+      (window as unknown as { __loop: any }).__loop.frame
+        .getState()
+        .loadFrames([{ id: 'mine', label: 'Mine', rect: { x: 1, y: 1, w: 9, h: 9 } }]),
+    )
+    await expect(primary(page)).toHaveText('Apply anyway')
+    await primary(page).click()
+    await expect(page.locator('.review__warn', { hasText: 'The document changed since you confirmed' })).toBeVisible()
+    await expect(primary(page)).toHaveText('Apply anyway')
+    expect((await snap(page)).open!.applied).toBeNull()
+    await primary(page).click()
+    await expect(page.locator('.review')).toBeHidden()
+    expect((await snap(page)).open!.applied).not.toBeNull()
+  })
+
   test('structural conflict: a local edge onto a proposal-removed node ⇒ divergent + confirm, blocked in the hunk list', async ({
     page,
   }) => {
