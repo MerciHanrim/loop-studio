@@ -3,20 +3,22 @@ import { useReactFlow } from '@xyflow/react'
 import type { UnitLine } from '../model/applyDiagnostics'
 import { kindsDiff, type KindsDiffRow } from '../model/kindsDiff'
 import { anyUnchecked } from '../model/phases'
-import type { FramesHunk, HunkSelection, PhasesHunk, ProposalHunk, ThreeWayPlan } from '../model/revision'
+import { digestOfCanonical, type FramesHunk, type HunkSelection, type PhasesHunk, type ProposalHunk, type ThreeWayPlan } from '../model/revision'
 import type { TimeUnit } from '../model/units'
-import { useFrameStore } from '../store/frameStore'
+import { useDataImportStore } from '../store/dataImportStore'
+import { snapshotFrames, useFrameStore } from '../store/frameStore'
 import { useGraphStore } from '../store/graphStore'
 import { useProjectStore, type ApplyClassification, type ApplyFailReason } from '../store/projectStore'
 import { useReviewStore } from '../store/reviewStore'
+import { reviewTargetOf } from '../store/reviewTarget'
 import {
   applyPendingProposal,
-  currentTargetDigest,
   defaultGraphChoicesForPending,
   diagnosticsForPending,
   openPendingProposalAsDocument,
   phaseTimingForPending,
   threeWayForPending,
+  type PendingProposal,
 } from '../store/revisionIO'
 import { diagnosticLines, LINE_TITLE, unitMisreadTexts } from '../ui/applyDiagnosticsText'
 import { useSimStore } from '../store/simStore'
@@ -473,9 +475,15 @@ function confirmText(t: TFn, m: ReviewModel): string {
 
 const EMPTY_SELECTION: HunkSelection = { accept: {}, fieldChoices: {} }
 
+/** #625 item 5 — the dialog is mounted only while a proposal is pending, so the
+ *  document subscriptions below cost nothing while Review is closed */
 export function ReviewOverlay() {
-  const t = useT()
   const pending = useReviewStore((s) => s.pending)
+  return pending ? <ReviewDialog pending={pending} /> : null
+}
+
+function ReviewDialog({ pending }: { pending: PendingProposal }) {
+  const t = useT()
   const close = useReviewStore((s) => s.close)
   const isMobile = useIsMobile()
   // #334 — an Apply edits the open document, so it waits for the edit lock to
@@ -497,34 +505,40 @@ export function ReviewOverlay() {
   const [confirmOpenDoc, setConfirmOpenDoc] = useState(false)
   const { fitView } = useReactFlow()
 
-  // Recompute the model against the LIVE store on every relevant change, so a
-  // target edited / swapped while this is open is reflected immediately. The
-  // store re-checks everything again at the click regardless (authoritative).
-  const openRev = useProjectStore((s) => s.open?.revisionId ?? null)
-  const openRole = useProjectStore((s) => s.open?.role ?? null)
-  const simRev = useGraphStore((s) => s.simulationRev)
-  // SEMANTICS-R5.md §R5-6 — the saved `frames` array is revision content: a
-  // frame edit while Review is open must recompute the diff / three-way plan
-  // (it does NOT bump `simulationRev`).
-  const liveFrames = useFrameStore((s) => s.frames)
-  // SEMANTICS-R13.md — and so are the phases (a language switch renames a Template's)
-  const livePhases = useGraphStore((s) => s.phases)
-  const model = useMemo(
-    () => (pending ? reviewModel(pending) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pending, openRev, openRole, simRev, liveFrames, livePhases],
+  // Recompute the model against the LIVE document on every change to what it is
+  // judged against, so a target edited / swapped while this is open is reflected
+  // immediately. #625 item 5 — the dialog subscribes to exactly that (the open
+  // header and the document's revision content: nodes, edges, the saved frames
+  // and data-import records, kinds, step length, timetables, phases, model
+  // version) and passes it in as `target`; the store re-checks everything again
+  // at the click regardless (authoritative).
+  const open = useProjectStore((s) => s.open)
+  const nodes = useGraphStore((s) => s.nodes)
+  const edges = useGraphStore((s) => s.edges)
+  const kinds = useGraphStore((s) => s.kinds)
+  const time = useGraphStore((s) => s.time)
+  const timetables = useGraphStore((s) => s.timetables)
+  const phases = useGraphStore((s) => s.phases)
+  const modelVersion = useGraphStore((s) => s.modelVersion)
+  const frames = useFrameStore((s) => s.frames)
+  const dataImports = useDataImportStore((s) => s.tables)
+  const target = useMemo(
+    () => reviewTargetOf(open, { nodes, edges, frames: snapshotFrames(frames), dataImports, kinds, time, timetables, phases, modelVersion }),
+    [open, nodes, edges, frames, dataImports, kinds, time, timetables, phases, modelVersion],
   )
+  const model = useMemo(() => reviewModel(pending, target), [pending, target])
+  const live = target.content
   const planCtx = useMemo(
     () =>
-      pending && model?.gate === 'ok'
+      model.gate === 'ok' && live
         ? (() => {
-            const plan = threeWayForPending(pending)
-            return { plan, digest: currentTargetDigest(), graph: defaultGraphChoicesForPending(pending, plan) }
+            const plan = threeWayForPending(pending, live)
+            return { plan, digest: digestOfCanonical(live), graph: defaultGraphChoicesForPending(pending, plan, live) }
           })()
         : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pending, openRev, openRole, simRev, liveFrames, livePhases, model?.gate],
+    [pending, model.gate, live],
   )
+  const openRev = open?.revisionId ?? null
   const plan = planCtx?.plan ?? null
   const graphDefaults = planCtx?.graph ?? null
 
@@ -560,9 +574,7 @@ export function ReviewOverlay() {
   // Tab stays inside, the page behind is inert, and Escape goes to the top
   // dialog only (the replace confirmation over Review closes alone). The phone's
   // sheet has its own hook in MobileSheet.
-  useDialogFocus(Boolean(pending && model) && !isMobile, dialogRef, close)
-
-  if (!pending || !model) return null
+  useDialogFocus(!isMobile, dialogRef, close)
 
   const canApply = model.gate === 'ok'
 

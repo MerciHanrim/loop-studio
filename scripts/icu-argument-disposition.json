@@ -331,7 +331,7 @@
     },
     {
       "file": "src/components/ReviewOverlay.tsx",
-      "enclosing": "ReviewOverlay",
+      "enclosing": "ReviewDialog",
       "key": "review.fileSays",
       "arg": "stamp",
       "ord": 1,

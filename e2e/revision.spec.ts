@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Download, Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
-import { openFileSubmenu } from './support/workbenchMenus'
+import { openFileSubmenu, pickTemplate } from './support/workbenchMenus'
 
 // SEMANTICS-R.md loop-revision/1 — the Slice 1C surface through the real UI:
 //  • Export ▾ gains "Project revision" / "Make a proposal" (two-phase commit);
@@ -1241,5 +1241,73 @@ test.describe('#420 — Review onto an open document that cannot be projected', 
     const after = await state(page)
     expect(after.ids).not.toContain('w') // the proposal's document replaced the open one
     expect(after.past).toBe(0) // another document: no Undo back to the old one
+  })
+})
+
+// #625 item 5 — Review is computed against the document content it is judged
+// against, all of it. The change below is made THROUGH THE STORE: with the
+// desktop Review open the page behind is inert and its shortcuts stand down, so
+// a person cannot switch the language there; this pins the computation, not a
+// reachable defect. Before, the Review recomputed only on a few signals
+// (simulationRev, frames, phases, the open header), and a language switch on a
+// Template with neither frames nor phases (it relabels node labels only) left
+// the list and its digest as they were: "Apply N selected" then refused with
+// "the document changed" on every press.
+test.describe('#625 — Review follows the content it is judged against', () => {
+  test('a language switch made through the store on a frameless Template recomputes the list; Apply selected applies', async ({ page }) => {
+    await openApp(page)
+    await resetAll(page)
+    await page.evaluate(() => {
+      const L = (window as unknown as { __loop: Record<string, { getState: () => any }> }).__loop
+      L.project.getState().clear()
+      L.review.getState().close()
+    })
+    await pickTemplate(page, 'gacha-general')
+    const confirm = page.locator('.mcdlg--confirm .mcdlg__foot .btn--primary')
+    if (await confirm.isVisible().catch(() => false)) await confirm.click()
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __loop: any }).__loop.graph.getState().nodes.length)).toBeGreaterThan(5)
+    // gacha-general has no saved frames and no phases: a language switch changes node labels only
+    expect(await page.evaluate(() => {
+      const L = (window as unknown as { __loop: any }).__loop
+      return [L.frame.getState().frames.length, L.graph.getState().phases.length]
+    })).toEqual([0, 0])
+    const text = await page.evaluate(async () => {
+      const M = await import('/src/model/revision.ts')
+      const L = (window as unknown as { __loop: Record<string, { getState: () => any }> }).__loop
+      const P = () => L.project.getState()
+      P().commitRevisionExport(P().planRevision({}).plan)
+      const pool = (id: string, x: number) => ({
+        id,
+        type: 'pool',
+        position: { x, y: 1400 },
+        data: { kind: 'pool', label: id, activation: 'passive', initial: 0, capacity: null, mode: 'pullAny' },
+      })
+      const added = [pool('p_new_a', 1400), pool('p_new_b', 1600)]
+      const f = JSON.parse(P().planProposal({}).text)
+      f.nodes.push(...added)
+      const g = L.graph.getState()
+      f.project.contentDigest = M.digestOfCanonical(
+        M.canonicalContent(
+          { nodes: [...g.nodes, ...added], edges: g.edges, frames: L.frame.getState().snapshot(), dataImports: L.dataImport.getState().snapshot(), kinds: g.kinds, time: g.time, timetables: g.timetables, phases: g.phases },
+          { modelVersion: g.modelVersion },
+        ),
+      )
+      return JSON.stringify(f)
+    })
+    await setFile(page, 'p.json', text)
+    await page.locator('.review__actions button', { hasText: 'Choose changes' }).click()
+    const first = page.locator('.review__hunk input[type=checkbox]').first()
+    await first.uncheck()
+    await expect(page.locator('.review__actions .btn--primary')).toHaveText('Apply 1 selected')
+    // the switch, through the store
+    await page.evaluate(() => (window as unknown as { __loop: any }).__loop.i18n.getState().setLocale('ko'))
+    await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('ko')
+    // the list is computed again from the relabelled document: its defaults come
+    // back (the hand-unchecked hunk is checked again, as on any recompute)
+    await expect(first).toBeChecked()
+    await page.locator('.review__actions .btn--primary').click()
+    await expect(page.locator('.review')).toBeHidden()
+    const ids = await page.evaluate(() => (window as unknown as { __loop: any }).__loop.graph.getState().nodes.map((n: { id: string }) => n.id))
+    expect(ids).toEqual(expect.arrayContaining(['p_new_a', 'p_new_b']))
   })
 })

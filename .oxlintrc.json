@@ -9,7 +9,9 @@
   // Moved up so far: eslint/no-unused-vars (1) and
   // eslint/no-unsafe-optional-chaining (5), fixed in the first follow-up;
   // react/use-memo (1) and react/immutability (2), in the second; react/refs, once its last
-  // warning, the one under useDialogFocus's suppression comment, was fixed (15 on 2026-11-27).
+  // warning, the one under useDialogFocus's suppression comment, was fixed (15 on 2026-11-27);
+  // react-hooks/exhaustive-deps, once the last ten, under ReviewOverlay's two suppression
+  // comments, were fixed (11 in view on 2026-11-27, and 15 under suppression comments).
   "categories": {
     "correctness": "error"
   },
@@ -17,9 +19,6 @@
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }],
     // the correctness rules with warnings on 2026-11-27, and how many
-    "react/set-state-in-effect": "warn", // 23, then 21 (the overflow menu and the run-rule draft reset during render), then 20 (View's open row)
-    // 11, then 7 (4 fixed in the charts and LoopEdge), then 1 (6 in Canvas), then 0 in view
-    // (TimelineChart's floor); the ones under suppression comments remain, so it stays a warning
-    "react-hooks/exhaustive-deps": "warn"
+    "react/set-state-in-effect": "warn" // 23, then 21 (the overflow menu and the run-rule draft reset during render), then 20 (View's open row)
   }
 }

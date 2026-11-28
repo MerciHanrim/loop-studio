@@ -22,7 +22,8 @@ import { t } from '../i18n'
 import { useDataImportStore } from './dataImportStore'
 import { useFrameStore } from './frameStore'
 import { useGraphStore } from './graphStore'
-import { useProjectStore, type ApplyResult } from './projectStore'
+import { classifyProposalOn, useProjectStore, type ApplyResult } from './projectStore'
+import type { ReviewTarget } from './reviewTarget'
 import { importFile, type ImportOutcome, type Viewport } from './workspaceIO'
 
 // SEMANTICS-R.md §R10 — one file input, routed. Import ≠ Apply: a proposal for
@@ -212,22 +213,21 @@ export function proposedGraph(
   return { nodes, edges, modelVersion: p.modelVersion, frames, dataImports, kinds, ...(time !== undefined ? { time } : {}), timetables, phases }
 }
 
-/** §R7A.2 — classify without applying, for the Review UI. */
-export function classifyPendingProposal(p: PendingProposal) {
-  return useProjectStore.getState().classifyProposal({
-    project: p.project,
-    base: p.base,
-    proposed: proposedGraph(p),
-  })
+/** §R7A.2 — classify without applying, for the Review UI. #625 item 5 — the
+ *  Review dialog passes the target it subscribed to (`reviewTargetOf`); without
+ *  one, the stores are read. */
+export function classifyPendingProposal(p: PendingProposal, target?: ReviewTarget) {
+  const input = { project: p.project, base: p.base, proposed: proposedGraph(p) }
+  return target ? classifyProposalOn(target, input) : useProjectStore.getState().classifyProposal(input)
 }
 
 /** §R7A.3 — the per-hunk three-way plan (`base` vs the LIVE target vs the
  *  proposal), for the Review UI's hunk list. Pure read; nothing mutated. */
-export function threeWayForPending(p: PendingProposal): ThreeWayPlan {
+export function threeWayForPending(p: PendingProposal, live: CanonicalContent = liveTargetContent()): ThreeWayPlan {
   const proposed = proposedGraph(p)
   // SEMANTICS-R5.md §R5-6 — the LIVE target must carry the on-screen saved
   // frames so the `frames` hunk verdict (noop / clean / conflict) is right.
-  return computeThreeWay(p.base.content, liveTargetContent(), canonicalContent(proposed, { modelVersion: proposed.modelVersion }))
+  return computeThreeWay(p.base.content, live, canonicalContent(proposed, { modelVersion: proposed.modelVersion }))
 }
 
 /** the open document as revision content: what a proposal is compared with and applied onto */
@@ -258,9 +258,13 @@ export function phaseTimingForPending(p: PendingProposal, apply: PhaseTimingAppl
 
 /** #558 — the graph-level lines "choose changes" starts with (`defaultGraphChoices`),
  *  against the live target. Pure read. */
-export function defaultGraphChoicesForPending(p: PendingProposal, plan: ThreeWayPlan): ReturnType<typeof defaultGraphChoices> {
+export function defaultGraphChoicesForPending(
+  p: PendingProposal,
+  plan: ThreeWayPlan,
+  live: CanonicalContent = liveTargetContent(),
+): ReturnType<typeof defaultGraphChoices> {
   const proposed = proposedGraph(p)
-  return defaultGraphChoices(plan, liveTargetContent(), canonicalContent(proposed, { modelVersion: proposed.modelVersion }))
+  return defaultGraphChoices(plan, live, canonicalContent(proposed, { modelVersion: proposed.modelVersion }))
 }
 
 /** #558 — what a chosen Apply with this selection would do besides what its lines

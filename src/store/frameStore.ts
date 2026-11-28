@@ -260,13 +260,16 @@ export const useFrameStore = create<FrameStore>((set, get) => ({
     })
   },
 
-  snapshot: () =>
-    get().frames.map((f) =>
-      f.color
-        ? { id: f.id, label: f.label, rect: { ...f.rect }, color: f.color }
-        : { id: f.id, label: f.label, rect: { ...f.rect } },
-    ),
+  snapshot: () => snapshotFrames(get().frames),
 }))
+
+/** the saved form of a frames array — what `snapshot()` returns for the store's
+ *  own; Review passes the frames it subscribed to (#625 item 5) */
+export function snapshotFrames(frames: readonly Frame[]): SavedFrame[] {
+  return frames.map((f) =>
+    f.color ? { id: f.id, label: f.label, rect: { ...f.rect }, color: f.color } : { id: f.id, label: f.label, rect: { ...f.rect } },
+  )
+}
 
 /** True when at least one frame exists (drives "Clear frames" enabled state). */
 export const hasFrames = (s: FrameStore): boolean => s.frames.length > 0

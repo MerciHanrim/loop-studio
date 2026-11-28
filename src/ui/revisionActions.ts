@@ -13,6 +13,7 @@ import {
   proposedGraph,
   type PendingProposal,
 } from '../store/revisionIO'
+import type { ReviewTarget } from '../store/reviewTarget'
 import { contentProblemSentence } from './contentProblemText'
 import { downloadText } from './download'
 import { t } from '../i18n'
@@ -109,8 +110,10 @@ export type ReviewModel = {
   diff: RevisionDiff
 }
 
-export function reviewModel(p: PendingProposal): ReviewModel {
-  const c = classifyPendingProposal(p)
+export function reviewModel(p: PendingProposal, target?: ReviewTarget): ReviewModel {
+  // #625 item 5 — classified against the target the Review dialog subscribed to
+  // (the open header and document content), or the stores without one
+  const c = classifyPendingProposal(p, target)
   // the ONE proposal reader — carries the routed (possibly legacy-recovered)
   // model version, so the diff is projected at the version the digest proved
   const proposed = proposedGraph(p)
