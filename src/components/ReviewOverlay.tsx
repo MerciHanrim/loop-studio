@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import type { UnitLine } from '../model/applyDiagnostics'
 import { kindsDiff, type KindsDiffRow } from '../model/kindsDiff'
@@ -471,6 +471,8 @@ function confirmText(t: TFn, m: ReviewModel): string {
   return t(m.classification === 'unknown' ? 'review.confirm.unknown' : 'review.confirm.default')
 }
 
+const EMPTY_SELECTION: HunkSelection = { accept: {}, fieldChoices: {} }
+
 export function ReviewOverlay() {
   const t = useT()
   const pending = useReviewStore((s) => s.pending)
@@ -485,7 +487,11 @@ export function ReviewOverlay() {
   const [armed, setArmed] = useState<{ cls: ApplyClassification; digest: string | null } | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [mode, setMode] = useState<'whole' | 'hunks'>('whole')
-  const [sel, setSel] = useState<HunkSelection>({ accept: {}, fieldChoices: {} })
+  // #625 item 5 — the person's hunk choices, kept with the default selection they
+  // were made on (`seeded` below): a recomputed plan brings its own defaults back
+  const [picked, setPicked] = useState<{ on: HunkSelection | null; sel: HunkSelection } | null>(null)
+  // the proposal the view was last reset for (a new one starts the view over)
+  const [resetFor, setResetFor] = useState(pending)
   // #420 — "Open as a document" while Apply is refused for an open document
   // that cannot be projected asks first: it replaces that document for good
   const [confirmOpenDoc, setConfirmOpenDoc] = useState(false)
@@ -522,17 +528,23 @@ export function ReviewOverlay() {
   const plan = planCtx?.plan ?? null
   const graphDefaults = planCtx?.graph ?? null
 
-  useEffect(() => {
+  // a new proposal: no confirmation armed, no error, the whole view, no replace
+  // confirmation — adjusted during render, so nothing is drawn with the old ones
+  if (resetFor !== pending) {
+    setResetFor(pending)
     setArmed(null)
     setErr(null)
     setMode('whole')
     setConfirmOpenDoc(false)
-  }, [pending])
+  }
 
-  // seed the selection whenever the plan is (re)computed
-  useEffect(() => {
-    if (plan && graphDefaults) setSel(defaultSelection(plan, graphDefaults))
-  }, [plan, graphDefaults])
+  // the selection each (re)computed plan starts with; the person's choices hold
+  // until the plan is computed again (a hunk unchecked by hand is then checked
+  // again — the behaviour as it was, recorded as an observation in #625)
+  const seeded = useMemo(() => (plan && graphDefaults ? defaultSelection(plan, graphDefaults) : null), [plan, graphDefaults])
+  const sel: HunkSelection = picked && picked.on === seeded ? picked.sel : (seeded ?? EMPTY_SELECTION)
+  const setSel = (next: (s: HunkSelection) => HunkSelection) =>
+    setPicked((p) => ({ on: seeded, sel: next(p && p.on === seeded ? p.sel : (seeded ?? EMPTY_SELECTION)) }))
 
   // #558 — what the selection would do besides what its lines say: a value read in
   // another unit (refused), a run the checks would newly refuse, a table read under
