@@ -199,6 +199,45 @@ test.describe('#538 — the Timeline tabs', () => {
     await expect(page.locator('.timeline__reading')).toHaveCount(0)
   })
 
+  // #625 item 5 — a reset takes the pinned step's entry out of the record: the strip's pin guide, its
+  // value and its status line go, an Escape on the strip is not taken by the gone pick (it reaches the
+  // page, unprevented), and the next ArrowRight picks the last recorded step
+  test('a reset ends the pinned step on the strips tab: its guide, value and status line go; Escape reaches the page', async ({ page }) => {
+    await template(page, 'desalination', 48)
+    await page.locator('.timeline__plot').focus()
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.locator('.timeline__reading')).toHaveAttribute('data-step', '47')
+    await showStrip(page, 'run:dpump')
+    await page.mouse.move(5, 5)
+    const strip = page.locator('[data-run-strip="dpump"]')
+    const status = page.locator('[data-strip-reading="dpump"]')
+    await expect(strip.locator('.timeline__rate-guide--pin')).toHaveCount(1)
+    await expect(status).toHaveText(/^Step 47:/)
+    await page.evaluate(() => (window as unknown as Bridge).__loop.sim.getState().reset())
+    await expect(strip.locator('.timeline__rate-guide--pin')).toHaveCount(0)
+    await expect(strip.locator('.timeline__rate-value')).toHaveCount(0)
+    await expect(status).toHaveCount(0)
+    await page.evaluate(() => {
+      const w = window as unknown as { __esc: { prevented: boolean } | null }
+      w.__esc = null
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') w.__esc = { prevented: e.defaultPrevented }
+      }, { once: true })
+    })
+    const read = page.locator('.timeline__strip-read')
+    await read.focus()
+    await page.keyboard.press('Escape')
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __esc: unknown }).__esc), 'the Escape reaches the page').toEqual({ prevented: false })
+    await page.evaluate(() => {
+      const s = (window as unknown as Bridge).__loop.sim.getState()
+      for (let i = 0; i < 3; i++) s.advance()
+    })
+    await read.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(status).toHaveText(/^Step 3:/)
+  })
+
   test('the keyboard: one Tab stop, Left / Right / Home / End move and choose, then Tab reaches the picker past the hidden chips', async ({ page }) => {
     await template(page, 'desalination', 24)
     await expect(tab(page, 'stock')).toHaveAttribute('tabindex', '0')
