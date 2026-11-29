@@ -111,7 +111,6 @@ export function TimelineChart() {
   // one as it is; leaving it brings back the height from before. The fold, the
   // run and the canvas's zoom are untouched.
   const areaRef = useRef<HTMLDivElement>(null)
-  const heightBeforeDistribution = useRef<number | null>(null)
   // the column's height, kept from a ResizeObserver, so render reads state and not the DOM
   // (#625 item 5, refs); before the first report it is the old fallback, 600
   const [colHeight, setColHeight] = useState<number | null>(null)
@@ -122,10 +121,6 @@ export function TimelineChart() {
     ro.observe(col)
     return () => ro.disconnect()
   }, [])
-  const areaMax = () => {
-    const col = areaRef.current?.closest('.canvas-col') as HTMLElement | null
-    return Math.max(ANALYSIS_MIN, (col?.clientHeight ?? 600) - ANALYSIS_CANVAS_MIN)
-  }
   // SEMANTICS-M5.md §M5-11 — a table's rate strip needs room under the chart too,
   // by the same rule: raised to it, a taller area left as it is, and the height
   // from before coming back when no line reads a table any more
@@ -218,28 +213,32 @@ export function TimelineChart() {
   // floor, unlike the comfortable height below, so the height is one of its inputs. An
   // area over its most (the window made shorter, or opened short before the column's
   // first report) comes down to it, so the canvas keeps its least (#625 item 5)
-  useLayoutEffect(() => {
-    if (isMobile || collapsed) return
+  // #625 item 5: this and the view's floor below are adjusted during render (they were
+  // two layout effects in one commit), and only together: both read this render's
+  // height, so entering a view saves the height from before this clamp raised it (moved
+  // alone, the clamp raised it first and leaving gave the raised height back)
+  if (!isMobile && !collapsed) {
     if (height < areaMin) setHeight(areaMin)
     else if (height > maxHeight) setHeight(maxHeight)
-  }, [areaMin, maxHeight, height, isMobile, collapsed])
+  }
   // the switch alone decides; a resize inside the view is the splitter's. The height is
-  // read when the switch changes, not watched: an effect event, so it is not a
-  // dependency (#625 item 5, exhaustive-deps)
-  const applyViewFloor = useEffectEvent(() => {
-    if (isMobile) return
-    if (floorWanted != null) {
-      if (heightBeforeDistribution.current == null) heightBeforeDistribution.current = height
-      const floor = Math.min(floorWanted, areaMax())
-      if (height < floor) setHeight(floor)
-    } else if (heightBeforeDistribution.current != null) {
-      setHeight(heightBeforeDistribution.current)
-      heightBeforeDistribution.current = null
+  // read when the view's floor (or the phone) changes, not watched; the height from
+  // before it is kept until the view is left. The most is the column's, from state
+  const [viewFloorFor, setViewFloorFor] = useState<{ floorWanted: number | null; isMobile: boolean } | null>(null)
+  const [heightBeforeView, setHeightBeforeView] = useState<number | null>(null)
+  if (viewFloorFor === null || viewFloorFor.floorWanted !== floorWanted || viewFloorFor.isMobile !== isMobile) {
+    setViewFloorFor({ floorWanted, isMobile })
+    if (!isMobile) {
+      if (floorWanted != null) {
+        if (heightBeforeView == null) setHeightBeforeView(height)
+        const floor = Math.min(floorWanted, maxHeight)
+        if (height < floor) setHeight(floor)
+      } else if (heightBeforeView != null) {
+        setHeight(heightBeforeView)
+        setHeightBeforeView(null)
+      }
     }
-  })
-  useLayoutEffect(() => {
-    applyViewFloor()
-  }, [floorWanted, isMobile])
+  }
 
   // #538 — on the strips tab the chart is hidden, so its box gives no width: the strip's
   // own panel gives it (the height stays the chart's, unchanged)
