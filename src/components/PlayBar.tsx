@@ -419,20 +419,18 @@ export function PlayBar({ collapsed, onToggleCollapse }: Props) {
   // would be wrong to read "flows continue" while paused; pressing Play then
   // announces it. Pause → Resume is the same steady verdict → no re-announce.
   // The "already announced" flag resets only when `steadyState` goes false, so
-  // a genuine re-settle after a disruption does announce again.
+  // a genuine re-settle after a disruption does announce again. A language
+  // switch says nothing again. #625 item 5: adjusted during render (it was an
+  // effect, the flag a ref), so the text changes in the render that brings it
   const [announce, setAnnounce] = useState('')
-  const announcedRef = useRef(false)
-  useEffect(() => {
-    if (!steadyState) {
-      announcedRef.current = false
-      setAnnounce('') // '' → string next time is a real change, so SR re-announces
-      return
-    }
-    if (running && !announcedRef.current) {
-      announcedRef.current = true
-      setAnnounce(t('playbar.steady'))
-    }
-  }, [steadyState, running, t])
+  const [announced, setAnnounced] = useState(false)
+  if (!steadyState) {
+    if (announced) setAnnounced(false)
+    if (announce !== '') setAnnounce('') // '' → string next time is a real change, so SR re-announces
+  } else if (running && !announced) {
+    setAnnounced(true)
+    setAnnounce(t('playbar.steady'))
+  }
 
   // #538 — the observation view's toggle (Lumi, 2026-11-10: a text button, no icon). The view
   // hides both panels and the tool row (workbench/panelLayout.ts); the canvas keeps its zoom
