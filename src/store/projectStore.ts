@@ -38,6 +38,7 @@ import type { DocPhase, DocTime, ImportSourceTable, ModelSemanticsVersion, Resou
 import { bootProjectHeader, isEditBlocked, rebaseHistoryOnProjectHeader, setAutosaveProjectHeader, setDocumentBoundarySink, setHistorySidecar, useGraphStore } from './graphStore'
 import { useDataImportStore } from './dataImportStore'
 import { useFrameStore } from './frameStore'
+import type { ReviewTarget } from './reviewTarget'
 import { storagePort } from '../storage/storagePort'
 
 // SEMANTICS-R.md §R2 / §R3 / §R6 / §R10 — the OPEN revision, the `dirty` flag,
@@ -356,11 +357,12 @@ function classifyAgainst(
   o: OpenProject,
   base: ProposalBase,
   proposed: { nodes: LoopNode[]; edges: LoopEdge[]; modelVersion?: ModelSemanticsVersion; frames?: readonly SavedFrame[]; dataImports?: readonly ImportSourceTable[]; kinds?: readonly ResourceKindDecl[]; time?: DocTime; timetables?: readonly Timetable[]; phases?: readonly DocPhase[] },
-): ApplyClassification {
   // SEMANTICS-R5.md §R5-6 — the target carries the live saved `frames`, so a
   // frames-only local divergence flips it off `exact` and a `frames` conflict
-  // feeds `nConf` (⇒ `divergent`), exactly like a `label` conflict.
-  const target = liveContent()
+  // feeds `nConf` (⇒ `divergent`), exactly like a `label` conflict. #625 item 5
+  // — Review passes the content it subscribed to; Apply reads the stores.
+  target: CanonicalContent = liveContent(),
+): ApplyClassification {
   const exact =
     o.revisionId === base.revisionId && digestOfCanonical(target) === base.contentDigest
   if (exact) return 'exact'
@@ -371,8 +373,44 @@ function classifyAgainst(
 /** §M2-1 — the Apply / classify version gate: a proposal may only be judged
  *  against, or applied onto, a document of the SAME model-semantics version.
  *  An absent `modelVersion` reads as v1 (a plain `loop-studio/graph` file). */
-function sameModelVersion(proposed: { modelVersion?: ModelSemanticsVersion }): boolean {
-  return (proposed.modelVersion ?? 1) === useGraphStore.getState().modelVersion
+function sameModelVersion(proposed: { modelVersion?: ModelSemanticsVersion }, target: ModelSemanticsVersion = useGraphStore.getState().modelVersion): boolean {
+  return (proposed.modelVersion ?? 1) === target
+}
+
+/** §R7A.2 — the refusals a classification answers before comparing anything:
+ *  no open project, another project, a proposal open as the target, another
+ *  model-semantics version. `null` when none applies. */
+function classifyGate(
+  o: OpenProject | null,
+  project: ProjectPayload,
+  proposed: { modelVersion?: ModelSemanticsVersion },
+  targetVersion: ModelSemanticsVersion,
+): { ok: false; reason: 'wrong-project' | 'no-target' | 'target-is-proposal' | 'version-mismatch' } | null {
+  if (!o) return { ok: false, reason: 'no-target' }
+  if (o.projectId !== project.projectId) return { ok: false, reason: 'wrong-project' }
+  if (o.role === 'proposal') return { ok: false, reason: 'target-is-proposal' }
+  if (!sameModelVersion(proposed, targetVersion)) return { ok: false, reason: 'version-mismatch' }
+  return null
+}
+
+/**
+ * #625 item 5 — §R7A.2 classification against a GIVEN target (the open header
+ * and content Review subscribed to, `reviewTargetOf`), with the same gates and
+ * the same answer `classifyProposal` gives from the stores. Pure read.
+ */
+export function classifyProposalOn(
+  target: ReviewTarget,
+  input: Parameters<ProjectState['classifyProposal']>[0],
+): ReturnType<ProjectState['classifyProposal']> {
+  const o = target.open
+  const refused = classifyGate(o, input.project, input.proposed, target.modelVersion)
+  if (refused || !o) return refused ?? { ok: false, reason: 'no-target' }
+  if (target.content === null) return invalidTarget(target.error) // #420
+  try {
+    return { ok: true, classification: classifyAgainst(o, input.base, input.proposed, target.content) }
+  } catch (e) {
+    return invalidTarget(e)
+  }
 }
 
 // ── store ──────────────────────────────────────────────────────────────────
@@ -642,10 +680,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     classifyProposal: ({ project, base, proposed }) => {
       const o = get().open
-      if (!o) return { ok: false, reason: 'no-target' }
-      if (o.projectId !== project.projectId) return { ok: false, reason: 'wrong-project' }
-      if (o.role === 'proposal') return { ok: false, reason: 'target-is-proposal' }
-      if (!sameModelVersion(proposed)) return { ok: false, reason: 'version-mismatch' }
+      const refused = classifyGate(o, project, proposed, useGraphStore.getState().modelVersion)
+      if (refused || !o) return refused ?? { ok: false, reason: 'no-target' }
       try {
         return { ok: true, classification: classifyAgainst(o, base, proposed) }
       } catch (e) {

@@ -895,7 +895,7 @@
         "c3.5-sweep ReviewOverlay.tsx review.foot.{hunks,whole} {parent}"
       ],
       "file": "src/components/ReviewOverlay.tsx",
-      "enclosing": "ReviewOverlay",
+      "enclosing": "ReviewDialog",
       "carries": "a shortened REVISION ID — `shortId` strips `rev_` and takes six characters, exactly what `RevisionChip` does",
       "note": "The key is an INLINE conditional of two literals. The whole expression is wrapped rather than only the id branch: the em-dash placeholder is a technical token too, and one direct wrap is what the checker can assert exactly.",
       "sites": [

@@ -92,6 +92,17 @@ describe('the lint policy (#625 item 5)', () => {
     expect(r.code).toBe(1)
   })
 
+  it('react-hooks/exhaustive-deps is an error: an effect that reads a prop it does not list fails with exit code 1', { timeout: 60_000 }, () => {
+    const r = lint([
+      probe('deps.tsx', "import { useEffect } from 'react'\nexport function Title({ name }: { name: string }) {\n  useEffect(() => {\n    document.title = name\n  }, [])\n  return <div>{name}</div>\n}\n"),
+    ])
+    const deps = JSON.parse(r.raw).diagnostics.filter((d) => d.code.includes('(exhaustive-deps)'))
+    expect(deps.length, r.out).toBe(1)
+    expect(deps[0].severity, r.out).toBe('error')
+    expect(r.errors, r.out).toBe(1)
+    expect(r.code).toBe(1)
+  })
+
   it('one more warning than the cap fails: the code as it is and one new warning', { timeout: 60_000 }, () => {
     // a rule kept as a warning (react/only-export-components), in a file of its own
     const p = probe('warning.tsx', 'export function helper(): number {\n  return 1\n}\nexport function Card() {\n  return <div>{helper()}</div>\n}\n')
