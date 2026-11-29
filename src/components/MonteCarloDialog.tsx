@@ -61,12 +61,16 @@ export function MonteCarloDialog() {
     [nodes],
   )
 
-  const [probed, setEstimate] = useState<CostEstimate | null>(null)
-  const [probing, setEstimating] = useState(false)
+  // #625 item 5: a probe's answer is kept with the config and the throughput it
+  // answers, and "estimating" is derived from them (it was a flag the probe effect
+  // set): an estimate is awaited until the answer is for the current ones. A failed
+  // probe answers with no estimate; an aborted one does not answer
+  const [answer, setAnswer] = useState<{ config: typeof config; lastThroughput: typeof lastThroughput; estimate: CostEstimate | null } | null>(null)
+  const probed = answer?.estimate ?? null
   // a graph the engine cannot initialise has nothing to time: no estimate is shown
   // and none is awaited (the probe below does not run for it)
   const estimate = initError != null ? null : probed
-  const estimating = initError == null && probing
+  const estimating = initError == null && open && !(answer && answer.config === config && answer.lastThroughput === lastThroughput)
   const probeRef = useRef<AbortController | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -79,7 +83,6 @@ export function MonteCarloDialog() {
     if (initError != null) return
     const ac = new AbortController()
     probeRef.current = ac
-    setEstimating(true)
     const t = window.setTimeout(async () => {
       const g = useGraphStore.getState()
       const prior =
@@ -88,13 +91,11 @@ export function MonteCarloDialog() {
           : undefined
       try {
         const e = await estimateMonteCarloCost(g.nodes, g.edges, config, { signal: ac.signal, prior })
-        if (!ac.signal.aborted) setEstimate(e)
+        if (!ac.signal.aborted) setAnswer({ config, lastThroughput, estimate: e })
       } catch {
         // the estimate is advice: a probe that fails shows none (Run's own guards
         // decide whether a run may start), and never escapes as an unhandled rejection
-        if (!ac.signal.aborted) setEstimate(null)
-      } finally {
-        if (!ac.signal.aborted) setEstimating(false)
+        if (!ac.signal.aborted) setAnswer({ config, lastThroughput, estimate: null })
       }
     }, 300)
     return () => {
