@@ -104,10 +104,15 @@ export function useToolbarOverflow(locale: string, projectChip: string) {
   }, [])
 
   // locale / project-chip change → re-measure from scratch (the unsaved dot
-  // alone widens the chip, so a clean → unsaved change counts too)
-  useLayoutEffect(() => {
+  // alone widens the chip, so a clean → unsaved change counts too). #625 item 5:
+  // started during render (it was a layout effect), so the render that brings
+  // the new language or chip is already the measuring pass, before any paint
+  const measureKey = `${locale}|${projectChip}`
+  const [measuredFor, setMeasuredFor] = useState(measureKey)
+  if (measuredFor !== measureKey) {
+    setMeasuredFor(measureKey)
     setMeasuring(true)
-  }, [locale, projectChip])
+  }
 
   // width changes → re-measure from scratch too (debounced). A full pass avoids
   // stale cached widths for controls that were collapsed at the previous width.
