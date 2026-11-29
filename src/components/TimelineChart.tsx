@@ -442,9 +442,9 @@ export function TimelineChart() {
   // case the entry is gone, and so is the reading. It never changes the run.
   const [pinned, setPinned] = useState<(typeof series)[number] | null>(null)
   const pinIdx = pinned ? series.indexOf(pinned) : -1
-  useEffect(() => {
-    if (pinned && pinIdx < 0) setPinned(null)
-  }, [pinned, pinIdx])
+  // a pick whose entry has left `series` is let go during render (#625 item 5: it was an effect),
+  // so the Escape key, the only thing that reads `pinned` itself, is not taken by a gone pick
+  if (pinned && pinIdx < 0) setPinned(null)
   // #525 — a mouse or a pen over the plot PREVIEWS the recorded step nearest to it, as
   // the strips below read the step under the pointer. Held by its entry like the pick,
   // so a step recorded during Play does not move it; the pointer leaving ends it. With

@@ -66,6 +66,29 @@ const vertex = (page: Page, i: number) =>
 const reading = (page: Page) => page.locator('.timeline__reading')
 const plot = (page: Page) => page.locator('.timeline__plot')
 
+/** #625 item 5 — what is left once the picked step's entry is gone: no pin line, no reading (nor its
+ *  announced step); an Escape on the focused chart is not taken by a pick that is gone (it reaches the
+ *  page, unprevented); the next ArrowRight starts from no pick, so it picks the last recorded step */
+async function expectPickGone(page: Page) {
+  await expect(reading(page)).toHaveCount(0)
+  await expect(page.locator('.timeline__pin')).toHaveCount(0)
+  await expect(page.locator('.timeline__reading-step')).toHaveCount(0)
+  await page.evaluate(() => {
+    const w = window as unknown as { __esc: { prevented: boolean } | null }
+    w.__esc = null
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') w.__esc = { prevented: e.defaultPrevented }
+    }, { once: true })
+  })
+  await plot(page).focus()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __esc: unknown }).__esc), 'the Escape reaches the page').toEqual({ prevented: false })
+  const last = (await sim(page)).steps.at(-1)
+  await plot(page).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(reading(page)).toHaveAttribute('data-step', String(last))
+}
+
 async function open(page: Page) {
   await openApp(page)
   await resetAll(page)
@@ -140,6 +163,8 @@ test.describe('the step reading on the run chart (§7a)', () => {
     await expect(reading(page).locator('[data-series="p1"] .timeline__reading-value')).toHaveText(String(at.values[3]))
     await page.evaluate(() => (window as unknown as Bridge).__loop.sim.getState().reset())
     await expect(reading(page)).toHaveCount(0)
+    await steps(page, 3)
+    await expectPickGone(page)
   })
 
   test('another document ends it', async ({ page }) => {
@@ -149,7 +174,7 @@ test.describe('the step reading on the run chart (§7a)', () => {
     await expect(reading(page)).toBeVisible()
     await seed(page)
     await steps(page, 6)
-    await expect(reading(page)).toHaveCount(0)
+    await expectPickGone(page)
   })
 
   test('the record dropping the picked step ends it (the record keeps the last 400 steps)', async ({ page }) => {
@@ -159,7 +184,7 @@ test.describe('the step reading on the run chart (§7a)', () => {
     await expect(reading(page)).toHaveAttribute('data-step', '0')
     await steps(page, 400)
     expect((await sim(page)).steps[0]).toBeGreaterThan(0)
-    await expect(reading(page)).toHaveCount(0)
+    await expectPickGone(page)
   })
 
   // Lumi, 2026-10-20: the reading is not held inside the short plot of the
