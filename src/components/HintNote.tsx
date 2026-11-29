@@ -43,17 +43,19 @@ export function useHintEligible(
   // held back — a shown note stays while the pointer presses its own close button
   const held = usePointerHeld()
 
-  useEffect(() => {
-    if (closedThisInstance) return
+  // #625 item 5: the show and the close are decided during render (they were an
+  // effect), from the same inputs; recording it as seen writes the stored key,
+  // so that stays an effect, after the commit that shows it
+  if (!closedThisInstance) {
     if (shown) {
       if (!trigger) setClosedThisInstance(true)
-      return
-    }
-    if (trigger && ready && !alreadySeenAtMount && !held) {
+    } else if (trigger && ready && !alreadySeenAtMount && !held) {
       setShown(true)
-      markSeen(id)
     }
-  }, [trigger, ready, shown, closedThisInstance, alreadySeenAtMount, held, id, markSeen])
+  }
+  useEffect(() => {
+    if (shown) markSeen(id)
+  }, [shown, id, markSeen])
 
   return { eligible: shown && ready && !closedThisInstance, close: () => setClosedThisInstance(true) }
 }
