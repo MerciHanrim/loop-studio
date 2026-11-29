@@ -247,6 +247,72 @@ test.describe('playback — steady-state (§PBO8-7)', () => {
   })
   }
 
+  // #625 item 5 — the steady message is adjusted during render (it was an
+  // effect). These two read the status region's OBSERVED TEXT STATES in order
+  // (a MutationObserver sampling its text), not speech.
+  const STEADY_EN = 'Steady state — flows continue'
+  const watchStates = (page: Page) =>
+    page.evaluate(() => {
+      const el = document.querySelector('.pstrip [role="status"]')
+      if (!el) throw new Error('no status region')
+      const w = window as unknown as { __steadyStates: string[] }
+      w.__steadyStates = []
+      let last = el.textContent ?? ''
+      new MutationObserver(() => {
+        const now = el.textContent ?? ''
+        if (now === last) return
+        last = now
+        w.__steadyStates.push(now)
+      }).observe(el, { childList: true, characterData: true, subtree: true })
+    })
+  const states = (page: Page) =>
+    page.evaluate(() => [...(window as unknown as { __steadyStates: string[] }).__steadyStates])
+  const frames = (page: Page, n: number) =>
+    page.evaluate(async (k) => {
+      for (let i = 0; i < k; i++) await new Promise((r) => requestAnimationFrame(r))
+    }, n)
+
+  test('screen reader: a language switch while steady and running says nothing again', async ({ page }) => {
+    await setup(page)
+    await advanceToSteady(page)
+    await watchStates(page)
+    await call(page, 'play')
+    await expect.poll(() => states(page), { timeout: 4000 }).toEqual([STEADY_EN])
+
+    await setLocale(page, 'de')
+    // the switch is taken: the chip (shown, running and steady) is in German now
+    await expect(chip(page).locator('.pstrip__steady-full')).toHaveText('Stabil — läuft weiter')
+    expect(await chipShown(page)).toBe(true)
+    await frames(page, 30)
+    // no new text state: the message said once stays as it was
+    expect(await states(page)).toEqual([STEADY_EN])
+    await call(page, 'pause')
+    await setLocale(page, 'en')
+  })
+
+  test('screen reader: reset clears the message, and the next steady state says it once', async ({ page }) => {
+    await setup(page)
+    await advanceToSteady(page)
+    await call(page, 'play')
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('.pstrip [role="status"]')?.textContent ?? ''), { timeout: 4000 })
+      .toBe(STEADY_EN)
+    await watchStates(page)
+
+    await call(page, 'pause')
+    await call(page, 'reset')
+    expect((await sim(page)).steadyState).toBe(false)
+    await expect.poll(() => states(page), { timeout: 2000 }).toEqual([''])
+
+    await call(page, 'play')
+    await expect.poll(async () => (await sim(page)).steadyState, { timeout: 15000 }).toBe(true)
+    await expect.poll(() => states(page), { timeout: 4000 }).toEqual(['', STEADY_EN])
+    await frames(page, 30)
+    // said once: the run going on at its steady state adds no state
+    expect(await states(page)).toEqual(['', STEADY_EN])
+    await call(page, 'pause')
+  })
+
   test('reset / seed change / a simulation-relevant graph edit each clear it', async ({ page }) => {
     await setup(page)
 
