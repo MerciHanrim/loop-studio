@@ -242,6 +242,11 @@ function measureRowFit(frame: HTMLElement, stack: HTMLElement, kind: NodeKind, h
  *  title, mode text and chip boxes in CSS px within the box (rects scaled
  *  back by the canvas zoom), then the geometry decides. One pass per change,
  *  like the row fit; the mark is absolutely placed, so it moves nothing. */
+/** node structure — the Converter's body holds no text and no inner symbol
+ *  (Lumi's set A: Converter / End show their silhouette alone), so with the
+ *  name outside the mark takes the body's centre; nothing to measure */
+const OUTSIDE_CONV_SPOT: Spot = { x: CELL / 2 - 6, y: CELL / 2 - 6 }
+
 function measureConvSpot(frame: HTMLElement, width: number, h: number): Spot | null {
   const box = frame.getBoundingClientRect()
   const scale = box.width / width || 1
@@ -767,19 +772,16 @@ function NodeFrame({
   // place (the render without it is a measuring pass, never painted), and once
   // more whenever the fit moves the text or sets the width (the input carries
   // both, so an unchanged fit reads nothing)
-  const [convSpot, setConvSpot] = useState<Spot | null>(null)
+  // #625 item 5: with the name outside, the spot is the constant below, chosen
+  // during render (it was set in this effect), and the effect measures only the
+  // inside body; the measured spot is kept for it, so the inside structure never
+  // shows the outside constant
+  const [measuredConvSpot, setConvSpot] = useState<Spot | null>(null)
+  const convSpot = kind !== 'converter' ? null : outside ? OUTSIDE_CONV_SPOT : measuredConvSpot
   const convInput = useRef('')
   useLayoutEffect(() => {
     const frame = frameRef.current
-    if (!frame || kind !== 'converter') return
-    // node structure — the Converter's body holds no text and no inner symbol
-    // (Lumi's set A: Converter / End show their silhouette alone), so the mark
-    // takes the body's centre; nothing to measure (the name is outside)
-    if (outside) {
-      const next = { x: CELL / 2 - 6, y: CELL / 2 - 6 }
-      setConvSpot((prev) => (prev?.x === next.x && prev?.y === next.y ? prev : next))
-      return
-    }
+    if (!frame || kind !== 'converter' || outside) return
     if (fixedDepth && !fit) return
     const width = parseFloat(getComputedStyle(frame).width) || frame.offsetWidth
     const input = `${fitKey}|${boxH}|${width}|${fit ? JSON.stringify(fit) : ''}`

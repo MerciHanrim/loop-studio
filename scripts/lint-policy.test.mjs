@@ -48,8 +48,9 @@ describe('the lint policy (#625 item 5)', () => {
     // 58 once View's row reset was; 56 once TimelineChart's two refs were; 50 once LoopEdge's six were;
     // 47 once the three position hooks' resets on close were; 46 once the run chart's gone pick was;
     // 45 once the toolbar's re-measure on a language or chip change was;
-    // 44 once the Register expression draft's reset was; 43 once a hint's show and close were
-    expect(CAP).toBe(43)
+    // 44 once the Register expression draft's reset was; 43 once a hint's show and close were;
+    // 42 once a Converter's outside mark spot was
+    expect(CAP).toBe(42)
   })
 
   it('the code as it is passes, at the cap', { timeout: 60_000 }, () => {
