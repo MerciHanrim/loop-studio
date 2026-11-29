@@ -458,7 +458,7 @@ export function RegisterExprField({
   const consumedPick = useRef<unknown>(null)
   // true between a completed pick and the next arm — so the disarm that a pick
   // triggers is not also announced as "cancelled"
-  const justInsertedRef = useRef(false)
+  const [justInserted, setJustInserted] = useState(false)
 
   // clear the canvas peek whenever this field goes away (RXA-INV-3)
   useEffect(() => () => setPeek([]), [setPeek])
@@ -575,32 +575,40 @@ export function RegisterExprField({
       commitIfValid(next)
     }
     const nm = candidates.find((c) => c.id === pendingPick.nodeId)?.name ?? pendingPick.nodeId
-    justInsertedRef.current = true
+    setJustInserted(true)
     setSrMsg(t('regExpr.insert.done', { name: isolateAuto(nm) }))
     clearRefInsertPick()
   }, [pendingPick, candidates, commitIfValid, clearRefInsertPick, requestCaret, t])
 
-  useEffect(() => {
+  // The mode's message and a blocked pick's reason. #625 item 5: adjusted during
+  // render (they were two effects), each when its input or the language changes:
+  // a language switch says the current message again, in the new language. The
+  // same reason twice is the same text, so nothing new is said.
+  const [armedFor, setArmedFor] = useState<{ armed: boolean; t: typeof t } | null>(null)
+  if (!armedFor || armedFor.armed !== armed || armedFor.t !== t) {
+    setArmedFor({ armed, t })
     if (armed) {
-      justInsertedRef.current = false
+      setJustInserted(false)
       setSrMsg(t('regExpr.insert.armed'))
-    } else if (!justInsertedRef.current) {
+    } else if (!justInserted && !pendingPick) {
       // any disarm that is NOT a completed pick (Esc, empty-canvas click, focus
-      // loss to the lock / another target) — the pick effect above runs first
+      // loss to the lock / another target). This runs before the pick effect, so
+      // a disarm with a pick pending is the pick's
       setSrMsg((m) => (m ? t('regExpr.insert.cancelled') : m))
     }
-  }, [armed, t])
-
-  useEffect(() => {
-    if (!armHint) return
-    setSrMsg(
-      armHint.reason === 'self'
-        ? t('regExpr.block.self')
-        : armHint.reason === 'cycle'
-          ? t('regExpr.block.cycle', { name: isolateAuto(armHint.name ?? '') })
-          : t('regExpr.insert.wrongKind'),
-    )
-  }, [armHint, t])
+  }
+  const [hintFor, setHintFor] = useState<{ hint: typeof armHint; t: typeof t } | null>(null)
+  if (!hintFor || hintFor.hint !== armHint || hintFor.t !== t) {
+    setHintFor({ hint: armHint, t })
+    if (armHint)
+      setSrMsg(
+        armHint.reason === 'self'
+          ? t('regExpr.block.self')
+          : armHint.reason === 'cycle'
+            ? t('regExpr.block.cycle', { name: isolateAuto(armHint.name ?? '') })
+            : t('regExpr.insert.wrongKind'),
+      )
+  }
 
   const toggleArm = useCallback(() => {
     if (armed) {
