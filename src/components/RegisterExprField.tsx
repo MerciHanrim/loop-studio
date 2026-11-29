@@ -389,7 +389,15 @@ export function RegisterExprField({
   const composingRef = useRef(false)
 
   const [draft, setDraft] = useState(expr)
-  useEffect(() => setDraft(expr), [id, expr])
+  // another node or a new stored expression replaces the draft. #625 item 5:
+  // during render (it was an effect), so the render that brings another
+  // Register already shows its expression; the effect left one frame showing
+  // the new Register's name with the previous one's draft
+  const [draftFor, setDraftFor] = useState({ id, expr })
+  if (draftFor.id !== id || draftFor.expr !== expr) {
+    setDraftFor({ id, expr })
+    setDraft(expr)
+  }
 
   // Every programmatic caret move — the operator buttons (§RXA8b), the `@` list
   // pick (§RXA9.3) and the arm-and-click canvas insert (§RXA8) — goes through
