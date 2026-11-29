@@ -50,8 +50,8 @@ describe('the lint policy (#625 item 5)', () => {
     // 45 once the toolbar's re-measure on a language or chip change was;
     // 44 once the Register expression draft's reset was; 43 once a hint's show and close were;
     // 42 once a Converter's outside mark spot was; 40 once the analysis area's clamp and view floor were;
-    // 39 once the Monte Carlo estimate's "estimating" was
-    expect(CAP).toBe(39)
+    // 39 once the Monte Carlo estimate's "estimating" was; 38 once the notice rail's lookup was
+    expect(CAP).toBe(38)
   })
 
   it('the code as it is passes, at the cap', { timeout: 60_000 }, () => {
