@@ -46,8 +46,9 @@ describe('the lint policy (#625 item 5)', () => {
     // 69 once Canvas's six were; 68 once TimelineChart's floor was; 66 once Canvas's two refs were;
     // 61 once RouteBends' and FrameLayer's five were; 59 once two set-state resets were;
     // 58 once View's row reset was; 56 once TimelineChart's two refs were; 50 once LoopEdge's six were;
-    // 47 once the three position hooks' resets on close were; 46 once the run chart's gone pick was
-    expect(CAP).toBe(46)
+    // 47 once the three position hooks' resets on close were; 46 once the run chart's gone pick was;
+    // 45 once the toolbar's re-measure on a language or chip change was
+    expect(CAP).toBe(45)
   })
 
   it('the code as it is passes, at the cap', { timeout: 60_000 }, () => {
