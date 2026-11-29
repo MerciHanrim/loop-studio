@@ -48,11 +48,11 @@ export function useAnchoredPosition(
 ): AnchoredPos | null {
   const [pos, setPos] = useState<AnchoredPos | null>(null)
 
+  // closed: no position, so the next opening starts from null and stays hidden until it is
+  // measured (#625 item 5 — adjusted during render, not in the effect below)
+  if (!open && pos !== null) setPos(null)
   useLayoutEffect(() => {
-    if (!open) {
-      setPos(null)
-      return
-    }
+    if (!open) return
     const recompute = () => {
       const anchor = anchorRef.current?.getBoundingClientRect()
       const panel = panelRef.current?.getBoundingClientRect()
@@ -106,11 +106,10 @@ export function usePaletteTipPosition<K extends string>(
 ): AnchoredPos | null {
   const [pos, setPos] = useState<AnchoredPos | null>(null)
 
+  // no tip: no position, as `useAnchoredPosition` does on close
+  if (!activeKey && pos !== null) setPos(null)
   useLayoutEffect(() => {
-    if (!activeKey) {
-      setPos(null)
-      return
-    }
+    if (!activeKey) return
     const recompute = () => {
       const anchorEl = chipRefs.current[activeKey]
       const panel = panelRef.current?.getBoundingClientRect()
@@ -209,11 +208,10 @@ export function useSideFlyoutPosition(
 ): AnchoredPos | null {
   const [pos, setPos] = useState<AnchoredPos | null>(null)
 
+  // closed: no position, as `useAnchoredPosition` does
+  if (!open && pos !== null) setPos(null)
   useLayoutEffect(() => {
-    if (!open) {
-      setPos(null)
-      return
-    }
+    if (!open) return
     const recompute = () => {
       const anchor = anchorRef.current?.getBoundingClientRect()
       const panel = panelRef.current?.getBoundingClientRect()
