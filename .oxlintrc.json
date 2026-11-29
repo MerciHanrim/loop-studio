@@ -19,6 +19,6 @@
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }],
     // the correctness rules with warnings on 2026-11-27, and how many
-    "react/set-state-in-effect": "warn" // 23, then 21 (the overflow menu and the run-rule draft reset during render), then 20 (View's open row), then 17 (the position hooks' resets on close), then 16 (the run chart's gone pick), then 15 (the toolbar's re-measure on a language or chip change), then 14 (the Register expression draft's reset), then 13 (a hint's show and close), then 12 (a Converter's outside mark spot), then 10 (the analysis area's clamp and view floor)
+    "react/set-state-in-effect": "warn" // 23, then 21 (the overflow menu and the run-rule draft reset during render), then 20 (View's open row), then 17 (the position hooks' resets on close), then 16 (the run chart's gone pick), then 15 (the toolbar's re-measure on a language or chip change), then 14 (the Register expression draft's reset), then 13 (a hint's show and close), then 12 (a Converter's outside mark spot), then 10 (the analysis area's clamp and view floor), then 9 (the Monte Carlo estimate's "estimating")
   }
 }
