@@ -6,27 +6,54 @@
 // replace.md §3 / §9). Lumi (2026-10-12): solve it on the product side, in the
 // toolbar / panel areas, not by shrinking a diagram or moving its rows.
 //
-// The rail is `#notice-rail` in App.tsx, between the toolbar and the canvas /
+// The rail is `<NoticeRail />` in App.tsx, between the toolbar and the canvas /
 // Inspector row; empty, it collapses. On desktop a note PORTALS into it — its
 // logic, gating, focus return and live announcements stay where they are, only
 // the place changes — and the canvas is one line shorter while a note shows.
 // On the phone nothing moves: the hints keep their canvas place.
 
-import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Panel } from '@xyflow/react'
 import { useIsMobile } from './media'
 
 export const NOTICE_RAIL_ID = 'notice-rail'
 
-/** the rail element to portal into, or null (the phone, or before mount) */
+// #625 item 5: the rail hands its element over through its own callback ref, kept
+// here (it was found by id in a layout effect after each commit). Its cleanup
+// clears the element only if it is still the one kept, so a rail mounting again
+// (a new element) is never undone by the old one going, and none is kept detached
+let railEl: HTMLElement | null = null
+const listeners = new Set<() => void>()
+const notify = () => {
+  for (const l of listeners) l()
+}
+function railRef(el: HTMLElement | null) {
+  if (!el) return
+  railEl = el
+  notify()
+  return () => {
+    if (railEl !== el) return
+    railEl = null
+    notify()
+  }
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => void listeners.delete(l)
+}
+const railNow = () => railEl
+
+/** the rail itself, rendered once by App.tsx; empty, it collapses (CSS `:empty`) */
+export function NoticeRail() {
+  return <div className="notice-rail" id={NOTICE_RAIL_ID} ref={railRef} />
+}
+
+/** the rail element to portal into, or null (the phone, or no rail mounted) */
 export function useNoticeRail(): HTMLElement | null {
   const isMobile = useIsMobile()
-  const [el, setEl] = useState<HTMLElement | null>(null)
-  useLayoutEffect(() => {
-    setEl(isMobile ? null : document.getElementById(NOTICE_RAIL_ID))
-  }, [isMobile])
-  return el
+  const rail = useSyncExternalStore(subscribe, railNow, () => null)
+  return isMobile ? null : rail
 }
 
 /** a canvas note: in the rail on desktop, a `top-center` React Flow Panel where

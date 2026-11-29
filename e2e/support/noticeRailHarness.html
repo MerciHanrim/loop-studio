@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>notice rail harness</title>
+  </head>
+  <body>
+    <!-- #625 item 5 — a page of its own for the notice rail's store (e2e/notice-rail-place.spec.ts): the app's
+         rail is not on it, so the rail mounted here is the only one -->
+    <div id="nrh-host"></div>
+    <script type="module">
+      import { mountNoticeRailHarness } from '/e2e/support/noticeRailHarness.tsx'
+      mountNoticeRailHarness(document.getElementById('nrh-host'))
+    </script>
+  </body>
+</html>

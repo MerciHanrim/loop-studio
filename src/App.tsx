@@ -18,6 +18,7 @@ import { Shortcuts } from './components/Shortcuts'
 import { TimelineChart } from './components/TimelineChart'
 import { Toolbar } from './components/Toolbar'
 import { LeftPanel } from './components/workbench/LeftPanel'
+import { NoticeRail } from './ui/noticeRail'
 import { StatusBar } from './components/workbench/StatusBar'
 
 export default function App() {
@@ -40,7 +41,7 @@ export default function App() {
             render INTO this strip on desktop, under
             the toolbar and above the canvas, so they never cover the diagram;
             empty, it collapses (CSS `:empty`). The phone keeps its own places. */}
-        <div className="notice-rail" id="notice-rail" />
+        <NoticeRail />
         {/* the workbench (2026-10, step 5): the model list on the left, the
             canvas with the analysis area under it, the selection's properties
             on the right, the status bar under everything (desktop; the phone
