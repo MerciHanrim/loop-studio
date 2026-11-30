@@ -51,8 +51,9 @@ describe('the lint policy (#625 item 5)', () => {
     // 44 once the Register expression draft's reset was; 43 once a hint's show and close were;
     // 42 once a Converter's outside mark spot was; 40 once the analysis area's clamp and view floor were;
     // 39 once the Monte Carlo estimate's "estimating" was; 38 once the notice rail's lookup was;
-    // 37 once the run bar's steady message was; 35 once the Register expression field's two messages were
-    expect(CAP).toBe(35)
+    // 37 once the run bar's steady message was; 35 once the Register expression field's two messages were;
+    // 23 once nodes.tsx's node type map moved to a module of its own (#712, only-export-components 30 → 18)
+    expect(CAP).toBe(23)
   })
 
   it('the code as it is passes, at the cap', { timeout: 60_000 }, () => {
