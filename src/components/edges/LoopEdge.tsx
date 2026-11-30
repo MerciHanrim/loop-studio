@@ -5,7 +5,6 @@ import {
   useStore,
   useStoreApi,
   type EdgeProps,
-  type EdgeTypes,
 } from '@xyflow/react'
 import { useLocaleDirection, useT } from '../../i18n'
 import type { ContentDir } from '../../i18n/contentDirection'
@@ -40,7 +39,7 @@ import type { LoopEdgeData } from '../../model/types'
 import { canonicalNumber } from '../../model/expr'
 import { parseActivatorExpr, parseFlow, resolveParamRhs, type StateEvent } from '../../engine'
 import { parseLabelExpr } from '../../engine/stateExpr'
-import { EDGE_MARKER } from './EdgeMarkers'
+import { EDGE_MARKER } from './edgeMarker'
 import { accentMarkerId, runNeedsCase } from '../../ui/flowColour'
 import { readAccent } from '../../model/model'
 import { Icon } from '../../ui/icons'
@@ -170,7 +169,7 @@ const END_REASON_KEY: Record<EndMoveReason, MessageKey> = {
   duplicate: 'inspector.ends.reason.duplicate',
 }
 
-function LoopEdge({
+export function LoopEdge({
   id,
   source,
   target,
@@ -1088,10 +1087,6 @@ function stateVisual(ev: StateEvent | undefined): StateVisual | null {
   return { kind: 'label', delta: ev.effect.delta, clampAdjustment: ev.effect.clampAdjustment }
 }
 
-/** §M6-7 — a file may name any type, so `read` alone does not make a read connection */
-const ReadOrStoredEdge = (props: EdgeProps) => (isReadEdge(props) ? <ReadEdge {...props} /> : <LoopEdge {...props} />)
-
-export const edgeTypes: EdgeTypes = {
-  loop: LoopEdge,
-  read: ReadOrStoredEdge,
-}
+/** §M6-7 — a file may name any type, so `read` alone does not make a read connection. React Flow's
+ *  edge type map (edgeTypes.ts) names it for `read` (#712: the map lives in a module of its own) */
+export const ReadOrStoredEdge = (props: EdgeProps) => (isReadEdge(props) ? <ReadEdge {...props} /> : <LoopEdge {...props} />)

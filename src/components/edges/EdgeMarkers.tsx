@@ -14,13 +14,8 @@
 import { readAccent } from '../../model/model'
 import { useGraphStore } from '../../store/graphStore'
 import { accentMarkerId } from '../../ui/flowColour'
+import { EDGE_MARKER } from './edgeMarker'
 import { ARROW_ROOM } from './orthogonalRoute'
-
-export const EDGE_MARKER = {
-  resource: 'loop-arrow-resource',
-  state: 'loop-arrow-state',
-  selected: 'loop-arrow-selected',
-} as const
 
 type ArrowProps = { id: string; className: string; fill?: string }
 
