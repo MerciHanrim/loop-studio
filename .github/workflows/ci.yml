@@ -89,6 +89,8 @@ jobs:
         run: npm run check:functional-glyphs
       - name: Model-semantics version — a capability check, never an equality, so a later document is never read as v1
         run: npm run check:model-version
+      - name: xyflow lock — one @xyflow/system, the one @xyflow/react requires, both pinned exactly
+        run: npm run check:xyflow-lock
       - name: Check every deferred isolation obligation is implemented
         run: npm run check:isolate-arguments
       - name: ICU arguments — every interpolated value classified, nothing unexamined
