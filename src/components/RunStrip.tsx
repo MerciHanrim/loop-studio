@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useStripStatusEl } from './stripStatusStore'
 import type { RunGroupReport } from '../engine/types'
 import { useT } from '../i18n'
 import { isolateAuto } from '../i18n/bidiIsolate'
@@ -43,11 +45,15 @@ function Strip({ group, series, width, padL, padR, minStep, maxStep, pinStep }: 
   const reading = at?.report ? t('timeline.run.at', { step: at.step, target: isolateAuto(fullPercent(at.report.target)), moved: isolateAuto(fullPercent(at.report.moved)) }) : null
   // #538 — the pinned step's reading, said once in a status line (see TimetableRateChart)
   const pinnedText = pinnedOnly ? (reading ?? '') : null
+  // #625 item 5: the words are adjusted during render (they were an effect) and written, through a
+  // portal, into the strips area's one status line (TimelineChart; ./stripStatusStore), which is in
+  // the page before any step is pinned: a live region is heard reliably when it is there before its
+  // words change. It stays, empty, when the pin goes.
   const [said, setSaid] = useState('')
-  useEffect(() => {
-    if (pinStep === null) setSaid('')
-    else if (pinnedText !== null) setSaid(pinnedText)
-  }, [pinStep, pinnedText])
+  if (pinStep === null) {
+    if (said !== '') setSaid('')
+  } else if (pinnedText !== null && pinnedText !== said) setSaid(pinnedText)
+  const statusEl = useStripStatusEl()
   return (
     <>
     <svg
@@ -97,11 +103,7 @@ function Strip({ group, series, width, padL, padR, minStep, maxStep, pinStep }: 
         </>
       ) : null}
     </svg>
-    {pinStep !== null ? (
-      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-strip-reading={group.id}>
-        {said}
-      </span>
-    ) : null}
+    {statusEl && said !== '' ? createPortal(said, statusEl) : null}
     </>
   )
 }
