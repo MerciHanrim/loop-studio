@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildTermChart } from './TerminationSparkline'
+import { buildTermChart } from './termChart'
 
 // Pure geometry for the termination sparkline: cumulative ended / completedRuns
 // mapped into the plot box. Covers the four shapes Lumi called out —

@@ -10,7 +10,7 @@ import { useMenuOpenStore } from './menuOpenStore'
 import { useOutsideDismiss } from './useOutsideDismiss'
 import { useSubmenuPosition } from './useAnchoredPosition'
 import { useMenuKeyboard, useMenuTrigger, type MenuEntry } from '../../ui/useMenuKeyboard'
-import { templateMenuBack } from '../Templates'
+import { templateMenuBack } from '../templateActions'
 
 // docs/workbench.md §WB2.2 — the menu bar's File: New, Import; Templates ▸
 // and Export ▸, two submenus; the two structure rows (save a selected

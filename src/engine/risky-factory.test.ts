@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import fixtureDoc from '../../examples/risky-factory.json'
-import { buildTermChart } from '../components/TerminationSparkline'
+import { buildTermChart } from '../components/termChart'
 import { normalizeGraph, serialize } from '../model/serialize'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { runMonteCarlo, runSeed } from './montecarlo'
