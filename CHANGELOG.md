@@ -7,6 +7,10 @@ a release yet is under **Unreleased** ([`docs/release-notes.md`](docs/release-no
 
 ## Unreleased
 
+## v0.34.1 — 2026-12-01
+
+Fixes to suggested frames, lines and notices: Insert ▸ Suggest frames keeps another group's node out of a frame and says when the graph has changed; lines run through fewer number chips, a large diagram's lines are drawn sooner, and lines at one stage start together in playback; notices at the top stack; the Timeline keeps the canvas at its minimum height; Relations marks only a Parameter the run uses; and a language that failed to load once no longer stays broken in the installed app.
+
 - **Insert ▸ Suggest frames says the graph changed as soon as a connection is added or removed.** After a Suggest, adding or removing a connection without touching a node left the row without its "the graph changed" note until some node changed. The note now appears at once. Changing only a connection's flow still does not show it, since the suggested groups do not depend on it.
 - **The Timeline no longer shrinks the canvas below its 160 px minimum when the window height decreases.** When run notices or strips raised the Timeline area's minimum height, making the window shorter could leave the canvas under 160 px until the splitter was moved. The Timeline area now adjusts to the available maximum immediately, and the splitter reports the updated maximum to assistive technology.
 - **A language that failed to load once no longer stays broken through the offline cache.** The installed app keeps each language's files in its offline cache. When the site was asked for a language file it did not have, as a page left open from before an update can ask, it answered with the app's page instead of an error, and the offline cache kept that page as the language file: that language then kept failing to load in that version of the app. Only a real language file is kept now, in a new offline cache, so a page an earlier version kept is no longer used; it is not deleted and stays stored. The first attempt in such a page still fails.

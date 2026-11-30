@@ -158,7 +158,25 @@ Additional feature-specific design documents (localization, mobile, module
 system, large-graph readability, simulation playback, edge routing, data
 import, …) live under [`docs/`](docs/).
 
-## Latest — v0.34.0
+## Latest — v0.34.1
+
+Fixes to suggested frames, lines and notices.
+
+- **Suggested frames**: Insert ▸ Suggest frames keeps another group's node out of a frame, says
+  the graph changed as soon as a connection is added or removed, and stops asking for a
+  recompute when no suggestion is left
+- **Lines**: lines run through fewer number chips, a large diagram's lines are drawn sooner,
+  lines at one stage start together in playback, and a bend point dropped on a node's name
+  goes back
+- **Notices and layout**: notices at the top stack instead of covering each other, a playback
+  badge fits its number once the font has loaded, and the Timeline no longer shrinks the canvas
+  below its minimum
+- **Relations and sharing**: a flow row marks only a Parameter the run uses, and a share link
+  opens with every name in view
+- **Installed app**: a language that failed to load once no longer stays broken through the
+  offline cache
+
+## v0.34.0
 
 Fixes found in a review of the whole code, across running, editing, data and the keyboard.
 
@@ -214,27 +232,9 @@ when zoomed out.
 - **Phone**: a selection no longer hides More and the canvas buttons, and Details opened from
   the keyboard puts focus in its sheet
 
-## v0.32.0
-
-Timetables, run rules and units, shown in a seawater desalination process example, and a
-Timeline built for reading a run.
-
-- **Timetables and run rules**: a connection can follow a rate that changes over time, as a
-  plan or as what a supply can give, and a stage can be run by a rule; both are made on screen,
-  and the Timeline draws each under the chart, with a word at each line's end
-- **Resource kinds with units**: a document can name its kinds and their units, say how long
-  one step is, and keep a kind balanced; the Inspector, the Timeline and downloads read in the
-  units you chose
-- **The seawater desalination process**: a facility example from intake to the city and the
-  sea, checked over 90 days, with chemical deliveries every 14 days and a pause when the plant
-  first stops
-- **A Timeline for reading a run**: one height whatever it holds, strips in a tab of their own,
-  a step preview under the pointer, and one meaning for each line pattern
-- **An observation view**: hides the side panels and the tool row while a run plays
-- **Node icons**, a state light on every Gate, and the game examples under Templates ▸ Games
-- **The run engine no longer loses resources** between Gates, Converters and capped Pools
-
-See [`CHANGELOG.md`](CHANGELOG.md) for the full notes of these releases, v0.31.0 (eighteen
+See [`CHANGELOG.md`](CHANGELOG.md) for the full notes of these releases, v0.32.0
+(timetables, run rules and units, shown in a seawater desalination process example, and a
+Timeline built for reading a run), v0.31.0 (eighteen
 languages again, clearer run buttons, and keyboard focus visible everywhere it was not),
 v0.30.1 (values in
 the model list, larger small text, and automatic lines with fewer steps next to a node),
