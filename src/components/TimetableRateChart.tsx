@@ -5,7 +5,6 @@ import { isolateAuto, isolateLtr } from '../i18n/bidiIsolate'
 import { resolveKinds } from '../model/kinds'
 import { hasTableMeaning } from '../model/modelVersion'
 import { exactDouble, plainDecimal, toDouble, toSignificant15 } from '../model/rational'
-import { ruleTables } from '../model/runRule'
 import { meaningOf, stepRates, timetableLines, timetablePolyline, timetableRateAt, timetableRateFactor, type Timetable } from '../model/timetable'
 import { stepSeconds, TIME_UNIT_SECONDS } from '../model/units'
 import { endWordCentres, WORD_GAP } from '../ui/stripEndLabels'
@@ -35,16 +34,7 @@ function niceTop(v: number): number {
 
 const shown = (x: number) => plainDecimal(toSignificant15(x))
 
-/** the tables the document's lines and rules read */
-export function useReadTables(): Timetable[] {
-  const nodes = useGraphStore((s) => s.nodes)
-  const edges = useGraphStore((s) => s.edges)
-  const timetables = useGraphStore((s) => s.timetables)
-  return useMemo(() => {
-    const read = new Set([...timetableLines(edges).map((l) => l.tableId), ...ruleTables(nodes)])
-    return timetables.filter((t) => read.has(t.id))
-  }, [nodes, edges, timetables])
-}
+// which tables get a strip: `useReadTables` (./useReadTables, #712)
 
 type Series = readonly { step: number; timetableLines?: readonly TimetableLineReport[] }[]
 

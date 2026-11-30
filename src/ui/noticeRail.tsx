@@ -12,48 +12,20 @@
 // the place changes — and the canvas is one line shorter while a note shows.
 // On the phone nothing moves: the hints keep their canvas place.
 
-import { useSyncExternalStore, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Panel } from '@xyflow/react'
-import { useIsMobile } from './media'
+import { railRef, useNoticeRail } from './noticeRailStore'
 
 export const NOTICE_RAIL_ID = 'notice-rail'
 
-// #625 item 5: the rail hands its element over through its own callback ref, kept
-// here (it was found by id in a layout effect after each commit). Its cleanup
-// clears the element only if it is still the one kept, so a rail mounting again
-// (a new element) is never undone by the old one going, and none is kept detached
-let railEl: HTMLElement | null = null
-const listeners = new Set<() => void>()
-const notify = () => {
-  for (const l of listeners) l()
-}
-function railRef(el: HTMLElement | null) {
-  if (!el) return
-  railEl = el
-  notify()
-  return () => {
-    if (railEl !== el) return
-    railEl = null
-    notify()
-  }
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l)
-  return () => void listeners.delete(l)
-}
-const railNow = () => railEl
+// the rail's element is kept in ./noticeRailStore, which `railRef` writes and
+// `useNoticeRail` reads (#712: a module of its own, so this file exports only
+// components and the id)
 
 /** the rail itself, rendered once by App.tsx; empty, it collapses (CSS `:empty`) */
 export function NoticeRail() {
   return <div className="notice-rail" id={NOTICE_RAIL_ID} ref={railRef} />
-}
-
-/** the rail element to portal into, or null (the phone, or no rail mounted) */
-export function useNoticeRail(): HTMLElement | null {
-  const isMobile = useIsMobile()
-  const rail = useSyncExternalStore(subscribe, railNow, () => null)
-  return isMobile ? null : rail
 }
 
 /** a canvas note: in the rail on desktop, a `top-center` React Flow Panel where

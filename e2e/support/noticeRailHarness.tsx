@@ -7,7 +7,8 @@
 
 import { useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { NoticeRail, useNoticeRail } from '../../src/ui/noticeRail'
+import { NoticeRail } from '../../src/ui/noticeRail'
+import { useNoticeRail } from '../../src/ui/noticeRailStore'
 
 type Row = { mounted: boolean; key: number; got: boolean; connected: boolean; theOnePresent: boolean }
 

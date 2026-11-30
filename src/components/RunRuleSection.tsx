@@ -9,7 +9,7 @@ import { useGraphStore } from '../store/graphStore'
 import { useSimStore } from '../store/simStore'
 import { fullPercent, poolAmounts, runNoticeText, runOffText, runRefusalText, runStreak, runWarningText } from '../ui/runMessages'
 import { draftState, fractionOfPercent, isAboveZero, isPlainNumber, nextDraft, percentOfFraction, type RuleDraft } from '../ui/runRuleForm'
-import { useStageTag } from './nodes/StageTag'
+import { useStageTag } from './nodes/stageTagHooks'
 
 // SEMANTICS-M6.md §M6-9 — the Inspector's "Target run" section. It reads first: what the
 // stage reads, what it did this step and why, so what a folded tag leaves out is here.
