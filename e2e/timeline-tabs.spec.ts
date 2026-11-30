@@ -202,7 +202,10 @@ test.describe('#538 — the Timeline tabs', () => {
   // #625 item 5 — a reset takes the pinned step's entry out of the record: the strip's pin guide, its
   // value and its status line go, an Escape on the strip is not taken by the gone pick (it reaches the
   // page, unprevented), and the next ArrowRight picks the last recorded step
-  test('a reset ends the pinned step on the strips tab: its guide, value and status line go; Escape reaches the page', async ({ page }) => {
+  // #625 item 5 (Lumi, 2026-11-30): the status line is no longer removed with the pin. It is the strips
+  // area's one line, in the page before any pin, and a reset only empties it (strip-status-line.spec.ts
+  // pins the whole contract); this test used to expect the line gone.
+  test('a reset ends the pinned step on the strips tab: its guide and value go, its status line is emptied; Escape reaches the page', async ({ page }) => {
     await template(page, 'desalination', 48)
     await page.locator('.timeline__plot').focus()
     await page.keyboard.press('ArrowLeft')
@@ -217,7 +220,9 @@ test.describe('#538 — the Timeline tabs', () => {
     await page.evaluate(() => (window as unknown as Bridge).__loop.sim.getState().reset())
     await expect(strip.locator('.timeline__rate-guide--pin')).toHaveCount(0)
     await expect(strip.locator('.timeline__rate-value')).toHaveCount(0)
-    await expect(status).toHaveCount(0)
+    // the line stays in the page, empty (it was removed before #625 item 5's contract change)
+    await expect(status).toHaveCount(1)
+    await expect(status).toHaveText('')
     await page.evaluate(() => {
       const w = window as unknown as { __esc: { prevented: boolean } | null }
       w.__esc = null
@@ -408,11 +413,14 @@ test.describe('#614 item 3 — the run strip and the rate strip put a step in th
   })
 })
 
-// #625 item 5 (Lumi, 2026-11-28) — a strip's status line, through its changes: a strip shown with
-// a pinned step adds the line empty and then says the pinned reading (a live region that is
-// there before its words); a moved step changes the words once; a pointer reading the strip
-// changes nothing; letting the step go removes the line.
-test('a strip status line: added empty then the pinned reading, one change per pinned step, none while the pointer reads the strip', async ({ page }) => {
+// #625 item 5 (Lumi, 2026-11-28) — a strip's status line, through its changes. Changed on 2026-11-30
+// (Lumi): the line is the strips area's one line, in the page before any pin, and only its words
+// change; it used to be added empty with each pin (then said the reading) and removed with it. The
+// property kept is the same: a live region that is there before its words. So a strip shown with a
+// pinned step now writes the reading into the line already there (no `added:`), and letting the step
+// go empties it (no `removed`). strip-status-line.spec.ts pins the order of every change and that the
+// element is the same throughout.
+test('a strip status line: the reading written into the line already there, one change per pinned step, none while the pointer reads the strip, emptied when the step goes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await openApp(page)
   await template(page, 'desalination', 48)
@@ -439,8 +447,10 @@ test('a strip status line: added empty then the pinned reading, one change per p
   await page.mouse.move(5, 5)
   await expect(line).toHaveText(/^Step 47: target/)
   const shown = await lines()
-  expect(shown[0], 'the line is added empty').toBe('added:')
-  expect(shown.slice(1).every((x) => /^text:Step 47: target/.test(x)) && shown.length === 2, `then says the pinned reading once: ${JSON.stringify(shown)}`).toBe(true)
+  // the line was already in the page: its words are written, it is not added (it was `added:` then
+  // `text:` before the contract change)
+  expect(shown.filter((x) => x === 'removed' || x.startsWith('added:')), `no line added or removed: ${JSON.stringify(shown)}`).toEqual([])
+  expect(shown.length >= 1 && shown.every((x) => /^text:Step 47: target/.test(x)), `the pinned reading written: ${JSON.stringify(shown)}`).toBe(true)
 
   await page.locator('.timeline__strip-read').focus()
   await page.keyboard.press('ArrowLeft')
@@ -458,6 +468,9 @@ test('a strip status line: added empty then the pinned reading, one change per p
 
   await page.locator('.timeline__strip-read').focus()
   await page.keyboard.press('Escape')
-  await expect(line).toHaveCount(0)
-  expect(await lines()).toEqual(['removed'])
+  // the step let go: the line stays, emptied (it was removed before the contract change)
+  await expect(line).toHaveText('')
+  await expect(line).toHaveCount(1)
+  const gone = await lines()
+  expect(gone.length >= 1 && gone.every((x) => x === 'text:'), `emptied, not removed: ${JSON.stringify(gone)}`).toBe(true)
 })

@@ -57,8 +57,10 @@ describe('the lint policy (#625 item 5)', () => {
     // 12 once six hooks moved out of their component files (#712, 13 → 7);
     // 9 once ModelPanels.tsx's shared helpers did (#712, 7 → 4);
     // 5 once the last four did (#712, 4 → 0, the rule then an error): the five set-state-in-effect
-    // warnings kept visible as legitimate effects (#625 item 5)
-    expect(CAP).toBe(5)
+    // warnings kept visible as legitimate effects (#625 item 5);
+    // 3 once the strips' status lines became one line in the strips area (#625 item 5): the three
+    // measurement effects (the toolbar's pass and safety net, the end grips) still kept visible
+    expect(CAP).toBe(3)
   })
 
   it('the code as it is passes, at the cap', { timeout: 60_000 }, () => {

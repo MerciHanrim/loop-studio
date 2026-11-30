@@ -29,6 +29,7 @@ import { TimelineSeriesPopover, type SeriesItem } from './TimelineSeriesPopover'
 import { TimelineStepReading, type StepReadingRow } from './TimelineStepReading'
 import { Icon } from '../ui/icons'
 import { stripWordPad } from '../ui/stripEndLabels'
+import { stripStatusRef } from './stripStatusStore'
 
 // A — chart discipline: the canvas token, carried down onto the time axis.
 // Data line = resource-track weight; current value = the same solid Bead;
@@ -1069,6 +1070,10 @@ export function TimelineChart() {
                 // status line) and takes the chart's step keys, so the strips tab can read
                 // and move the step the Pools tab pinned
                 <div className="timeline__strip-read" tabIndex={hasRun ? 0 : -1} role="group" aria-label={t('timeline.reading.label')} onKeyDown={onReadingKey}>
+                  {/* #625 item 5 — the strips area's one status line, in the page with the area and empty */}
+                  {/* until a step is pinned; the shown strip writes its pinned reading into it */}
+                  {/* (./stripStatusStore), so a pin, a strip switch or a new language changes its words only */}
+                  <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-strip-reading={picked ? picked.key.slice(picked.key.indexOf(':') + 1) : undefined} ref={stripStatusRef} />
                   <TimetableRateChart tables={readTables.filter((tb) => `table:${tb.id}` === picked?.key)} series={series} width={w} padL={view.padL} padR={padR} minStep={view.minStep} maxStep={view.maxStep} pinStep={pinStep} />
                   <RunStrips groups={runStrips.filter((g) => `run:${g.id}` === picked?.key)} series={series} width={w} padL={view.padL} padR={padR} minStep={view.minStep} maxStep={view.maxStep} pinStep={pinStep} />
                 </div>

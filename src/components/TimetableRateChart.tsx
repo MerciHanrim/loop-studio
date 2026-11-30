@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useStripStatusEl } from './stripStatusStore'
 import type { TimetableLineReport } from '../engine/types'
 import { useT } from '../i18n'
 import { isolateAuto, isolateLtr } from '../i18n/bidiIsolate'
@@ -121,11 +123,13 @@ function Strip({ table, series, width, padL, padR, minStep, maxStep, stepSec, pi
   // off the strip (then the shown reading IS the pinned one), and kept as the pointer moves
   // over it, so a screen reader hears the pinned step, not every pointer move
   const pinnedText = !pinnedOnly ? null : moved ? (availableReading ?? '') : at !== null ? t('timeline.rate.at', { step: pinStep!, value: isolateLtr(shown(at)), unit: isolateAuto(table.unit) }) : ''
+  // #625 item 5: the words are adjusted during render and written, through a portal, into the strips
+  // area's one status line (see RunStrip)
   const [said, setSaid] = useState('')
-  useEffect(() => {
-    if (pinStep === null) setSaid('')
-    else if (pinnedText !== null) setSaid(pinnedText)
-  }, [pinStep, pinnedText])
+  if (pinStep === null) {
+    if (said !== '') setSaid('')
+  } else if (pinnedText !== null && pinnedText !== said) setSaid(pinnedText)
+  const statusEl = useStripStatusEl()
   const guide = `timeline__rate-guide${pinnedOnly ? ' timeline__rate-guide--pin' : ''}`
   return (
     <>
@@ -187,11 +191,7 @@ function Strip({ table, series, width, padL, padR, minStep, maxStep, stepSec, pi
         </>
       ) : null}
     </svg>
-    {pinStep !== null ? (
-      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-strip-reading={table.id}>
-        {said}
-      </span>
-    ) : null}
+    {statusEl && said !== '' ? createPortal(said, statusEl) : null}
     </>
   )
 }
