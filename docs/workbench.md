@@ -304,7 +304,7 @@ Two tabs: Model and Inputs (arrow keys move between them).
 - **Model** lists every node, grouped by kind, with a search box. Selecting a
   row selects the node. If the node is already in view, the view doesn't
   move. If it is off-screen, the view makes the smallest move that brings it
-  in, at the current zoom (`useReveal`, `ModelPanels.tsx`).
+  in, at the current zoom (`useReveal`, `modelPanelHelpers.ts`).
 - A row selects exactly as a click on the node does: the store's own
   `select` changes (`selectOnly`, `graphStore.ts`), never React Flow's
   `setNodes`. The canvas's drawn nodes carry display-only state — Focus

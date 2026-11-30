@@ -1457,7 +1457,7 @@
       "rows": [
         "issue-471 unit select option: the unit name per step"
       ],
-      "file": "src/components/ModelPanels.tsx",
+      "file": "src/components/modelPanelHelpers.ts",
       "enclosing": "unitOptionLabel",
       "carries": "the user's own UNIT NAME (the base unit or a declared amount unit) in a rate field's option `<name> per step`",
       "why": "free user text of unknown direction inside a localized phrase.",

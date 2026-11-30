@@ -3,7 +3,8 @@ import { convertersWhoseVerdictChanges, kindFindings, kindFindingEdgeId, kindFin
 import { fieldUnitOptions, fieldUnitText, poolKindName, previewUnitChange, recordAmountText, resolveFieldUnit, type FieldUnit } from '../model/units'
 import { fieldHint, outflowReading, type FieldHint } from '../model/viewUnits'
 import { useViewUnitsStore } from '../store/viewUnitsStore'
-import { KindFindingText, unitOptionLabel } from './ModelPanels'
+import { KindFindingText } from './ModelPanels'
+import { unitOptionLabel } from './modelPanelHelpers'
 import { ConfirmDialog } from './ConfirmDialog'
 import {
   classifyLabelTiming,
