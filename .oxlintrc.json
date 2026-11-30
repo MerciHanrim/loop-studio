@@ -17,7 +17,7 @@
   },
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }], // 30 (#712), then 18 (nodes.tsx's node type map in its own module), then 13 (the edge type map and the edge marker ids), then 7 (six hooks in modules of their own)
+    "react/only-export-components": ["warn", { "allowConstantExport": true }], // 30 (#712), then 18 (nodes.tsx's node type map in its own module), then 13 (the edge type map and the edge marker ids), then 7 (six hooks in modules of their own), then 4 (ModelPanels.tsx's shared helpers)
     // the correctness rules with warnings on 2026-11-27, and how many
     "react/set-state-in-effect": "warn" // 23, then 21 (the overflow menu and the run-rule draft reset during render), then 20 (View's open row), then 17 (the position hooks' resets on close), then 16 (the run chart's gone pick), then 15 (the toolbar's re-measure on a language or chip change), then 14 (the Register expression draft's reset), then 13 (a hint's show and close), then 12 (a Converter's outside mark spot), then 10 (the analysis area's clamp and view floor), then 9 (the Monte Carlo estimate's "estimating"), then 8 (the notice rail's lookup), then 7 (the run bar's steady message), then 5 (the Register expression field's two messages)
   }
