@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MENU_GAME_TEMPLATES, MENU_TEMPLATES, MENU_TOP_TEMPLATES, TEMPLATES } from '../model/templates'
+import { MENU_GAME_TEMPLATES, MENU_TEMPLATES, MENU_TOP_TEMPLATES } from '../model/templates'
 import { useGraphStore } from '../store/graphStore'
-import { useMcStore } from '../store/mcStore'
-import { useSimStore } from '../store/simStore'
 import { useT } from '../i18n'
-import { openTemplate } from '../i18n/templateLabels'
 import { ConfirmDialog } from './ConfirmDialog'
+import { loadTemplate, templateMenuBack } from './templateActions'
 import { TEMPLATE_KEY } from './templateKeys'
 import { DescribedRow } from './toolbar/DescribedMenu'
 import { useMenuOpenStore } from './toolbar/menuOpenStore'
@@ -14,39 +12,9 @@ import { useMenuKeyboard, useMenuTrigger } from '../ui/useMenuKeyboard'
 import { Icon } from '../ui/icons'
 
 // Replacing the current diagram is confirmed through the shared in-app dialog —
-// `loadGraph` runs only from Confirm (docs/localization.md Slice 2b).
-
-/** open a bundled Template: the Templates menu's action, and (the workbench,
- *  2026-10) the File menu's Templates section's */
-export function loadTemplate(id: string): void {
-  const tpl = TEMPLATES.find((x) => x.id === id)
-  if (!tpl) return
-  useSimStore.getState().pause() // stop any run before the swap
-  // docs/template-label-overlay.md — a deep clone with the current locale's
-  // node-label + frame-title overlay; the canonical TEMPLATES[i] is never touched.
-  const { graph, recommendedRunConfig, modelVersion, kinds, time, timetables, phases } = openTemplate(tpl)
-  // §MML3 — a Template may frame a sub-region on menu-open instead of fit-all.
-  // §TLO12 — and may carry group `frames` (undefined ⇒ frameStore cleared, as before).
-  // #334 — a document boundary: the history starts empty, and the Template's
-  // own lock is part of the swap (applyRecommended then finds it already set)
-  useGraphStore.getState().loadGraph(graph, {
-    canvasLocked: recommendedRunConfig?.canvasLocked === true,
-    modelVersion,
-    initialView: tpl.initialView ?? null,
-    frames: graph.frames,
-    // loop-model/3 and /4 — the Template's kinds table and step length
-    kinds,
-    time,
-    timetables, // loop-model/5
-    phases, // docs/run-phases.md
-  }) // sim resets off structureRev
-  useMcStore.getState().applyRecommended(recommendedRunConfig)
-}
-
-/** #545 — while the Templates submenu shows its Games group, the way back to the Templates:
- *  File's submenu keyboard (FileMenu.tsx) calls it first on Escape and Arrow Left, and it
- *  returns true when it went back (so the submenu stays open); null while the Templates show */
-export const templateMenuBack: { current: (() => boolean) | null } = { current: null }
+// `loadGraph` runs only from Confirm (docs/localization.md Slice 2b). Opening a
+// Template (`loadTemplate`) and the submenu's way back (`templateMenuBack`) are in
+// ./templateActions (#712).
 
 const focusRow = (sel: string) =>
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`.dmenu--sub ${sel}`)?.focus())

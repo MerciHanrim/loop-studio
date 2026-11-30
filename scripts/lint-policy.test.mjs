@@ -55,8 +55,10 @@ describe('the lint policy (#625 item 5)', () => {
     // 23 once nodes.tsx's node type map moved to a module of its own (#712, only-export-components 30 → 18);
     // 18 once the edge type map and the edge marker ids did (#712, 18 → 13);
     // 12 once six hooks moved out of their component files (#712, 13 → 7);
-    // 9 once ModelPanels.tsx's shared helpers did (#712, 7 → 4)
-    expect(CAP).toBe(9)
+    // 9 once ModelPanels.tsx's shared helpers did (#712, 7 → 4);
+    // 5 once the last four did (#712, 4 → 0, the rule then an error): the five set-state-in-effect
+    // warnings kept visible as legitimate effects (#625 item 5)
+    expect(CAP).toBe(5)
   })
 
   it('the code as it is passes, at the cap', { timeout: 60_000 }, () => {
@@ -113,9 +115,20 @@ describe('the lint policy (#625 item 5)', () => {
     expect(r.code).toBe(1)
   })
 
+  it('react/only-export-components is an error: a component file that also exports a function fails with exit code 1', { timeout: 60_000 }, () => {
+    // #712: the rule moved up once the code had none left
+    const r = lint([probe('exports.tsx', 'export function helper(): number {\n  return 1\n}\nexport function Card() {\n  return <div>{helper()}</div>\n}\n')])
+    const exports = JSON.parse(r.raw).diagnostics.filter((d) => d.code.includes('(only-export-components)'))
+    expect(exports.length, r.out).toBe(1)
+    expect(exports[0].severity, r.out).toBe('error')
+    expect(r.errors, r.out).toBe(1)
+    expect(r.code).toBe(1)
+  })
+
   it('one more warning than the cap fails: the code as it is and one new warning', { timeout: 60_000 }, () => {
-    // a rule kept as a warning (react/only-export-components), in a file of its own
-    const p = probe('warning.tsx', 'export function helper(): number {\n  return 1\n}\nexport function Card() {\n  return <div>{helper()}</div>\n}\n')
+    // the rule kept as a warning (react/set-state-in-effect: #625 item 5), in a file of its own; it was
+    // react/only-export-components until that rule became an error (#712)
+    const p = probe('warning.tsx', "import { useEffect, useState } from 'react'\nexport function Card() {\n  const [n, setN] = useState(0)\n  useEffect(() => {\n    setN(1)\n  }, [])\n  return <div>{n}</div>\n}\n")
     const alone = lint([p])
     expect(alone.errors, alone.out).toBe(0)
     expect(alone.warnings).toBe(1)

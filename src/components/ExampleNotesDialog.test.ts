@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MENU_TEMPLATES } from '../model/templates'
-import { EXAMPLE_NOTE_IDS } from './ExampleNotesDialog'
+import { EXAMPLE_NOTE_IDS } from './exampleNotes'
 
 // Help ▸ Example notes (2026-10-20): every example the Templates menu offers
 // has a note, in the menu's order — a Template added to the menu without one
