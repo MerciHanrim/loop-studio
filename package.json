@@ -41,6 +41,7 @@
     "check:functional-glyphs": "node scripts/check-functional-glyphs.mjs",
     "check:model-version": "node scripts/check-model-version.mjs",
     "check:xyflow-lock": "node scripts/check-xyflow-lock.mjs",
+    "check:lint-warnings": "node scripts/check-lint-warnings.mjs",
     "lint": "oxlint --max-warnings 3",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -61,6 +61,8 @@ jobs:
         run: npx tsc -b
       - name: Lint
         run: npm run lint
+      - name: Lint warnings — only the three allowed measurement effects, each once, and the cap is three
+        run: npm run check:lint-warnings
       - name: Unit tests
         run: npm test
       - name: PWA icon check
