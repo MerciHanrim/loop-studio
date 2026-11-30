@@ -7,7 +7,6 @@ import {
   useStoreApi,
   useUpdateNodeInternals,
   type NodeProps,
-  type NodeTypes,
 } from '@xyflow/react'
 import {
   BASE_NODE_H,
@@ -1323,7 +1322,7 @@ const iconOf = (data: unknown): NodeIconId | undefined => readIcon((data as Flow
 /** node structure — the view switch, for the node components */
 const useOutside = (): boolean => useUiStore((s) => s.nodeStructure === 'outside')
 
-function PoolNode({ id, data, selected }: NodeProps) {
+export function PoolNode({ id, data, selected }: NodeProps) {
   const d = data as PoolData
   const live = useSimStore((s) => (s.values ? s.values[id] : undefined))
   const shown = live ?? d.initial
@@ -1359,7 +1358,7 @@ function PoolNode({ id, data, selected }: NodeProps) {
   )
 }
 
-function SourceNode({ id, data, selected }: NodeProps) {
+export function SourceNode({ id, data, selected }: NodeProps) {
   const d = data as SourceData
   const stepKey = useSimStore((s) => s.stepIndex)
   return (
@@ -1386,7 +1385,7 @@ function SourceNode({ id, data, selected }: NodeProps) {
   )
 }
 
-function DrainNode({ id, data, selected }: NodeProps) {
+export function DrainNode({ id, data, selected }: NodeProps) {
   const d = data as DrainData
   const stepKey = useSimStore((s) => s.stepIndex)
   return (
@@ -1413,7 +1412,7 @@ function DrainNode({ id, data, selected }: NodeProps) {
   )
 }
 
-function GateNode({ id, data, selected }: NodeProps) {
+export function GateNode({ id, data, selected }: NodeProps) {
   const d = data as GateData
   const stepKey = useSimStore((s) => s.stepIndex)
   return (
@@ -1447,7 +1446,7 @@ function GateNode({ id, data, selected }: NodeProps) {
  *  run bar's line and the Inspector's note say why */
 const useRefusedMember = (id: string) => useSimStore((s) => s.refusals.some((g) => g.members.includes(id)))
 
-function ConverterNode({ id, data, selected }: NodeProps) {
+export function ConverterNode({ id, data, selected }: NodeProps) {
   const d = data as ConverterData
   const stepKey = useSimStore((s) => s.stepIndex)
   const stageTag = useStageTag(id, data)
@@ -1477,7 +1476,7 @@ function ConverterNode({ id, data, selected }: NodeProps) {
   )
 }
 
-function EndNode({ id, data, selected }: NodeProps) {
+export function EndNode({ id, data, selected }: NodeProps) {
   const d = data as { label: string }
   const stepKey = useSimStore((s) => s.stepIndex)
   return (
@@ -1535,7 +1534,7 @@ function UnreadableModelNode({
   )
 }
 
-function ParameterNode({ id, data, selected }: NodeProps) {
+export function ParameterNode({ id, data, selected }: NodeProps) {
   const stepKey = useSimStore((s) => s.stepIndex)
   const outside = useOutside()
   const read = readParameterData(data)
@@ -1560,7 +1559,7 @@ function ParameterNode({ id, data, selected }: NodeProps) {
   )
 }
 
-function RegisterNode({ id, data, selected }: NodeProps) {
+export function RegisterNode({ id, data, selected }: NodeProps) {
   const stepKey = useSimStore((s) => s.stepIndex)
   const outcome = useRegisterOutcome(id)
   const numeric = outcome && !outcome.invalid ? outcome.value : Number.NaN
@@ -1591,15 +1590,4 @@ function RegisterNode({ id, data, selected }: NodeProps) {
       stepKey={stepKey}
     />
   )
-}
-
-export const nodeTypes: NodeTypes = {
-  pool: PoolNode,
-  source: SourceNode,
-  drain: DrainNode,
-  gate: GateNode,
-  converter: ConverterNode,
-  end: EndNode,
-  parameter: ParameterNode,
-  register: RegisterNode,
 }
