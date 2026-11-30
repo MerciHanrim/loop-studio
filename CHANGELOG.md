@@ -7,6 +7,8 @@ a release yet is under **Unreleased** ([`docs/release-notes.md`](docs/release-no
 
 ## Unreleased
 
+- **The tour's Inspector step points at the Properties button when the properties panel is folded.** Below 900 px the properties panel is folded, and it can be folded by hand at any width; the tour's third step then showed a card in the middle of the screen saying to edit the settings "here", with nothing pointed at. It now points at the Properties button at the bottom right and says to press it after the tour to open the panel, in every language by that language's name for the button. The tour still opens nothing: the panel is as it was when the tour ends.
+
 ## v0.34.1 — 2026-12-01
 
 Fixes to suggested frames, lines and notices: Insert ▸ Suggest frames keeps another group's node out of a frame and says when the graph has changed; lines run through fewer number chips, a large diagram's lines are drawn sooner, and lines at one stage start together in playback; notices at the top stack; the Timeline keeps the canvas at its minimum height; Relations marks only a Parameter the run uses; and a language that failed to load once no longer stays broken in the installed app.

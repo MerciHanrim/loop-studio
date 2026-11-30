@@ -471,6 +471,8 @@ const ui = {
   'tour.desktop.canvas.body': 'Coloque las piezas aquí, conéctelas de punto a punto y desplácese o haga zoom para moverse.',
   'tour.desktop.inspector.title': 'Propiedades',
   'tour.desktop.inspector.body': 'Seleccione cualquier pieza o conexión para editar aquí su configuración.',
+  'tour.desktop.inspector.bodyFolded':
+    'El panel de propiedades está plegado. Después del recorrido, pulse Propiedades para abrirlo y luego seleccione cualquier pieza o conexión para editar allí su configuración.',
   'tour.desktop.playback.title': 'Reproducción',
   'tour.desktop.playback.body': 'Ejecute el modelo paso a paso o de forma continua. Una Semilla fija hace que una ejecución aleatoria se pueda repetir.',
   'tour.desktop.timeline.title': 'Línea de tiempo',

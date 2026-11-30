@@ -496,6 +496,8 @@ const ui = {
   'tour.desktop.inspector.title': 'İnceleyici',
   'tour.desktop.inspector.body':
     'Ayarlarını buradan düzenlemek için herhangi bir parçayı ya da bağlantıyı seçin.',
+  'tour.desktop.inspector.bodyFolded':
+    'Özellikler paneli katlanmış durumda. Turdan sonra açmak için Özellikler düğmesine basın, ardından ayarlarını orada düzenlemek için herhangi bir parçayı ya da bağlantıyı seçin.',
   'tour.desktop.playback.title': 'Oynatma',
   'tour.desktop.playback.body':
     'Modeli adım adım ya da kesintisiz çalıştırın. Sabit bir Tohum, rastgele bir çalıştırmayı yinelenebilir kılar.',

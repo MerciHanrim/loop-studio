@@ -463,6 +463,8 @@ const ui = {
   'tour.desktop.canvas.body': 'Đặt các thành phần ở đây, nối chúng từ điểm này sang điểm kia, rồi kéo hoặc phóng to thu nhỏ để di chuyển.',
   'tour.desktop.inspector.title': 'Bảng thuộc tính',
   'tour.desktop.inspector.body': 'Chọn bất kỳ thành phần hay liên kết nào để sửa thiết lập của nó ở đây.',
+  'tour.desktop.inspector.bodyFolded':
+    'Bảng thuộc tính đang được thu gọn. Sau khi xem xong phần giới thiệu, hãy nhấn Thuộc tính để mở bảng, rồi chọn bất kỳ thành phần hay liên kết nào để sửa thiết lập của nó ở đó.',
   'tour.desktop.playback.title': 'Chạy mô phỏng',
   'tour.desktop.playback.body': 'Chạy mô hình từng bước hoặc chạy liên tục. Một hạt giống cố định làm cho lần chạy ngẫu nhiên lặp lại được.',
   'tour.desktop.timeline.title': 'Dòng thời gian',

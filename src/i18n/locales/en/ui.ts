@@ -464,6 +464,10 @@ const ui = {
   'tour.desktop.canvas.body': 'Place pieces here, connect them handle to handle, and pan or zoom to move around.',
   'tour.desktop.inspector.title': 'Inspector',
   'tour.desktop.inspector.body': 'Select any piece or connection to edit its settings here.',
+  // #610 — the step points at the Properties button when the panel is folded (below 900 px, or folded by
+  // hand); the scrim takes every press during the tour, so the button is for after it
+  'tour.desktop.inspector.bodyFolded':
+    'The properties panel is folded. After the tour, press Properties to open it, then select any piece or connection to edit its settings there.',
   'tour.desktop.playback.title': 'Playback',
   'tour.desktop.playback.body': 'Run the model one step at a time or continuously. A fixed Seed makes a random run repeatable.',
   'tour.desktop.timeline.title': 'Timeline',

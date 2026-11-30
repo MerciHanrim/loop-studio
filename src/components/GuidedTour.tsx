@@ -7,7 +7,7 @@ import { useReviewStore } from '../store/reviewStore'
 import { TOUR_TOTAL, readTourKey, useTourStore, type TourPlatform } from '../store/tourStore'
 import { MOBILE_MEDIA_QUERY } from '../ui/media'
 import { useUiStore } from '../store/uiStore'
-import { tourScript } from './tourSteps'
+import { tourScript, type TourStep } from './tourSteps'
 import { useDialogFocus } from './useDialogFocus'
 import { Icon } from '../ui/icons'
 
@@ -167,6 +167,17 @@ function measure(sel: string): Rect | null {
   return { top: r.top, left: r.left, width: r.width, height: r.height }
 }
 
+/** #610 — where a step points now and the body that goes with it: its own target, else its `alt`
+ *  (the Inspector step's Properties button when the panel is folded), else none (the centred card,
+ *  with the step's own body). Read from the page, never changing it. */
+function locate(s: TourStep): { rect: Rect | null; bodyKey: TourStep['bodyKey'] } {
+  const own = measure(s.sel)
+  if (own) return { rect: own, bodyKey: s.bodyKey }
+  const alt = s.alt ? measure(s.alt.sel) : null
+  if (alt && s.alt) return { rect: alt, bodyKey: s.alt.bodyKey }
+  return { rect: null, bodyKey: s.bodyKey }
+}
+
 const MARGIN = 12
 const POP_W = 300
 // keep the 2 px highlight border + the 3 px forced-colors outline on screen
@@ -186,9 +197,10 @@ function TourPopover() {
   const cfg = script[Math.min(step, script.length - 1)]
   const isLast = step >= TOUR_TOTAL - 1
 
-  const [rect, setRect] = useState<Rect | null>(null)
+  const [found, setFound] = useState<{ rect: Rect | null; bodyKey: TourStep['bodyKey'] }>({ rect: null, bodyKey: cfg.bodyKey })
+  const rect = found.rect
   useLayoutEffect(() => {
-    const read = () => setRect(measure(cfg.sel))
+    const read = () => setFound(locate(cfg))
     read()
     // one more frame — a target that mounts / lays out this tick (e.g. a node)
     const raf = requestAnimationFrame(read)
@@ -199,7 +211,7 @@ function TourPopover() {
       window.removeEventListener('resize', read)
       window.removeEventListener('scroll', read, true)
     }
-  }, [cfg.sel])
+  }, [cfg])
 
   // issue #308 - focus starts on Next and stays on Back / Next while the steps
   // change in place
@@ -217,8 +229,9 @@ function TourPopover() {
   const [announcement, setAnnouncement] = useState('')
   const announce = (to: number) => {
     const s = script[to]
+    // #610 — the body the step will show: the page is read now, as the step reads it when it opens
     setAnnouncement(
-      t('tour.nav.announce', { n: to + 1, total: TOUR_TOTAL, title: t(s.titleKey), body: t(s.bodyKey) }),
+      t('tour.nav.announce', { n: to + 1, total: TOUR_TOTAL, title: t(s.titleKey), body: t(locate(s).bodyKey) }),
     )
   }
   const onNext = () => {
@@ -311,7 +324,7 @@ function TourPopover() {
           {t(cfg.titleKey)}
         </h2>
         <p id="tour-step-body" className="tour-popover__body">
-          {t(cfg.bodyKey)}
+          {t(found.bodyKey)}
         </p>
         <div className="tour-popover__foot">
           <button type="button" className="btn" onClick={onBack} disabled={step === 0}>

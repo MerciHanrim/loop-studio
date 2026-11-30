@@ -209,12 +209,122 @@ test.describe('guided tour — the script follows the layout (review T1, #610)',
       expect((await tourState(page)).platform).toBe('desktop')
       const steps = await walkSteps(page)
       expect(steps.map((s) => s.title)).toEqual(['Pieces', 'Canvas', 'Inspector', 'Playback', 'Timeline', 'Files and sharing'])
-      // below 900 px the workbench folds the properties panel by design, so the
-      // Inspector step falls back to the centred card there; older than T1 and kept
-      // out of it (recorded on #610). Every other step is on its target.
-      expect(steps.filter((s) => !s.highlighted).map((s) => s.title), 'steps on the fallback card').toEqual(['Inspector'])
+      // below 900 px the workbench folds the properties panel by design; the Inspector
+      // step then points at the Properties button (#610, below), so no step is on the
+      // centred card. It was, before #610: the step had only the panel to point at.
+      expect(steps.filter((s) => !s.highlighted).map((s) => s.title), 'steps on the fallback card').toEqual([])
     })
   })
+})
+
+// ── #610 — the Inspector step when the properties panel is folded ────────────
+// Below 900 px the workbench folds the properties panel (workbench/panelLayout.ts), and a
+// panel can be folded by hand at any width. The step showed the centred card there, its
+// body saying "here" with nothing pointed at. It now points at the panel when the panel
+// shows, and at the status bar's Properties button when it is folded, with a body saying
+// to press it after the tour (the scrim takes every press during it, §GT4). The tour
+// opens nothing: the panel is as folded after the tour as before it. A resize during the
+// tour is out of scope.
+
+const PANEL_BODY = 'Select any piece or connection to edit its settings here.'
+const FOLDED_BODY =
+  'The properties panel is folded. After the tour, press Properties to open it, then select any piece or connection to edit its settings there.'
+
+/** the panel's and its button's state, read from the page */
+const propertiesState = (page: Page) =>
+  page.evaluate(() => ({
+    expanded: document.getElementById('wb-toggle-right')?.getAttribute('aria-expanded') ?? null,
+    hidden: (document.getElementById('wb-panel-right') as HTMLElement | null)?.hidden ?? null,
+  }))
+
+/** step 3 reached with Next, as a person reaches it: where it points, its body, what Next said */
+async function inspectorStep(page: Page) {
+  await page.evaluate(() => (window as unknown as Bridge).__loop.tour.getState().startReplay('desktop'))
+  for (let i = 0; i < 2; i++) await popover(page).getByRole('button', { name: /^(Next|다음)$/ }).click()
+  await expect(popover(page).locator('.tour-popover__pos')).toHaveText('3 / 6')
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+  return {
+    centred: await popover(page).evaluate((el) => el.classList.contains('tour-popover--centred')),
+    title: ((await popover(page).locator('.tour-popover__title').textContent()) ?? '').trim(),
+    body: ((await popover(page).locator('.tour-popover__body').textContent()) ?? '').trim(),
+    announced: ((await popover(page).locator('.tour-popover__announce').textContent()) ?? '').trim(),
+    // none on the centred card (main's code on a folded panel)
+    spot:
+      (await page.locator('.tour-spot').count()) === 0
+        ? null
+        : await page.locator('.tour-spot').evaluate((el) => {
+            const b = el.getBoundingClientRect()
+            return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }
+          }),
+  }
+}
+
+/** the spot covers `sel` (it may be clamped at a viewport edge, never moved off it) */
+async function spotCovers(page: Page, spot: { left: number; top: number; right: number; bottom: number } | null, sel: string) {
+  expect(spot, `a spot on ${sel}`).not.toBeNull()
+  if (!spot) return
+  const t = await page.locator(sel).evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }
+  })
+  const overlapW = Math.min(spot.right, t.right) - Math.max(spot.left, t.left)
+  const overlapH = Math.min(spot.bottom, t.bottom) - Math.max(spot.top, t.top)
+  expect(overlapW, `${sel} overlaps x`).toBeGreaterThan(t.width * 0.9)
+  expect(overlapH, `${sel} overlaps y`).toBeGreaterThan(Math.min(10, t.height * 0.5))
+}
+
+test.describe('guided tour — the Inspector step when the properties panel is folded (#610)', () => {
+  for (const width of [740, 899]) {
+    test(`${width} px: the panel is folded, the step points at the Properties button and says so, and opens nothing`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await seedKey(page, 'completed')
+      await openApp(page)
+      const before = await propertiesState(page)
+      expect(before).toEqual({ expanded: 'false', hidden: true })
+      const s = await inspectorStep(page)
+      expect(s.title).toBe('Inspector')
+      expect(s.centred).toBe(false)
+      expect(s.body).toBe(FOLDED_BODY)
+      expect(s.announced).toBe(`3 / 6. Inspector. ${FOLDED_BODY}`)
+      await spotCovers(page, s.spot, '#wb-toggle-right')
+      await page.keyboard.press('Escape')
+      await expect(popover(page)).toHaveCount(0)
+      expect(await propertiesState(page)).toEqual(before)
+    })
+  }
+
+  test('900 px: the panel shows, the step points at it with its own body', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 800 })
+    await seedKey(page, 'completed')
+    await openApp(page)
+    const before = await propertiesState(page)
+    expect(before).toEqual({ expanded: 'true', hidden: false })
+    const s = await inspectorStep(page)
+    expect(s.centred).toBe(false)
+    expect(s.body).toBe(PANEL_BODY)
+    expect(s.announced).toBe(`3 / 6. Inspector. ${PANEL_BODY}`)
+    await spotCovers(page, s.spot, 'aside.inspector')
+    await page.keyboard.press('Escape')
+    expect(await propertiesState(page)).toEqual(before)
+  })
+
+  for (const width of [900, 1280]) {
+    test(`${width} px with the panel folded by hand: the step points at the Properties button, and the panel stays folded`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await seedKey(page, 'completed')
+      await openApp(page)
+      await page.locator('#wb-toggle-right').click()
+      const before = await propertiesState(page)
+      expect(before).toEqual({ expanded: 'false', hidden: true })
+      const s = await inspectorStep(page)
+      expect(s.centred).toBe(false)
+      expect(s.body).toBe(FOLDED_BODY)
+      expect(s.announced).toBe(`3 / 6. Inspector. ${FOLDED_BODY}`)
+      await spotCovers(page, s.spot, '#wb-toggle-right')
+      await page.keyboard.press('Escape')
+      expect(await propertiesState(page)).toEqual(before)
+    })
+  }
 })
 
 // ── 3 / 4 — Help menu re-entry & contents ───────────────────────────────────

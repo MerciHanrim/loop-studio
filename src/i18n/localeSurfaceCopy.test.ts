@@ -152,3 +152,20 @@ describe('the resourceType placeholder keeps the canonical tokens', () => {
     expect([...BUILTIN_RESOURCE_TYPES]).toEqual(['Gold', 'Energy', 'XP', 'Player', 'Item'])
   })
 })
+
+// #610 — when the properties panel is folded, the tour's Inspector step points at the status bar's
+// Properties button and tells the reader to press it after the tour. The button is named by its own
+// label in that language (`workbench.panel.right`), or the reader looks for a word the screen does
+// not show.
+describe('the folded Inspector step names the Properties button as the button reads', () => {
+  it('every catalog: the folded body contains that catalog’s Properties label', async () => {
+    const wrong: string[] = []
+    for (const code of [BASE_LOCALE, ...TRANSLATED]) {
+      const cat = await catalogOf(code)
+      const label = cat['workbench.panel.right']!
+      const body = cat['tour.desktop.inspector.bodyFolded']!
+      if (!body || !label || !body.includes(label)) wrong.push(`${code}: "${label}" not in ${body}`)
+    }
+    expect(wrong).toEqual([])
+  })
+})
