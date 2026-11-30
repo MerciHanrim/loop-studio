@@ -475,6 +475,8 @@ const ui = {
     'ここにパーツを置き、ハンドルどうしをつなぎ、パンやズームで移動します。',
   'tour.desktop.inspector.title': 'インスペクター',
   'tour.desktop.inspector.body': 'パーツや接続を選択すると、ここで設定を編集できます。',
+  'tour.desktop.inspector.bodyFolded':
+    'プロパティのパネルは折りたたまれています。ツアーの後で「プロパティ」を押してパネルを開き、パーツや接続を選択すると、そこで設定を編集できます。',
   'tour.desktop.playback.title': '再生',
   'tour.desktop.playback.body':
     'モデルを 1 ステップずつ、または連続で実行します。シードを固定すると、ランダムな実行を再現できます。',

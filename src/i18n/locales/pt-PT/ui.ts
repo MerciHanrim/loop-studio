@@ -477,6 +477,8 @@ const ui = {
   'tour.desktop.canvas.body': 'Coloque as peças aqui, conecte-as ponto a ponto e desloque ou amplie para circular pelo grafo.',
   'tour.desktop.inspector.title': 'Inspetor',
   'tour.desktop.inspector.body': 'Selecione qualquer peça ou ligação para editar as configurações dela aqui.',
+  'tour.desktop.inspector.bodyFolded':
+    'O painel de propriedades está recolhido. Depois do tour, carregue em Propriedades para o abrir e depois selecione qualquer peça ou ligação para editar as configurações dela lá.',
   'tour.desktop.playback.title': 'Reprodução',
   'tour.desktop.playback.body': 'Execute o modelo um passo por vez ou continuamente. Uma Semente fixa torna uma execução aleatória repetível.',
   'tour.desktop.timeline.title': 'Linha do tempo',

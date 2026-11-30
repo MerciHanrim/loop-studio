@@ -454,6 +454,7 @@ const ui = {
   'tour.desktop.canvas.body': '把元件放在这里，用两侧的连接点把它们连起来，平移或缩放来移动视图。',
   'tour.desktop.inspector.title': '属性面板',
   'tour.desktop.inspector.body': '选中任意元件或连线，就能在这里修改它的设置。',
+  'tour.desktop.inspector.bodyFolded': '属性面板已收起。导览结束后，按“属性”打开面板，再选中任意元件或连线，就能在那里修改它的设置。',
   'tour.desktop.playback.title': '播放',
   'tour.desktop.playback.body': '一步一步或连续地运行模型。固定的种子能让随机运行可复现。',
   'tour.desktop.timeline.title': '时间线',

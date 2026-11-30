@@ -477,6 +477,7 @@ const ui = {
   'tour.desktop.canvas.body': '把元件放在這裡，用兩側的連接點把它們接起來，平移或縮放來移動檢視。',
   'tour.desktop.inspector.title': '屬性面板',
   'tour.desktop.inspector.body': '選取任何元件或連線，就能在這裡修改它的設定。',
+  'tour.desktop.inspector.bodyFolded': '屬性面板已收合。導覽結束後，按「屬性」開啟面板，再選取任何元件或連線，就能在那裡修改它的設定。',
   'tour.desktop.playback.title': '播放',
   'tour.desktop.playback.body': '一步一步或連續執行模型。固定的種子能讓隨機執行重現。',
   'tour.desktop.timeline.title': '時間軸',

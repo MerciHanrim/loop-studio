@@ -507,6 +507,8 @@ const ui = {
   'tour.desktop.inspector.title': 'Propriétés',
   'tour.desktop.inspector.body':
     'Sélectionnez un élément ou une connexion pour en modifier les réglages ici.',
+  'tour.desktop.inspector.bodyFolded':
+    'Le panneau des propriétés est replié. Après la visite, appuyez sur Propriétés pour l’ouvrir, puis sélectionnez un élément ou une connexion pour en modifier les réglages.',
   'tour.desktop.playback.title': 'Lecture',
   'tour.desktop.playback.body':
     'Exécutez le modèle pas à pas ou en continu. Une graine fixe rend une exécution aléatoire reproductible.',

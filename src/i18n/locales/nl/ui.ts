@@ -457,6 +457,8 @@ const ui = {
   'tour.desktop.canvas.body': 'Plaats hier onderdelen, verbind ze van punt naar punt, en verschuif of zoom om je te verplaatsen.',
   'tour.desktop.inspector.title': 'Inspector',
   'tour.desktop.inspector.body': 'Selecteer een onderdeel of verbinding om de instellingen ervan hier te bewerken.',
+  'tour.desktop.inspector.bodyFolded':
+    'Het paneel met eigenschappen is ingeklapt. Druk na de rondleiding op Eigenschappen om het te openen en selecteer dan een onderdeel of verbinding om de instellingen ervan daar te bewerken.',
   'tour.desktop.playback.title': 'Afspelen',
   'tour.desktop.playback.body': 'Voer het model stap voor stap of doorlopend uit. Een vaste seed maakt een willekeurige run herhaalbaar.',
   'tour.desktop.timeline.title': 'Tijdlijn',

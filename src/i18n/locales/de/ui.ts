@@ -514,6 +514,8 @@ const ui = {
   'tour.desktop.inspector.title': 'Eigenschaften',
   'tour.desktop.inspector.body':
     'Einen Baustein oder eine Verbindung auswählen, um hier die Einstellungen zu bearbeiten.',
+  'tour.desktop.inspector.bodyFolded':
+    'Der Bereich mit den Eigenschaften ist eingeklappt. Nach der Tour auf Eigenschaften klicken, um ihn zu öffnen, und dann einen Baustein oder eine Verbindung auswählen, um dort die Einstellungen zu bearbeiten.',
   'tour.desktop.playback.title': 'Wiedergabe',
   'tour.desktop.playback.body':
     'Das Modell Schritt für Schritt oder durchgehend ausführen. Ein fester Startwert macht einen zufälligen Lauf wiederholbar.',

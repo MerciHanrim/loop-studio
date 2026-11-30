@@ -463,6 +463,8 @@ const ui = {
   'tour.desktop.canvas.body': '여기에 조각을 배치하고 양쪽 점을 이어 연결하며, 화면을 이동하거나 확대·축소합니다.',
   'tour.desktop.inspector.title': '인스펙터',
   'tour.desktop.inspector.body': '조각이나 연결을 선택하면 여기서 설정을 편집합니다.',
+  'tour.desktop.inspector.bodyFolded':
+    '속성 패널이 접혀 있습니다. 투어가 끝난 뒤 속성을 눌러 패널을 열고, 조각이나 연결을 선택하면 거기서 설정을 편집합니다.',
   'tour.desktop.playback.title': '재생',
   'tour.desktop.playback.body': '모델을 한 단계씩 또는 연속으로 실행합니다. 시드를 고정하면 무작위 실행을 재현할 수 있습니다.',
   'tour.desktop.timeline.title': '타임라인',

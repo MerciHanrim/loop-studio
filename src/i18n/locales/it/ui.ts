@@ -477,6 +477,8 @@ const ui = {
   'tour.desktop.canvas.body': 'Colloca qui gli elementi, collegali punto a punto e sposta o ingrandisci la vista per muoverti.',
   'tour.desktop.inspector.title': 'Ispettore',
   'tour.desktop.inspector.body': 'Seleziona un elemento o una connessione per modificarne qui le impostazioni.',
+  'tour.desktop.inspector.bodyFolded':
+    'Il pannello delle proprietà è chiuso. Dopo il giro, premi Proprietà per aprirlo, poi seleziona un elemento o una connessione per modificarne lì le impostazioni.',
   'tour.desktop.playback.title': 'Riproduzione',
   'tour.desktop.playback.body': 'Avanza la simulazione di un passo alla volta oppure lasciala correre. Un Seed fisso rende ripetibile un’esecuzione casuale.',
   'tour.desktop.timeline.title': 'Cronologia',

@@ -496,6 +496,8 @@ const ui = {
   'tour.desktop.canvas.body': 'ضع القطع هنا، وصِلها من مقبض إلى مقبض، وحرّك أو كبّر للتنقّل.',
   'tour.desktop.inspector.title': 'المفتّش',
   'tour.desktop.inspector.body': 'حدّد أي قطعة أو اتصال لتحرير إعداداته هنا.',
+  'tour.desktop.inspector.bodyFolded':
+    'لوحة الخصائص مطويّة. بعد انتهاء الجولة، اضغط الخصائص لفتحها، ثم حدّد أي قطعة أو اتصال لتحرير إعداداته هناك.',
   'tour.desktop.playback.title': 'التشغيل',
   'tour.desktop.playback.body': 'شغّل النموذج خطوة بخطوة أو باستمرار. والبذرة الثابتة تجعل التشغيل العشوائي قابلًا للتكرار.',
   'tour.desktop.timeline.title': 'الخط الزمني',

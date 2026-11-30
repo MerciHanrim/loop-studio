@@ -81,8 +81,24 @@ one–two sentences). Order is fixed; steps are numbered **`N / 6`**.
 | 5 | **Timeline** | the **timeline** strip | watch pool values and run results over time |
 | 6 | **Files and sharing** | the toolbar **actions** cluster (Templates · Import · Share · Export) | start from a template, open a file, copy a Share link, or export the graph / workspace |
 
-If a step's anchor is not currently in the DOM / viewport (e.g. the Inspector is
-empty, or the timeline is collapsed), see §GT4 "missing target".
+If a step's anchor is not currently in the DOM / viewport (e.g. the timeline is
+collapsed), see §GT4 "missing target".
+
+**Step 3 when the properties panel is folded** (#610, 2026-12-01). The workbench
+folds the properties panel below 900 px (`src/components/workbench/panelLayout.ts`),
+and a person can fold it by hand at any width. Step 3 then points at the status
+bar's **Properties** button (`#wb-toggle-right`) instead, with its own body:
+the panel is folded, and after the tour pressing Properties opens it (as an
+overlay over the canvas below 900 px, as the column from 900 px). "After the
+tour" because the scrim takes every press during it (§GT4). The step opens
+nothing and moves no focus: the panel is folded after the tour exactly as before
+it. The body names the button by its label in the current language
+(`workbench.panel.right`), pinned for every catalog by
+`src/i18n/localeSurfaceCopy.test.ts`. The spoken announcement on Next / Back
+says the body the step shows. When the panel shows, the step points at it as
+before; when neither is there, the centred card (§GT4). A resize during the tour
+was left out of #610: the step measures again on a resize, as every step does,
+and no test pins what it then points at.
 
 ## GT3. The mobile tour — six steps
 
@@ -100,9 +116,10 @@ keeps the script it started with. The replays need no rule of their own: Help's
 script, More's only in the phone layout and runs the phone script. Before, the
 Welcome card used `innerWidth < 768`, so a phone held sideways got the desktop
 script on the phone layout and a 721–767 px window the phone script on the
-desktop layout. Below 900 px the desktop layout folds the properties panel, so
-the desktop script's Inspector step shows the centred card there (§GT4 "missing
-target"; recorded on #610, not changed by it).
+desktop layout. Below 900 px the desktop layout folds the properties panel; the
+desktop script's Inspector step showed the centred card there until #610 made it
+point at the Properties button (§GT2, "Step 3 when the properties panel is
+folded").
 
 | # | Step | Anchor | What the copy says |
 |---|---|---|---|
