@@ -119,6 +119,10 @@ export type ColumnPairing =
 
 // -- the validated, branded snapshot -----------------------------------------
 
+/** the codes a refresh can report. `invalid-fk-target` and `label-fallback`
+ *  are the first import's alone (`dataImportValidate.ts`): a refresh reports a
+ *  missing foreign-key target as `invalid-new-column-pairing` (`bad-fk-target`)
+ *  and has no label fallback warning (#642 took them out of this list). */
 export type RefreshIssueCode =
   | 'invalid-header-row'
   | 'invalid-ignore-rows'
@@ -143,9 +147,7 @@ export type RefreshIssueCode =
   | 'empty-number'
   | 'invalid-number'
   | 'orphan-foreign-key'
-  | 'invalid-fk-target'
   | 'round-trip-mismatch'
-  | 'label-fallback'
 
 export type RefreshIssue = {
   code: RefreshIssueCode

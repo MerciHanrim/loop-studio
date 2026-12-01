@@ -219,11 +219,11 @@
       "file": "src/components/dataImport/DataImportRefreshWizard.tsx",
       "enclosing": "DataImportRefreshWizard>refreshIssueText",
       "carries": "a USER CELL, display-formatted",
-      "note": "The refresh wizard's copy of `wizard-issue-value` (review P3, 2026-11-22). ONE catalog call, `t(REFRESH_ISSUE_KEY[issue.code], detail)`, whose key `resolveKeys` resolves to the map's 26 values. The refresh validator now passes the cell as typed in `detail.value` for a duplicate key, a number cell and an orphan foreign key, as `validateDrafts` does; before, two of those messages had no `{value}` and read \"text unavailable\".",
+      "note": "The refresh wizard's copy of `wizard-issue-value` (review P3, 2026-11-22). ONE catalog call, `t(REFRESH_ISSUE_KEY[issue.code], detail)`, whose key `resolveKeys` resolves to the map's 24 values (26 until #642 took out the two codes a refresh never reports, `invalid-fk-target` and `label-fallback`). The refresh validator now passes the cell as typed in `detail.value` for a duplicate key, a number cell and an orphan foreign key, as `validateDrafts` does; before, two of those messages had no `{value}` and read \"text unavailable\".",
       "shape": "producer",
       "sites": [
         {
-          "keyCount": 26,
+          "keyCount": 24,
           "producerAssignment": "detail.value",
           "producerArg": "value",
           "kind": "auto"

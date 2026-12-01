@@ -35,7 +35,7 @@
       "enclosing": "DataImportRefreshWizard>refreshIssueText",
       "key": "<computed> REFRESH_ISSUE_KEY[issue.code]",
       "expr": "...(issue.detail ?? {})",
-      "reason": "The refresh validator's issue detail (src/model/dataImportRefreshValidate.ts): the same shapes as the import wizard's. The 26 messages REFRESH_ISSUE_KEY resolves to read only {value}, {count}, {max}, {actual} and {expected}. {value} is replaced right after the spread by `detail.value = isolateAuto(formatCellValueForDisplay(…))`, read here as the argument `value` (isolated, obligation `refresh-issue-value`); the other four are numbers. No message reads the header; the location prefix isolates it separately (issueText.ts)."
+      "reason": "The refresh validator's issue detail (src/model/dataImportRefreshValidate.ts): the same shapes as the import wizard's. The 24 messages REFRESH_ISSUE_KEY resolves to (26 until #642 took out two codes a refresh never reports) read only {value}, {count}, {max}, {actual} and {expected}. {value} is replaced right after the spread by `detail.value = isolateAuto(formatCellValueForDisplay(…))`, read here as the argument `value` (isolated, obligation `refresh-issue-value`); the other four are numbers. No message reads the header; the location prefix isolates it separately (issueText.ts)."
     }
   ],
   "rows": [

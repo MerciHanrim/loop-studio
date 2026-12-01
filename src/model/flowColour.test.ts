@@ -11,6 +11,7 @@ import {
   fullContentDigest,
   readRevisionSide,
 } from './revision'
+import { importDigestVerdict } from './importDigest.fixture'
 import { deserialize, normalizeGraph, serialize } from './serialize'
 import type { LoopEdge, LoopNode, NodeKind } from './types'
 import { semanticDigest } from './workspace'
@@ -168,8 +169,8 @@ describe('the revision layer — SEMANTICS-R9.md', () => {
   it('a stored digest over the /9 projection verifies', () => {
     const g = flow('#638EA5')
     const digest = digestOfCanonical(canonicalContent(g))
-    const side = readRevisionSide(g, digest)
-    expect(side.ok && side.digestVerified).toBe(true)
+    const side = readRevisionSide(g)
+    expect(side.ok && importDigestVerdict(side.content, digest)).toBe('verified')
   })
 
   it('`accent` is a cosmetic field on a node and on an edge', () => {

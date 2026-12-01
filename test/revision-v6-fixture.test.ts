@@ -11,6 +11,7 @@ import {
   readRevisionSide,
   validateResultGraph,
 } from '../src/model/revision'
+import { importDigestVerdict } from '../src/model/importDigest.fixture'
 import { deserialize, serialize } from '../src/model/serialize'
 import type { LoopEdge, LoopNode } from '../src/model/types'
 
@@ -120,10 +121,11 @@ describe('loop-revision/6 golden vector (SEMANTICS-R6.md §R6-4)', () => {
     // the regression this document fixes: readRevisionSide must not throw and
     // must correctly infer v6 for a graph with NO model/routing/frames content.
     const digest = digestOfCanonical(canonicalContent(cg1))
-    expect(() => readRevisionSide(cg1, digest)).not.toThrow()
-    const side = readRevisionSide(cg1, digest)
+    expect(() => readRevisionSide(cg1)).not.toThrow()
+    const side = readRevisionSide(cg1)
     expect(side.ok && side.version).toBe('loop-revision/6')
-    expect(side.ok && side.digestVerified).toBe(true)
+    // #642 — checked as an import checks it, by the `project` read on the content
+    expect(side.ok && importDigestVerdict(side.content, digest)).toBe('verified')
   })
 
   it('CG2 — v5 -> v6 -> v5: removing timing/when returns the digest EXACTLY', () => {
@@ -143,8 +145,9 @@ describe('loop-revision/6 golden vector (SEMANTICS-R6.md §R6-4)', () => {
     const d = digestOfCanonical(c)
     expect(d).not.toBe(CG0_DIGEST)
     expect(d).not.toBe(CG1_DIGEST)
-    const side = readRevisionSide(CG3_GRAPH, d)
+    const side = readRevisionSide(CG3_GRAPH)
     expect(side.ok && side.version).toBe('loop-revision/6')
+    expect(side.ok && importDigestVerdict(side.content, d)).toBe('verified')
   })
 
   it('CG4a/CG4b — an unrecognised `when`, and a phase0 label with a stray `when`: both v6, all digests pairwise distinct', () => {

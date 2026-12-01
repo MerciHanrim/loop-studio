@@ -67,9 +67,7 @@ const REFRESH_ISSUE_KEY: Record<RefreshIssueCode, MessageKey> = {
   'empty-number': 'import.issue.empty-number',
   'invalid-number': 'import.issue.invalid-number',
   'orphan-foreign-key': 'import.issue.orphan-foreign-key',
-  'invalid-fk-target': 'import.issue.invalid-fk-target',
   'round-trip-mismatch': 'import.issue.round-trip-mismatch',
-  'label-fallback': 'import.issue.label-fallback',
 }
 // `Extract<..., {ok:false}>['reason']` (not a hand-typed union) so a new
 // `RefreshCommitResult` failure reason fails this map at compile time

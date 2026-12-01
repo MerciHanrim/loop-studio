@@ -65,6 +65,24 @@ describe('loop-model/1 evaluateRegisters (§M3)', () => {
     expect(out.get('r_ok')).toEqual({ invalid: false, value: 5 })
   })
 
+  // #642 — the evaluator's one resolve error a Register can meet: a reference
+  // whose value is not a finite number. Every non-evaluate error is reported as
+  // M_REG_EVAL with the evaluator's code; a bad reference itself is caught
+  // before (unknown, wrong kind), with its id.
+  it('a reference whose value is not finite is M_REG_EVAL / REF_NOT_FINITE', () => {
+    for (const v of [Number.POSITIVE_INFINITY, Number.NaN]) {
+      const out = evaluateRegisters(mkView([{ id: 'r', expr: '@pool_x + 1' }], { kinds: { pool_x: 'pool' }, pools: { pool_x: v } }))
+      expect(out.get('r'), String(v)).toEqual({ invalid: true, code: 'M_REG_EVAL', detail: 'REF_NOT_FINITE' })
+    }
+    const p = evaluateRegisters(mkView([{ id: 'r', expr: '@p * 2' }], { kinds: { p: 'parameter' }, params: { p: Number.NEGATIVE_INFINITY } }))
+    expect(p.get('r')).toEqual({ invalid: true, code: 'M_REG_EVAL', detail: 'REF_NOT_FINITE' })
+    // a bad reference is still its own code, with the id
+    const missing = evaluateRegisters(mkView([{ id: 'r', expr: '@ghost + 1' }]))
+    expect(missing.get('r')).toEqual({ invalid: true, code: 'M_REG_UNKNOWN_REF', detail: 'ghost' })
+    const wrong = evaluateRegisters(mkView([{ id: 'r', expr: '@d + 1' }], { kinds: { d: 'other' } }))
+    expect(wrong.get('r')).toEqual({ invalid: true, code: 'M_REG_WRONG_KIND', detail: 'd' })
+  })
+
   it('a self-reference is a cycle', () => {
     const out = evaluateRegisters(mkView([{ id: 'r_self', expr: '@r_self + 1' }]))
     expect(out.get('r_self')).toMatchObject({ invalid: true, code: 'M_REG_CYCLE' })

@@ -345,7 +345,7 @@ export function readBackExpr(
     // EVAL_* keeps the value line + a "→ reason" verdict (all refs are numbers)
     if (code === 'M_REG_EVAL' && (detail === 'EVAL_DIV_ZERO' || detail === 'EVAL_NOT_FINITE')) {
       const parts = valueParts(toks, byId, names, poolValue, outcomes)
-      if (parts) return { ok: true, canonical, meaning, result: { kind: 'value', parts, total: `→ ${detail}` } }
+      return { ok: true, canonical, meaning, result: { kind: 'value', parts, total: `→ ${detail}` } }
     }
     // `detail` is either a diagnostic sub-code (`REF_*`, `EVAL_*`) or the id of
     // the offending reference. A sub-code (all-caps, has `_`) becomes the shown
@@ -373,16 +373,18 @@ export function readBackExpr(
     editingOutcome && !editingOutcome.invalid
       ? `= ${formatTotal(editingOutcome.value, editingId, byId)}`
       : '= …'
-  return { ok: true, canonical, meaning, result: parts ? { kind: 'value', parts, total } : { kind: 'error', code: 'M_REG_EVAL' } }
+  return { ok: true, canonical, meaning, result: { kind: 'value', parts, total } }
 }
 
+/** every token of the expression, a reference as its current value (#642: it
+ *  always returns the list; the `null` a caller once had to handle never came) */
 function valueParts(
   toks: { text?: string; id?: string }[],
   byId: Map<string, LoopNode>,
   names: ReadonlyMap<string, string>,
   poolValue: (id: string) => number,
   outcomes: ReadonlyMap<string, RegisterOutcome>,
-): ResultToken[] | null {
+): ResultToken[] {
   const parts: ResultToken[] = []
   for (const t of toks) {
     if (t.id == null) {

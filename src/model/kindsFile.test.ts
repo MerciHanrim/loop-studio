@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LoopEdge, LoopNode } from './types'
 import { deserialize, modelVersionForSchema, SCHEMA_V2, SCHEMA_V3, schemaForModelVersion, serialize } from './serialize'
+import { importDigestVerdict } from './importDigest.fixture'
 import { canonicalContent, canonicalJson, digestOfCanonical, readRevisionSide } from './revision'
 import { canonicalGraphString } from './workspace'
 import { extractModule, insertGraph } from './moduleGraph'
@@ -90,15 +91,15 @@ describe('the projections (§M3-6)', () => {
   it('a /graph/3 revision side verifies against the digest projected at its declared version, table included', () => {
     const g = { ...graph(), kinds: KINDS }
     const digest = digestOfCanonical(canonicalContent(g, { modelVersion: 3 }))
-    const side = readRevisionSide(g, digest, 3)
+    const side = readRevisionSide(g, 3)
     expect(side.ok).toBe(true)
     if (!side.ok) return
-    expect(side.digestVerified).toBe(true)
+    expect(importDigestVerdict(side.content, digest)).toBe('verified')
     expect(side.content.kinds).toEqual(KINDS)
     expect(side.content.modelSemantics).toBe('loop-model/3')
     // projected at 2 it would never match — the declared version is what verifies
     const at2 = digestOfCanonical(canonicalContent(g, { modelVersion: 2 }))
-    expect(readRevisionSide(g, at2, 3).ok).toBe(false)
+    expect(importDigestVerdict(side.content, at2)).toBe('digest-mismatch')
   })
 })
 

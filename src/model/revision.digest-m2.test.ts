@@ -9,6 +9,7 @@ import {
   fullContentDigest,
   readRevisionSide,
 } from './revision'
+import { importDigestVerdict } from './importDigest.fixture'
 import { normalizeGraph } from './serialize'
 import type { LoopEdge, LoopNode } from './types'
 import { canonicalGraphString, semanticDigest } from './workspace'
@@ -83,15 +84,15 @@ describe('§M2-8 — model-semantics discriminator in the engine digest', () => 
   it('readRevisionSide classifies a declared-v2 side as loop-revision/4 and verifies its digest', () => {
     const canon = canonicalContent(graph, { modelVersion: 2 })
     const stored = digestOfCanonical(canon)
-    const side = readRevisionSide(graph, stored, 2)
+    const side = readRevisionSide(graph, 2)
     expect(side.ok).toBe(true)
     if (side.ok) {
       expect(side.version).toBe('loop-revision/4')
-      expect(side.digestVerified).toBe(true)
+      expect(importDigestVerdict(side.content, stored)).toBe('verified')
       expect(side.content.modelSemantics).toBe('loop-model/2')
     }
-    // the same bytes verified with modelVersion 1 (or omitted) ⇒ digest mismatch
-    const asV1 = readRevisionSide(graph, stored)
-    expect(asV1.ok).toBe(false)
+    // the same bytes read with modelVersion 1 (or omitted) ⇒ digest mismatch
+    const asV1 = readRevisionSide(graph)
+    expect(asV1.ok && importDigestVerdict(asV1.content, stored)).toBe('digest-mismatch')
   })
 })

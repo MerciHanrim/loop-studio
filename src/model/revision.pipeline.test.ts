@@ -9,16 +9,18 @@ import {
   isModelLayerContent,
   readRevisionSide,
 } from './revision'
+import { importDigestVerdict } from './importDigest.fixture'
 import { deserialize, serialize } from './serialize'
 import type { LoopEdge, LoopNode } from './types'
 
 type Graph = { nodes: LoopNode[]; edges: LoopEdge[]; recommendedRunConfig?: Record<string, unknown> }
 
 // SEMANTICS-R2.md §R2-5 — evidence that the read pipeline runs its steps in
-// order: normalizeGraph → defensive read → version predicate → v1-projection
-// digest verify → v2 lift. Not "the unified projection coincidentally emits the
-// same bytes" — the v1 side is verified against the LITERAL `{ modelLayer:false }`
-// projection, and the lift is asserted byte-identical.
+// order: normalizeGraph → defensive read → version predicate → v1 projection
+// → v2 lift. Not "the unified projection coincidentally emits the same bytes" —
+// the v1 side is projected with the LITERAL `{ modelLayer:false }` projection,
+// and the lift is asserted byte-identical, so a digest of either verifies
+// against the content the `project` read checks (#642).
 
 const g0 = () => JSON.parse(JSON.stringify(G0_JSON)) as unknown as Graph
 const g1 = () => JSON.parse(JSON.stringify(G1_JSON)) as unknown as Graph
@@ -63,34 +65,37 @@ describe('§R2-5 pipeline — step order', () => {
     expect(r).toEqual({ ok: false, stage: 'defensive-read', detail: expect.stringContaining('pm') })
   })
 
-  it('a v1 side is verified against the { modelLayer:false } projection, then lifted', () => {
+  // #642 — a stored digest is verified by the `project` read on the side's
+  // content (as an import does it), no longer inside `readRevisionSide`
+  it('a v1 side is lifted, and a digest of the { modelLayer:false } projection verifies against it', () => {
     const G0 = g0()
     const v1digest = digestOfCanonical(canonicalContent(G0, { modelLayer: false }))
-    const r = readRevisionSide(G0, v1digest)
+    const r = readRevisionSide(G0)
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect(r.version).toBe('loop-revision/1')
-    expect(r.digestVerified).toBe(true)
+    expect(importDigestVerdict(r.content, v1digest)).toBe('verified')
     // the lifted content IS the common v2 compare model, byte-identical to v1
     expect(canonicalJson(r.content)).toBe(canonicalJson(canonicalContent(G0, { modelLayer: true })))
   })
 
-  it('a v1 side whose stored digest was computed under the v2 projection still verifies (they are equal) — and a truly wrong digest is a stage:digest failure', () => {
+  it('a v1 side whose stored digest was computed under the v2 projection still verifies (they are equal) — and a truly wrong digest is a digest mismatch', () => {
     const G0 = g0()
+    const r = readRevisionSide(G0)
+    if (!r.ok) throw new Error('G0 must read')
     // v2-computed digest == v1-computed digest for v1 content, so this passes
     const v2digest = digestOfCanonical(canonicalContent(G0, { modelLayer: true }))
-    expect(readRevisionSide(G0, v2digest).ok).toBe(true)
-    // a genuinely wrong digest fails at the digest stage
-    const wrong = readRevisionSide(G0, 'f'.repeat(64))
-    expect(wrong).toEqual({ ok: false, stage: 'digest', detail: expect.stringContaining('loop-revision/1') })
+    expect(importDigestVerdict(r.content, v2digest)).toBe('verified')
+    // a genuinely wrong digest drops the header as a mismatch
+    expect(importDigestVerdict(r.content, 'f'.repeat(64))).toBe('digest-mismatch')
   })
 
-  it('a v2 side is classified v2 and verified against the { modelLayer:true } projection', () => {
+  it('a v2 side is classified v2 and a digest of the { modelLayer:true } projection verifies against it', () => {
     const G1 = g1()
     const v2digest = digestOfCanonical(canonicalContent(G1, { modelLayer: true }))
-    const r = readRevisionSide(G1, v2digest)
+    const r = readRevisionSide(G1)
     expect(r.ok && r.version).toBe('loop-revision/2')
-    expect(r.ok && r.digestVerified).toBe(true)
+    expect(r.ok && importDigestVerdict(r.content, v2digest)).toBe('verified')
   })
 })
 
@@ -111,9 +116,9 @@ describe('§R2-5 pipeline — G1 through the real integration path, and its curr
     const G1 = g1()
     const directDigest = digestOfCanonical(canonicalContent(G1, { modelLayer: true }))
     const round = deserialize(serialize(G1.nodes, G1.edges, G1.recommendedRunConfig))
-    const r = readRevisionSide(round, directDigest)
+    const r = readRevisionSide(round)
     expect(r.ok).toBe(true)
-    if (r.ok) expect(digestOfCanonical(r.content)).toBe(directDigest)
+    if (r.ok) expect(importDigestVerdict(r.content, directDigest)).toBe('verified')
   })
 
   it('normalizeGraph now default-fills / normalises a model node (limitation closed by the editor-wiring slice)', () => {

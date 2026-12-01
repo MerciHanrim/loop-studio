@@ -870,14 +870,12 @@ export type RevisionSideOk = {
   /** the content in the common v2 compare model (byte-identical to the v1
    *  projection for a v1 side — R2-INV-2) */
   content: CanonicalContent
-  /** true iff a `storedDigest` was supplied and matched the version-appropriate
-   *  projection */
-  digestVerified: boolean
 }
 export type RevisionSideFail = {
   ok: false
-  /** which ordered stage rejected the side */
-  stage: 'defensive-read' | 'digest'
+  /** the ordered stage that rejected the side: the structural gate. (A stored
+   *  digest is checked against `content` by `readProject`, #642.) */
+  stage: 'defensive-read'
   detail: string
 }
 export type RevisionSideResult = RevisionSideOk | RevisionSideFail
@@ -894,12 +892,20 @@ export type RevisionSideResult = RevisionSideOk | RevisionSideFail
  *      structural gate. An unseatable shape fails HERE (`stage:'defensive-read'`),
  *      before any projection or version decision.
  *   3. the **§R2-1 version predicate** on the *normalised* graph.
- *   4. project + verify: a **v1** side is projected with `{ modelLayer:false }`
- *      — the literal `loop-revision/1` projection — and its `storedDigest` is
- *      checked against THAT; a **v2** side against `{ modelLayer:true }`.
- *   5. **lift**: a verified v1 side is re-projected with `{ modelLayer:true }`
- *      (the common compare model). By R2-INV-2 the bytes are identical; this
+ *   4. project: a **v1** side is projected with `{ modelLayer:false }` — the
+ *      literal `loop-revision/1` projection; a **v2** side with
+ *      `{ modelLayer:true }`.
+ *   5. **lift**: a v1 side is re-projected with `{ modelLayer:true }` (the
+ *      common compare model). By R2-INV-2 the bytes are identical; this
  *      function asserts it rather than assuming it.
+ *
+ * The stored digest is verified by the caller, `readProject` on `content`
+ * (as `readRevisionSideAndProject` does): for a v1 side that is the lifted
+ * projection, byte-identical to the v1 one by the step-5 assertion. #642
+ * removed this function's own `storedDigest` check, which no production caller
+ * used; the label (`version`) is kept: nothing displays it, but it decides
+ * which sides run the step-5 assertion, and it is the frozen specs' per-side
+ * classification.
  *
  * Step 1 already seats a `parameter` / `register` node: `normalizeNode` runs the
  * same defensive reader and keeps its output (defaults filled, incoherent hints
@@ -946,7 +952,6 @@ export function readRevisionSide(
      *  `graph.nodes` argument for exactly that case. */
     rawDataImportSignal?: boolean
   },
-  storedDigest?: string,
   /** loop-model/2 — the model-semantics version the side's `schema` declared
    *  (from `deserialize`). `2` ⇒ the side is `loop-revision/4` content and its
    *  projection carries the §M2-8 discriminator. Absent / `1` ⇒ unchanged. */
@@ -1095,18 +1100,15 @@ export function readRevisionSide(
               ? 'loop-revision/2'
               : 'loop-revision/1'
 
-  // 4 — project under the version-appropriate field set and verify the digest
+  // 4 — project under the version-appropriate field set
   if (version === 'loop-revision/1') {
     const v1 = canonicalContent(graph, { modelLayer: false }) // the literal v1 projection
-    if (storedDigest !== undefined && digestOfCanonical(v1) !== storedDigest) {
-      return { ok: false, stage: 'digest', detail: 'stored digest does not match the loop-revision/1 projection' }
-    }
     // 5 — lift into the common compare model; R2-INV-2 / R3-INV-2 say the bytes match
     const lifted = canonicalContent(graph, { modelLayer: true })
     if (canonicalJson(lifted) !== canonicalJson(v1)) {
       throw new InvalidRevisionContentError('R2-INV-2', undefined, { kind: 'invariant', detail: 'R2-INV-2: lifting a v1 side changed its canonical bytes' })
     }
-    return { ok: true, version, content: lifted, digestVerified: storedDigest !== undefined }
+    return { ok: true, version, content: lifted }
   }
 
   // v2 / v3 / v4 / v5 / v6 / v8 / v9 all use the ONE conservative
@@ -1121,14 +1123,7 @@ export function readRevisionSide(
     modelLayer: true,
     ...(declaredV2 ? { modelVersion } : {}),
   })
-  if (storedDigest !== undefined && digestOfCanonical(v2) !== storedDigest) {
-    return {
-      ok: false,
-      stage: 'digest',
-      detail: `stored digest does not match the ${version} projection`,
-    }
-  }
-  return { ok: true, version, content: v2, digestVerified: storedDigest !== undefined }
+  return { ok: true, version, content: v2 }
 }
 
 // ── one imported file: side pipeline + `project` header, with the v0.10.0
@@ -1181,7 +1176,7 @@ export function readRevisionSideAndProject(
   rawProject: unknown,
   declaredModelVersion: CanonModelVersion,
 ): SideAndProjectResult {
-  const side = readRevisionSide(graph, undefined, declaredModelVersion)
+  const side = readRevisionSide(graph, declaredModelVersion)
   if (!side.ok) return { ok: false, stage: 'side', detail: side.detail }
   const read = readProject(rawProject, side.content)
   if (read.ok) {
@@ -1201,7 +1196,7 @@ export function readRevisionSideAndProject(
     typeof rawProject === 'object' &&
     typeof (rawProject as Record<string, unknown>).contentDigest === 'string'
   if (declaredModelVersion === 1 && read.reason === 'digest-mismatch' && hasDigest) {
-    const sideV2 = readRevisionSide(graph, undefined, 2)
+    const sideV2 = readRevisionSide(graph, 2)
     if (sideV2.ok) {
       const readV2 = readProject(rawProject, sideV2.content)
       if (readV2.ok) {
@@ -2425,11 +2420,12 @@ export function readProjectMeta(m: unknown): ProjectMeta | undefined {
  *   given and `project.contentDigest` is present, a mismatch drops `project`.
  *
  * The **ordered** §R2-5 pipeline for the file's own graph
- * (normalise → defensive read → version predicate → version-appropriate digest
- * verify → v2 lift) is `readRevisionSide`. The import layer routes the raw
- * graph through it and passes the resulting `content` in as `loadedContent`;
- * that wiring lands with the editor / apply slice — `readProject` itself only
- * does the format + digest checks on an already-projected `loadedContent`.
+ * (normalise → defensive read → version predicate → version-appropriate
+ * projection → v2 lift) is `readRevisionSide`. The import layer routes the raw
+ * graph through it and passes the resulting `content` in as `loadedContent`
+ * (`readRevisionSideAndProject`); `readProject` does the format checks and
+ * THE digest check on that already-projected `loadedContent` — the one place a
+ * stored `contentDigest` is verified (#642).
  */
 export function readProject(raw: unknown, loadedContent?: CanonicalContent): ReadProjectResult {
   const drop = (reason: ReadProjectDropReason, w: string): ReadProjectDropped => ({ ok: false, warning: w, reason })
