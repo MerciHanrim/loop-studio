@@ -149,8 +149,8 @@ Within the transition's `τ ∈ [0, 1]`:
   `onsetₖ ≤ STAGGER_SPAN < BEAT_ARRIVE`, **every bucket completes
   `depart → travel → arrive` before the shared `settle`** at `τ ≥ BEAT_SETTLE`.
 - `settle` remains **one** global atomic commit at `τ ≥ BEAT_SETTLE`
-  (PB-INV-6 unchanged — exactly once, `arriveFired`/`lastSettledTransitionId`
-  logic untouched). The count-up / delta chips still resolve against the
+  (PB-INV-6 unchanged — exactly once, the `lastSettledTransitionId` logic
+  untouched; the never-read `arriveFired` flag was removed in #641). The count-up / delta chips still resolve against the
   just-committed `S(t+1)` for the whole step at once.
 
 `transition` gains `onsetByEdge: Record<string, number>` and `bucketCount`,
@@ -301,7 +301,7 @@ presentation-only — no GraphDoc / digest / undo / autosave / Workspace effect.
 | **PBO-INV-1a** | The stagger is a **visual narration of the execution phase + reading direction**, not a physical route (§PBO1.1). Values are atomic vs `S(t)`. Tokens on different edges are **separate cues** — no shared path, no hand-off, a visible time+space gap between an upstream `arrive` and a downstream `emit`; they must never read as one continuous moving object. |
 | **PBO-INV-2** | Total step wall time is **independent of rank count** — bucket onsets are always in `[0, STAGGER_SPAN]`, `B` clamped to `STAGGER_MAX_BUCKETS`. The step is never longer than `beatDuration()`. |
 | **PBO-INV-3** | Same bucket ⇒ identical onset ⇒ parallel siblings — and every edge inside one SCC — depart and arrive together. Every condensation-DAG edge points **strictly deeper**, so the cascade never runs backward (PBO-D2, structural). |
-| **PBO-INV-4** | `settle` commits **exactly once** per transition at `τ ≥ BEAT_SETTLE` (PB-INV-6 verbatim — `arriveFired` / `lastSettledTransitionId` untouched); the whole step's count-up / chips resolve against `S(t+1)` at once. |
+| **PBO-INV-4** | `settle` commits **exactly once** per transition at `τ ≥ BEAT_SETTLE` (PB-INV-6 verbatim — `lastSettledTransitionId` untouched); the whole step's count-up / chips resolve against `S(t+1)` at once. |
 | **PBO-INV-5** | `emit` / `converge` / `absorb` are distinguishable by **geometry** in full motion (solid ring → filled dot vs dashed ring → nothing), under `forced-colors`, and by a **static shape tell** (`▸ / ▪ / ◌`) under `prefers-reduced-motion` — never by hue alone. |
 | **PBO-INV-6** | Steady-state is **presentation-only** and session-only: no engine, RNG, GraphDoc, digest, undo, autosave, or Workspace effect. It is never "one step's net Δ = 0" — it needs **3 consecutive** committed steps with the pool vector *and* the whole edge-flow vector pairwise ε-equal *and* Σ flow > 0. The consecutive counter zeroes on `reset()` / template load / graph edit / seed change. |
 | **PBO-INV-7** | The bucket map and (later) the steady-state window are recomputed **once per transition / commit**, not per frame; a τ-only frame does no graph work. |

@@ -15,6 +15,7 @@
 import { tokenize } from '../model/expr/tokenize'
 import { hasModelLayer, hasTimetables, type ModelSemanticsVersion } from '../model/modelVersion'
 import { MAX_DICE_COUNT } from '../model/limits'
+import { die, rangeInt } from './rng'
 
 export type FlowExpr =
   | { kind: 'const'; value: number }
@@ -167,7 +168,7 @@ export function evalRand(
       onBad?.(`range "${e.lo}-${e.hi}" needs integer bounds with lo ≤ hi`)
       return 0
     }
-    return e.lo + Math.floor(draw('flow-range', 0) * (e.hi - e.lo + 1))
+    return rangeInt(e.lo, e.hi, draw('flow-range', 0))
   }
   if (e.kind === 'dice') {
     if (!randomBoundsOk(e)) {
@@ -179,7 +180,7 @@ export function evalRand(
       return 0
     }
     let total = 0
-    for (let i = 0; i < e.count; i++) total += 1 + Math.floor(draw('flow-die', i) * e.sides)
+    for (let i = 0; i < e.count; i++) total += die(e.sides, draw('flow-die', i))
     return total
   }
   return evalDet(e, available, snapshot)

@@ -17,7 +17,6 @@ import type { DocTime } from '../model/units'
 import type { Timetable } from '../model/timetable'
 
 export const MC_SPEC = 'loop-mc/1'
-export const MC_SEED_SPEC = 'loop-mc-seed/1'
 
 /** Exact-aggregation cell budget: runs × (steps+1) × trackedPoolCount. */
 export const CELL_LIMIT = 5_000_000

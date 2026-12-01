@@ -109,7 +109,7 @@ const nearD = (r: Rat): number => {
   const a = Number(r.num) / Number(r.den)
   return a > 0 && Number.isFinite(a) ? a : toDouble(r)
 }
-import { evalDet, evalRand, type ModelVersion, rateOf } from './flow'
+import { evalDet, evalRand, isRandom, type ModelVersion, rateOf } from './flow'
 import { resolveFlowExprs, routerOrder } from './gateChance'
 import { categorical, sample } from './rng'
 import {
@@ -565,10 +565,7 @@ export function step(
   // every flow alike.
   const { flowOf, paramDiagnostics } = resolveFlowExprs(byId, resEdges, modelVersion)
   const fe = (e: LoopEdge) => flowOf.get(e.id)!
-  const isRandExpr = (e: LoopEdge) => {
-    const k = fe(e).kind
-    return k === 'range' || k === 'dice'
-  }
+  const isRandExpr = (e: LoopEdge) => isRandom(fe(e))
 
   const outRes = new Map<string, LoopEdge[]>()
   const inRes = new Map<string, LoopEdge[]>()
@@ -4151,7 +4148,7 @@ export function step(
       ...(tableLines ? { timetableLines: tableLines } : {}),
       ...(runs ? { runs } : {}),
       // §M3-5 (L1) — only for a document with a kinds table; a v2 report has no key
-      ...(kindRes ? { boundaryOutflow: boundaryOutflowByKind(events, nodes, liveEdges, kindRes.edgeKind) } : {}),
+      ...(kindRes ? { boundaryOutflow: boundaryOutflowByKind(events, nodes, kindRes.edgeKind) } : {}),
     },
   }
 }

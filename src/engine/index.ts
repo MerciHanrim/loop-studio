@@ -43,7 +43,6 @@ export {
 } from './rng'
 export {
   CELL_LIMIT,
-  MC_SEED_SPEC,
   MC_SPEC,
   aggregateRuns,
   neumaier,
