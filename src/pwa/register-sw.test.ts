@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { decideUpdate, selectUpdateReady, usePwaStore } from '../store/pwaStore'
+import { selectUpdateReady, usePwaStore } from '../store/pwaStore'
 import { isRegistrationAllowed, wireRegistration } from './register-sw'
 
 // docs/pwa.md §P4 — the waiting-worker boundary. Fakes stand in for the real
@@ -181,21 +181,5 @@ describe('isRegistrationAllowed (§P7 — Production host only)', () => {
     expect(isRegistrationAllowed('http://localhost:5173')).toBe(false)
     expect(isRegistrationAllowed('http://localhost:4174')).toBe(false)
     expect(isRegistrationAllowed('null')).toBe(false)
-  })
-})
-
-describe('decideUpdate (test 6 — run-in-progress confirm)', () => {
-  it('no run in progress ⇒ apply without asking', () => {
-    expect(
-      decideUpdate(false, () => {
-        throw new Error('confirm must not be called')
-      }),
-    ).toBe(true)
-  })
-  it('run in progress + confirm cancelled ⇒ do not apply', () => {
-    expect(decideUpdate(true, () => false)).toBe(false)
-  })
-  it('run in progress + confirm accepted ⇒ apply', () => {
-    expect(decideUpdate(true, () => true)).toBe(true)
   })
 })

@@ -71,7 +71,6 @@ describe('editPolicy — while locked, every user edit is refused', () => {
     ['loadDoc revision-apply', () => g().loadDoc({ nodes: [], edges: [] }, { mode: 'revision-apply' })],
     ['frame add', () => useFrameStore.getState().addFrame({ x: 0, y: 0, w: 10, h: 10 })],
     ['frame rename', (i) => useFrameStore.getState().renameFrame(i.frame, 'Area')],
-    ['frame resize', (i) => useFrameStore.getState().resizeFrame(i.frame, { x: 0, y: 0, w: 50, h: 50 })],
     ['frame colour', (i) => useFrameStore.getState().setFrameColor(i.frame, 'gold')],
     ['frame move', (i) => useFrameStore.getState().setRectsSilently({ [i.frame]: { x: 9, y: 9, w: 400, h: 120 } })],
     ['frame adopt', () => useFrameStore.getState().adoptFrame({ x: 0, y: 0, w: 10, h: 10 }, 'Area')],

@@ -164,9 +164,11 @@ export async function encodeShareText(text: string): Promise<{ payload: string; 
   return { payload, bytes: payload.length }
 }
 
-/** SS U3.1 - `true` => build the link; `false` => caller shows the hard reject. */
-export function fitsShareLink(bytes: number): boolean {
-  return bytes <= SHARE_MAX_BYTES
+/** SS U3.1 - `true` => build the link; `false` => caller shows the hard reject.
+ *  The cap is inclusive. `prepareShareLink` and `prepareProtectedShareLink`
+ *  (ui/shareAction.ts) pass their effective cap, `shareCap()` (#643). */
+export function fitsShareLink(bytes: number, cap: number = SHARE_MAX_BYTES): boolean {
+  return bytes <= cap
 }
 
 /**
@@ -221,11 +223,4 @@ export function classifyFragment(hash: string): FragmentKind {
   if (/^p\d+=/.test(h)) return { kind: 'protected-unsupported' } // p2=, p10=, ...
   if (/^p1(?![0-9])/.test(h)) return { kind: 'protected-malformed' } // p1, p1x, p1-...
   return { kind: 'foreign' }
-}
-
-/** `location.hash` -> the `g1=` payload, or `null` if this is not a current
- *  share link. Thin wrapper over `classifyFragment` (SS U5.1). */
-export function readShareFragment(hash: string): string | null {
-  const c = classifyFragment(hash)
-  return c.kind === 'share' ? c.payload : null
 }

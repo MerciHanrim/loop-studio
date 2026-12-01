@@ -451,7 +451,7 @@ test.describe('node structure — the small graph under the new node', () => {
     const tight = { x: 224, y: 148, w: 587, h: 88 }
     // through the dev bridge's store handle (a page-side `import()` of the store
     // module can land on a second instance once HMR has stamped the app's import URL)
-    const setTight = () => page.evaluate((r) => (window as unknown as { __loop: { frame: { getState: () => { resizeFrame: (id: string, rect: typeof r) => void } } } }).__loop.frame.getState().resizeFrame('clinic', r), tight)
+    const setTight = () => page.evaluate((r) => (window as unknown as { __loop: { frame: { getState: () => { setRectsSilently: (rects: Record<string, typeof r>) => void } } } }).__loop.frame.getState().setRectsSilently({ clinic: r }), tight)
     const read = () => page.evaluate(() => {
       const who = (x: number, y: number) => { const el = document.elementFromPoint(x, y); return el?.closest('.react-flow__node')?.getAttribute('data-id') ?? (el?.closest('.lgr-frame__label') ? 'chip' : el?.closest('.lgr-frame__edge-hit') ? 'strip' : null) }
       const name = (id: string) => (document.querySelector(`.react-flow__node[data-id="${id}"] .nodef__name`) as HTMLElement).getBoundingClientRect()
@@ -515,7 +515,7 @@ test.describe('node structure — the small graph under the new node', () => {
   // it reported.
   test('the title chip moved off a name keeps its place through the popover and a lock, which measure it again', async ({ page }) => {
     const tight = { x: 224, y: 148, w: 587, h: 88 }
-    type Bridge = { __loop: { frame: { getState: () => { resizeFrame: (id: string, rect: typeof tight) => void } }; ui: { getState: () => { setCanvasLocked: (v: boolean) => void } } } }
+    type Bridge = { __loop: { frame: { getState: () => { setRectsSilently: (rects: Record<string, typeof tight>) => void } }; ui: { getState: () => { setCanvasLocked: (v: boolean) => void } } } }
     const place = () =>
       page.evaluate(() => {
         const c = document.querySelector('.lgr-frame__label') as HTMLElement
@@ -525,7 +525,7 @@ test.describe('node structure — the small graph under the new node', () => {
       })
     await openSmall(page, 'outside')
     await panLeft(page, 200)
-    await page.evaluate((r) => (window as unknown as Bridge).__loop.frame.getState().resizeFrame('clinic', r), tight)
+    await page.evaluate((r) => (window as unknown as Bridge).__loop.frame.getState().setRectsSilently({ clinic: r }), tight)
     await expect.poll(async () => (await place()).left, { message: 'the chip moved off the name' }).not.toBe('0px')
     const moved = await place()
     expect(moved.clear).toBe(true)
@@ -561,7 +561,7 @@ test.describe('node structure — the small graph under the new node', () => {
       return Math.round((nb.left + nb.width / 2 - root.left - v.x) / v.zoom)
     })
     const corner = { x: 224, y: 148, w: nameMidX - 224, h: 88 }
-    await page.evaluate((r) => (window as unknown as { __loop: { frame: { getState: () => { resizeFrame: (id: string, rect: typeof r) => void; selectFrame: (id: string) => void } } } }).__loop.frame.getState().resizeFrame('clinic', r), corner)
+    await page.evaluate((r) => (window as unknown as { __loop: { frame: { getState: () => { setRectsSilently: (rects: Record<string, typeof r>) => void; selectFrame: (id: string) => void } } } }).__loop.frame.getState().setRectsSilently({ clinic: r }), corner)
     await page.evaluate(() => (window as unknown as { __loop: { frame: { getState: () => { selectFrame: (id: string) => void } } } }).__loop.frame.getState().selectFrame('clinic'))
     const handle = page.locator('.lgr-frame__resize')
     await expect(handle).toHaveCount(1)

@@ -61,6 +61,28 @@ describe('frame-move gesture transaction', () => {
     expect(G().nodes.find((n) => n.id === 'b')!.position).toEqual({ x: 310, y: 40 })
   })
 
+  // #643 — the corner handle's path (FrameLayer `applyGesture`, kind 'resize'): the
+  // per-move writes are silent, the gesture is ONE entry, an unchanged write is no change,
+  // and undo takes the frame back to its size before the gesture
+  it('a resize gesture = ONE entry over many writes; an unchanged write changes nothing; undo restores the original size', () => {
+    const id = Fr().addFrame({ x: 0, y: 0, w: 100, h: 40 })
+    useGraphStore.setState({ past: [], future: [], canUndo: false })
+    const snap = G().captureGestureSnapshot()
+    Fr().setRectsSilently({ [id]: { x: 0, y: 0, w: 120, h: 40 } })
+    Fr().setRectsSilently({ [id]: { x: 0, y: 0, w: 160, h: 60 } })
+    Fr().setRectsSilently({ [id]: { x: 0, y: 0, w: 200, h: 90 } })
+    const frames = Fr().frames
+    Fr().setRectsSilently({ [id]: { x: 0, y: 0, w: 200, h: 90 } })
+    expect(Fr().frames, 'an unchanged rect writes nothing').toBe(frames)
+    expect(G().past.length, 'silent writes push nothing').toBe(0)
+    G().pushGestureEntry(snap)
+    expect(G().past.length).toBe(1)
+    G().undo()
+    expect(Fr().frames[0].rect).toEqual({ x: 0, y: 0, w: 100, h: 40 })
+    G().redo()
+    expect(Fr().frames[0].rect).toEqual({ x: 0, y: 0, w: 200, h: 90 })
+  })
+
   it('a cancelled gesture (Esc / pointercancel) restores the origin through the same silent writes and leaves past / future untouched', () => {
     const id = Fr().addFrame({ x: -20, y: -20, w: 440, h: 100 })
     G().commitHistory('') // a second entry, so `future` can be non-empty

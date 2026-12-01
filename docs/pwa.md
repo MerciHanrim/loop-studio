@@ -596,11 +596,13 @@ responsive layer is optional future backlog.
    the `controllerchange` one-shot is registered **before** `postMessage`, a
    vanished/moved worker resyncs with no message/reload, and repeated
    `controllerchange` reloads exactly once. `src/pwa/register-sw.test.ts` (10)
-   covers the 7 boundary cases + `decideUpdate`. `main.tsx`:
+   covers the boundary cases and the origin gate. `main.tsx`:
    `if (__PWA_ENABLED__) import('./pwa/register-sw')` (tree-shaken elsewhere).
    `src/components/PwaUpdateBar.tsx` — renders while `waitingWorker != null &&
-   waitingWorker !== dismissedWorker`; the data-loss line; `decideUpdate`
-   gates a run-in-progress `confirm`.
+   waitingWorker !== dismissedWorker`; the data-loss line; a run in progress
+   asks once more in an in-app ConfirmDialog, decided in the bar itself
+   (`e2e/pwa.spec.ts` presses Update with no run, then Cancel and Confirm
+   during a run; #643 removed the unused `decideUpdate`).
    `scripts/check-pwa-closure.mjs` (§P8.2a) in `checks`, run against **both**
    `dist-pwa/` and the `CF_PAGES_BRANCH=main npm run build → dist/` shape.
 3. **✅ (landed) the `pwa` E2E project** — `playwright.pwa.config.ts` →

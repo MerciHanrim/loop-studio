@@ -47,10 +47,3 @@ export const usePwaStore = create<PwaStore>((set, get) => ({
 /** the bar shows only while a worker is waiting and it is not the dismissed one */
 export const selectUpdateReady = (s: PwaStore): boolean =>
   s.waitingWorker != null && s.waitingWorker !== s.dismissedWorker
-
-/** Should Update proceed? A run in progress needs a second confirm; otherwise it
- *  applies straight away. Pure — testable without the SW / a dialog (docs/pwa.md
- *  §P4.2 / test 6). */
-export function decideUpdate(runInProgress: boolean, confirm: () => boolean): boolean {
-  return !runInProgress || confirm()
-}

@@ -62,6 +62,9 @@ type UiState = {
    * viewport, `SimState`, or node z-order (§LGR8).
    */
   focusMode: boolean
+  /** TEST HOOK (#643) — the app's control is `toggleFocusMode`. A test sets
+   *  the mode to a known value (through the dev bridge in e2e); the same
+   *  storage write as the toggle, and no change when it already holds it. */
   setFocusMode: (v: boolean) => void
   toggleFocusMode: () => void
 
@@ -82,6 +85,9 @@ type UiState = {
    * `simStore.activitySteps` and is never persisted (§LGR3.4).
    */
   activityOverlay: boolean
+  /** TEST HOOK (#643) — the app's control is `toggleActivityOverlay`. A test
+   *  sets the overlay to a known value (through the dev bridge in e2e); the
+   *  same storage write as the toggle, and no change when it already holds it. */
   setActivityOverlay: (v: boolean) => void
   toggleActivityOverlay: () => void
 
@@ -208,6 +214,9 @@ type UiState = {
    * (`readNodeStructureOverride` below).
    */
   nodeStructure: 'inside' | 'outside'
+  /** TEST HOOK (#643) — the app reads `?nodes=` once per page load and never
+   *  switches. A test switches the structure mid-session with this (through the
+   *  dev bridge in e2e) instead of reloading. */
   setNodeStructure: (v: 'inside' | 'outside') => void
   /** node structure — the connection the pointer is over (pointing to read: the
    *  whole route and its own label are identified together); UI-only */

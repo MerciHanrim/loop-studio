@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { serialize } from '../model/serialize'
-import { accentTargets, onlyAccentsDiffer, useGraphStore } from './graphStore'
+import { accentTargets, onlyDecorationDiffers, useGraphStore } from './graphStore'
 
 // docs/flow-colour-and-compact-nodes.md FC-2.4 / FC-5 — a flow colour is one
 // undo entry, never a simulation change, and applies to what is selected.
@@ -94,22 +94,28 @@ describe('setAccent', () => {
   })
 })
 
-describe('onlyAccentsDiffer', () => {
+describe('onlyDecorationDiffers — the undo / redo decision', () => {
   // #391 — the question is "does anything the engine reads differ?": an
   // accent-only difference, a position-only one and two identical graphs all
-  // answer no (true); a label, a data field or an element answers yes (false)
-  it('true when nothing the engine reads differs — accent, position or nothing at all; false for a label, a field or an element', () => {
+  // answer no (true); a data field the engine reads or an element answers yes
+  // (false). #643 moved these cases here from `onlyAccentsDiffer`, which
+  // nothing but its test called. A rename is not engine input (#619 item 1), so
+  // here it answers no as well.
+  it('true when nothing the engine reads differs — accent, position, a rename or nothing at all; false for a field or an element', () => {
     three()
     const a = { nodes: S().nodes, edges: S().edges, modelVersion: S().modelVersion }
-    expect(onlyAccentsDiffer(a, a), 'identical').toBe(true)
+    expect(onlyDecorationDiffers(a, a), 'identical').toBe(true)
     const n0 = a.nodes[0]!
     const recoloured = { ...a, nodes: [{ ...n0, data: { ...n0.data, accent: '#638EA5' } }, ...a.nodes.slice(1)] }
-    expect(onlyAccentsDiffer(a, recoloured)).toBe(true)
+    expect(onlyDecorationDiffers(a, recoloured)).toBe(true)
     const moved = { ...a, nodes: [{ ...n0, position: { x: 5, y: 5 }, data: { ...n0.data, accent: '#638EA5' } }, ...a.nodes.slice(1)] }
-    expect(onlyAccentsDiffer(a, moved), 'a position is layout, not model').toBe(true)
+    expect(onlyDecorationDiffers(a, moved), 'a position is layout, not model').toBe(true)
     const relabelled = { ...a, nodes: [{ ...n0, data: { ...n0.data, label: 'x', accent: '#638EA5' } }, ...a.nodes.slice(1)] }
-    expect(onlyAccentsDiffer(a, relabelled)).toBe(false)
-    expect(onlyAccentsDiffer(a, { ...a, edges: a.edges.slice(1) })).toBe(false)
+    expect(onlyDecorationDiffers(a, relabelled), 'a name is not engine input').toBe(true)
+    const activation = (n0.data as { activation?: string }).activation === 'passive' ? 'automatic' : 'passive'
+    const changed = { ...a, nodes: [{ ...n0, data: { ...n0.data, activation, accent: '#638EA5' } }, ...a.nodes.slice(1)] }
+    expect(onlyDecorationDiffers(a, changed as typeof a), 'a field the engine reads').toBe(false)
+    expect(onlyDecorationDiffers(a, { ...a, edges: a.edges.slice(1) })).toBe(false)
   })
 })
 
