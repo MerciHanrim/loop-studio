@@ -7,6 +7,7 @@ a release yet is under **Unreleased** ([`docs/release-notes.md`](docs/release-no
 
 ## Unreleased
 
+- **A name on the zoomed-out canvas waits its own moment before it shows, as described.** At low zoom a zone's or the selected node's name waits up to 1.5 s for the lines to be known before it appears, so it appears once in its final place. The wait was counted for all names together, so a node selected while a zone's name was waiting showed after only what was left of that wait, about 0.7 s in a measured case, placed against lines not yet read. Each name now waits from its own start, and a name whose wait ends is placed against the lines read so far without releasing the others.
 - **The tour's Inspector step points at the Properties button when the properties panel is folded.** Below 900 px the properties panel is folded, and it can be folded by hand at any width; the tour's third step then showed a card in the middle of the screen saying to edit the settings "here", with nothing pointed at. It now points at the Properties button at the bottom right and says to press it after the tour to open the panel, in every language by that language's name for the button. The tour still opens nothing: the panel is as it was when the tour ends.
 
 ## v0.34.1 — 2026-12-01
