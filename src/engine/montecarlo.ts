@@ -59,6 +59,28 @@ export type RunOptions = {
   signal?: AbortSignal
 }
 
+/** #641 — the run options no production caller sets (the store passes only
+ *  `signal` and `onProgress`; tests set the rest), checked at each entry by one
+ *  rule, as `runs` and `steps` are: `batchSize`, `progressEvery`, `workers` and
+ *  `jobSize` are finite integers ≥ 1, `frameBudgetMs` a finite number ≥ 0. An
+ *  option left out keeps its default. Unchecked, `runMonteCarlo` looped forever
+ *  on a `batchSize` of 0 or less and filled a wrong result on a fractional or
+ *  NaN one, and a parallel run with a NaN `workers` or `jobSize` never settled. */
+export function checkRunOptions(options: {
+  batchSize?: number
+  progressEvery?: number
+  frameBudgetMs?: number
+  workers?: number
+  jobSize?: number
+}): void {
+  for (const name of ['batchSize', 'progressEvery', 'workers', 'jobSize'] as const) {
+    const v = options[name]
+    if (v !== undefined && !(Number.isInteger(v) && v >= 1)) throw new Error(`${name} must be an integer ≥ 1 (got ${v})`)
+  }
+  const f = options.frameBudgetMs
+  if (f !== undefined && !(Number.isFinite(f) && f >= 0)) throw new Error(`frameBudgetMs must be a finite number ≥ 0 (got ${f})`)
+}
+
 // ── results ───────────────────────────────────────────────────────────────
 export type BandSummary = {
   p10: number
@@ -310,6 +332,7 @@ export function runMonteCarlo(
   config: RunConfig,
   options: RunOptions = {},
 ): MonteCarloResult {
+  checkRunOptions(options)
   const { runs, steps } = config
   const { pools, dropped, span } = prepareRun(nodes, config)
   const { batchSize = 64, progressEvery = 64, onProgress, signal } = options
@@ -393,6 +416,7 @@ export async function runMonteCarloCooperative(
 ): Promise<MonteCarloResult> {
   const { runs, steps } = config
   if (options.signal?.aborted) throw abortError(0) // before any validation / allocation
+  checkRunOptions(options)
   const { pools, dropped, span } = prepareRun(nodes, config)
   if (options.signal?.aborted) throw abortError(0) // before the large arrays
 
