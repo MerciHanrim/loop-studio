@@ -220,6 +220,12 @@ so every id that keys a draw is in the projection.
   digest all the start graph's. The mark, and the disabled Export, are exactly
   what an edit after completion produces through the `simulationRev`
   subscription; the next run completed at the current rev clears it.
+
+  *Clarifying note (#643, 2026-12-02):* `runGraph` and `runRev` name the
+  graph and the rev `run()` captures at start. The store no longer keeps
+  fields of those names, since nothing read them. The captured graph is the
+  run's own copy, and the digest is minted from it. The captured rev decides
+  `stale` on arrival and is kept as `lastThroughput.rev`.
 - **Another document cancels the run** (review S3, 2026-11-21). An edit is not
   another document; New, a Template, a file, a share link and a Workspace are
   (`graphStore.documentRev`; a revision Apply is an edit). Opening one aborts

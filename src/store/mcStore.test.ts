@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { semanticDigest } from '../model/workspace'
 import { useGraphStore } from './graphStore'
 import { MC_DEFAULT_CONFIG, useMcStore } from './mcStore'
 
@@ -39,7 +40,9 @@ describe('mcStore', () => {
     expect(s.stale).toBe(false)
     expect(s.result?.completedRuns).toBe(40)
     expect(s.result?.config.steps).toBe(6)
-    expect(s.runGraph?.nodes.length).toBe(2)
+    // bound to the graph it ran on (#643: the digest, not a stored copy of the graph)
+    const g = useGraphStore.getState()
+    expect(s.resultGraphDigest).toBe(await semanticDigest({ nodes: g.nodes, edges: g.edges, kinds: g.kinds, time: g.time, timetables: g.timetables }, g.modelVersion))
   })
 
   it('a pure label rename does NOT mark the result stale', async () => {

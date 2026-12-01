@@ -42,7 +42,7 @@ beforeEach(() => {
 })
 
 describe('a graph edit while a Monte Carlo run is in flight (#407)', () => {
-  it('the run is not cancelled; the result is the START graph\'s and lands marked stale, values and runRev preserved', async () => {
+  it('the run is not cancelled; the result is the START graph\'s and lands marked stale, values and start rev preserved', async () => {
     const { poolId } = seedGraph()
     const revAtStart = useGraphStore.getState().simulationRev
     // enough batches for the runner to yield at least once (batchSize 64 ⇒ 4 yields)
@@ -63,8 +63,9 @@ describe('a graph edit while a Monte Carlo run is in flight (#407)', () => {
     // bound to the start graph: step 0 of the Pool's band is 100, not the document's 5
     expect(s.result!.series[poolId].mean[0]).toBe(100)
     expect(s.result!.series[poolId].min[0]).toBe(100)
-    expect(s.runGraph!.nodes.find((n) => n.id === poolId)!.data).toMatchObject({ initial: 100 })
-    expect(s.runRev).toBe(revAtStart)
+    // #643 — which graph the result belongs to, as the app reads it: the digest and the
+    // throughput rev (mcStore.startBinding.test.ts pins both with the edit inside the runner)
+    expect(s.lastThroughput?.rev).toBe(revAtStart)
     expect(useGraphStore.getState().nodes.find((n) => n.id === poolId)!.data).toMatchObject({ initial: 5 })
 
     // and labelled as such on arrival
@@ -110,9 +111,11 @@ describe('a graph edit while a Monte Carlo run is in flight (#407)', () => {
       stale: s.stale,
       view: s.view,
       step0: s.result!.series[poolId].mean[0],
-      runGraphInitial: (s.runGraph!.nodes.find((n) => n.id === poolId)!.data as { initial: number }).initial,
+      // both runs executed on the graph with initial 100, so they mint the same digest
+      digest: s.resultGraphDigest,
     })
-    expect(shape(mid)).toEqual({ status: 'done', stale: true, view: 'distribution', step0: 100, runGraphInitial: 100 })
+    expect(shape(mid)).toMatchObject({ status: 'done', stale: true, view: 'distribution', step0: 100 })
+    expect(shape(mid).digest).toMatch(/^[0-9a-f]{64}$/)
     expect(shape(post)).toEqual(shape(mid))
   })
 
@@ -127,7 +130,7 @@ describe('a graph edit while a Monte Carlo run is in flight (#407)', () => {
     await useMcStore.getState().run() // no edit this time
     const s = useMcStore.getState()
     expect(s.stale).toBe(false)
-    expect(s.runRev).toBe(useGraphStore.getState().simulationRev)
+    expect(s.lastThroughput?.rev).toBe(useGraphStore.getState().simulationRev)
     expect(s.result!.series[poolId].mean[0]).toBe(5) // the current document's graph
 
     useGraphStore.getState().updateNodeData(poolId, { capacity: 50 })
@@ -142,6 +145,6 @@ describe('a graph edit while a Monte Carlo run is in flight (#407)', () => {
     useGraphStore.getState().updateNodeData(poolId, { label: 'Renamed' })
     expect(useGraphStore.getState().simulationRev).toBe(revAtStart)
     await running
-    expect(useMcStore.getState()).toMatchObject({ status: 'done', stale: false, runRev: revAtStart })
+    expect(useMcStore.getState()).toMatchObject({ status: 'done', stale: false, lastThroughput: { rev: revAtStart } })
   })
 })
