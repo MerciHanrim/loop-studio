@@ -1,5 +1,7 @@
+import IntlMessageFormat from 'intl-messageformat'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { __formatCacheSize, tryFormat } from './format'
+import { getEntry, LOCALES } from './registry'
 import { t } from './index'
 import enCatalog from './locales/en'
 import { useI18n } from './store'
@@ -84,5 +86,49 @@ describe('t() — the §L4.4 fallback chain: active → en → generic → key',
     // active catalog carries the KO notice; only the notice key resolves
     withActive({ 'i18n.messageError': '문구를 표시할 수 없음 ({key})' })
     expect(t('playbar.step')).toBe('문구를 표시할 수 없음 (playbar.step)')
+  })
+})
+
+// §L8 (#644) — a message's numbers are formatted under the locale's registry `numberLocale`, not
+// its code. For every shipped language the two format alike: wiring it in left every message of
+// every shipped catalog byte-equal (measured on main `cd5d817d`), and this pins the number shapes
+// the catalogs use. The DEV pseudo-locale `ar-XB` (rtl, `en` catalog, not offered in the picker) is
+// the one that changes, ON PURPOSE: its entry asks for `en` numbers so that a number that moves
+// on screen is a layout change, never a formatting one. Under its code it took Arabic rules — a
+// left-to-right mark before a negative number, and `101th` where English says `101st`.
+const SHIPPED_ENTRIES = LOCALES.filter((l) => !l.pseudo)
+
+describe('tryFormat — numbers follow the registry numberLocale', () => {
+  const SHAPES = [
+    '{n, plural, one {# item} other {# items}}',
+    '{n, number}',
+    '{n, number, percent}',
+    '{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}',
+  ]
+  const VALUES = [0, 1, 2, 11, 21, 101, 1234567.89, -5, 0.845]
+
+  it('a shipped language formats exactly as under its code', () => {
+    for (const entry of SHIPPED_ENTRIES) {
+      for (const m of SHAPES) {
+        for (const n of VALUES) {
+          expect(tryFormat(entry.code, `nl ${m}`, m, { n }), `${entry.code} ${m} ${n}`).toBe(new IntlMessageFormat(m, entry.code).format({ n }))
+        }
+      }
+    }
+  })
+
+  it('the DEV pseudo-locale ar-XB formats as en, the development format its entry asks for', () => {
+    expect(getEntry('ar-XB')?.numberLocale).toBe('en')
+    for (const m of SHAPES) {
+      for (const n of VALUES) expect(tryFormat('ar-XB', `nl ${m}`, m, { n }), `${m} ${n}`).toBe(new IntlMessageFormat(m, 'en').format({ n }))
+    }
+    const ordinal = SHAPES[3]
+    expect(tryFormat('ar-XB', `nl ${ordinal}`, ordinal, { n: 101 })).toBe('101st')
+    expect(tryFormat('ar-XB', 'nl number', '{n, number}', { n: -5 })).toBe('-5') // no direction mark
+  })
+
+  it('a code the registry does not know formats as itself', () => {
+    expect(getEntry('de-CH')).toBeUndefined()
+    expect(tryFormat('de-CH', 'nl number', '{n, number}', { n: 1234.5 })).toBe(new IntlMessageFormat('{n, number}', 'de-CH').format({ n: 1234.5 }))
   })
 })

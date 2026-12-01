@@ -10,7 +10,6 @@
 // for frame — §L2.19.
 
 const templates = {
-  'templates.button': 'เทมเพลต',
   'templates.menuLabel': 'เทมเพลต',
   'templates.group.games': 'เกม',
   'templates.group.gamesBlurb': 'ตัวอย่าง MMO และกาชา',

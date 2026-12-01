@@ -229,7 +229,7 @@ test.describe('Escape / Dialog / Share are unaffected by the outside-dismiss fix
     // part of this test — ConfirmDialog has its own pre-existing, intentional
     // backdrop: a mousedown anywhere outside the dialog box hits its
     // `.mcdlg__scrim` first and cancels it (ConfirmDialog.tsx's own
-    // `dismissOnBackdrop` contract, unrelated to this fix). That's expected,
+    // backdrop-cancels contract, unrelated to this fix). That's expected,
     // correct behavior, not something a "canvas click" test should trip over.
     // The actual regression risk this fix could introduce is wheel/resize —
     // useOutsideDismiss's two NEW trigger types — reaching past the dialog.

@@ -18,7 +18,6 @@
 // so it is the same character here as in every other locale.
 
 const templates = {
-  'templates.button': 'القوالب',
   'templates.menuLabel': 'القوالب',
   'templates.group.games': 'الألعاب',
   'templates.group.gamesBlurb': 'أمثلة MMO وgacha',

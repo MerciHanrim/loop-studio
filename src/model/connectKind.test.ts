@@ -56,6 +56,18 @@ describe('drawnEdge — the kind’s own handles; each face from its own handle'
     expect((drawnEdge('v', 'change', { source: 'a', target: 'b' }).data as { mode?: string }).mode).toBe('label')
     expect(connectKindOf(c)).toBe('condition')
   })
+
+  // #644 — the cases `portsFromHandles` was tested with, which nothing but its test called; the
+  // connection the app draws stores the same `data.ports`
+  it('stores only the ends whose face differs from the kind’s default', () => {
+    const ports = (kind: 'flow' | 'condition', sourceHandle: string, targetHandle: string) =>
+      (drawnEdge('p', kind, { source: 'a', target: 'b', sourceHandle, targetHandle }).data as { ports?: unknown }).ports
+    expect(ports('flow', 'out@bottom', 'in')).toEqual({ source: 'bottom' })
+    expect(ports('flow', 'out@right', 'in@left')).toBeUndefined()
+    expect(ports('flow', 'out', 'in@top')).toEqual({ target: 'top' })
+    expect(ports('condition', 'state-source@top', 'state-target@bottom')).toEqual({ source: 'top', target: 'bottom' })
+    expect(ports('condition', 'state-source', 'state-target')).toBeUndefined()
+  })
 })
 
 describe('rekindedEdge — a kind change keeps the line', () => {

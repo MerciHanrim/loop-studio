@@ -5,7 +5,6 @@
 import type { TemplatesKey } from '../en/templates'
 
 const templates = {
-  'templates.button': '템플릿',
   'templates.menuLabel': '템플릿',
   'templates.group.games': '게임',
   'templates.group.gamesBlurb': 'MMO와 가챠 예제',

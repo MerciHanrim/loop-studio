@@ -22,7 +22,6 @@
 // template concept, never catalog-wide.
 
 const templates = {
-  'templates.button': 'Templates',
   'templates.menuLabel': 'Templates',
   'templates.group.games': 'Jogos',
   'templates.group.gamesBlurb': 'Os exemplos de MMO e gacha',

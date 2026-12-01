@@ -952,7 +952,8 @@ is a comma and whose group separator is a period. This turned out to be a much
 smaller risk than it looks, and the audit is worth not repeating: the product
 has **no `Intl.NumberFormat` call site at all** (§L8 leaves `numberLocale` for
 strings that read wrong, and none have), so the only live number path is ICU
-`#`, which takes the locale CODE and renders integer counts — the group
+`#`, which takes the entry's `numberLocale` (the locale code until #644, with
+the same output for every shipped language) and renders integer counts — the group
 separator can appear, the decimal separator cannot. A user-typed number goes
 through `<input type="number">`, whose `.value` is always the standard `.`
 form, and the CSV rule (`dataImportValidate.ts`) explicitly rejects a thousands
@@ -1274,7 +1275,8 @@ reaches at 1e6 and writes with `de` before the noun.
 (`1 234 567`) where `pt-BR` uses a period (`1.234.567`), and CLDR's
 `minimumGroupingDigits: 2` means a bare `1000` carries no separator at all.
 Nothing calls `Intl.NumberFormat` (§L8); the live path is ICU `#`, which
-delegates to exactly that formatter with the locale CODE. So this locale's
+delegates to exactly that formatter with the entry's `numberLocale` (`pt-PT`,
+the code itself). So this locale's
 NBSP reaches the DOM **from the formatter, never from the catalog** — and
 `ptPtCopy.test.ts` asserts the catalog contains none, which is the opposite of
 the contract `es-ES` needed.
@@ -2730,10 +2732,6 @@ regen). Only the *target* string is read from the lazily-loaded dictionary. The
 `known` set therefore stays complete no matter which chunks have loaded — an
 imported graph carrying a never-visited locale's official labels still relabels.
 
-**`preloadLocale(code)`** is a seam for future eager pre-loading (FR / zh) — it
-calls the real loaders and only fetches for a not-yet-resident locale; nothing
-calls it today.
-
 **Failure notice.** A failed catalog *or* dict load raises `loadError` on the
 i18n store; `src/components/LocaleLoadNotice.tsx` shows a dismissible
 `role="status"` banner (mirrors `BootNotice`) so a language that will not load
@@ -3709,6 +3707,11 @@ that is off today's roadmap.
   **leave as-is** and add `Intl.NumberFormat` only where a specific string reads
   wrong in a locale. No dates are rendered today; if one appears, format with
   `Intl.DateTimeFormat(entry.numberLocale)`.
+- **ICU messages** (`#`, `{n, number}`, plurals, ordinals) are formatted under
+  the entry's `numberLocale` too (`src/i18n/format.ts`, #644). Every shipped
+  language formats under it exactly as under its code (measured when it was
+  wired in). The DEV pseudo-locale `ar-XB` formats as `en`, as its entry asks:
+  Latin digits, no direction marks, English ordinals.
 
 ## L9. Layout, mobile, and RTL
 

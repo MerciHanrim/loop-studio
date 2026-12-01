@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMenuKeyboard, useMenuTrigger } from '../../ui/useMenuKeyboard'
 import { useMenuOpenStore } from '../toolbar/menuOpenStore'
 import { useOutsideDismiss } from '../toolbar/useOutsideDismiss'
@@ -9,7 +9,7 @@ import { Icon } from '../../ui/icons'
 // contract (issue #307, ../../ui/useMenuKeyboard), outside dismissal, and the
 // open state announced so the palette's tooltip yields (../toolbar/menuOpenStore).
 // Its entries are data: an action, a check item (`role="menuitemcheckbox"`,
-// its state in `aria-checked`), a heading or a separator.
+// its state in `aria-checked`) or a separator.
 
 export type MenuEntry =
   /** `note`: a second line under the name, for a state the row is in (Suggest
@@ -17,9 +17,7 @@ export type MenuEntry =
    *  or keyboard readers */
   | { kind: 'item'; key: string; label: string; onSelect: () => void; disabled?: boolean; hint?: string; note?: string }
   | { kind: 'check'; key: string; label: string; checked: boolean; onToggle: () => void; disabled?: boolean }
-  | { kind: 'heading'; key: string; label: string }
   | { kind: 'sep'; key: string }
-  | { kind: 'node'; key: string; node: ReactNode }
 
 export function MenubarMenu({
   id,
@@ -65,13 +63,6 @@ export function MenubarMenu({
         <div className="menu__pop wb-menu__pop" role="menu" aria-label={label} ref={popRef}>
           {entries.map((e) => {
             if (e.kind === 'sep') return <div key={e.key} className="menu__divider" role="separator" />
-            if (e.kind === 'heading')
-              return (
-                <div key={e.key} className="wb-menu__heading" role="presentation">
-                  {e.label}
-                </div>
-              )
-            if (e.kind === 'node') return <div key={e.key}>{e.node}</div>
             if (e.kind === 'check')
               return (
                 <button

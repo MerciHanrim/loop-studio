@@ -21,7 +21,6 @@
 import type { TemplatesKey } from '../en/templates'
 
 const templates = {
-  'templates.button': 'Modelli',
   'templates.menuLabel': 'Modelli',
   'templates.group.games': 'Giochi',
   'templates.group.gamesBlurb': 'Gli esempi MMO e gacha',

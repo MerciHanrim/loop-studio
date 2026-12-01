@@ -140,8 +140,9 @@ export function isolateLtrRun(isolatedParts: string): string {
 /** The text a reader sees, with the isolation removed again — the inverse of
  *  the two helpers above for any value they produced.
  *
- *  This is what a test asserts against, and what an accessible-name comparison
- *  uses: the isolate must not change the text content, only its resolution. */
+ *  TEST HELPER (#644): the app never calls it. Unit tests and e2e specs compare
+ *  text through it, an accessible name among them: the isolate must not change
+ *  the text content, only its resolution. */
 export function unwrapIsolates(value: string): string {
   return stripBidiControls(value)
 }

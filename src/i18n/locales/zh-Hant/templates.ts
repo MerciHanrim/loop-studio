@@ -10,7 +10,6 @@
 import type { TemplatesKey } from '../en/templates'
 
 const templates = {
-  'templates.button': '範本',
   'templates.menuLabel': '範本',
   'templates.group.games': '遊戲',
   'templates.group.gamesBlurb': 'MMO 和轉蛋範例',

@@ -14,8 +14,6 @@ import {
   parseFlow,
   parseLabelExpr,
   resolveParamRhs,
-  type ActivatorParse,
-  type ActivatorRhs,
   type LabelParse,
   type LabelPresetReasonA,
   type LabelPresetReasonB,
@@ -913,24 +911,13 @@ function TriggerFields({
 type TFn = ReturnType<typeof useT>
 
 /** the literal-RHS hint (`ACT_RE`, unchanged, PA1) reuses the existing
- *  `inspector.activator.describe` wording; `rhsDescribeText` also covers a
- *  symbolic `@id ± N` shape (`{n}` accepts `string | number`) for a
- *  param-term whose LIVE resolution isn't being shown (never actually
- *  reached once `ActivatorField` is wired below, which always resolves a
- *  param-term live — kept as the honest fallback if this is ever called on
- *  an unresolved `ActivatorParse` some other way). */
-// §L9.4 — the isolate goes on the two branches that produce a TOKEN, not around
-// the result. The literal branch returns a number, which has no internal order to
-// break and no direction of its own to protect; wrapping it too was the simpler
-// code and the wrong product decision — it put two invisible characters around
-// every plain number in this preview, in every language, for nothing.
-function rhsDescribeText(rhs: ActivatorRhs): string | number {
-  if (rhs.kind === 'literal') return rhs.n
-  if (rhs.offset === 0) return isolateLtr(`@${rhs.id}`)
-  return isolateLtr(`@${rhs.id} ${rhs.offset > 0 ? '+' : '−'} ${Math.abs(rhs.offset)}`)
-}
-function describeActivator(t: TFn, p: Extract<ActivatorParse, { ok: true }>): string {
-  return t('inspector.activator.describe', { op: p.op, n: rhsDescribeText(p.rhs) })
+ *  `inspector.activator.describe` wording. Its one caller, `ActivatorField`,
+ *  calls it only for a literal comparison value: a Parameter term is always
+ *  resolved live there (#644 removed the `@id ± N` fallback, which was never
+ *  reached). §L9.4 — a plain number has no internal order to break and no
+ *  direction of its own, so it is not isolated. */
+function describeActivator(t: TFn, op: string, n: number): string {
+  return t('inspector.activator.describe', { op, n })
 }
 function describeLabel(t: TFn, p: Extract<LabelParse, { ok: true }>): string {
   const amount = p.token === 'S' ? t('inspector.label.amountSource') : String(p.n)
@@ -988,7 +975,7 @@ function ActivatorField({
     hint = t('inspector.stateExpr.noEffect', { hint: t(ACT_HINT_KEY[res.reason]) })
     hintOk = false
   } else if (res.rhs.kind === 'literal') {
-    hint = describeActivator(t, res)
+    hint = describeActivator(t, res.op, res.rhs.n)
     hintOk = true
   } else {
     const rhs = res.rhs

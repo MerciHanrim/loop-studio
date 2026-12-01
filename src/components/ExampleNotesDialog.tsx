@@ -13,8 +13,7 @@ import { ArrowIcon, Icon } from '../ui/icons'
 // shell and list as Manage contextual tips (ContextualHelpDialog); each row is
 // a disclosure that opens its example's paragraphs under its name and closes
 // the one open before. The texts are the catalog's, so they follow the
-// interface language. The notes table (`NOTES`) and the menu's Templates that have
-// notes (`EXAMPLE_NOTE_IDS`) are in ./exampleNotes (#712).
+// interface language. The notes table (`NOTES`) is in ./exampleNotes (#712).
 
 /** #545 — the same, split as the menus list them: outside a group, then the games */
 const TOP_NOTE_IDS: readonly string[] = MENU_TOP_TEMPLATES.map((t) => t.id).filter((id) => NOTES[id])

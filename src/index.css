@@ -7919,10 +7919,8 @@ input[type='number']::-webkit-inner-spin-button {
     flex-direction: column;
   }
   /* the desktop Inspector column is gone; on mobile it renders read-only
-     inside a bottom sheet instead (MobileInspectorSheet) */
-  .app__body > .inspector {
-    display: none;
-  }
+     inside a bottom sheet instead (MobileInspectorSheet), and DesktopInspector
+     renders nothing (#644) */
 
   .canvas-col {
     min-height: 0;

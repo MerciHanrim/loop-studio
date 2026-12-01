@@ -52,5 +52,6 @@ export const snapRectOutward = (r: { x: number; y: number; w: number; h: number 
 
 const on = (v: number): boolean => Math.abs(v / GRID - Math.round(v / GRID)) < 1e-9
 
-/** whether a node position is on the grid (left edge and port row) */
+/** TEST HELPER (#644) — whether a node position is on the grid (left edge and
+ *  port row); the app snaps with `snapNodePosition`, the tests assert with this */
 export const nodeOnGrid = (p: { x: number; y: number }): boolean => on(p.x) && on(p.y + PORT_ROW)

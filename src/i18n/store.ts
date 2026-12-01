@@ -157,16 +157,3 @@ export async function initI18n(): Promise<void> {
     console.warn(`[i18n] failed to load the "${code}" language at boot; started on "${BASE_LOCALE}"`)
   }
 }
-
-/** docs/localization.md §L4.5 — a future seam for pre-loading a locale's chunks
- *  (UI catalog + template-label dict) WITHOUT activating it. Only meaningful for
- *  a not-yet-loaded language: an already-resident one resolves without a
- *  network request. Not called anywhere yet — the FR / zh preloading work will
- *  use it. Swallows a rejection: a failed prefetch must never surface. */
-export async function preloadLocale(code: string): Promise<void> {
-  try {
-    await loadLocaleAssets(code)
-  } catch {
-    console.warn(`[i18n] preloadLocale("${code}") failed; will retry on demand`)
-  }
-}

@@ -6,7 +6,6 @@
 // each kept token by key so a later edit cannot quietly translate one.
 
 const templates = {
-  'templates.button': 'Sjablonen',
   'templates.menuLabel': 'Sjablonen',
   'templates.group.games': 'Spellen',
   'templates.group.gamesBlurb': 'De MMO- en gacha-voorbeelden',

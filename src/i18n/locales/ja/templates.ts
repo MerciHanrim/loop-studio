@@ -9,7 +9,6 @@
 import type { TemplatesKey } from '../en/templates'
 
 const templates = {
-  'templates.button': 'テンプレート',
   'templates.menuLabel': 'テンプレート',
   'templates.group.games': 'ゲーム',
   'templates.group.gamesBlurb': 'MMO とガチャの例',

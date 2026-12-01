@@ -81,5 +81,6 @@ export function isFurtherTouchDuringHold(start: TouchEvent): boolean {
   return held != null && carriesId(start.touches, held.id) && !carriesId(start.changedTouches, held.id)
 }
 
-/** whether a connection touch is being held (tests) */
+/** TEST HOOK (#644) — whether a connection touch is being held: the module's
+ *  private state, which the app never reads from outside */
 export const connectTouchHeld = (): boolean => held !== null
