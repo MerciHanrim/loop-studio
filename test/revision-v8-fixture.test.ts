@@ -12,6 +12,7 @@ import {
   readRevisionSide,
   validateResultGraph,
 } from '../src/model/revision'
+import { importDigestVerdict } from '../src/model/importDigest.fixture'
 import { deserialize, serialize, readDataImports, type ImportSourceTable } from '../src/model/serialize'
 import type { LoopEdge, LoopNode } from '../src/model/types'
 
@@ -143,9 +144,10 @@ describe('loop-revision/8 golden vector (SEMANTICS-R8.md)', () => {
     expect(() => readRevisionSide(dg1)).not.toThrow()
     const digest = digestOfCanonical(canonicalContent(dg1))
     expect(digest).toBe(DG1_DIGEST)
-    const side = readRevisionSide(dg1, digest)
+    const side = readRevisionSide(dg1)
     expect(side.ok && side.version).toBe('loop-revision/8')
-    expect(side.ok && side.digestVerified).toBe(true)
+    // #642 — checked as an import checks it, by the `project` read on the content
+    expect(side.ok && importDigestVerdict(side.content, digest)).toBe('verified')
     expect(digest).not.toBe(DG0_DIGEST)
   })
 
@@ -170,14 +172,12 @@ describe('loop-revision/8 golden vector (SEMANTICS-R8.md)', () => {
     expect(parsed.hasRawDataImportSignal).toBe(true)
     const viaDeserialize = readRevisionSide(
       { nodes: parsed.nodes, edges: parsed.edges, dataImports: parsed.dataImports, rawDataImportSignal: parsed.hasRawDataImportSignal },
-      undefined,
       parsed.modelVersion,
     )
     expect(viaDeserialize.ok && viaDeserialize.version).toBe('loop-revision/8')
     // WITHOUT the threaded flag, the same content would mis-classify (the bug this guards)
     const withoutFlag = readRevisionSide(
       { nodes: parsed.nodes, edges: parsed.edges, dataImports: parsed.dataImports },
-      undefined,
       parsed.modelVersion,
     )
     expect(withoutFlag.ok && withoutFlag.version).toBe('loop-revision/2')
@@ -238,8 +238,9 @@ describe('loop-revision/8 golden vector (SEMANTICS-R8.md)', () => {
     const d = digestOfCanonical(c)
     expect(d).not.toBe(digestOfCanonical(canonicalContent(DG0_GRAPH)))
     expect(d).not.toBe(digestOfCanonical(canonicalContent(DG1_GRAPH)))
-    const side = readRevisionSide(DG3_GRAPH, d)
+    const side = readRevisionSide(DG3_GRAPH)
     expect(side.ok && side.version).toBe('loop-revision/8')
+    expect(side.ok && importDigestVerdict(side.content, d)).toBe('verified')
   })
 
   it('DG4 — a graph-level `dataImports` entry with ZERO provenance-carrying Parameters: still v8 (the array alone triggers it, mirroring `frames`); does not mis-infer v1', () => {
@@ -254,8 +255,9 @@ describe('loop-revision/8 golden vector (SEMANTICS-R8.md)', () => {
     expect(isDataImportContent({ nodes: DG4_GRAPH.nodes as never })).toBe(false)
     expect(() => readRevisionSide(DG4_GRAPH)).not.toThrow()
     const digest = digestOfCanonical(c)
-    const side = readRevisionSide(DG4_GRAPH, digest)
+    const side = readRevisionSide(DG4_GRAPH)
     expect(side.ok && side.version).toBe('loop-revision/8')
+    expect(side.ok && importDigestVerdict(side.content, digest)).toBe('verified')
   })
 
   it('diff DG0 -> DG1: the four changed fields are all `provenance`-tagged; provenanceAffecting true, engine/advisory false', () => {

@@ -115,14 +115,12 @@ export function evaluateRegisters(view: RegisterSnapshotView): Map<string, Regis
         }
       })
       if (ev.ok) return { invalid: false, value: ev.value }
-      if (ev.error.class === 'evaluate') return { invalid: true, code: 'M_REG_EVAL', detail: ev.error.code }
-      return ev.error.code === 'REF_UNKNOWN'
-        ? { invalid: true, code: 'M_REG_UNKNOWN_REF' }
-        : ev.error.code === 'REF_WRONG_KIND'
-          ? { invalid: true, code: 'M_REG_WRONG_KIND' }
-          : ev.error.code === 'REF_INVALID_ID'
-            ? { invalid: true, code: 'M_REG_INVALID_ID' }
-            : { invalid: true, code: 'M_REG_EVAL', detail: ev.error.code }
+      // the resolver above never returns `{ ok: false }` (a bad reference throws
+      // `RefFail`, caught below), so the only resolve error `evaluate` can return
+      // is its own `REF_NOT_FINITE`: every error here is `M_REG_EVAL` with the
+      // evaluator's code (#642 — a mapping of `REF_UNKNOWN` / `REF_WRONG_KIND` /
+      // `REF_INVALID_ID`, which nothing produced, is gone)
+      return { invalid: true, code: 'M_REG_EVAL', detail: ev.error.code }
     } catch (e) {
       if (e instanceof RefFail) return { invalid: true, code: e.code, detail: e.detail }
       throw e

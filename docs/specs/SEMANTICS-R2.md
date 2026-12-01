@@ -307,6 +307,16 @@ tampered payload (`SEMANTICS-R.md` R-INV-6). Selecting the projection per side
 by the predicate makes R2-INV-2 a *verified* property at read time, not an
 *assumed* one.
 
+*Clarifying note (#642, 2026-12-01):* in the code, step 2 is two calls.
+`readRevisionSide` projects a v1 side with the `loop-revision/1` projection,
+lifts it, and asserts that the two are byte-identical. If they are not, it
+throws `InvalidRevisionContentError('R2-INV-2')`, so a gap in R2-INV-2 is an
+error, never a "tampered" verdict. `readProject` then compares the stored digest
+with the returned content. So the digest a v1 author computed is checked against
+bytes proved equal to the v1 projection. An unused second check inside
+`readRevisionSide` (a `storedDigest` argument no caller passed) was removed; the
+order and the rule above are unchanged.
+
 ### R2-5.1 Malformed / ambiguous payloads
 
 | situation | handling |

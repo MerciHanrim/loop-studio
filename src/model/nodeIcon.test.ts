@@ -11,6 +11,7 @@ import {
   readRevisionSide,
 } from './revision'
 import { NODE_ICON_IDS, readIcon } from './model'
+import { importDigestVerdict } from './importDigest.fixture'
 import { deserialize, normalizeGraph, serialize } from './serialize'
 import type { LoopEdge, LoopNode, NodeKind } from './types'
 import { semanticDigest } from './workspace'
@@ -142,8 +143,8 @@ describe('the revision layer — SEMANTICS-R12.md', () => {
 
   it('a stored digest over the /12 projection verifies', () => {
     const g = flowOnly({ pool: 'cloud' })
-    const side = readRevisionSide(g, digestOfCanonical(canonicalContent(g)))
-    expect(side.ok && side.digestVerified).toBe(true)
+    const side = readRevisionSide(g)
+    expect(side.ok && importDigestVerdict(side.content, digestOfCanonical(canonicalContent(g)))).toBe('verified')
   })
 
   it('`icon` is a cosmetic node field', () => {

@@ -11,6 +11,7 @@ import {
   fullContentDigest,
   readRevisionSide,
 } from './revision'
+import { importDigestVerdict } from './importDigest.fixture'
 import { deserialize, serialize } from './serialize'
 import type { LoopEdge, LoopNode, NodeKind } from './types'
 import { semanticDigest } from './workspace'
@@ -130,15 +131,15 @@ describe('the revision layer — SEMANTICS-R10.md', () => {
 
   it('a stored digest over the /10 projection verifies', () => {
     const g = graph(STRAIGHT, MANUAL)
-    const side = readRevisionSide(g, digestOfCanonical(canonicalContent(g)))
-    expect(side.ok && side.digestVerified).toBe(true)
+    const side = readRevisionSide(g)
+    expect(side.ok && importDigestVerdict(side.content, digestOfCanonical(canonicalContent(g)))).toBe('verified')
   })
 
   it('a digest written before /10 still verifies (no straight connection, any other shape)', () => {
     for (const shape of [{}, AUTO, MANUAL]) {
       const g = graph(shape)
-      const side = readRevisionSide(g, digestOfCanonical(canonicalContent(g)))
-      expect(side.ok && side.digestVerified, JSON.stringify(shape)).toBe(true)
+      const side = readRevisionSide(g)
+      expect(side.ok && importDigestVerdict(side.content, digestOfCanonical(canonicalContent(g))), JSON.stringify(shape)).toBe('verified')
     }
   })
 

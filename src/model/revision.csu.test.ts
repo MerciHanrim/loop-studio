@@ -11,6 +11,7 @@ import {
   isCsuContent,
   readRevisionSide,
 } from './revision'
+import { importDigestVerdict } from './importDigest.fixture'
 import { normalizeGraph } from './serialize'
 import type { LoopEdge, LoopNode } from './types'
 import { canonicalGraphString, semanticDigest } from './workspace'
@@ -211,22 +212,24 @@ describe('SEMANTICS-R6.md §R6-1 / R6-5 — readRevisionSide on a PURE engine-on
   // assertion. This must now succeed and correctly report v6.
   it('a pure CSU graph (no model/routing/frames) infers as loop-revision/6, not v1 — and does not throw', () => {
     const digest = digestOfCanonical(canonicalContent(csuGraph))
-    expect(() => readRevisionSide(csuGraph, digest)).not.toThrow()
-    const side = readRevisionSide(csuGraph, digest)
+    expect(() => readRevisionSide(csuGraph)).not.toThrow()
+    const side = readRevisionSide(csuGraph)
     expect(side.ok && side.version).toBe('loop-revision/6')
-    expect(side.ok && side.digestVerified).toBe(true)
+    expect(side.ok && importDigestVerdict(side.content, digest)).toBe('verified')
   })
   it('the same graph with an unrecognised timing ALSO infers as v6 and verifies', () => {
     const edges = [res('r', 'a', 'g', '1'), afterPullLabel('m', 'g', 'b', '+1')]
     ;(edges[1].data as unknown as { timing?: string }).timing = 'nope'
     const invalid = { nodes: legacyGraph.nodes, edges }
     const digest = digestOfCanonical(canonicalContent(invalid))
-    const side = readRevisionSide(invalid, digest)
+    const side = readRevisionSide(invalid)
     expect(side.ok && side.version).toBe('loop-revision/6')
+    expect(side.ok && importDigestVerdict(side.content, digest)).toBe('verified')
   })
   it('a fully-legacy graph (no CSU) still infers v1, unaffected', () => {
     const digest = digestOfCanonical(canonicalContent(legacyGraph))
-    const side = readRevisionSide(legacyGraph, digest)
+    const side = readRevisionSide(legacyGraph)
     expect(side.ok && side.version).toBe('loop-revision/1')
+    expect(side.ok && importDigestVerdict(side.content, digest)).toBe('verified')
   })
 })

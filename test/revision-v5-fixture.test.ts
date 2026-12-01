@@ -11,6 +11,7 @@ import {
   readRevisionSide,
   validateResultGraph,
 } from '../src/model/revision'
+import { importDigestVerdict } from '../src/model/importDigest.fixture'
 import { deserialize, serialize, readSavedFrames } from '../src/model/serialize'
 import { buildWorkspacePayload, readWorkspace } from '../src/model/workspace'
 import type { LoopEdge, LoopNode } from '../src/model/types'
@@ -243,15 +244,15 @@ describe('loop-revision/5 golden vector (SEMANTICS-R5.md §R5-4)', () => {
   it('SG4e — `readRevisionSide` version predicate: a surviving `frames` block ⇒ loop-revision/5; its digest verifies with the v5 projection', () => {
     const v5doc = { nodes: SG0_GRAPH.nodes, edges: SG0_GRAPH.edges, frames: FRAMES }
     const digest = digestOfCanonical(canonicalContent(v5doc))
-    const side = readRevisionSide(v5doc, digest, 1)
+    const side = readRevisionSide(v5doc, 1)
     expect(side.ok && side.version).toBe('loop-revision/5')
-    expect(side.ok && side.digestVerified).toBe(true)
+    // #642 — checked as an import checks it, by the `project` read on the content
+    expect(side.ok && importDigestVerdict(side.content, digest)).toBe('verified')
     if (side.ok) expect(side.content.frames).toHaveLength(2)
     // a block whose entries were ALL dropped leaves nothing ⇒ the side infers
     // as ≤ v4 (here `loop-revision/2` — SG0_GRAPH's `a` carries a `resourceType`)
     const brokenOnly = readRevisionSide(
       { nodes: SG0_GRAPH.nodes, edges: SG0_GRAPH.edges, frames: [{ id: 'x', label: 'x', rect: { x: NaN, y: 0, w: 1, h: 1 } }] as never },
-      undefined,
       1,
     )
     expect(brokenOnly.ok && brokenOnly.version).toBe('loop-revision/2')

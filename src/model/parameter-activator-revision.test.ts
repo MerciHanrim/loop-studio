@@ -110,8 +110,8 @@ describe('3 — v1/v2 execution semantics are already discriminated by loop-revi
   it('the SAME graph classifies and digests differently purely from the modelVersion declaration', () => {
     const { nodes, edges } = baseGraph('>= @hard_pity - 1')
     const withParam = { nodes: [...nodes, parameter('hard_pity', 3)], edges }
-    const asV1 = readRevisionSide(withParam, undefined, 1)
-    const asV2 = readRevisionSide(withParam, undefined, 2)
+    const asV1 = readRevisionSide(withParam, 1)
+    const asV2 = readRevisionSide(withParam, 2)
     expect(asV1.ok).toBe(true)
     expect(asV2.ok).toBe(true)
     if (!asV1.ok || !asV2.ok) return
@@ -124,14 +124,14 @@ describe('3 — v1/v2 execution semantics are already discriminated by loop-revi
 describe('4 — a v2 graph with a missing/wrong-kind Parameter reference reads, diffs, and selective-Applies without crashing', () => {
   it('readRevisionSide succeeds (no R2-INV-2 crash) for an unresolvable reference', () => {
     const { nodes, edges } = baseGraph('>= @ghost - 1')
-    const result = readRevisionSide({ nodes, edges }, undefined, 2)
+    const result = readRevisionSide({ nodes, edges }, 2)
     expect(result.ok).toBe(true)
     if (result.ok) expect(result.version).toBe('loop-revision/4')
   })
 
   it('readRevisionSide succeeds for a wrong-kind reference (a Pool, not a Parameter)', () => {
     const { nodes, edges } = baseGraph('>= @a - 1') // `a` is the Pool, not a Parameter
-    const result = readRevisionSide({ nodes, edges }, undefined, 2)
+    const result = readRevisionSide({ nodes, edges }, 2)
     expect(result.ok).toBe(true)
   })
 

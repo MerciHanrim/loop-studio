@@ -13,6 +13,7 @@ import {
   readProject,
   readRevisionSide,
 } from './revision'
+import { importDigestVerdict } from './importDigest.fixture'
 import type { DocPhase } from './phases'
 import type { Timetable } from './timetable'
 import type { LoopEdge, LoopNode } from './types'
@@ -52,9 +53,10 @@ describe('R13-1 — version inference', () => {
     if (!s.ok) throw new Error('side')
     expect(s.content.phases).toEqual(OLD)
     const digest = digestOfCanonical(s.content)
-    const ok = readRevisionSide({ nodes, edges, phases: OLD } as never, digest)
-    expect(ok.ok && ok.digestVerified).toBe(true)
-    expect(readRevisionSide({ nodes, edges, phases: NEW } as never, digest).ok).toBe(false)
+    const ok = readRevisionSide({ nodes, edges, phases: OLD } as never)
+    expect(ok.ok && importDigestVerdict(ok.content, digest)).toBe('verified')
+    const changed = readRevisionSide({ nodes, edges, phases: NEW } as never)
+    expect(changed.ok && importDigestVerdict(changed.content, digest)).toBe('digest-mismatch')
   })
   it('the header this build writes declares /15, which includes /13 (SEMANTICS-R15.md)', () => {
     expect(REVISION_SEMANTICS).toBe('loop-revision/15')
