@@ -23,6 +23,7 @@ import { useGraphStore } from '../../store/graphStore'
 import { routeDiagnostics, useRouteInputs } from '../../store/routeMap'
 import type { FrameRect } from '../../store/frameStore'
 import { DRAW, LINES, NODES, needOf, nodesMoved, type Need } from './geometryNeed'
+import { firstWaitEnd, linesKnownFor, nextHolds, waitedOut, type Holds } from './holdTimers'
 import { nodeDirs, nodeOnLayer, placeNode, placeZone, TEXT_SHOW_PX, ZONE_TEXT_PX, zoneOnLayer, type Box, type NodeSlot, type Obstacles, type ZoneSlot } from './textPlacement'
 
 export type LayerZone = { id: string; text: string; rect: FrameRect }
@@ -44,11 +45,7 @@ export const READ_BUDGET_MS = 16
 export const READ_BUDGET_HELD_MS = 40
 /** how many points are sampled between two looks at the clock */
 const CLOCK_EVERY = 16
-/** the longest a name is held back waiting for the routes to settle, ms: after it the lines read so far are taken as known */
-export const SETTLE_WAIT_MS = 1500
-/** the wait ends this much early, so the draw that shows the name (a timer, then an animation
- *  frame) lands within SETTLE_WAIT_MS of the moment it was first held back */
-const SHOW_SLACK_MS = 50
+// the 1.5 s wait (SETTLE_WAIT_MS) and its per-name starts: ./holdTimers.ts
 
 /** the class FrameLayer's chip takes while its name is on the layer: its text
  *  is hidden, its click target stays (index.css) */
@@ -101,8 +98,9 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
     // what the next frame reads before it draws (the highest asked for since the last read)
     let want: Need = LINES
     let wasDragging = false
-    // since when a name has been held back as provisional (null: none is), and the timer that ends the wait
-    let heldSince: number | null = null
+    // each name held back as provisional, with when IT was first held back (§CTL3: its own 1.5 s; #679:
+    // this was one start for the whole layer), and the timer that ends the first wait
+    let holds: Holds = new Map()
     let settleTimer = 0
     // a read of the lines that did not fit one frame: how many lines it left for
     // the next (0: the lines read are whole), and the line it stopped inside
@@ -142,10 +140,10 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
      *  could be neither cut at the budget nor kept. */
     const readGeometry = (withLines: boolean, drag = false) => {
       const readStart = performance.now()
-      const budget = heldSince !== null ? READ_BUDGET_HELD_MS : READ_BUDGET_MS
-      // while a name waits, sampling also stops where its wait ends: the frame
-      // that shows it comes next, and must not be late for this read
-      const waitEnds = heldSince !== null ? heldSince + SETTLE_WAIT_MS - SHOW_SLACK_MS : 0
+      const budget = holds.size > 0 ? READ_BUDGET_HELD_MS : READ_BUDGET_MS
+      // while a name waits, sampling also stops where the first wait ends: the
+      // frame that shows that name comes next, and must not be late for this read
+      const waitEnds = firstWaitEnd(holds) ?? 0
       const until = waitEnds > readStart ? Math.min(readStart + budget, waitEnds) : readStart + budget
       let sampled = 0
       const [tx, ty, z] = store.getState().transform
@@ -285,9 +283,12 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
       // read), so a new side waits for the read here too, up to the same 1.5 s.
       const now = performance.now()
       const settledNow = !useRouteInputs.getState().busy && !routeDiagnostics().pending
-      const waitedOut = heldSince !== null && now - heldSince >= SETTLE_WAIT_MS - SHOW_SLACK_MS
-      const linesKnown = (settledNow || waitedOut || drag) && (geom.linesRead || geom.edgeCount === 0)
-      let held = false
+      // #679 — whether a name may take a NEW place now, decided per name: its OWN wait over (§CTL3), or
+      // the routes settled and the lines read whole. A name whose wait is over is placed against the
+      // lines read so far (`frame` joins them first); the others still wait for theirs
+      const linesKnownOf = (key: string) =>
+        linesKnownFor({ waitedOut: waitedOut(holds, key, now), settled: settledNow, drag, readWhole: geom.linesRead, noLines: geom.edgeCount === 0 })
+      const heldNow: string[] = []
       const seen = new Set<string>()
       // KEYBOARD focus on a zone: on its own chip (a solid ring on the name) or
       // on the zone itself (a dashed ring on the name) — the name the reader
@@ -308,8 +309,11 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
         const w = Math.min(nat.w, Math.max(40, rect.w)), h = nat.h
         const kept = zoneSlots.get(zn.id + '|' + zn.text) ?? null
         const p = placeZone(rect, w, h, kept, o, drag)
+        // the name is the zone with its text: a renamed zone is a new name, with a wait of its own
+        const holdKey = `zone|${zn.id}|${zn.text}`
+        const linesKnown = linesKnownOf(holdKey)
         const provisional = p.slot !== kept && !linesKnown
-        held ||= provisional
+        if (provisional) heldNow.push(holdKey)
         if (p.slot !== kept && linesKnown) {
           zoneSlots.set(zn.id + '|' + zn.text, p.slot)
           if (p.rechosen) log({ kind: 'zone', text: zn.text, reason: p.rechosen })
@@ -342,15 +346,17 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
         // the selection ring's outer edge on screen (index.css `.nodef__sel`: band max(2z, 1.5), gap max(2.5z, 0.75))
         const ringOut = Math.max(2.5 * z, 0.75) + Math.max(2 * z, 1.5)
         const ring: Box = { x: own.x - ringOut, y: own.y - ringOut, w: own.w + 2 * ringOut, h: own.h + 2 * ringOut }
+        const holdKey = `node|${id}`
+        const linesKnown = linesKnownOf(holdKey)
         // a side taken when the wait ended with the lines still being read was
         // chosen against the ones read so far: now that every line is read (and a
         // new side can be shown at once), it is chosen again, once, against them all
-        if (tentative && nodeSlot?.id === id && linesLeft === 0 && geom.linesRead && linesKnown) { nodeSlot = null; tentative = false }
+        if (tentative && nodeSlot?.id === id && linesLeft === 0 && geom.linesRead && (settledNow || drag)) { nodeSlot = null; tentative = false }
         const before = nodeSlot
         const p = placeNode(id, toScreen(g.body), own, ring, s.w, s.h, nodeSlot, o, drag)
         // a new side chosen before the lines are known: not kept, not shown (as for a zone name)
         const provisional = !p.hidden && p.slot !== nodeSlot && !linesKnown
-        held ||= provisional
+        if (provisional) heldNow.push(holdKey)
         if ((linesKnown || p.hidden) && !provisional) {
           if (p.rechosen) log({ kind: 'node', text: g.name, reason: p.rechosen })
           nodeSlot = p.slot
@@ -376,13 +382,11 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
 
       for (const [k, c] of chips) if (!seen.has(k)) { c.remove(); chips.delete(k) }
 
-      // since when a name has been held back; a timer draws again when the wait is over
-      if (!held) heldSince = null
-      else {
-        heldSince ??= now
-        // (a draw only: re-reading the lines first would delay the name past the wait)
-        if (!settleTimer) settleTimer = window.setTimeout(() => { settleTimer = 0; schedule(DRAW) }, Math.max(0, SETTLE_WAIT_MS - SHOW_SLACK_MS - (now - heldSince)))
-      }
+      // each name held in this draw keeps its start (or starts now); a timer draws again when the first
+      // wait is over (a draw only: re-reading the lines first would delay the name past its wait)
+      holds = nextHolds(holds, heldNow, now)
+      const first = firstWaitEnd(holds)
+      if (first !== null && !settleTimer) settleTimer = window.setTimeout(() => { settleTimer = 0; schedule(DRAW) }, Math.max(0, first - now))
     }
 
     const frame = () => {
@@ -395,13 +399,16 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
       // already read, before any slower re-read. If the lines are still being
       // read then, the ones read so far are the lines it is placed against
       // (§CTL3 "never hidden for good"); the read goes on after it
-      if (heldSince !== null && performance.now() - heldSince >= SETTLE_WAIT_MS - SHOW_SLACK_MS) {
+      const first = firstWaitEnd(holds)
+      if (first !== null && performance.now() >= first) {
         const reading = linesLeft > 0
-        if (reading && !geom.linesRead) geom = { ...geom, pts: joinLines(), linesRead: true }
+        // the name whose wait is over is placed against the lines read so far (#679: only that name —
+        // the read is not marked whole, so a name still inside its own wait keeps waiting)
+        if (reading) geom = { ...geom, pts: joinLines() }
         draw()
         // this frame is the name's: a read still going takes the next one, so
         // that the name is on screen inside the wait and not a read later
-        if (reading && heldSince === null) { if (!raf) raf = requestAnimationFrame(frame); return }
+        if (reading) { if (!raf) raf = requestAnimationFrame(frame); return }
       }
       const dragEnded = wasDragging && !drag
       // a read that was not whole when a drag began (or had not begun) goes on through the drag
