@@ -77,7 +77,6 @@
      (2026-10-21) — */
   --accent: #0c7062;
   --accent-soft: rgba(12, 112, 98, 0.12);
-  --accent-trail: rgba(12, 112, 98, 0.22); /* a moving resource's trail */
   --accent-glow: #0c7062; /* the Activity overlay's edge glow */
   /* the BRAND mark (the logo bead, the toolbar mark): a role of its own, at
      the value it has always shown — not the run colour, so the run's can move
@@ -142,16 +141,12 @@
      themes; it stays below a frame's own tint) */
   --node-hue-opacity: 0.04;
 
-  /* — the three meanings of a connection: their own hue in both themes
-     (flow grey, condition blue, value change ochre), only lightness changes.
-     `-hi` is the meaning emphasised: hovered, or among the selection's
-     relations — */
+  /* — a connection's meaning hue, in both themes (flow grey, condition blue),
+     only lightness changes. #640 (2026-12-01): `--m-change` (value change
+     ochre) and the `-hi` forms (the meaning emphasised) were read by no rule
+     and are no longer declared — */
   --m-flow: #6a737e; /* 4.29:1 on the canvas */
   --m-condition: #4f6fa3;
-  --m-change: #8a7424;
-  --m-flow-hi: #1b2027;
-  --m-condition-hi: #1f4f9e;
-  --m-change-hi: #6b5600;
   /* a connection outside the Focus set (or the selection's relations).
      CORRECTED (correction 3): at dark's opacity a light dimmed line read
      1.37:1 beside a 1.25:1 grid. At 0.30 over the corrected grid it is 1.44:1
@@ -629,7 +624,6 @@
 
     --accent: #3ec1ae;
     --accent-soft: rgba(62, 193, 174, 0.14);
-    --accent-trail: rgba(62, 193, 174, 0.2);
     /* attenuated in dark: an opaque glow bloomed over a dark canvas */
     --accent-glow: rgba(62, 193, 174, 0.35);
     --brand: #3ec1ae;
@@ -663,10 +657,6 @@
 
     --m-flow: #7a828d; /* 4.75:1 on the canvas */
     --m-condition: #7f93b3;
-    --m-change: #a8a07a;
-    --m-flow-hi: #d3d8df;
-    --m-condition-hi: #b7cbef;
-    --m-change-hi: #e3d79c;
     --dim-opacity: 0.26; /* 1.41:1 dimmed beside a 1.18:1 grid */
 
     /* the dark frame accents, made the same way (was #78a6be #91af85 #c6a05b
@@ -725,7 +715,6 @@
 
   --accent: #3ec1ae;
   --accent-soft: rgba(62, 193, 174, 0.14);
-  --accent-trail: rgba(62, 193, 174, 0.2);
   /* attenuated in dark: an opaque glow bloomed over a dark canvas */
   --accent-glow: rgba(62, 193, 174, 0.35);
   --brand: #3ec1ae;
@@ -759,10 +748,6 @@
 
   --m-flow: #7a828d; /* 4.75:1 on the canvas */
   --m-condition: #7f93b3;
-  --m-change: #a8a07a;
-  --m-flow-hi: #d3d8df;
-  --m-condition-hi: #b7cbef;
-  --m-change-hi: #e3d79c;
   --dim-opacity: 0.26; /* 1.41:1 dimmed beside a 1.18:1 grid */
 
   /* the dark frame accents (see the media block above) */
@@ -3679,11 +3664,6 @@ a.sheet__row {
   }
 }
 
-/* while the Frame tool is armed the pane draws instead of panning */
-.react-flow.frame-arming .react-flow__pane {
-  cursor: crosshair;
-}
-
 /* ── §LGR6-cues — the opt-in Activity overlay tint ──────────────────────────
    A per-element wash proportional to how often the element was `effective`
    over the trailing window (opacity 0…~0.15). It NEVER covers the required
@@ -3876,9 +3856,6 @@ a.sheet__row {
 }
 .flow-bead {
   fill: var(--edge-run, var(--accent));
-}
-.flow-trail {
-  fill: var(--accent-trail);
 }
 /* docs/simulation-playback.md Slice 2 — the τ-synced choreography token. The
    <g> transform is set every frame from the store's τ; CSS only handles the
@@ -7016,25 +6993,6 @@ a.sheet__row {
 }
 .dist__spacer {
   flex: 1;
-}
-.dist__exports {
-  display: flex;
-  gap: 6px;
-}
-.dist__plot {
-  flex: 1;
-  min-height: 0;
-  border: 1px dashed var(--line-2);
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.dist__plot--placeholder {
-  color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.1em;
 }
 
 /* setup dialog */

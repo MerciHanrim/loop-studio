@@ -674,7 +674,7 @@ function KindsSection({ nodes, edges, named }: { nodes: LoopNode[]; edges: LoopE
                   const nodeId = kindFindingNodeId(f)
                   const edgeId = kindFindingEdgeId(f)
                   return (
-                    <li key={i} className={`mp-row mp-row--finding${f.refuses ? ' mp-row--refuses' : ''}`}>
+                    <li key={i} className="mp-row mp-row--finding">
                       <button type="button" className="mp-row__label mp-row__finding" onClick={() => reveal(nodeId, nodeId ? null : edgeId)}>
                         <KindFindingText f={f} nodes={nodes} edges={edges} />
                       </button>
