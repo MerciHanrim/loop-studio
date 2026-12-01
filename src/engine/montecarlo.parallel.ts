@@ -13,6 +13,7 @@ import type { LoopEdge, LoopNode } from '../model/types'
 import {
   abortError,
   aggregateRuns,
+  checkRunOptions,
   projectMemory,
   resolveTracked,
   runMonteCarloCooperative,
@@ -24,9 +25,11 @@ import {
 } from './montecarlo'
 
 export type ParallelOptions = RunOptions & {
-  /** worker pool size; default = hardwareConcurrency (min 1). 1 ⇒ synchronous. */
+  /** worker pool size, an integer ≥ 1 (`checkRunOptions`); default
+   *  `defaultWorkerCount()`. 1 ⇒ synchronous. */
   workers?: number
-  /** run indices per job; default ≈ runs / (workers · 4), clamped ≥ 1. */
+  /** run indices per job, an integer ≥ 1 (`checkRunOptions`); default
+   *  ≈ runs / (workers · 4), at least 1. */
   jobSize?: number
 }
 
@@ -62,6 +65,7 @@ export async function runMonteCarloParallel(
   config: RunConfig,
   options: ParallelOptions = {},
 ): Promise<MonteCarloResult> {
+  checkRunOptions(options)
   const workers = Math.max(1, Math.floor(options.workers ?? defaultWorkerCount()))
   if (workers <= 1 || !canUseWorkers()) {
     return runMonteCarloCooperative(nodes, edges, config, options)
