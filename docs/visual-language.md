@@ -44,11 +44,11 @@ bring every existing node/edge onto one grammar in a single pass.
 > | surfaces | `--bg-app` `--bg-bar` `--bg-panel` `--bg-head` `--bg-raise` `--bg-hover` `--bg-canvas` `--bg-field` `--bg-overlay` `--bg-node` `--label-bg` |
 > | lines | `--line-1` `--line-2` `--line-3` `--line-control` `--line-control-hover` `--line-disabled` `--grid` `--chart-grid` |
 > | ink | `--ink-1` … `--ink-3`, `--ink-disabled` |
-> | accent (what runs, what is primary) | `--accent` `--accent-soft` `--accent-trail` `--accent-glow` |
+> | accent (what runs, what is primary) | `--accent` `--accent-soft` `--accent-glow` (`--accent-trail` was removed with the unused `.flow-trail` rule, #640) |
 > | selection and focus | `--sel` `--sel-soft` `--sel-name` `--focus` `--focus-halo` |
 > | status | `--ok` `--no` `--warn` |
 > | node kinds | `--k-pool` `--k-source` `--k-drain` `--k-converter` `--k-gate` `--k-end` (Parameter and Register carry no kind hue) |
-> | connection meanings | `--m-flow` `--m-condition` `--m-change`, their `-hi` forms, `--dim-opacity` |
+> | connection meanings | `--m-flow` `--m-condition`, `--dim-opacity` (`--m-change` and the `-hi` forms were read by no rule and were removed, #640) |
 > | frames, data, shadows, radii | `--frame-*`, `--dist-band-mix`, `--shadow-*`, `--radius` (8 px) `--control-radius` (5 px) |
 >
 > Three values were CORRECTED from the mock-up, each measured in its comment: the

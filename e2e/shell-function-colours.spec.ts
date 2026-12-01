@@ -10,9 +10,10 @@ import { ensureTimelineOpen, expect, openApp, test } from './support/loop'
 // values were corrected from the mock-up (src/index.css measures each);
 // correction 1's token (`--ink-4`) was never read and is no longer declared
 // (2026-10-21, with `--chart-axis`, `--accent-ink`, `--pos`, `--k-param` and
-// `--k-register`). It
+// `--k-register`); so are `--accent-trail`, `--m-change` and the `-hi` forms
+// of the connection meanings, read by no rule (#640, 2026-12-01). It
 // replaced the earlier token set and the Cozy Shelter family layer outright;
-// section 3 checks that neither is declared any more.
+// section 3 checks that neither is declared any more, nor the #640 tokens.
 //
 // Section 4 keeps the forced-colours contract: the dot grid is not drawn, a
 // plot grid is GrayText. Section 5 pins the hover fill and its rest / hover
@@ -48,7 +49,6 @@ const LIGHT: Table = {
   // colour review A); the brand keeps the value it always showed
   '--accent': 'rgb(12, 112, 98)',
   '--accent-soft': 'rgba(12, 112, 98, 0.12)',
-  '--accent-trail': 'rgba(12, 112, 98, 0.22)',
   '--accent-glow': 'rgb(12, 112, 98)',
   '--brand': 'rgb(17, 128, 111)',
   '--on-focus': 'rgb(255, 255, 255)',
@@ -76,10 +76,6 @@ const LIGHT: Table = {
   '--series-6': 'rgb(86, 96, 107)',
   '--m-flow': 'rgb(106, 115, 126)',
   '--m-condition': 'rgb(79, 111, 163)',
-  '--m-change': 'rgb(138, 116, 36)',
-  '--m-flow-hi': 'rgb(27, 32, 39)',
-  '--m-condition-hi': 'rgb(31, 79, 158)',
-  '--m-change-hi': 'rgb(107, 86, 0)',
   // the frame accents at chroma 0.12 since the colour review (2026-11-11)
   '--frame-slate': 'rgb(7, 126, 174)',
   '--frame-sage': 'rgb(81, 136, 63)',
@@ -114,7 +110,6 @@ const DARK: Table = {
   '--ink-disabled': 'rgb(102, 109, 119)', // correction 2
   '--accent': 'rgb(62, 193, 174)',
   '--accent-soft': 'rgba(62, 193, 174, 0.14)',
-  '--accent-trail': 'rgba(62, 193, 174, 0.2)',
   '--accent-glow': 'rgba(62, 193, 174, 0.35)',
   '--brand': 'rgb(62, 193, 174)',
   '--on-focus': 'rgb(16, 18, 21)', // white read 2.45:1 on the dark focus blue
@@ -143,10 +138,6 @@ const DARK: Table = {
   '--series-6': 'rgb(164, 171, 181)',
   '--m-flow': 'rgb(122, 130, 141)',
   '--m-condition': 'rgb(127, 147, 179)',
-  '--m-change': 'rgb(168, 160, 122)',
-  '--m-flow-hi': 'rgb(211, 216, 223)',
-  '--m-condition-hi': 'rgb(183, 203, 239)',
-  '--m-change-hi': 'rgb(227, 215, 156)',
   '--frame-slate': 'rgb(62, 171, 220)',
   '--frame-sage': 'rgb(128, 182, 105)',
   '--frame-gold': 'rgb(205, 158, 68)',
@@ -231,6 +222,9 @@ test.describe('workbench tokens — nothing of the earlier sets is left', () => 
       /^--(cs|surface|text|signal|state|hue|elev|frame-accent)-|^--line-(hairline|structure|container|strong|focus)$|^--(canvas-grid|flow-strength|flow-trail|activity-edge-glow|focus-ring|warning)$|^--edge-(resource|state|selected|flow|condition|change)/.test(n),
     )
     expect(old, 'the earlier vocabulary is gone').toEqual([])
+    // #640 — tokens no rule read, no longer declared
+    const unread = ['--accent-trail', '--m-change', '--m-flow-hi', '--m-condition-hi', '--m-change-hi']
+    expect(declared.filter((n) => unread.includes(n)), 'the tokens nothing read are gone').toEqual([])
     expect(declared).toEqual(expect.arrayContaining(['--bg-app', '--ink-1', '--m-flow', '--k-pool', '--sel']))
     // (a custom property's computed value is its substituted value)
     expect(await raw(page, { '--radius': '', '--control-radius': '' })).toEqual({ '--radius': '8px', '--control-radius': '5px' })
