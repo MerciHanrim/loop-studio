@@ -20,7 +20,28 @@ async function overview(page: Page): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __loop: { routeMap: { pending: () => boolean } } }).__loop.routeMap.pending()))
     .toBe(false)
-  await page.waitForTimeout(200)
+  await layerSettled(page)
+}
+
+/** #679 — the layer's own end state, waited for: the lines read whole (§CTL5: over several frames) and no
+ *  name held back as provisional (§CTL3). This used to be a fixed 200 ms after the routes settled. Measured
+ *  2026-12-01 on the dev machine: idle, the read was whole before the routes settled; under CPU-heavy work
+ *  it ended 104–169 ms after; with every path point sampled 5 µs slower, 34–52 lines were still unread
+ *  and all four zone names held at the 200 ms. A CI runner slower than the dev machine therefore started
+ *  the tests from an unfinished read: `:445` saw lines left, and `:155` asked for a new place while the
+ *  zone names' 1.5 s wait was already running out. */
+async function layerSettled(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const rs = ((window as unknown as { __canvasTextReads?: { lines: boolean; left: number }[] }).__canvasTextReads ?? []).filter((r) => r.lines)
+          const held = document.querySelectorAll('.canvas-text__chip[data-hidden="provisional"]').length
+          return rs.length > 0 && rs[rs.length - 1].left === 0 && held === 0
+        }),
+      { message: 'the lines read whole and no name held back', timeout: 15_000 },
+    )
+    .toBe(true)
 }
 const zoomTo = (page: Page, zoom: number) =>
   page.evaluate((zoom) => { const rf = (window as unknown as Bridge).__loop.rf; const v = rf.getViewport(); rf.setViewport({ ...v, zoom }, { duration: 0 }) }, zoom)
@@ -68,24 +89,39 @@ test.describe('canvas text layer (docs/canvas-text-layer.md)', () => {
     expect(hits.every((h) => !h.onLayer)).toBe(true)
     // the layer changes nothing for the pointer: at the centre of every name, the element the
     // pointer reaches is the same with the layer drawn and with it removed
+    // #679 — each read also keeps every name's box, its `data-hidden` and the time, so a failure says
+    // whether a name moved between the two reads. Reproduced 2026-12-01 under CPU-heavy work with the
+    // old fixed 200 ms start (8 of 40): the names were still held back (provisional) at the first read
+    // and released at their final places before the second, `Premium Pickup` 410 → 466 px, so its centre
+    // hit a line in one read and the pane in the other, as on #748's CI. `overview()` now waits for the
+    // release. Whether every earlier CI failure of this comparison had that cause is not known.
     const reached = () =>
       page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>('.canvas-text__chip')].map((c) => {
           const r = c.getBoundingClientRect()
           const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-          return e ? `${e.tagName}.${e.getAttribute('class') ?? ''}|${e.closest('[data-id]')?.getAttribute('data-id') ?? ''}` : ''
+          return {
+            hit: e ? `${e.tagName}.${e.getAttribute('class') ?? ''}|${e.closest('[data-id]')?.getAttribute('data-id') ?? ''}` : '',
+            name: `${c.textContent} @${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}${c.dataset.hidden ? ' ' + c.dataset.hidden : ''} t${Math.round(performance.now())}`,
+          }
         }),
       )
     const withLayer = await reached()
     const without = await page.evaluate(() => {
       const layer = document.querySelector<HTMLElement>('.canvas-text')!
-      const chips = [...layer.querySelectorAll<HTMLElement>('.canvas-text__chip')].map((c) => c.getBoundingClientRect())
+      const chips = [...layer.querySelectorAll<HTMLElement>('.canvas-text__chip')].map((c) => ({ r: c.getBoundingClientRect(), c }))
       layer.style.display = 'none'
-      const out = chips.map((r) => { const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e ? `${e.tagName}.${e.getAttribute('class') ?? ''}|${e.closest('[data-id]')?.getAttribute('data-id') ?? ''}` : '' })
+      const out = chips.map(({ r, c }) => {
+        const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return {
+          hit: e ? `${e.tagName}.${e.getAttribute('class') ?? ''}|${e.closest('[data-id]')?.getAttribute('data-id') ?? ''}` : '',
+          name: `${c.textContent} @${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}${c.dataset.hidden ? ' ' + c.dataset.hidden : ''} t${Math.round(performance.now())}`,
+        }
+      })
       layer.style.display = ''
       return out
     })
-    expect(withLayer).toEqual(without)
+    expect(withLayer.map((x) => x.hit), `with the layer: ${JSON.stringify(withLayer)}\nwithout it: ${JSON.stringify(without)}`).toEqual(without.map((x) => x.hit))
     // a real click on a node under the layer still selects that node
     const pity = page.locator('.react-flow__node[data-id="pity_pickup"]')
     await pity.locator('.nodef__stroke').click({ force: true })
@@ -444,10 +480,11 @@ test.describe('canvas text layer — the lines are read over several frames (§C
 
   test('a smaller document: its lines are read whole too', async ({ page }) => {
     await overview(page)
-    const rs = await page.evaluate(() => ((window as unknown as MmoBridge).__canvasTextReads ?? []).filter((r) => r.lines))
     // the 3-zone gacha's lines (about 16,000 points) take a few frames at 16 ms each; the read
-    // of them ends whole
-    expect(rs.length).toBeGreaterThan(0)
+    // of them ends whole. #679: polled, not read once at a fixed moment: on a slower machine the
+    // read is still going a few hundred ms after the routes settle (CI saw 1–12 lines left)
+    await expect.poll(async () => { const rs = await lineReads(page); return rs.length > 0 && rs[rs.length - 1].left === 0 }, { timeout: 15_000 }).toBe(true)
+    const rs = await lineReads(page)
     expect(rs[rs.length - 1].left).toBe(0)
     expect(rs[rs.length - 1].points).toBeGreaterThan(5000)
   })
