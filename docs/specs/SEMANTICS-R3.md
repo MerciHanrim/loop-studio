@@ -503,6 +503,12 @@ every computed route) therefore moves **no** digest and produces **no** diff —
 the same file renders differently, which is exactly the non-behavioral posture
 of `docs/edge-routing.md`.
 
+*Clarifying note (#639, 2026-12-01):* the `ROUTER_VERSION` constant was removed
+from the code with the v1 router entry point, and the v1-only classes
+(`self-loop`, `same-side`, `fallback-lz`) are no longer produced. The rule above
+is unchanged: no router constant, route class or computed route is wire
+content.
+
 ---
 
 ## R3-INV. Invariants

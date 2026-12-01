@@ -9,6 +9,7 @@ import {
   type GuardedInput,
   type GuardedResult,
   type Occupied,
+  PATH_DECIMALS,
   type Pt,
   ROUTE_STUB,
 } from './orthogonalRoute'
@@ -559,5 +560,68 @@ describe('guarded router — Manual orthogonal bend points (issue #344 step 3)',
       expect(r.stubs[1]).toEqual({ x: port.x + ROUTE_STUB, y: port.y })
       expect(onRoute(r.points, w), `through (${w.x}, ${w.y})`).toBe(true)
     }
+  })
+})
+
+// #639 — what the v1 entry point's unit tests held that the tests above did not,
+// moved here when the v1 entry point was removed: the path strings' precision and
+// their symmetry about zero (§ER3.5), the degenerate route (§ER3.6), and a bend
+// point list with a duplicate and collinear points.
+describe('guarded router — path numbers and degenerate input', () => {
+  /** the most decimal places of any number in a path string */
+  const decimals = (d: string): number => Math.max(0, ...[...d.matchAll(/\d+\.(\d+)/g)].map((m) => m[1].length))
+  /** a connection between two bare points (no end nodes) */
+  const bare = (source: Pt, target: Pt, extra: Partial<GuardedInput> = {}): GuardedInput =>
+    input(box('s', 0, 0), box('t', 0, 0), [], { source, target, sourceBox: null, targetBox: null, ...extra })
+
+  it('d and hitD carry at most PATH_DECIMALS places', () => {
+    const s = box('s', -120, -28)
+    const t = box('t', 199.99997, 55.333333)
+    const r = computeGuardedRoute(input(s, t, [box('o', 80, 20, 33, 41)]))
+    expect(r.d).toMatch(/\d\.\d/)
+    expect(decimals(r.d)).toBeLessThanOrEqual(PATH_DECIMALS)
+    expect(decimals(r.hitD)).toBeLessThanOrEqual(PATH_DECIMALS)
+  })
+
+  it('mirrored inputs draw mirrored numbers: a half rounds away from zero on both sides', () => {
+    // 0.125 and 120.375 sit exactly half way between two PATH_DECIMALS steps
+    const pos = computeGuardedRoute(bare({ x: 0.125, y: 0 }, { x: 120.375, y: 40 }))
+    const neg = computeGuardedRoute(bare({ x: -0.125, y: 0 }, { x: -120.375, y: 40 }, { sourcePosition: Position.Left, targetPosition: Position.Right }))
+    const numbers = (d: string) => [...d.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => m[0])
+    expect(numbers(pos.d)).toContain('0.13')
+    expect(numbers(neg.d).map((n) => n.replace(/^-/, ''))).toEqual(numbers(pos.d))
+    expect(numbers(neg.hitD).map((n) => n.replace(/^-/, ''))).toEqual(numbers(pos.hitD))
+  })
+
+  it('coincident ends: a `degenerate` route, one px along the source port normal, still a valid path', () => {
+    const r = computeGuardedRoute(bare({ x: 0, y: 0 }, { x: 0, y: 0 }))
+    expect(r.routeClass).toBe('degenerate')
+    expect(r.points).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ])
+    expect(r.d).toBe('M 0 0 L 1 0')
+    expect(r.hitD).toBe('M 0 0 L 1 0')
+  })
+
+  it('a duplicate and collinear bend point list: no NaN, at most PATH_DECIMALS, a finite midpoint and end angle', () => {
+    const r = computeGuardedRoute(
+      bare({ x: 0, y: 0 }, { x: 240, y: 160 }, {
+        waypoints: [
+          { x: 80, y: 0 },
+          { x: 80, y: 0 },
+          { x: 80, y: 80 },
+          { x: 80, y: 160 },
+        ],
+      }),
+    )
+    expect(r.d).not.toMatch(/NaN/)
+    expect(r.hitD).not.toMatch(/NaN/)
+    expect(decimals(r.d)).toBeLessThanOrEqual(PATH_DECIMALS)
+    expect(Number.isFinite(r.mid.x) && Number.isFinite(r.mid.y)).toBe(true)
+    expect(Number.isFinite(r.endAngle)).toBe(true)
+    // the duplicate is one vertex, and the collinear point is none
+    expect(r.points.filter((p) => p.x === 80 && p.y === 0)).toHaveLength(1)
+    expect(r.points).not.toContainEqual({ x: 80, y: 80 })
   })
 })
