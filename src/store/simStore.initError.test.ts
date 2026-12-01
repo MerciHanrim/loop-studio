@@ -26,7 +26,7 @@ beforeEach(() => {
 describe('simStore.initError — the engine refusing to initialise is a value, not a throw', () => {
   it('a negative `initial` reaching the store never throws; initError names it; later subscribers still run', () => {
     // give the MC store a result so its stale-marking subscriber is observable
-    useMcStore.setState({ result: { completedRuns: 1 } as never, stale: false, runRev: useGraphStore.getState().simulationRev })
+    useMcStore.setState({ result: { completedRuns: 1 } as never, stale: false })
     expect(() => useGraphStore.getState().updateNodeData(poolId(), { initial: -5 })).not.toThrow()
     const s = useSimStore.getState()
     expect(s.initError).toMatch(/initial must be a finite number/)

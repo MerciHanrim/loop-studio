@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import type { LoopEdge, LoopNode } from '../model/types'
 import {
   runMonteCarloParallel,
   type MonteCarloProgress,
@@ -40,11 +39,9 @@ type McStore = {
   /** the engine / worker error text behind `message === 'failed'` */
   errorDetail: string
 
+  /** the graph a result belongs to is told by `resultGraphDigest` (minted from
+   *  the graph the run executed on), `stale` and `lastThroughput.rev` (#643) */
   result: MonteCarloResult | null
-  /** the graph the current `result` was produced from */
-  runGraph: { nodes: LoopNode[]; edges: LoopEdge[] } | null
-  /** `simulationRev` at the moment `result` was produced */
-  runRev: number
   /** wall-clock throughput of the last completed run, for a tighter next
    *  estimate — in-memory only, valid while `simulationRev` still matches */
   lastThroughput: { rev: number; msPerRunStep: number } | null
@@ -101,8 +98,6 @@ export const useMcStore = create<McStore>((set, get) => ({
   message: '',
   errorDetail: '',
   result: null,
-  runGraph: null,
-  runRev: -1,
   lastThroughput: null,
   stale: false,
   resultGraphDigest: null,
@@ -162,13 +157,10 @@ export const useMcStore = create<McStore>((set, get) => ({
   setShowMean: (v) => set({ showMean: v }),
 
   restoreResult: (p) => {
-    const rev = useGraphStore.getState().simulationRev
     if (!p) {
       set({
         status: 'idle',
         result: null,
-        runGraph: null,
-        runRev: rev,
         resultGraphDigest: null,
         resultEngineRevision: null,
         stale: false,
@@ -180,10 +172,9 @@ export const useMcStore = create<McStore>((set, get) => ({
     set({
       status: 'done',
       result: p.result,
-      // the producing graph is not carried in the file; the digest is the binding
-      runGraph: null,
-      // current rev ⇒ the simulationRev subscription won't re-stale this (§W5.1)
-      runRev: rev,
+      // the producing graph is not carried in the file; the digest is the binding.
+      // The load's own bump came before this, so the simulationRev subscription
+      // does not re-stale it (§W5.1).
       resultGraphDigest: p.resultGraphDigest,
       resultEngineRevision: p.engineRevision ?? null,
       stale: p.stale,
@@ -263,7 +254,7 @@ export const useMcStore = create<McStore>((set, get) => ({
       if (!isCurrent()) return
       // issue #407 — the result belongs to the graph captured at START. If the
       // document's simulation semantics moved on while the run was in flight,
-      // it lands already stale: the values, `runGraph`, `runRev` and the digest
+      // it lands already stale: the values, the digest and `lastThroughput.rev`
       // stay the start graph's (viewable, like a post-run edit leaves them),
       // export is disabled, and the next completed run at the current rev
       // clears the mark. Nothing cancels a run on an edit (Lumi, 2026-10-30).
@@ -271,8 +262,6 @@ export const useMcStore = create<McStore>((set, get) => ({
       set({
         status: 'done',
         result,
-        runGraph: { nodes, edges },
-        runRev: rev,
         resultGraphDigest,
         resultEngineRevision: ENGINE_REVISION,
         lastThroughput: { rev, msPerRunStep: wallMs / denom },
@@ -311,8 +300,6 @@ export const useMcStore = create<McStore>((set, get) => ({
     set({
       status: 'idle',
       result: null,
-      runGraph: null,
-      runRev: -1,
       resultGraphDigest: null,
       resultEngineRevision: null,
       lastThroughput: null,

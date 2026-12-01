@@ -94,8 +94,6 @@ const shown = () => {
   return {
     status: s.status,
     result: s.result,
-    runGraph: s.runGraph,
-    runRev: s.runRev,
     resultGraphDigest: s.resultGraphDigest,
     resultEngineRevision: s.resultEngineRevision,
     lastThroughput: s.lastThroughput,

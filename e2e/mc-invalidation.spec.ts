@@ -148,7 +148,8 @@ test.describe('MC / sim invalidation', () => {
   // with the document's and the result lands already stale: the same tag and
   // the same disabled Export an edit after completion produces. The Worker
   // path here (the cooperative path is the unit test in
-  // src/store/mcStore.mid-run-edit.test.ts). The edit is issued in the same
+  // src/store/mcStore.mid-run-edit.test.ts, and mcStore.startBinding.test.ts
+  // with the edit between two batches of the runner). The edit is issued in the same
   // task as the start, before the Workers have their job, so it is in flight
   // by construction; the graph was copied when run() began.
   test('an edit while a Monte Carlo run is in flight lands the result stale, like an edit after it; a re-run at the current graph clears it (#407)', async ({ page }) => {
@@ -180,20 +181,18 @@ test.describe('MC / sim invalidation', () => {
         const m = l.mc.getState()
         return {
           stale: m.stale as boolean,
-          runRev: m.runRev as number,
+          throughputRev: m.lastThroughput.rev as number,
           completed: m.result.completedRuns as number,
           step0: m.result.series[id].mean[0] as number,
-          runGraphInitial: m.runGraph.nodes.find((n: any) => n.id === id).data.initial as number,
           docInitial: l.graph.getState().nodes.find((n: any) => n.id === id).data.initial as number,
         }
       }, pool)
     // the result ran to the end, on the START graph, and arrived marked
     expect(await read(RF_POOL)).toEqual({
       stale: true,
-      runRev: started.revAtStart,
+      throughputRev: started.revAtStart,
       completed: 800,
       step0: started.initialAtStart,
-      runGraphInitial: started.initialAtStart,
       docInitial: started.initialAtStart + 7,
     })
     await expect(page.locator('.timeline__viewtab.is-on')).toHaveText('Distribution')
@@ -205,7 +204,7 @@ test.describe('MC / sim invalidation', () => {
 
     // a re-run at the current graph clears it
     await run(page)
-    expect(await read(RF_POOL)).toMatchObject({ stale: false, step0: started.initialAtStart + 7, docInitial: started.initialAtStart + 7 })
+    expect(await read(RF_POOL)).toMatchObject({ stale: false, throughputRev: started.revAfterEdit, step0: started.initialAtStart + 7, docInitial: started.initialAtStart + 7 })
     await expect(staleTag).toBeHidden()
     await expect(exportBtn).toBeEnabled()
 

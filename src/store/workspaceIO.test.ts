@@ -106,7 +106,6 @@ describe('Workspace round-trip and atomic restore (§W5.1)', () => {
     const mc = useMcStore.getState()
     expect(mc.result).not.toBeNull()
     expect(mc.stale).toBe(false) // atomic: the load bump did not re-stale it
-    expect(mc.runRev).toBe(rev()) // pinned to the current rev
     expect(mc.resultGraphDigest).toBe(digest) // verbatim
     expect(mc.view).toBe('distribution')
     expect(mc.distributionPoolId).toBe(ids.poolId)
