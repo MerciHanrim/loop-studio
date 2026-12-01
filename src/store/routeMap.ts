@@ -34,7 +34,6 @@ import {
   ARROW_ROOM,
   type Box,
   computeGuardedRoute,
-  computeSoftReroute,
   guardedRouteSteps,
   type GuardedClass,
   type GuardedInput,
@@ -725,15 +724,15 @@ function routeInput(p: Plan, e: LoopEdge, others: ReadonlyMap<string, GuardedRes
   return input
 }
 
-/** one edge, routed at once (the provisional map); a label round (soft boxes)
- *  tries one rung of `SOFT_PADS` per call */
-function routeOne(p: Plan, e: LoopEdge, others: ReadonlyMap<string, GuardedResult>, soft: Box[], softPad?: number): GuardedResult | null {
+/** one edge, routed at once (the provisional map) */
+function routeOne(p: Plan, e: LoopEdge, others: ReadonlyMap<string, GuardedResult>, soft: Box[]): GuardedResult | null {
   const input = routeInput(p, e, others, soft)
   if (!input) return null
-  return softPad != null ? computeSoftReroute(input, softPad) : computeGuardedRoute(input)
+  return computeGuardedRoute(input)
 }
 
-/** the same, as steps: it pauses inside its searches (§ER14.5) */
+/** the same, as steps: it pauses inside its searches (§ER14.5); a label round
+ *  (soft boxes) tries one rung of `SOFT_PADS` per call */
 function* routeOneSteps(p: Plan, e: LoopEdge, others: ReadonlyMap<string, GuardedResult>, soft: Box[], softPad?: number): Generator<string, GuardedResult | null> {
   const input = routeInput(p, e, others, soft)
   if (!input) return null

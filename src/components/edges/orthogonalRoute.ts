@@ -13,7 +13,6 @@ export const ROUTE_STUB = 16
 export const BEND_COST = 20
 export const PARALLEL_GAP = 10
 export const CORNER_R = 6
-export const SELF_LOOP = 28
 /** the arrowhead's size, flow px: `EdgeMarkers.tsx` draws the direction marker
  *  this wide and high (user-space units), and a route keeps its drawn last run
  *  at least this long so the arrowhead sits on a straight run (§ER14.3) */
@@ -21,32 +20,15 @@ export const ARROW_ROOM = 8
 export const COORD_EPS = 1e-3
 export const PATH_DECIMALS = 2
 export const MAX_EXPANSIONS = 20000
-export const ROUTER_VERSION = 1
 
-export type RouteClass = 'orthogonal' | 'self-loop' | 'same-side' | 'fallback-lz' | 'degenerate'
 export type Pt = { x: number; y: number }
 export type Box = { id: string; x: number; y: number; w: number; h: number }
 
-export type RouteInput = {
-  edgeId: string
-  source: Pt
-  target: Pt
-  sourcePosition: Position
-  targetPosition: Position
-  /** edge's own endpoints excluded by the caller */
-  obstacles: Box[]
-  /** interior pinned points, in user order, verbatim */
-  waypoints: Pt[]
-  /** index within its parallel set (sorted by edge id) and the set size */
-  parallelIndex: number
-  parallelCount: number
-  selfLoop: boolean
-}
-
+/** what every route carries; the guarded router adds its class and the rest
+ *  (`GuardedResult`) */
 export type RouteResult = {
   d: string
   hitD: string
-  routeClass: RouteClass
   mid: Pt
   endAngle: number
   /** docs/edge-routing.md §ER4 — ≥ 1 manual waypoint sits inside an inflated
@@ -174,8 +156,9 @@ function simplify(pts: Pt[]): Pt[] {
 //
 // (2) and (3) are where the time went: `ptInside` / `segHitsBox` were the two
 // largest self-time entries in the drop profile, and the open-list scan the
-// third. `test/orthogonalRoute.differential.test.ts` holds this to
-// byte-identical output against a frozen copy of the previous implementation.
+// third. A differential test held this to byte-identical output against a
+// frozen copy of the previous implementation (removed with the v1 entry point,
+// #639).
 //
 // On (3), the one place where "same answer" is not self-evident: the previous
 // implementation kept ONE open entry per node and re-read that node's LIVE
@@ -184,7 +167,7 @@ function simplify(pts: Pt[]): Pt[] {
 // every improvement, and an entry whose key no longer matches the node's live
 // values is skipped when popped. A skipped pop is NOT an expansion — the
 // previous implementation never saw such an entry — so the expansion budget,
-// and with it the `fallback-lz` decision, is reached at exactly the same point.
+// and with it the decision to give up, is reached at exactly the same point.
 //
 // Note also that the pick order is a strict TOTAL order: f, then g, then x,
 // then y, over distinct lattice points. No two open entries can compare equal,
@@ -279,7 +262,7 @@ function overlapLen(list: [number, number][] | undefined, lo: number, hi: number
 
 /** the search as steps: it pauses (yields) every `SEARCH_SLICE` expansions,
  *  so a long search can be spread over several slices of a sliced generation
- *  (§ER14.5). `buildRoute` runs it to the end. */
+ *  (§ER14.5). `drain` runs it to the end. */
 function* buildRouteSteps(a: Pt, goal: Pt, aPos: Position | null, bPos: Position | null, rs: IBox[], opts?: SearchOpts): Generator<string, Pt[] | null> {
   // rulers
   const xs = new Set<number>([q(a.x), q(goal.x)])
@@ -571,117 +554,18 @@ function drain<T>(gen: Generator<string, T>): T {
   }
 }
 
-/** the §ER3 search, run at once */
-function buildRoute(a: Pt, goal: Pt, aPos: Position | null, bPos: Position | null, rs: IBox[], opts?: SearchOpts): Pt[] | null {
-  return drain(buildRouteSteps(a, goal, aPos, bPos, rs, opts))
-}
-
-// ── special cases (§ER3.6) ────────────────────────────────────────────────
-function selfLoopRoute(inp: RouteInput): Pt[] {
-  const n = normal(inp.sourcePosition)
-  const s = inp.source
-  const a = { x: s.x + n.x * ROUTE_STUB, y: s.y + n.y * ROUTE_STUB }
-  const side = isHoriz(inp.sourcePosition)
-  const b = side ? { x: a.x, y: a.y - SELF_LOOP } : { x: a.x - SELF_LOOP, y: a.y }
-  const cc = side ? { x: s.x, y: b.y } : { x: b.x, y: s.y }
-  return simplify([s, a, b, cc, inp.target])
-}
-
+/** the direct L from `a` to `b`, leaving `a` along `aPos`'s axis: a `blocked`
+ *  route's last resort (§ER14.2) */
 function lzRoute(a: Pt, b: Pt, aPos: Position): Pt[] {
   const horizFirst = isHoriz(aPos)
   const mid = horizFirst ? { x: b.x, y: a.y } : { x: a.x, y: b.y }
   return simplify([a, mid, b])
 }
 
-// ── the entry point ───────────────────────────────────────────────────────
-export function computeOrthogonalRoute(inp: RouteInput): RouteResult {
-  const fanOffset = (inp.parallelIndex - (inp.parallelCount - 1) / 2) * PARALLEL_GAP
-  const sN = normal(inp.sourcePosition)
-  const tN = normal(inp.targetPosition)
-  const perpS = isHoriz(inp.sourcePosition) ? { x: 0, y: fanOffset } : { x: fanOffset, y: 0 }
-  const perpT = isHoriz(inp.targetPosition) ? { x: 0, y: fanOffset } : { x: fanOffset, y: 0 }
-  const src = { x: inp.source.x + perpS.x, y: inp.source.y + perpS.y }
-  const tgt = { x: inp.target.x + perpT.x, y: inp.target.y + perpT.y }
-
-  // §ER4 — set once the obstacle set is known; a manual waypoint landing inside
-  // an inflated obstacle keeps its value but flags the edge + forces the fallback.
-  let invalidWp = false
-
-  const done = (pts: Pt[], cls: RouteClass): RouteResult => {
-    const s = simplify(pts.length ? pts : [src, tgt])
-    // arc-length midpoint of the polyline, for the label
-    let total = 0
-    for (let i = 1; i < s.length; i++) total += Math.hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y)
-    let acc = 0
-    let mid: Pt = s[0] ?? { x: src.x, y: src.y }
-    for (let i = 1; i < s.length; i++) {
-      const seg = Math.hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y)
-      if (acc + seg >= total / 2) {
-        const r = seg > 0 ? (total / 2 - acc) / seg : 0
-        mid = { x: s[i - 1].x + (s[i].x - s[i - 1].x) * r, y: s[i - 1].y + (s[i].y - s[i - 1].y) * r }
-        break
-      }
-      acc += seg
-    }
-    const p = s.length >= 2 ? s[s.length - 2] : { x: src.x, y: src.y }
-    const e2 = s[s.length - 1] ?? { x: tgt.x, y: tgt.y }
-    const endAngle = Math.atan2(e2.y - p.y, e2.x - p.x)
-    return { d: pointsToPath(s), hitD: pointsToPoly(s), routeClass: cls, mid, endAngle, invalidWaypoint: invalidWp }
-  }
-
-  if (near(src.x, tgt.x) && near(src.y, tgt.y)) {
-    return done([src, { x: src.x + sN.x, y: src.y + sN.y }], 'degenerate')
-  }
-  if (inp.selfLoop) return done(selfLoopRoute({ ...inp, source: src, target: tgt }), 'self-loop')
-
-  const stubA = { x: src.x + sN.x * ROUTE_STUB, y: src.y + sN.y * ROUTE_STUB }
-  const stubB = { x: tgt.x + tN.x * ROUTE_STUB, y: tgt.y + tN.y * ROUTE_STUB }
-  const rs = inp.obstacles.map((b) => inflate(b))
-  invalidWp = inp.waypoints.some((w) => {
-    const p = { x: q(w.x), y: q(w.y) }
-    return rs.some((r) => ptInside(p, r))
-  })
-
-  // same-side handles → deterministic C: both stubs face the shared normal, an
-  // outer segment ROUTE_PAD beyond the furthest stub, then back.
-  if (inp.sourcePosition === inp.targetPosition) {
-    const horiz = isHoriz(inp.sourcePosition)
-    const out = horiz
-      ? sN.x > 0
-        ? Math.max(stubA.x, stubB.x) + ROUTE_PAD
-        : Math.min(stubA.x, stubB.x) - ROUTE_PAD
-      : sN.y > 0
-        ? Math.max(stubA.y, stubB.y) + ROUTE_PAD
-        : Math.min(stubA.y, stubB.y) - ROUTE_PAD
-    const c1 = horiz ? { x: out, y: src.y } : { x: src.x, y: out }
-    const c2 = horiz ? { x: out, y: tgt.y } : { x: tgt.x, y: out }
-    return done([src, c1, c2, tgt], 'same-side')
-  }
-
-  // build the pinned spans (endpoints + waypoints), A* each
-  const anchors: Pt[] = [stubA, ...inp.waypoints.map((p) => ({ x: q(p.x), y: q(p.y) })), stubB]
-  const full: Pt[] = [src]
-  for (let i = 0; i < anchors.length - 1; i++) {
-    const seg = buildRoute(anchors[i], anchors[i + 1], i === 0 ? inp.sourcePosition : null, i === anchors.length - 2 ? inp.targetPosition : null, rs)
-    if (!seg) return done(lzRoute(src, tgt, inp.sourcePosition), 'fallback-lz')
-    full.push(...(i === 0 ? seg : seg.slice(1)))
-  }
-  full.push(tgt)
-
-  const simplified = simplify(full)
-  // final padding re-check (§ER3.5)
-  for (let i = 1; i < simplified.length; i++) {
-    if (!segFree(simplified[i - 1], simplified[i], rs)) {
-      return done(lzRoute(src, tgt, inp.sourcePosition), 'fallback-lz')
-    }
-  }
-  return done(simplified, 'orthogonal')
-}
-
 // ── the guarded router (docs/edge-routing.md §ER14, issue #344 step 2) ──────
 //
-// The same A* search, with four guarantees the v1 entry point above does not
-// give (it stays as the pinned single-edge core):
+// The §ER3 A* search, with four guarantees (the v1 entry point that ran it
+// without them was removed in #639: nothing but its own tests called it):
 //   1. the edge's OWN end nodes are obstacles — a route leaves its port along
 //      the port normal to a stub beyond its own box, and only that stub may run
 //      inside its own node;
@@ -757,7 +641,7 @@ export const SOFT_PADS = [ROUTE_PAD, 6] as const
  *  early (the edge keeps its route) */
 export const SOFT_EXPANSIONS = MAX_EXPANSIONS / 5
 
-export type GuardedResult = Omit<RouteResult, 'routeClass'> & {
+export type GuardedResult = RouteResult & {
   routeClass: GuardedClass
   /** the simplified polyline the path is drawn from */
   points: Pt[]
@@ -778,7 +662,7 @@ export type GuardedResult = Omit<RouteResult, 'routeClass'> & {
   blockedExpansionsUsed?: number
 }
 
-/** the move index of `buildRoute` (0 up, 1 down, 2 left, 3 right) for a unit vector */
+/** the move index of `buildRouteSteps` (0 up, 1 down, 2 left, 3 right) for a unit vector */
 const moveOf = (v: Pt): number => (v.y < 0 ? 0 : v.y > 0 ? 1 : v.x < 0 ? 2 : 3)
 /** the last move of a polyline (its last two distinct points), or none */
 function arrivalOf(pts: Pt[]): number | undefined {
@@ -874,17 +758,10 @@ export function computeGuardedRoute(inp: GuardedInput): GuardedResult {
   return drain(guardedRouteSteps({ ...inp, softPad: undefined }))!
 }
 
-/** §ER14.3 — one rung of a guarded label round's reroute around `soft` boxes,
- *  at clearance `pad`; null when it is not free (the caller tries the next
- *  rung of `SOFT_PADS` in a later step, or keeps its route). One search, so
- *  one step stays short. */
-export function computeSoftReroute(inp: GuardedInput, pad: number): GuardedResult | null {
-  return drain(guardedRouteSteps({ ...inp, softPad: pad }))
-}
-
 /** the guarded router as steps (§ER14.5): it pauses wherever its searches do,
- *  so one edge's route can be spread over slices; the two functions above run
- *  it at once */
+ *  so one edge's route can be spread over slices; `computeGuardedRoute` above
+ *  runs it at once. With `softPad` it is one rung of a guarded label round's
+ *  reroute around `soft` boxes (§ER14.3): null when that rung is not free. */
 export function* guardedRouteSteps(inp: GuardedInput): Generator<string, GuardedResult | null> {
   const fanOffset = (inp.parallelIndex - (inp.parallelCount - 1) / 2) * PARALLEL_GAP
   const perpS = isHoriz(inp.sourcePosition) ? { x: 0, y: fanOffset } : { x: fanOffset, y: 0 }

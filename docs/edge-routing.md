@@ -131,7 +131,7 @@ produce a **byte-identical** route.
 | `BEND_COST` | **20** | added to a route's cost per corner |
 | `PARALLEL_GAP` | **10** | perpendicular spacing between fanned-out parallel edges |
 | `CORNER_R` | **6** | drawn corner radius (`--radius` token); a segment shorter than `2 × CORNER_R` draws a straight join |
-| `SELF_LOOP` | **28** | the offset of a `source === target` loop from the node box |
+| `SELF_LOOP` | **28** | the offset of a `source === target` loop from the node box. Removed with the v1 entry point (#639): the guarded router routes a self-loop round its own node (§ER14.2). |
 | `COORD_EPS` | **1e-3** | ruler-coordinate quantum; two coordinates within `COORD_EPS` are the same ruler |
 | `PATH_DECIMALS` | **2** | rendered `d`-string precision only (matches today's `react-flow__edge-path`) — **never** applied to a stored `waypoints` coordinate |
 | `MAX_EXPANSIONS` | **20000** | per-edge A* node-expansion cap → L/Z fallback if hit |
@@ -227,6 +227,14 @@ coordinate (§ER4).
 
 ### ER3.6 Special cases & fallback (all deterministic, none use A*)
 
+**Since #639 (2026-12-01):** this section, and the classes `self-loop`,
+`same-side` and `fallback-lz` named in §ER7 and §ER12, describe the v1 entry
+point `computeOrthogonalRoute`. The app stopped calling it when the guarded
+router (§ER14) replaced it, and #639 removed it with its golden, differential
+and unit tests. The guarded router's classes are `orthogonal`, `tight`,
+`outer`, `blocked` and `degenerate` (§ER14.2); its `degenerate` route is the
+one in the table below.
+
 Each returns a route with an explicit **`routeClass`** on the rendered edge
 (`data-route-class`, for the E2E and for a one-time console note) — the stored
 GraphDoc is untouched:
@@ -272,11 +280,14 @@ routeMapKey = stableStringify({
     { id, source, target, sourceHandle, targetHandle,
       waypoints: [ {x, y} … ],                                             // raw wire precision, order kept
       parallelKey } ],                                                      // (source,sHandle,target,tHandle) unordered
-  router: ROUTER_VERSION,                                                   // bumps if any §ER3.1 constant changes
 })
 ```
 
 - `q(v)` is the §ER3.5 quantiser (`-0 → 0`, round-half-away-from-zero).
+- The key had a `router: ROUTER_VERSION` entry, to bump when a §ER3.1
+  constant changed. The implementation's signature never held it: a route is
+  computed, never stored, so a changed constant routes anew on the next load.
+  The constant was removed with the v1 entry point (#639).
 - **Every** obstacle's geometry is in the key — the whole node set, not just
   nodes incident to a given edge (crossing / shared-path cost couples them).
 - **Implementation (`src/store/routeMap.ts`):** the array identities are
@@ -613,7 +624,7 @@ version and describes the currently implemented interactions.
 | **ER-D2** | serialization — A / B / C? | **Decided — the C wire contract, staged.** File stores `route` mode + optional `waypoints` (user intent only); computed path never stored; both tracked as **`loop-revision/3` cosmetic** content. Slice 1 = mode + auto routing; Slice 2 = waypoint UI (§ER6). |
 | **ER-D3** | default mode for a *new* edge? | **Decided — `"bezier"`** (absent field ⇒ bézier). A global "new edges orthogonal" toggle is deferred and must not rewrite existing edges. |
 | **ER-D4** | pinned route — auto-fill between waypoints, or literal polyline? | **Decided — auto-fill between.** The router A*-connects each `waypoint[k] → waypoint[k+1]` span (and the two end spans), so a pinned route still avoids obstacles between the pinned points (§ER4). |
-| **ER-D5** | router constants | **Decided as fixed values** in §ER3.1 (`ROUTE_PAD 12`, `ROUTE_STUB 16`, `BEND_COST 20`, `PARALLEL_GAP 10`, `CORNER_R 6`, `SELF_LOOP 28`, `COORD_EPS 1e-3`, `PATH_DECIMALS 2`, `MAX_EXPANSIONS 20000`, `MAX_WAYPOINTS_PER_EDGE 64`). Not per-graph tunable. A change bumps `ROUTER_VERSION`, which is in the cache key. |
+| **ER-D5** | router constants | **Decided as fixed values** in §ER3.1 (`ROUTE_PAD 12`, `ROUTE_STUB 16`, `BEND_COST 20`, `PARALLEL_GAP 10`, `CORNER_R 6`, `COORD_EPS 1e-3`, `PATH_DECIMALS 2`, `MAX_EXPANSIONS 20000`, `MAX_WAYPOINTS_PER_EDGE 64`). Not per-graph tunable. There is no router version constant (`ROUTER_VERSION` and `SELF_LOOP` were removed with the v1 entry point, #639): a route is never stored, so a changed constant routes anew. |
 | **ER-D6** | cost / tie-break order | **Decided** — length → bends → backtrack → shared/crossing → geometry (flattened point list) → edge id; total, no residual ties (§ER3.4). |
 | **ER-D7** | ruler generation + numeric normalisation | **Decided** — obstacle inflated edges + stub-end coords + wide-channel midpoints; quantise to `COORD_EPS`, sort, dedupe; float64 everywhere else, negatives/fractions fine (§ER3.3). |
 | **ER-D8** | endpoint-node obstacle exception + stub length | **Decided** — the edge's own source/target nodes are not obstacles for it; a fixed `ROUTE_STUB` (16) perpendicular exit/entry, clamped shorter (never longer) if it lands in another obstacle (§ER3.2). |
@@ -794,8 +805,10 @@ Every candidate is checked before it is returned: between the stubs no segment
 enters a node fill (own end nodes included), and the stubs enter no other node.
 There is no cost-based crossing and no plain L / Z: a route that would cross is
 never drawn. A waypoint inside a node fill keeps its value and the §ER4 cue but
-is not routed through. The v1 entry point `computeOrthogonalRoute` stays as the
-pinned single-edge core (golden + differential tests); the app no longer calls it.
+is not routed through. The v1 entry point `computeOrthogonalRoute`, which the
+app no longer called, was removed in #639 with its golden, differential and
+unit tests; the path-number and degenerate-input properties they held are
+checked on the guarded router in `guardedRoute.test.ts`.
 
 ### ER14.3 Shared trunks and labels
 
@@ -961,7 +974,7 @@ pinned single-edge core (golden + differential tests); the app no longer calls i
   avoided where a slot allows, not ruled out (share notes 50 and 52).
 - Then up to `LABEL_ROUNDS` (2) guarded rounds: an edge whose route runs
   through other edges' labels is routed again with those labels as soft
-  obstacles (`computeSoftReroute`: one rung of `SOFT_PADS` — 12, then 6 px —
+  obstacles (`guardedRouteSteps` with `softPad`: one rung of `SOFT_PADS` — 12, then 6 px —
   per step, each with the budget `SOFT_EXPANSIONS`), kept only when it crosses
   fewer of them, crosses no more of every placed label than the old route
   did, and is not a lower rung; otherwise the edge keeps its route. A detour
