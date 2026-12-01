@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
 
-// docs/localization.md / docs/accessibility.md — the help surfaces a reader
+// docs/localization.md — the help surfaces a reader
 // actually stops on: the palette's node tooltips and the descriptive Templates
 // menu, plus the File menu it shares its markup with. (The Insert-module menu
 // was removed in 2026-10; its structure actions are File-menu rows now, and

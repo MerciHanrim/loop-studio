@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject, type SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
 
-// docs/accessibility.md — the ONE keyboard contract of every menu in the app
+// docs/toolbar-responsive.md "The menu keyboard contract" — the ONE keyboard contract of every menu in the app
 // (issue #307; Help first, in issue #296). A popup that declares `role="menu"`
 // holds `menuitem` / `menuitemradio` rows and behaves as the W3C menu-button
 // pattern asks:

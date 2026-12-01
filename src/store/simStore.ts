@@ -103,7 +103,9 @@ export type CommitResult = 'committed' | 'stale' | 'already-settled'
 type SimStore = {
   status: SimStatus
   speedMs: number
-  /** reserved for randomness (unused by the current deterministic slice) */
+  /** the run's RNG seed: passed to every `step()`, and a prepare input — a
+   *  prepared step commits only if the seed is still the one it was prepared
+   *  against (`expectedSeed`, §PB7.5) */
   seed: number
   stepIndex: number
   values: SimValues | null

@@ -18,7 +18,7 @@ import { pickTemplate } from './support/workbenchMenus'
 // it and were mojibake all the same. Only a BOM travels with the bytes, which
 // is why this spec reads the SAVED FILE rather than asserting on the Blob.
 //
-// `src/ui/download.test.ts` holds the other half — that no component can build
+// `scripts/check-csv-boundary.mjs` (`check:csv-boundary`) holds the other half — that no component can build
 // a CSV blob of its own again.
 
 const BOM = [0xef, 0xbb, 0xbf]

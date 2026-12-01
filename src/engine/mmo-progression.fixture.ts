@@ -49,9 +49,11 @@ import { placeTemplate } from '../model/layout/templatePlacement'
 //
 // Structural notes (docs/example-mmo-progression.md §EM13):
 //
-//   • INTEGER Level. A `pullAll` pool-fed Converter that is under-supplied
-//     consumes its partial input WITHOUT producing (SEMANTICS.md §6 / step.ts),
-//     which would silently destroy XP. So the level-up is a `pull all`
+//   • INTEGER Level. A `pull any` Converter fed by the XP Pool makes a fraction
+//     of a Level when XP is short (3 of 5 → 0.6). (This note used to say a short
+//     `pullAll` pool-fed Converter consumes its partial input WITHOUT producing;
+//     it takes nothing — `pull all` is atomic, SEMANTICS.md §6 — checked
+//     2026-12-01, #626.) The level-up is a `pull all`
 //     deterministic METER GATE (pulls exactly `xp_per_level` from the XP Pool,
 //     atomically — nothing when XP is short) feeding a Converter that turns that
 //     fixed amount into exactly +1 Level. Level is a WHOLE NUMBER in a single

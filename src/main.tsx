@@ -13,7 +13,7 @@ import { storageSession, type StorageMode } from './storage/storagePort'
 // Issue #297 — the boot module: the gate in front of everything stored.
 //
 // This file imports nothing that reads the browser profile. The stores, and
-// the App that uses them, live behind `import('./app')`, which runs only once
+// the App that uses them, live behind `import('./startApp')`, which runs only once
 // the storage session is open. Until then the port is shut (every call
 // throws), so the only storage read on this page is the mode key below.
 //

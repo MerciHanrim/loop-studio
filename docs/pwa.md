@@ -33,7 +33,10 @@ Relevant facts about the app (they make PWA simple here):
 
 ## P1. Install manifest
 
-`public/manifest.webmanifest`, linked from `index.html`.
+`manifest.webmanifest`, written at build time by `vite-plugin-pwa` from
+`src/pwa/manifest.ts` (`vite.config.ts`), which also injects its
+`<link rel="manifest">` into `index.html` — in the Production / PWA build only
+(§P9). There is no hand-written `public/manifest.webmanifest`.
 
 | field | value | note |
 |---|---|---|

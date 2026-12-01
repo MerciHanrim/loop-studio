@@ -3,7 +3,7 @@
 // enters a calculation, a step report or a Monte Carlo run.
 //
 // The stored value is an id from this fixed registry (stable ASCII). The
-// drawings live with the UI (`src/components/nodes/nodeIcons.tsx`); a value that
+// drawings live with the UI (`src/components/nodes/nodeIconDrawings.ts`); a value that
 // is not a registered id is dropped on read and the node kept, as a malformed
 // `accent` is, so a file from a later version that knows more ids still opens.
 

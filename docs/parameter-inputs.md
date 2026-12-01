@@ -376,7 +376,8 @@ string (§PI8).
 - **Import of a v2 graph whose `@ref` dangles** (the Parameter was deleted
   before export): `normalizeGraph` leaves the `flow` string as-authored; at run
   time it degrades to `0` + a diagnostic (§PI5.1). It is **not** rewritten.
-- **`serialize()` allowlist** (`docs/serialize-schema-allowlist.md`): `flow` is
+- **`serialize()` allowlist** (`src/model/serialize.ts`: `toDocNode` /
+  `toDocEdge` write each field by name): `flow` is
   already inside the projected edge shape. The serialization-boundary change is
   the graph-level **`schema`** value becoming `"loop-studio/graph"` **or** the v2
   string, chosen from the document's model version (a `GraphDoc` literal edit —
@@ -727,7 +728,8 @@ Register artefact. Shortfall read-outs ("missed sales", "dessert waste") remain
      from the store's `modelVersion`; `deserialize()` (+ Share / Workspace /
      autosave readers) accept both `schema` values and return the model version;
      a new-but-non-v2 build refuses the v2 `schema` with a clear message;
-     `GraphDoc` literal updated per `docs/serialize-schema-allowlist.md`;
+     `GraphDoc` literal updated in `serialize()` (`src/model/serialize.ts`, which
+     writes each field by name);
    - **`graphStore.modelVersion`** + explicit, user-action-only, one-way v1 → v2
      promotion (§PI8.2 / §PI9.1);
    - the **required editor scope** (§PI9.1 items 1–6);

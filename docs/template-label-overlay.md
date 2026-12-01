@@ -113,7 +113,8 @@ language handling, missing-translation fallback, edit-conflict rules) — is a
   translation. Separate future product feature, only on real demand.
 - Re-translating an already-open document — ever.
 - The Template **menu name / blurb** — those stay in the app i18n catalog
-  (`src/components/templateKeys.ts` + `en.ts` / `ko.ts`), unchanged (§TLO-D5).
+  (`src/components/templateKeys.ts` + `src/i18n/locales/<locale>/templates.ts`),
+  unchanged (§TLO-D5).
 
 ---
 

@@ -189,8 +189,8 @@ three-term decomposition above is the invariant.
 
 `timing` and `when` are **new recognised fields on a `state` edge's `data`**.
 The GraphDoc envelope, `schema` string, `model` version, and node kinds are
-**unchanged**; `serialize()` already carries `data` whole (see
-[[serialize-schema-allowlist]]), so the fields round-trip. But — unlike `route`
+**unchanged**; `serialize()` already carries `data` whole (`toDocEdge` in
+`src/model/serialize.ts`), so the fields round-trip. But — unlike `route`
 / `waypoints` / `frames`, which never touch a simulated number — **`timing` /
 `when` change the run**. They are therefore **engine-affecting** fields:
 
