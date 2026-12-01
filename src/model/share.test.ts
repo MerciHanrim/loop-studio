@@ -10,7 +10,6 @@ import {
   decodeShareText,
   encodeShareText,
   fitsShareLink,
-  readShareFragment,
   shareCompressionAvailable,
   utf8Bytes,
   zlibDeflate,
@@ -233,6 +232,9 @@ describe('SHARE_MAX_BYTES (outbound, 8 KiB)', () => {
     expect(fitsShareLink(SHARE_MAX_BYTES)).toBe(true)
     expect(fitsShareLink(SHARE_MAX_BYTES + 1)).toBe(false)
     expect(fitsShareLink(0)).toBe(true)
+    // the cap a caller passes (the app passes `shareCap()`, see shareAction.test.ts)
+    expect(fitsShareLink(200, 200)).toBe(true)
+    expect(fitsShareLink(201, 200)).toBe(false)
   })
 
   it('encodeShareText reports the real ASCII payload length; a big graph overflows', async () => {
@@ -290,30 +292,14 @@ describe('SHARE_MAX_DECODED_BYTES (inbound, 1 MiB, incremental)', () => {
 
 // -- fragment parsing + end-to-end (SS U5.1) --------------------------
 
-describe('readShareFragment', () => {
-  it('extracts the g1= payload, with or without a leading #', () => {
-    expect(readShareFragment('#g1=abcDEF-_')).toBe('abcDEF-_')
-    expect(readShareFragment('g1=abcDEF')).toBe('abcDEF')
-    expect(readShareFragment('g1=')).toBe('')
-  })
-
-  it('returns null for a non-share fragment', () => {
-    expect(readShareFragment('')).toBeNull()
-    expect(readShareFragment('#')).toBeNull()
-    expect(readShareFragment('#/some/route')).toBeNull()
-    expect(readShareFragment('#section-2')).toBeNull()
-    expect(readShareFragment('#g2=abc')).toBeNull()
-    expect(readShareFragment('#w1=abc')).toBeNull()
-  })
-
+describe('classifyFragment (SS U5.1 / U6)', () => {
   it('SHARE_PREFIX is g1=', () => {
     expect(SHARE_PREFIX).toBe('g1=')
   })
-})
 
-describe('classifyFragment (SS U5.1 / U6)', () => {
   it('g1=<payload> ⇒ share (payload may be empty), # optional', () => {
     expect(classifyFragment('#g1=AbC-_')).toEqual({ kind: 'share', payload: 'AbC-_' })
+    expect(classifyFragment('g1=abcDEF')).toEqual({ kind: 'share', payload: 'abcDEF' })
     expect(classifyFragment('g1=')).toEqual({ kind: 'share', payload: '' })
   })
 
@@ -358,7 +344,7 @@ describe('classifyFragment - the protected grammar (SEMANTICS-P.md SS P4)', () =
     expect(classifyFragment('#g1=AbC').kind).toBe('share')
     expect(classifyFragment('#g2=AbC').kind).toBe('unsupported')
     expect(classifyFragment('#g1x').kind).toBe('malformed')
-    expect(readShareFragment('#p1=AbC')).toBeNull()
+    expect(classifyFragment('#p1=AbC').kind).toBe('protected')
   })
 })
 

@@ -82,6 +82,10 @@ type McStore = {
   ) => void
   run: () => Promise<void>
   cancel: () => void
+  /** TEST HOOK (#643) — the test reset: abort any run and return the run state,
+   *  the result and the view to their idle start (the config is kept). The app never
+   *  calls it: another document keeps the result and marks it stale. Unit tests
+   *  call it before each case; e2e call it in `resetAll` through the dev bridge. */
   clear: () => void
 }
 

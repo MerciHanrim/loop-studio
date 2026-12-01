@@ -1,4 +1,4 @@
-import { SHARE_MAX_BYTES, SHARE_PREFIX, encodeShareText, shareCompressionAvailable } from '../model/share'
+import { SHARE_MAX_BYTES, SHARE_PREFIX, encodeShareText, fitsShareLink, shareCompressionAvailable } from '../model/share'
 import { PROTECTED_PREFIX, ProtectedShareError, sealShareText } from '../model/shareProtected'
 
 // SEMANTICS-U.md §U7 — the shared parts of "make a share link", used by the
@@ -42,7 +42,7 @@ export async function prepareShareLink(doc: string): Promise<ShareLinkResult> {
   if (!shareCompressionAvailable()) return { status: 'no-compression' }
   const { payload, bytes } = await encodeShareText(doc)
   const cap = shareCap()
-  if (bytes > cap) return { status: 'too-large', bytes, cap }
+  if (!fitsShareLink(bytes, cap)) return { status: 'too-large', bytes, cap }
   const url = buildShareUrl(payload)
   return url == null ? { status: 'no-base' } : { status: 'ok', url }
 }
@@ -82,7 +82,7 @@ export async function prepareProtectedShareLink(doc: string, password: string): 
     return { status: e instanceof ProtectedShareError && e.reason === 'password' ? 'password' : 'unavailable' }
   }
   const cap = shareCap()
-  if (sealed.bytes > cap) return { status: 'too-large', bytes: sealed.bytes, cap }
+  if (!fitsShareLink(sealed.bytes, cap)) return { status: 'too-large', bytes: sealed.bytes, cap }
   const url = buildShareUrl(sealed.payload, PROTECTED_PREFIX)
   return url == null ? { status: 'no-base' } : { status: 'ok', url }
 }

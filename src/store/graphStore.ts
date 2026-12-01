@@ -123,6 +123,36 @@ export type LoadDocOptions = (
    *  current ones, and an array (also `[]`) replaces them (SEMANTICS-R13.md §R13-4). */
   phases?: readonly DocPhase[]
 }
+/** How an opened file is read, beyond what it says itself — set by
+ *  `revisionIO.routeImport` for a Project revision (see `importFile`). */
+export type FileOpenOptions = {
+  /** the model-semantics version the digest proved, over the declared one */
+  modelVersion?: ModelSemanticsVersion
+  /** open the layout exactly as written, even when it predates the grid */
+  keepLayout?: boolean
+  /** a revision recorded before `loop-revision/10`: Curved labels keep their place */
+  recordLabels?: boolean
+}
+/** #643 — the ONE `loadDoc` option list for opening a file. The app's
+ *  `importFile` (workspaceIO.ts) and the `loadJSON` test hook both build their
+ *  call here, so a field a file carries cannot reach one and miss the other. */
+export function fileOpenOptions(parsed: ReturnType<typeof deserialize>, opts: FileOpenOptions = {}): LoadDocOptions {
+  return {
+    // #334 — another document: empty history, the file's own lock
+    mode: 'document-boundary',
+    canvasLocked: parsed.recommendedRunConfig?.canvasLocked === true,
+    // issue #344 — a legacy layout is re-placed once (never a revision's)
+    layoutVersion: opts.keepLayout ? undefined : parsed.layoutVersion,
+    recordLabels: opts.recordLabels === true,
+    modelVersion: opts.modelVersion ?? parsed.modelVersion,
+    frames: parsed.frames,
+    dataImports: parsed.dataImports,
+    kinds: parsed.kinds, // loop-model/3 — the file's table (`[]` before /graph/3)
+    time: parsed.time, // loop-model/4 — the file's step length (absent before /graph/4)
+    timetables: parsed.timetables, // loop-model/5 — the file's timetables (`[]` before /graph/5)
+    phases: parsed.phases, // docs/run-phases.md — the file's phases
+  }
+}
 /** a Template load (or a pasted graph) — always a document boundary */
 export type LoadGraphOptions = {
   /** the Template's own `recommendedRunConfig.canvasLocked === true` */
@@ -295,10 +325,10 @@ type GraphStore = {
   redo: () => void
   /** LGR Slice 5 (§SF11) — `frameStore` calls this BEFORE a saved-frame
    *  mutation so the graph undo history gets one entry at the §SF11.1
-   *  granularity. `framesOverride` pins the PRE-gesture frames (a resize/move
-   *  commits once, at the first move). The entry's node/edge snapshot is the
-   *  current graph; its sidecar carries the given (or current) frames. */
-  commitHistory: (tag: string, framesOverride?: unknown) => void
+   *  granularity. The entry's node/edge snapshot is the current graph; its
+   *  sidecar carries the current (pre-mutation) frames. A move / resize gesture
+   *  is not committed here: `pushGestureEntry` pushes its one entry. */
+  commitHistory: (tag: string) => void
   /** LGR Slice 5 — `frameStore` calls this AFTER a mutation so a frame-only
    *  change still schedules the autosave write (which serialises the live
    *  `frameStore.frames`). */
@@ -441,8 +471,12 @@ type GraphStore = {
    *  the app's fit, which counts the outside names, once React Flow has measured the nodes.
    *  For a load that carries no camera of its own and should open framed: a share link. */
   requestFit: () => void
-  /** a document boundary (#334); returns the file's `recommendedRunConfig` (if
-   *  any) for the caller to apply — its lock is already applied */
+  /** TEST HOOK (#643) — the app opens a file through `importFile`; unit tests
+   *  and e2e (`importGraph`, through the dev bridge) open one here,
+   *  synchronously. The same `fileOpenOptions` as `importFile`, without its
+   *  Workspace restore. A document boundary (#334); returns the file's
+   *  `recommendedRunConfig` (if any) for the caller to apply — its lock is
+   *  already applied */
   loadJSON: (text: string) => RecommendedRunConfig | undefined
   exportJSON: (recommendedRunConfig?: RecommendedRunConfig) => string
   /** loop-model/3 (SEMANTICS-M3.md §M3-1) — replace the kinds table: one undo
@@ -636,9 +670,9 @@ function selectionOnlyReplace(
 // (2026-10: the bundle also carried `m`, the bundled-module label tracking,
 // until the bundled modules were removed.)
 type SidecarBundle = { p: unknown; f: unknown; d: unknown }
-const sidecarNow = (framesOverride?: unknown): SidecarBundle => ({
+const sidecarNow = (): SidecarBundle => ({
   p: projectSidecar?.get() ?? null,
-  f: framesOverride !== undefined ? framesOverride : (frameSidecar?.get() ?? null),
+  f: frameSidecar?.get() ?? null,
   d: dataImportSidecar?.get() ?? null,
 })
 const restoreSidecar = (sc: unknown): void => {
@@ -815,26 +849,12 @@ const accentOf = (data: unknown): unknown => (data as { accent?: unknown } | und
 // Parameter's `labelAutoComposed`, which a hand rename clears. The node data
 // keys whose change keeps the run, in an edit and in its Undo / Redo alike.
 const RUN_KEEPING_NODE_KEYS: ReadonlySet<string> = new Set(['label', 'labelAutoComposed', 'accent', 'icon'])
-/** the visual keys alone, as `onlyAccentsDiffer` has always compared them */
-const VISUAL_NODE_KEYS: ReadonlySet<string> = new Set(['accent', 'icon'])
 const without = (data: unknown, keys: ReadonlySet<string> | readonly string[]): string => {
   if (!data || typeof data !== 'object') return JSON.stringify(data)
   const rest = { ...(data as Record<string, unknown>) }
   for (const k of keys) delete rest[k]
   return JSON.stringify(rest)
 }
-/** true when `a` and `b` differ in nothing the engine reads but some element's
- *  `data.accent` — same model version, same elements in the same order, same
- *  handles and every other data field; positions are layout and not compared,
- *  and two identical graphs count (#391). Kept for its test; the undo / redo
- *  decision is `onlyDecorationDiffers` below. */
-export function onlyAccentsDiffer(
-  a: { nodes: LoopNode[]; edges: LoopEdge[]; modelVersion: ModelSemanticsVersion },
-  b: { nodes: LoopNode[]; edges: LoopEdge[]; modelVersion: ModelSemanticsVersion },
-): boolean {
-  return onlyCosmeticsDiffer(a, b, VISUAL_NODE_KEYS, ['accent'])
-}
-
 /** Do the two history snapshots differ in NOTHING the engine reads? True for
  *  decoration-only differences (a flow colour; issue #344 step 3 added a
  *  connection's shape and bend points, `route` / `waypoints`, SEMANTICS-R10.md
@@ -984,14 +1004,11 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     if (get().pristineSample) set({ pristineSample: false })
   }
 
-  /** Snapshot the CURRENT state into history before a mutation is applied.
-   *  `framesOverride` (LGR Slice 5) lets a caller pin the PRE-gesture saved
-   *  frames — e.g. a frame resize/move commits once, at the first move, with
-   *  the rect the frame had when the drag started (§SF11.1). */
+  /** Snapshot the CURRENT state into history before a mutation is applied. */
   /** issue #408 — the open node pointer-drag transaction, or null */
   let dragTx: { snapshot: HistoryEntry; positions: Map<string, XY> } | null = null
 
-  const commit = (tag: string, framesOverride?: unknown) => {
+  const commit = (tag: string) => {
     const now = Date.now()
     const coalesce = tag !== '' && tag === lastTag && now - lastTagAt < COALESCE_MS
     lastTag = tag
@@ -1003,7 +1020,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     if (coalesce) return
     const { nodes, edges, modelVersion, kinds, time, timetables, phases, recordLabels } = get()
     set({
-      past: [...get().past, { nodes, edges, modelVersion, kinds, time, timetables, phases, recordLabels, sidecar: sidecarNow(framesOverride) }].slice(-HISTORY_MAX),
+      past: [...get().past, { nodes, edges, modelVersion, kinds, time, timetables, phases, recordLabels, sidecar: sidecarNow() }].slice(-HISTORY_MAX),
       future: [], // a fresh action discards the redo branch AND its sidecars
       canUndo: true,
       canRedo: false,
@@ -1056,7 +1073,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
   }
 
   return {
-    commitHistory: (tag, framesOverride) => commit(tag, framesOverride),
+    commitHistory: (tag) => commit(tag),
     notifyFrameChange: () => persist(),
 
     captureGestureSnapshot: () => {
@@ -1619,12 +1636,9 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     },
 
     loadJSON: (text) => {
-      const { nodes, edges, recommendedRunConfig, modelVersion, layoutVersion, frames, dataImports, kinds, time, timetables, phases } = deserialize(text)
-      get().loadDoc(
-        { nodes, edges },
-        { mode: 'document-boundary', canvasLocked: recommendedRunConfig?.canvasLocked === true, modelVersion, layoutVersion, frames, dataImports, kinds, time, timetables, phases },
-      )
-      return recommendedRunConfig
+      const parsed = deserialize(text)
+      get().loadDoc({ nodes: parsed.nodes, edges: parsed.edges }, fileOpenOptions(parsed))
+      return parsed.recommendedRunConfig
     },
 
     requestFit: () => set({ fitRev: get().fitRev + 1, fitRequested: true }),

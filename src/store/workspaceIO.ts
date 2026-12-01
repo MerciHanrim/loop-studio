@@ -7,7 +7,7 @@
 // (§W5.1). The download / upload UI and the size prompt are Slice C.
 
 import type { MonteCarloResult, StateEvent } from '../engine'
-import { deserialize, serialize, type ModelSemanticsVersion } from '../model/serialize'
+import { deserialize, serialize } from '../model/serialize'
 import {
   WORKSPACE_MAX_BYTES,
   buildWorkspacePayload,
@@ -17,7 +17,7 @@ import {
   utf8ByteLength,
   type WorkspacePayload,
 } from '../model/workspace'
-import { useGraphStore } from './graphStore'
+import { fileOpenOptions, useGraphStore, type FileOpenOptions } from './graphStore'
 import { useDataImportStore } from './dataImportStore'
 import { useFrameStore } from './frameStore'
 import { recommendedRunConfigForExport, useMcStore } from './mcStore'
@@ -60,7 +60,8 @@ export function collectWorkspacePayload(canvas: Viewport): WorkspacePayload {
   })
 }
 
-/** The full file string for a Workspace Export (graph + optional workspace). */
+/** The full file string for a Workspace Export (graph + optional workspace).
+ *  `planWorkspaceExport` writes both of its texts through it (#643). */
 export function serializeWorkspaceFile(payload: WorkspacePayload): string {
   const g = useGraphStore.getState()
   return serialize(g.nodes, g.edges, recommendedRunConfigForExport(), payload, undefined, g.modelVersion, useFrameStore.getState().snapshot(), useDataImportStore.getState().snapshot(), g.kinds, g.time, g.timetables, g.phases)
@@ -76,13 +77,11 @@ export function planWorkspaceExport(canvas: Viewport): {
   full: WorkspaceFileOption
   lean: WorkspaceFileOption | null
 } {
-  const g = useGraphStore.getState()
-  const cfg = recommendedRunConfigForExport()
   const payload = collectWorkspacePayload(canvas)
-  const fullText = serialize(g.nodes, g.edges, cfg, payload, undefined, g.modelVersion, useFrameStore.getState().snapshot(), useDataImportStore.getState().snapshot(), g.kinds, g.time, g.timetables, g.phases)
+  const fullText = serializeWorkspaceFile(payload)
   const full: WorkspaceFileOption = { text: fullText, bytes: utf8ByteLength(fullText), resultOmitted: false }
   if (payload.mc.result === undefined) return { full, lean: null }
-  const leanText = serialize(g.nodes, g.edges, cfg, omitResult(payload), undefined, g.modelVersion, useFrameStore.getState().snapshot(), useDataImportStore.getState().snapshot(), g.kinds, g.time, g.timetables, g.phases)
+  const leanText = serializeWorkspaceFile(omitResult(payload))
   return { full, lean: { text: leanText, bytes: utf8ByteLength(leanText), resultOmitted: true } }
 }
 
@@ -110,21 +109,18 @@ export function decideWorkspaceExport(
  */
 export async function importFile(
   text: string,
-  opts: {
-    /** override the model-semantics version the file's `schema` declares —
-     *  set by `revisionIO.routeImport` when the v0.10.0 legacy-envelope
-     *  recovery proved (by digest) that a declared-v1 revision / proposal
-     *  file is v2 content. Absent ⇒ the declared version, as always. */
-    modelVersion?: ModelSemanticsVersion
-    /** issue #344 §DL2.8 — open the layout exactly as written, even when it
-     *  predates the grid. Set by `revisionIO.routeImport` for a Project
-     *  revision: its digest covers the positions, so a re-placement would make
-     *  the file differ from its own revision the moment it opens. */
-    keepLayout?: boolean
-    /** issue #344 step 3 — the file is a revision recorded before
-     *  `loop-revision/10`: its Curved labels keep their recorded place */
-    recordLabels?: boolean
-  } = {},
+  /** set by `revisionIO.routeImport`:
+   *  - `modelVersion` overrides the version the file's `schema` declares, when
+   *    the v0.10.0 legacy-envelope recovery proved (by digest) that a
+   *    declared-v1 revision / proposal file is v2 content. Absent ⇒ the
+   *    declared version, as always.
+   *  - `keepLayout` (issue #344 §DL2.8) opens the layout exactly as written,
+   *    even when it predates the grid: a Project revision's digest covers the
+   *    positions, so a re-placement would make the file differ from its own
+   *    revision the moment it opens.
+   *  - `recordLabels` (issue #344 step 3): the file is a revision recorded
+   *    before `loop-revision/10`, and its Curved labels keep their place. */
+  opts: FileOpenOptions = {},
 ): Promise<ImportOutcome> {
   const parsed = deserialize(text) // throws on a bad graph, as today
   const modelVersion = opts.modelVersion ?? parsed.modelVersion
@@ -137,24 +133,8 @@ export async function importFile(
       : ''
 
   // ── from here: synchronous ──────────────────────────────────────────
-  // #334 — another document: empty history, the file's own lock
-  useGraphStore.getState().loadDoc(
-    { nodes: parsed.nodes, edges: parsed.edges },
-    {
-      mode: 'document-boundary',
-      canvasLocked: parsed.recommendedRunConfig?.canvasLocked === true,
-      // issue #344 — a legacy layout is re-placed once (never a revision's)
-      layoutVersion: opts.keepLayout ? undefined : parsed.layoutVersion,
-      recordLabels: opts.recordLabels === true,
-      modelVersion,
-      frames: parsed.frames,
-      dataImports: parsed.dataImports,
-      kinds: parsed.kinds, // loop-model/3 — the file's table (`[]` before /graph/3)
-      time: parsed.time, // loop-model/4 — the file's step length (absent before /graph/4)
-      timetables: parsed.timetables, // loop-model/5 — the file's timetables (`[]` before /graph/5)
-      phases: parsed.phases, // docs/run-phases.md — the file's phases
-    },
-  ) // the ONE bump
+  // #643 — the option list is `fileOpenOptions`, shared with the `loadJSON` test hook
+  useGraphStore.getState().loadDoc({ nodes: parsed.nodes, edges: parsed.edges }, fileOpenOptions(parsed, opts)) // the ONE bump
   useMcStore.getState().applyRecommended(parsed.recommendedRunConfig)
 
   if (parsed.workspace == null) {

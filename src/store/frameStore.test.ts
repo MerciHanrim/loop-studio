@@ -50,7 +50,8 @@ describe('frameStore — creation / label / lifecycle', () => {
   it('resize changes only the rect and never the creation order', () => {
     const a = useFrameStore.getState().addFrame({ x: 0, y: 0, w: 50, h: 50 })
     const b = useFrameStore.getState().addFrame({ x: 200, y: 0, w: 50, h: 50 })
-    useFrameStore.getState().resizeFrame(a, { x: -10, y: -10, w: 400, h: 400 })
+    // the corner handle's write (FrameLayer: `setRectsSilently` during the gesture)
+    useFrameStore.getState().setRectsSilently({ [a]: { x: -10, y: -10, w: 400, h: 400 } })
     expect(useFrameStore.getState().frames.map((f) => f.id)).toEqual([a, b]) // order kept
     expect(useFrameStore.getState().frames[0].rect).toEqual({ x: -10, y: -10, w: 400, h: 400 })
   })
@@ -219,19 +220,6 @@ describe('frameStore — §SF11.1 undo units', () => {
     expect(pastLen()).toBe(1)
     G().undo()
     expect(useFrameStore.getState().frames[0].label).toBe('')
-  })
-
-  it('a resize GESTURE (many calls, one tick) = ONE entry; unchanged = NONE', () => {
-    const id = useFrameStore.getState().addFrame(R())
-    useGraphStore.setState({ past: [] })
-    useFrameStore.getState().resizeFrame(id, { x: 0, y: 0, w: 120, h: 40 })
-    useFrameStore.getState().resizeFrame(id, { x: 0, y: 0, w: 160, h: 60 })
-    useFrameStore.getState().resizeFrame(id, { x: 0, y: 0, w: 200, h: 90 })
-    expect(pastLen()).toBe(1) // coalesced
-    useFrameStore.getState().resizeFrame(id, { x: 0, y: 0, w: 200, h: 90 }) // no change
-    expect(pastLen()).toBe(1)
-    G().undo()
-    expect(useFrameStore.getState().frames[0].rect).toEqual(R()) // back to the original
   })
 
   it('colour set / change / Neutral = ONE entry each; re-picking the current = NONE', () => {

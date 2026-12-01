@@ -56,9 +56,6 @@ export const useDataImportStore = create<DataImportStore>((set, get) => ({
   snapshot: () => get().tables.map(cloneTable),
 }))
 
-/** True when at least one data-import source table exists. */
-export const hasDataImports = (s: DataImportStore): boolean => s.tables.length > 0
-
 // Register the saved-records undo sidecar: `graphStore` captures `snapshot()`
 // into every history entry and calls `loadTables()` on an undo / redo (and on
 // `loadDoc` / `loadGraph` / `newGraph`), mirroring `frameStore`'s own

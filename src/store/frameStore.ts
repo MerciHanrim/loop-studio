@@ -63,10 +63,6 @@ type FrameStore = {
   adoptFrame: (rect: FrameRect, label: string, color?: FrameColor) => string
   /** commit a rename. ONE undo entry; no-op if unchanged. */
   renameFrame: (id: string, label: string) => void
-  /** apply a rect during / at the end of a resize gesture. The gesture is ONE
-   *  undo entry — the per-move calls coalesce; a gesture that
-   *  ends unchanged makes no entry (§SF11.1). */
-  resizeFrame: (id: string, rect: FrameRect) => void
   /** §FC — set / change / clear (`null`) a frame's accent. ONE undo entry; no-op if it already holds that colour. */
   setFrameColor: (id: string, color: FrameColor | null) => void
   /** delete one frame. ONE undo entry. */
@@ -110,9 +106,6 @@ const rectEq = (a: FrameRect, b: FrameRect) => a.x === b.x && a.y === b.y && a.w
  *  The entry's node/edge snapshot is the current graph; its sidecar carries the
  *  PRE-mutation frames (read back by an undo). */
 const beginUndo = () => useGraphStore.getState().commitHistory('')
-/** push ONE undo entry for a resize / move GESTURE — a STABLE per-frame tag so
- *  the gesture's many calls coalesce (600 ms) into one entry (§SF11.1). */
-const beginGestureUndo = (id: string) => useGraphStore.getState().commitHistory(`frame:gesture:${id}`)
 /** schedule the autosave write so a frame-only change is not lost (§SF5). */
 const afterChange = () => useGraphStore.getState().notifyFrameChange()
 
@@ -181,15 +174,6 @@ export const useFrameStore = create<FrameStore>((set, get) => ({
     if (!f || f.label === label) return
     beginUndo()
     set((s) => ({ frames: s.frames.map((x) => (x.id === id ? { ...x, label } : x)) }))
-    afterChange()
-  },
-
-  resizeFrame: (id, rect) => {
-    if (isEditBlocked()) return // #334 — a saved frame is document content
-    const f = get().frames.find((x) => x.id === id)
-    if (!f || rectEq(f.rect, rect)) return
-    beginGestureUndo(id) // coalesces across the gesture (§SF11.1)
-    set((s) => ({ frames: s.frames.map((x) => (x.id === id ? { ...x, rect } : x)) }))
     afterChange()
   },
 

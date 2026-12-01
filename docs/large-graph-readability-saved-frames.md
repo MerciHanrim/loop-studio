@@ -412,7 +412,7 @@ selected saved frame is the same one-entry delete the ✕ makes.
 | `SEMANTICS-R5.md` | **new** — Draft → Frozen (§SF8) |
 | `src/model/serialize.ts` | `GraphDoc.frames?`, `SavedFrame`, `SF_*` consts; `serialize()` writes `frames` when non-empty; `deserialize()` defensive read; `saveToStorage()` gains `frames` |
 | `src/model/revision.ts` | `loop-revision/5` predicate; `frames` in the canonical projection tagged `cosmetic`; per-side validation order; the R5 digest |
-| `src/store/frameStore.ts` | `loadFrames(docFrames)`; the `loadRev` subscription no longer just clears — `graphStore` drives it; `frames` shape unchanged (`n` still session-only); **every mutation (`addFrame` / `renameFrame` / `resizeFrame` / `setFrameColor` / `adoptFrame` / `removeFrame` / `clearFrames`) routes through the graph undo transaction at the §SF11.1 granularity** — commit-boundary only, `Clear all` = one atomic entry, promote+first-edit = one entry |
+| `src/store/frameStore.ts` | `loadFrames(docFrames)`; the `loadRev` subscription no longer just clears — `graphStore` drives it; `frames` shape unchanged (`n` still session-only); **every mutation (`addFrame` / `renameFrame` / `setFrameColor` / `adoptFrame` / `removeFrame` / `clearFrames`, and a move / resize gesture through `pushGestureEntry`) routes through the graph undo transaction at the §SF11.1 granularity** — commit-boundary only, `Clear all` = one atomic entry, promote+first-edit = one entry |
 | `src/store/graphStore.ts` | thread `doc.frames` into `loadFrames` on every load path; autosave also fires on a `frameStore.frames` change; pass `frames` to `saveToStorage` / `serialize`; expose the undo transaction to `frameStore` (§SF11); a frame entry is tagged cosmetic — it never bumps the engine digest / `simulationRev` |
 | `src/store/workspaceIO.ts` | none beyond what `serialize()` already gives it (confirm with a fixture) |
 | `docs/large-graph-readability.md` | §LGR6.1 / §LGR6.2 / §LGR6.4 / §LGR6.5, §LGR3.4 persistence table (new **Saved frames** row), the roadmap line (Slice 5 no longer "deferred") |
@@ -490,8 +490,9 @@ Everything in §SF4 / §SF5 / §SF6 stands as written; §SF11 is now closed.
    (`summary.framesChanged`, never `engineAffecting` / `advisoryAffecting`);
    a second graph-undo **sidecar** (`setFrameHistorySidecar`) so one graph
    undo / redo restores the graph AND its saved frames together; `frameStore`
-   self-commits at the §SF11.1 units (`commitHistory('')` discrete,
-   `commitHistory('frame:gesture:<id>')` coalesces a resize/move gesture),
+   self-commits at the §SF11.1 units (`commitHistory('')` discrete; a
+   resize / move gesture is ONE `pushGestureEntry`, §SF11.1 "Move" — the
+   earlier `commitHistory('frame:gesture:<id>')` coalescing went in #643),
    `loadFrames` / `snapshot`, cold-boot seed; `graphStore.loadDoc(…, frames)`
    (`undefined` keeps, array replaces) threaded through `loadJSON` /
    `workspaceIO` / revision **whole-proposal** Apply + "Open as a document"

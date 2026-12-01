@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { ImportSourceTable } from '../model/serialize'
-import { hasDataImports, useDataImportStore } from './dataImportStore'
+import { useDataImportStore } from './dataImportStore'
 
 // docs/data-import.md (`loop-revision/8`) — the storage-foundation sidecar
 // store. Phase 1A ships no interactive mutation UI, so the only surface to
@@ -18,10 +18,10 @@ const table = (): ImportSourceTable => ({
 describe('dataImportStore', () => {
   beforeEach(reset)
 
-  it('loadTables / hasDataImports / snapshot round-trip', () => {
-    expect(hasDataImports(useDataImportStore.getState())).toBe(false)
+  it('loadTables / snapshot round-trip', () => {
+    expect(useDataImportStore.getState().tables).toHaveLength(0)
     useDataImportStore.getState().loadTables([table()])
-    expect(hasDataImports(useDataImportStore.getState())).toBe(true)
+    expect(useDataImportStore.getState().tables).toHaveLength(1)
     expect(useDataImportStore.getState().snapshot()).toEqual([table()])
   })
 
