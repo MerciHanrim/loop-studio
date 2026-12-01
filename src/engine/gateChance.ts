@@ -20,7 +20,7 @@
 // - a router-only cycle is judged among the routers that FIRE in a step, which
 //   only a run knows ⇒ a Gate with a line on such a cycle among all its
 //   routers is decided at run time too.
-import { parseFlow, rateOf, type FlowExpr, type ModelVersion } from './flow'
+import { isRandom, parseFlow, rateOf, type FlowExpr, type ModelVersion } from './flow'
 import { ROUTER_KINDS } from './stateExpr'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { hasModelLayer } from '../model/modelVersion'
@@ -230,14 +230,10 @@ export function gateChances(nodes: LoopNode[], edges: LoopEdge[], gateId: string
   const routers = nodes.filter((n) => ROUTER_KINDS.has(n.data.kind)).map((n) => n.id)
   const { cyclic } = routerOrder(routers, resEdges)
   const onCycle = outs.some((e) => cyclic.includes(e.source) || cyclic.includes(e.target))
-  const random = outs.some((e) => {
-    const k = flowOf.get(e.id)!.kind
-    return k === 'range' || k === 'dice'
-  })
+  const random = outs.some((e) => isRandom(flowOf.get(e.id)!))
   const branches: GateBranch[] = outs.map((e) => {
     const fx = flowOf.get(e.id)!
-    const isRandom = fx.kind === 'range' || fx.kind === 'dice'
-    return { edgeId: e.id, target: e.target, weight: isRandom ? null : rateOf(fx), chance: null }
+    return { edgeId: e.id, target: e.target, weight: isRandom(fx) ? null : rateOf(fx), chance: null }
   })
   if (random || onCycle) {
     return { status: 'runtime', reason: random ? 'random' : 'cycle', sum: random ? null : branches.reduce((s, b) => s + (b.weight ?? 0), 0), branches }

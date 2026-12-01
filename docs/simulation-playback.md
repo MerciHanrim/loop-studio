@@ -640,11 +640,13 @@ remaining    ← (1 − τ₀) · beatDuration
 - the fixed beat-boundary `τ` fractions do not move; a beat already passed is not
   replayed;
 - a callback that crosses a beat boundary fires that boundary's hook **at most
-  once** — the `arrive` hook by a per-transition `arriveFired` boolean (it dies
-  with the transition), the `settle` hook by the §PB7.7 ladder
+  once** — the `settle` hook by the §PB7.7 ladder
   (`transitionId === lastSettledTransitionId` ⇒ `"already-settled"`) — so an
-  overlong frame or a mid-flight speed change cannot produce a double `arrive`
-  or a double `settle`;
+  overlong frame or a mid-flight speed change cannot produce a double `settle`.
+  The `arrive` beat has no hook: its cues are read from `τ` itself
+  (`BEAT_ARRIVE`, `nodeCues.ts`), so there is nothing to fire twice. (A
+  per-transition `arriveFired` boolean was set and never read; #641 removed
+  it);
 - `settle` runs **exactly once** per `preparedTransition`, whichever way `τ`
   reached `1` (normal, fast-forward, or a giant frame gap).
 
@@ -748,8 +750,8 @@ path:
 |---|---|
 | the `settle` beat hook fires twice (overlong-frame re-entry) | 2nd call hits `transitionId === lastSettledTransitionId` → `"already-settled"` |
 | Pause / Resume toggled many times, then the transition completes | Pause/Resume never call `commitPrepared`; only the final `settle` does |
-| a giant frame gap jumps `τ` from `0.3` to `2.0` in one tick | one `settle` hook call; the `arrive` hook has a per-transition `arriveFired` boolean (dies with the transition) so it also fires once |
-| a speed change pushes `τ` across `arrive` / `settle` in one frame | same — one hook call each |
+| a giant frame gap jumps `τ` from `0.3` to `2.0` in one tick | one `settle` hook call; the `arrive` beat has no hook (its cues are read from `τ`) |
+| a speed change pushes `τ` across `arrive` / `settle` in one frame | same — one `settle` call |
 | a stale callback from `K` and a fresh callback from `K+1` in the same tick | `K`'s callback: `id !== activeTransitionId` → returns early (PB7.3); `K+1`'s `settle` commits once |
 
 ## PB8. Background tab / frame starvation

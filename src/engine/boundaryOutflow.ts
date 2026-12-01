@@ -2,7 +2,7 @@
 // step's deliveries into Drains and Ends, grouped per kind and per exit node.
 // The report names none of it a loss; the Drain's label says what an outflow
 // is (permeate to "demand", brine to "outfall", water to "evaporation").
-import type { LoopEdge, LoopNode } from '../model/types'
+import type { LoopNode } from '../model/types'
 import type { FlowEvent } from './types'
 
 export type BoundaryOutflow = {
@@ -22,19 +22,18 @@ const EXIT_KINDS = new Set(['drain', 'end'])
 
 /** Deterministic: ascending kind (`null` last), then ascending node id. Only
  *  events whose target is a Drain or an End count; an event into a Pool or a
- *  router is not a boundary. */
+ *  router is not a boundary. An event on a line the kind map does not hold
+ *  (`edgeKind` is built from the step's live connections) counts as `null`. */
 export function boundaryOutflowByKind(
   events: readonly FlowEvent[],
   nodes: readonly LoopNode[],
-  edges: readonly LoopEdge[],
   edgeKind: ReadonlyMap<string, string | null>,
 ): BoundaryOutflow[] {
   const nodeKind = new Map(nodes.map((n) => [n.id, n.data.kind]))
-  const edgeById = new Map(edges.map((e) => [e.id, e]))
   const sums = new Map<string, BoundaryOutflow>()
   for (const ev of events) {
     if (!EXIT_KINDS.has(nodeKind.get(ev.to) ?? '')) continue
-    const kind = edgeById.has(ev.edgeId) ? (edgeKind.get(ev.edgeId) ?? null) : null
+    const kind = edgeKind.get(ev.edgeId) ?? null
     const key = `${kind ?? '\u0000'}\u0001${ev.to}`
     const row = sums.get(key) ?? { kind, nodeId: ev.to, amount: 0, raw: 0 }
     row.raw += ev.amount

@@ -333,7 +333,6 @@ let rafId: number | undefined
 let nextTransitionId = 1
 let prepared: PreparedTransition | null = null
 let tauStartedAt = 0
-let arriveFired = false
 // §PBO5 — the last ≤ STEADY_N committed samples. Module-private (only the
 // derived `steadyState` boolean is reactive). A prepared step that fails the
 // commit ladder never enters this window.
@@ -600,7 +599,6 @@ export const useSimStore = create<SimStore>((set, get) => {
   const discardTransition = () => {
     stopLoop()
     prepared = null
-    arriveFired = false
     set({ activeTransitionId: null, transition: null })
   }
 
@@ -611,7 +609,6 @@ export const useSimStore = create<SimStore>((set, get) => {
     if (get().status === 'ended' || isHidden() || get().activeTransitionId != null) return
     const p = armPrepared(prepareTransition())
     prepared = p
-    arriveFired = false
     tauStartedAt = now()
     // docs/simulation-playback-ordering.md §PBO1/§PBO2 — derive the ordered
     // cascade schedule ONCE from the step-start graph snapshot. The immediate
@@ -642,7 +639,6 @@ export const useSimStore = create<SimStore>((set, get) => {
   const settleActive = () => {
     const p = prepared
     prepared = null
-    arriveFired = false
     const res = p ? commitPrepared(p) : 'stale'
     if (res !== 'committed') {
       stopLoop()
@@ -683,7 +679,6 @@ export const useSimStore = create<SimStore>((set, get) => {
       // transition once (same `prepared`, same id) — never a rewind or restart.
       const wall = reducedMotion() ? 1 : (now() - tauStartedAt) / beatDuration()
       const tau = clamp01(Math.max(s.transition?.tau ?? 0, wall)) // monotonic (§PB6.2)
-      if (tau >= BEAT_ARRIVE && !arriveFired) arriveFired = true // Slice 1: no visual yet
       if (tau >= BEAT_SETTLE) {
         settleActive() // §PB8.2 — a giant gap settles ONCE here; t+2 begins next tick
       } else {
