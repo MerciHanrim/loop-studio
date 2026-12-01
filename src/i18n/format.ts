@@ -10,6 +10,7 @@
 // logs the raw message or the parameter values (§L4.4 rule 6).
 
 import IntlMessageFormat from 'intl-messageformat'
+import { getEntry } from './registry'
 
 export type FormatParams = Record<string, string | number> | undefined
 
@@ -19,11 +20,19 @@ export type FormatParams = Record<string, string | number> | undefined
 const SPACE = ' '
 const cache = new Map<string, IntlMessageFormat>()
 
+/** §L8 (#644) — the BCP-47 tag a message's numbers, plurals and ordinals are
+ *  formatted with: the locale's registry `numberLocale`. Every shipped language
+ *  formats under it exactly as under its code (measured when it was wired in);
+ *  the DEV pseudo-locale `ar-XB` formats as `en` (Latin digits, no direction
+ *  marks, English ordinals), which is what its entry asks for. A code the
+ *  registry does not know formats as itself. */
+const intlTag = (locale: string): string => getEntry(locale)?.numberLocale ?? locale
+
 function compiled(locale: string, key: string, message: string): IntlMessageFormat {
   const ck = locale + SPACE + key + SPACE + message
   let f = cache.get(ck)
   if (!f) {
-    f = new IntlMessageFormat(message, locale)
+    f = new IntlMessageFormat(message, intlTag(locale))
     cache.set(ck, f)
   }
   return f

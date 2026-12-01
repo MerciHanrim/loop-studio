@@ -7,7 +7,6 @@
 // `paso` is reserved for the simulation timestep and its commands (§L2.13).
 
 const templates = {
-  'templates.button': 'Plantillas',
   'templates.menuLabel': 'Plantillas',
   'templates.group.games': 'Juegos',
   'templates.group.gamesBlurb': 'Los ejemplos de MMO y gacha',

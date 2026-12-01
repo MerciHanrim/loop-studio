@@ -550,8 +550,8 @@ export function suggestFrames(
   return stages.frames
 }
 
-/** stage-by-stage view for the §AF3.6 regression tests. Returns `null` below
- *  the `WORTH_IT_FLOOR`. */
+/** TEST HOOK (#644) — stage-by-stage view for the §AF3.6 regression tests; the
+ *  app calls `suggestFrames`. Returns `null` below the `WORTH_IT_FLOOR`. */
 export function analyzeStages(
   nodesIn: readonly AFNode[],
   edgesIn: readonly AFEdge[],
@@ -559,7 +559,8 @@ export function analyzeStages(
   return pipeline(nodesIn, edgesIn)
 }
 
-/** foreign-node count for a finished frame (S8 assertion helper). */
+/** TEST HOOK (#644) — foreign-node count for a finished frame (S8 assertion
+ *  helper), through the module's own `foreignCount` and node size. */
 export function frameForeign(
   frame: AutoFrameResult,
   nodesIn: readonly AFNode[],

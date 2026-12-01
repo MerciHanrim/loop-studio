@@ -13,7 +13,6 @@
 import type { TemplatesKey } from '../en/templates'
 
 const templates = {
-  'templates.button': 'Modèles',
   'templates.menuLabel': 'Modèles',
   'templates.group.games': 'Jeux',
   'templates.group.gamesBlurb': 'Les exemples MMO et gacha',

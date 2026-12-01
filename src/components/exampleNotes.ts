@@ -1,5 +1,4 @@
 import type { MessageKey } from '../i18n'
-import { MENU_TEMPLATES } from '../model/templates'
 
 // Help ▸ Example notes — which paragraphs each example has. The dialog is in ExampleNotesDialog.tsx;
 // the table is a module of its own so that file exports only components (#712).
@@ -16,7 +15,3 @@ export const NOTES: Record<string, readonly MessageKey[]> = {
   'gacha-pickup': ['help.examples.gachaPickup.p1', 'help.examples.gachaPickup.p2', 'help.examples.gachaPickup.p3'],
   'gacha-banner-zones': ['help.examples.gachaBannerZones.p1', 'help.examples.gachaBannerZones.p2', 'help.examples.gachaBannerZones.p3'],
 }
-
-/** the menu's Templates that have notes, in the menu's order (every one does —
- *  `ExampleNotesDialog.test.ts` keeps it so) */
-export const EXAMPLE_NOTE_IDS: readonly string[] = MENU_TEMPLATES.map((t) => t.id).filter((id) => NOTES[id])

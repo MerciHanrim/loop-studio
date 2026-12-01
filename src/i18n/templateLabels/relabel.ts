@@ -93,9 +93,10 @@ function targetsFor(locale: string): ReadonlyMap<string, string> | undefined {
   return m
 }
 
-/** The lazily-built, process-wide index. `known` / `ambiguous` are static;
- *  `byLocale` carries `BASE_LOCALE` plus every non-base locale whose dictionary
- *  is currently resident. */
+/** TEST HOOK (#644) — relabelling reads `knownMap` / `targetsFor` directly; the
+ *  tests read the lazily-built, process-wide index through this. `known` /
+ *  `ambiguous` are static; `byLocale` carries `BASE_LOCALE` plus every non-base
+ *  locale whose dictionary is currently resident. */
 export function officialTemplateLabelIndex(): OfficialTemplateLabelIndex {
   const byLocale = new Map<string, ReadonlyMap<string, string>>()
   byLocale.set(BASE_LOCALE, baseTargets())

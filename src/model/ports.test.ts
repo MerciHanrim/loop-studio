@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baseHandleId, defaultFace, faceOf, nameFaceFor, parseHandleId, portsFromHandles, readPorts, rfHandleId } from './ports'
+import { baseHandleId, defaultFace, faceOf, nameFaceFor, parseHandleId, readPorts, rfHandleId } from './ports'
 import type { LoopEdge } from './types'
 
 const edge = (over: Partial<LoopEdge> & { data?: unknown }): LoopEdge =>
@@ -47,14 +47,6 @@ describe('ports — the face of a connection end (17-implementation-rules.md §2
     expect(parseHandleId('out')).toEqual({ base: 'out', face: null })
     expect(parseHandleId('out@nowhere')).toEqual({ base: 'out', face: null })
     expect(parseHandleId(null)).toEqual({ base: null, face: null })
-  })
-
-  it('stores only the ends whose face differs from the default', () => {
-    expect(portsFromHandles('resource', 'out@bottom', 'in')).toEqual({ source: 'bottom' })
-    expect(portsFromHandles('resource', 'out@right', 'in@left')).toBeUndefined()
-    expect(portsFromHandles('resource', 'out', 'in@top')).toEqual({ target: 'top' })
-    expect(portsFromHandles('state', 'state-source@top', 'state-target@bottom')).toEqual({ source: 'top', target: 'bottom' })
-    expect(portsFromHandles('state', 'state-source', 'state-target')).toBeUndefined()
   })
 })
 

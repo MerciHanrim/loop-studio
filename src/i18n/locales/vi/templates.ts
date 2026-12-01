@@ -14,7 +14,6 @@
 // person, and an imperative is used only where the English is one.
 
 const templates = {
-  'templates.button': 'Mẫu',
   'templates.menuLabel': 'Mẫu',
   'templates.group.games': 'Trò chơi',
   'templates.group.gamesBlurb': 'Các ví dụ MMO và gacha',

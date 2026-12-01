@@ -17,7 +17,6 @@
 import type { TemplatesKey } from '../en/templates'
 
 const templates = {
-  'templates.button': 'Vorlagen',
   'templates.menuLabel': 'Vorlagen',
   'templates.group.games': 'Spiele',
   'templates.group.gamesBlurb': 'Die MMO- und Gacha-Beispiele',

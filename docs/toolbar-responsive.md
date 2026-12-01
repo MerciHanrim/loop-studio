@@ -67,8 +67,8 @@ the duration of a drag gesture).
 
 **Render order is fixed and always canonical**: `Module → File → Data →
 Share → Settings → Help`, whether a group is inline or inside `⋯`. This is a
-single array in `Toolbar.tsx` (`GROUP_ORDER`), filtered by `isInline`/
-`overflowedItems` — it is never itself reordered.
+single array in `Toolbar.tsx` (`GROUP_ORDER`), filtered by `isInline` — it
+is never itself reordered.
 
 **Collapse order is a separate, narrower question**: `OVERFLOW_ORDER` in
 `toolbarOverflow.ts` — `['help', 'data', 'settings', 'file', 'share',
@@ -194,8 +194,7 @@ state/JSX to a permanent sibling fixes this.
 
 Unit: `src/components/toolbar/toolbarOverflow.test.ts` pins the pure
 calculator — the collapse count is monotonic in width, and
-`overflowedItems`/`isInline` are checked against the 6-group
-`OVERFLOW_ORDER`.
+`isInline` is checked against the 6-group `OVERFLOW_ORDER`.
 
 ## The theme at start-up (issue #302)
 

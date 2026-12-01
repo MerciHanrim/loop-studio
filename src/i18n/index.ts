@@ -73,11 +73,6 @@ export function useT(): (key: MessageKey, params?: FormatParams) => string {
   )
 }
 
-/** the active locale code, as a reactive value. */
-export function useLocale(): string {
-  return useI18n((s) => s.activeLocale)
-}
-
 /**
  * §L9.2 — the active locale's reading direction, as a reactive value, for the
  * `dir` attribute on localised prose.

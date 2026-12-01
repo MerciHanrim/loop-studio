@@ -18,9 +18,9 @@ import { onOverlayKey, PANEL_ID, useWorkbenchPanels } from './workbench/panelLay
 // show-calculation toggle are not mutations and stay usable under the lock; only
 // the Parameter value input is disabled (it reads `canvasLocked` itself).
 //
-// Never rendered as `.rightcol` on mobile — the mobile read-only sheet handles
-// that layout, and `.app__body > .inspector` (the bare fallback below) is
-// CSS-hidden there.
+// Nothing on mobile — the phone's read-only sheet (MobileInspectorSheet) mounts
+// its own Inspector. #644: a bare, CSS-hidden second Inspector rendered here on
+// the phone until then, so every Inspector part was mounted twice.
 export function DesktopInspector() {
   const isMobile = useIsMobile()
   const locked = useUiStore((s) => s.canvasLocked)
@@ -31,7 +31,7 @@ export function DesktopInspector() {
   // still mounted; at the narrow band an overlay over the canvas
   const { rightOpen, overlay, close } = useWorkbenchPanels()
 
-  if (isMobile) return <Inspector />
+  if (isMobile) return null
 
   return (
     <div

@@ -24,13 +24,11 @@ type Props = {
   open: boolean
   title: string
   body: string
+  /** the confirm button's text; it is the primary button. The other button is
+   *  Cancel (`dialog.cancel`), and a mousedown on the scrim cancels too. #644
+   *  removed the `cancelLabel` / `confirmPrimary` / `dismissOnBackdrop`
+   *  options, which no caller passed. */
   confirmLabel: string
-  cancelLabel?: string
-  /** true → the confirm button is styled as a destructive / primary action */
-  confirmPrimary?: boolean
-  /** a mousedown on the scrim cancels; set false for a flow where an accidental
-   *  backdrop click must not dismiss (none in Slice 2b — all cancels are safe) */
-  dismissOnBackdrop?: boolean
   onConfirm: () => void
   onCancel: () => void
   /** element to restore focus to after the dialog closes */
@@ -42,9 +40,6 @@ export function ConfirmDialog({
   title,
   body,
   confirmLabel,
-  cancelLabel,
-  confirmPrimary = true,
-  dismissOnBackdrop = true,
   onConfirm,
   onCancel,
   returnFocusTo,
@@ -72,7 +67,7 @@ export function ConfirmDialog({
   if (!open) return null
 
   return (
-    <DialogScrim onMouseDown={dismissOnBackdrop ? onCancel : undefined}>
+    <DialogScrim onMouseDown={onCancel}>
       <div
         ref={ref}
         className="mcdlg mcdlg--confirm"
@@ -92,11 +87,11 @@ export function ConfirmDialog({
         </div>
         <div className="mcdlg__foot">
           <button type="button" className="btn" onClick={onCancel}>
-            {cancelLabel ?? t('dialog.cancel')}
+            {t('dialog.cancel')}
           </button>
           <button
             type="button"
-            className={`btn${confirmPrimary ? ' btn--primary' : ''}`}
+            className="btn btn--primary"
             onClick={() => {
               if (firedRef.current) return
               firedRef.current = true

@@ -3,7 +3,6 @@ import {
   computeToolbarLayout,
   isInline,
   OVERFLOW_ORDER,
-  overflowedItems,
   type ToolbarMetrics,
 } from './toolbarOverflow'
 
@@ -91,14 +90,15 @@ describe('computeToolbarLayout — Tier 1 collapse count', () => {
   })
 })
 
-describe('overflowedItems / isInline', () => {
+describe('isInline — the ⋯ membership the toolbar reads', () => {
+  const inMenu = (collapsed: number) => OVERFLOW_ORDER.filter((id) => !isInline(id, collapsed))
   it('collapsed=0 → everything inline', () => {
-    expect(overflowedItems(0)).toEqual([])
+    expect(inMenu(0)).toEqual([])
     expect(isInline('help', 0)).toBe(true)
     expect(isInline('share', 0)).toBe(true)
   })
   it('collapsed=3 → help/run/insert in the menu, the rest inline (the workbench menu bar, 2026-10)', () => {
-    expect(overflowedItems(3)).toEqual(['help', 'run', 'insert'])
+    expect(inMenu(3)).toEqual(['help', 'run', 'insert'])
     expect(isInline('insert', 3)).toBe(false)
     expect(isInline('view', 3)).toBe(true)
     expect(isInline('file', 3)).toBe(true)

@@ -275,14 +275,8 @@
   inset-inline-end: 0;
 }
 
-/* the menus' headings and check marks */
-.wb-menu__heading {
-  padding: 6px 12px 2px;
-  color: var(--ink-3);
-  font-size: 12px;
-  font-weight: 600;
-}
-/* "mark | name" on one line: `.menu__item` is a column (a name over its
+/* the menus' check marks.
+   "mark | name" on one line: `.menu__item` is a column (a name over its
    blurb), which a check row must not inherit */
 .wb-menu__check,
 .wb-viewmenu__toggle {

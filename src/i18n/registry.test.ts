@@ -6,7 +6,6 @@ import {
   RETIRED_LOCALES,
   enabledLocales,
   getEntry,
-  isRegistered,
   resolveInitialLocale,
   type LocaleEntry,
 } from './registry'
@@ -115,7 +114,7 @@ describe('locale registry metadata', () => {
     expect(e?.numberLocale).toBe('ko')
     expect(e?.enabled).toBe(true)
     expect(e?.pseudo).toBeUndefined()
-    expect(isRegistered('ko')).toBe(true)
+    expect(getEntry('ko')).toBeDefined()
   })
 })
 
@@ -125,7 +124,7 @@ describe('locale registry metadata', () => {
 describe('retired locales (§L2.0)', () => {
   it('none remain: every archived language is registered again', () => {
     expect([...RETIRED_LOCALES]).toEqual([])
-    for (const code of RETIRED_LOCALES) expect(isRegistered(code), code).toBe(false)
+    for (const code of RETIRED_LOCALES) expect(getEntry(code), code).toBeUndefined()
   })
 
   it('the rule still holds for a retired list that is not empty (a hypothetical one)', () => {
@@ -202,7 +201,7 @@ describe('resolveInitialLocale — the real registry', () => {
   })
 
   it('a stored value not in the registry (and not retired) is ignored, not thrown', () => {
-    expect(isRegistered('xx')).toBe(false)
+    expect(getEntry('xx')).toBeUndefined()
     expect(() => resolveInitialLocale('xx', ['ko'])).not.toThrow()
     expect(resolveInitialLocale('xx', ['ko'])).toBe('ko')
   })

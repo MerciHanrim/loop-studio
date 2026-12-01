@@ -649,10 +649,6 @@ export function enabledLocales(): readonly LocaleEntry[] {
   return LOCALES.filter((l) => l.enabled)
 }
 
-export function isRegistered(code: string | null | undefined): boolean {
-  return code != null && LOCALES.some((l) => l.code === code)
-}
-
 /** §L5.1 — read the stored value RAW. Never throws, never rewrites; validation
  *  (against the registry) happens in `resolveInitialLocale`. */
 export function readStoredLocale(): string | null {

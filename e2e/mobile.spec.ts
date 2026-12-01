@@ -85,8 +85,9 @@ test.describe('mobile view/run — Slice 1 layout', () => {
     await loadDiagram(page)
     await noHScroll(page)
 
-    // the desktop Inspector column is out of the mobile flow (Slice 3 → sheet)
-    await expect(page.locator('.inspector')).toBeHidden()
+    // the desktop Inspector column is out of the mobile flow (Slice 3 → sheet);
+    // #644: not even a hidden copy is mounted, so with no sheet open there is none
+    await expect(page.locator('.inspector')).toHaveCount(0)
 
     const canvas = await page.locator('.canvas').boundingBox()
     expect(canvas).not.toBeNull()
@@ -1012,10 +1013,11 @@ test.describe('mobile view/run — Slice 3 editing lock', () => {
   // label-timing preset control's mobile read-only rendering was previously
   // exercised only under the desktop `chromium` project (via a `canvasLocked`
   // stand-in), never under the real `mobile` project / sheet. Also covers a
-  // real bug the same review found: on mobile BOTH the hidden desktop
-  // `.inspector` and MobileInspectorSheet's own `<Inspector />` are mounted at
+  // real bug the same review found: on mobile BOTH a hidden desktop
+  // `.inspector` and MobileInspectorSheet's own `<Inspector />` were mounted at
   // once, so a fixed DOM id on the control would duplicate — `useId()` fixed
-  // it (src/components/Inspector.tsx).
+  // it (src/components/Inspector.tsx). #644 removed the hidden one; the
+  // duplicate-id check stays.
   test('a selected label edge shows the read-only timing text in the mobile sheet — no radios anywhere, no duplicate DOM ids', async ({ page }) => {
     await openApp(page)
     await resetAll(page)

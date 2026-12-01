@@ -2,15 +2,15 @@
   "$comment": "docs/localization.md §L9.4 — every ICU argument that carries a user or technical value into a localized sentence, and the isolate it takes. A value entering through an ICU ARGUMENT has no element to carry `dir`, so markup cannot reach it. Each site names the resolved KEY SET, the argument slot and the isolate kind; `scripts/check-isolate-arguments.mjs` asserts all three against the AST.",
   "$address": "A site is addressed by (file, enclosing function, RESOLVED KEY SET). That one address covers every shape: a literal key is a one-member set, a computed key is an n-member set, and two calls sharing a key are two entries. The previous schema needed a `keyAuthority` special case per shape and C3.5 added three more — a local `const` holding a conditional, an inline conditional, and a map lookup with a `??` fallback.",
   "$limit": "This manifest defends the call sites listed here, exactly and in both directions. It does NOT by itself discover a NEW ICU argument that starts carrying a user value later — that half is `scripts/check-icu-arguments.mjs`, which enumerates EVERY ICU argument in shipped source and refuses one that is neither mechanically classifiable nor dispositioned. The two together close the population; neither alone does. `scripts/content-direction.json` still carries the original unbounded limit, because a new text-rendering ELEMENT is a different question and only a census finds that.",
-  "$history": "PR B recorded 11 decision rows and deferred them. C3.5 re-ran the population from the TypeScript type checker — 205 ICU arguments — and found 27 more that carry user or technical values: 8 in its first pass (the unrecognized-column header and the five `import.loc.*` calls) and 19 that its first pass only RECORDED as open. All 27 are implemented here, so no row of the disposition manifest is classed `auto`, `ltr` or `per-fragment` any more.",
+  "$history": "PR B recorded 11 decision rows and deferred them. C3.5 re-ran the population from the TypeScript type checker — 205 ICU arguments — and found 27 more that carry user or technical values: 8 in its first pass (the unrecognized-column header and the five `import.loc.*` calls) and 19 that its first pass only RECORDED as open. All 27 are implemented here, so no row of the disposition manifest is classed `auto`, `ltr` or `per-fragment` any more. #644 removed one of them, the activator hint's `@id` branches, which were never reached: its argument is now a plain number, so 26 remain.",
   "totals": {
-    "rows": 159,
-    "obligations": 91,
-    "callSites": 190
+    "rows": 158,
+    "obligations": 90,
+    "callSites": 189
   },
   "rowsBySource": {
     "pr-b-census": 11,
-    "c3.5-sweep": 27,
+    "c3.5-sweep": 26,
     "issue-298": 2,
     "er18": 13,
     "er19": 3,
@@ -590,29 +590,6 @@
             "value"
           ],
           "kind": "auto"
-        }
-      ]
-    },
-    {
-      "id": "inspector-activator-describe",
-      "rows": [
-        "c3.5-sweep Inspector.tsx inspector.activator.describe {n}"
-      ],
-      "file": "src/components/Inspector.tsx",
-      "enclosing": "describeActivator",
-      "carries": "a NODE ID with an optional offset (`@id`, `@id + 3`) on two of three branches; a bare number on the third",
-      "why": "A PRODUCER site, because only TWO of `rhsDescribeText`’s three returns make a token that needs bounding. The first attempt wrapped the whole result with `String(...)`, which wrapped the LITERAL branch too — two invisible characters around every plain number in this preview, in every language, for nothing. Eleven existing tests went red saying so. The checker asserts BOTH counts, so a return added later is a branch nobody classified, and a wrap removed is the defect.",
-      "shape": "producer",
-      "sites": [
-        {
-          "keys": [
-            "inspector.activator.describe"
-          ],
-          "producerFn": "rhsDescribeText",
-          "producerArg": "n",
-          "totalReturns": 3,
-          "wrappedReturns": 2,
-          "kind": "ltr"
         }
       ]
     },

@@ -14,7 +14,6 @@
 // classifier noun that takes the suffix instead (§L2.18).
 
 const templates = {
-  'templates.button': 'Şablonlar',
   'templates.menuLabel': 'Şablonlar',
   'templates.group.games': 'Oyunlar',
   'templates.group.gamesBlurb': 'MMO ve gacha örnekleri',

@@ -5,7 +5,6 @@
 // unchanged from the pre-split single file.
 
 const templates = {
-  'templates.button': 'Templates',
   'templates.menuLabel': 'Templates',
   'templates.group.games': 'Games',
   'templates.group.gamesBlurb': 'The MMO and gacha examples',

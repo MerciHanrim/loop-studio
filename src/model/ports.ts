@@ -102,14 +102,3 @@ export function parseHandleId(id: string | null | undefined): { base: string | n
  *  edit moves it back. */
 const NAME_FACE_ORDER: readonly PortFace[] = ['bottom', 'right', 'left', 'top']
 export const nameFaceFor = (used: ReadonlySet<PortFace>): PortFace => NAME_FACE_ORDER.find((f) => !used.has(f)) ?? 'bottom'
-
-/** the `ports` to store for a new connection made from DOM handles: only the
- *  ends whose face differs from the kind's default, else undefined */
-export function portsFromHandles(kind: PortKind, sourceHandle: string | null | undefined, targetHandle: string | null | undefined): EdgePorts | undefined {
-  const s = parseHandleId(sourceHandle).face
-  const t = parseHandleId(targetHandle).face
-  const out: EdgePorts = {}
-  if (s && s !== defaultFace(kind, 'source')) out.source = s
-  if (t && t !== defaultFace(kind, 'target')) out.target = t
-  return out.source || out.target ? out : undefined
-}

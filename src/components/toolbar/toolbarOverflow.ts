@@ -66,14 +66,9 @@ export function computeToolbarLayout(m: ToolbarMetrics): ToolbarLayout {
   return { collapsed: m.items.length }
 }
 
-/** Which groups are in the ⋯ menu for a given collapse count — NOT display
- *  order; callers filter their own canonical render order down to this
- *  membership set. */
-export function overflowedItems(collapsed: number): OverflowItem[] {
-  return OVERFLOW_ORDER.slice(0, collapsed)
-}
-
-/** Whether a given group is shown inline (not in the ⋯ menu). */
+/** Whether a given group is shown inline (not in the ⋯ menu): the first
+ *  `collapsed` groups of `OVERFLOW_ORDER` are in the ⋯ menu. Membership only,
+ *  NOT display order; callers filter their own canonical render order. */
 export function isInline(item: OverflowItem, collapsed: number): boolean {
   return OVERFLOW_ORDER.indexOf(item) >= collapsed
 }
