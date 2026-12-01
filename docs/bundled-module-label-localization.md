@@ -544,6 +544,6 @@ contract this implementation is checked against)
 
 ## MLS8. Order this feeds into
 
-Second of [[v0.10.0-followups]]'s four post-#207 items — root Markdown doc
+Second of the four v0.10.0 follow-ups after #207 — root Markdown doc
 reorg (PR #208) landed first. Next: the `ConfirmDialog` double-click-guard
 PR merge, then the v0.10.0 `CHANGELOG` date / tag / GitHub Release pass.

@@ -579,7 +579,7 @@ Key *names* remain an implementation detail per §LTA10-D7; the count is fixed
 here only so the implementation PR's i18n diff isn't a surprise.
 
 All ship in EN / KO / JA in the same PR as the control (LTA-INV-7), following
-`docs/i18n.md`'s existing per-locale-file convention
+`docs/localization.md`'s existing per-locale-file convention
 (`src/i18n/locales/{en,ko,ja}/inspector.ts`) and checked by the existing
 `check-i18n.mjs` completeness gate — no exception requested.
 

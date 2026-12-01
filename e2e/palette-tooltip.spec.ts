@@ -121,7 +121,7 @@ test('keyboard Tab to a chip still shows its tooltip (:focus-visible, not a clic
   await expect(tip(page, 'register')).toBeVisible()
 })
 
-// ── Escape and pointer retention (docs/accessibility.md, Hanrim 2026-09-21) ──
+// ── Escape and pointer retention (Hanrim 2026-09-21) ──
 // A tooltip a reader is trying to read used to vanish the moment the pointer
 // left the chip, because `.palette-tip` was `pointer-events: none`, and Escape
 // did not close it at all.

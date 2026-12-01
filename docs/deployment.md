@@ -46,8 +46,9 @@ No secrets or environment variables are required — the app is fully client-sid
   portable single-file build alike).
 - `index.html` — favicon is an inline `data:` URI; no external asset requests.
 - Fonts (`@fontsource/*`) are bundled into `dist/assets/` at build time — no CDN.
-- No client-side routing yet, so no `_redirects` / SPA fallback is needed. Add
-  `public/_redirects` with `/*  /index.html  200` when URL-hash sharing lands.
+- No client-side routing, so no `_redirects` / SPA fallback is needed. Share
+  links carry the document in the URL **hash** (`#g1=…`), which the browser
+  never sends to the server: every share link loads `/` itself.
 - `.nvmrc` = `22`; `package.json` `engines.node` `>=22.12.0`.
 
 ## Pre-deploy check (local)

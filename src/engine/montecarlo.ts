@@ -280,9 +280,10 @@ type RunFill = {
   runSeeds: number[]
 }
 
-/** Compute run `i` and write it into the run-major per-Pool `store`. This is
- *  the ONLY place a Monte-Carlo run is executed — sync and cooperative both
- *  call it in ascending index order, so their `store` / `endedAt` are identical. */
+/** Compute run `i` and write it into the run-major per-Pool `store`. The local
+ *  paths run every run here — sync and cooperative both call it in ascending
+ *  index order, so their `store` / `endedAt` are identical. A Worker runs its
+ *  runs in `runRange` (above) instead; one per-run loop for both is #630. */
 function fillOneRun(f: RunFill, i: number): void {
   const { nodes, edges, config, pools, span, store, endedAt, runSeeds } = f
   const poolCount = pools.length

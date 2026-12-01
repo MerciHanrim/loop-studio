@@ -4032,7 +4032,7 @@ punctuation rather than the label's.
 | every obligation implemented with its declared kind, on its declared argument, at every call site, and no isolate outside a declared row | `scripts/check-isolate-arguments.mjs` + `scripts/isolate-obligations.json` |
 | every ICU argument in shipped source classified, exactly once, with evidence — so a new interpolation cannot appear unexamined | `scripts/check-icu-arguments.mjs` + `scripts/icu-argument-disposition.json` |
 | the isolate never reaches the stored document | `src/i18n/isolateStorageBoundary.test.ts` |
-| the sentence LAYS OUT that way in a browser, in real Arabic | `e2e/i18n-ar-isolation.spec.ts` |
+| the sentence LAYS OUT that way in a browser, in real Arabic | `e2e/rtl-bidi-isolation.spec.ts` (the contract, under `ar`); first measured in `archive/i18n/e2e/i18n-ar-isolation.spec.ts`, archived with Arabic in v0.29.0 and not restored |
 
 The browser layer is geometric on purpose. `textContent` equality is what the
 isolate is designed not to change, so a text comparison is green whether or not
@@ -4128,7 +4128,7 @@ together and none is a restatement of another:
 | 25 | obligations — one per PRODUCER |
 | 34 | AST call sites the edit touches |
 | 37 | ICU arguments wrapped in the argument list, plus 1 bounded in its producer |
-| 18 | browser tests in `e2e/i18n-ar-isolation.spec.ts` |
+| 18 | browser tests in `e2e/i18n-ar-isolation.spec.ts` (today `archive/i18n/e2e/`; its contract is `e2e/rtl-bidi-isolation.spec.ts`) |
 | 33 | obligation and manifest mutations, each RED and named by `check-isolate-arguments.mjs` |
 | 16 | isolate mutations, each RED with only the browser test that covers it run |
 | 10 | population mutations, each RED and named by `check-icu-arguments.mjs` |
@@ -4519,7 +4519,8 @@ green. Implementation begins at Slice 1 (§L13) after that merge.
 **Decided in rev 2 (Lumi — the five questions + the loader):**
 
 - **Q1 — catalog module shape → TS module + `satisfies`** (§L3.3). `en.ts` is
-  the canonical shape; `type MessageCatalog = Record<keyof typeof en, string>`;
+  the canonical shape (since the catalogues became folders of slices,
+  `src/i18n/locales/en/index.ts`, which joins them); `type MessageCatalog = Record<keyof typeof en, string>`;
   every other locale is `… satisfies MessageCatalog`, so `tsc` blocks a missing
   **or** an extra key at compile time. Keys are flat, stable IDs — translated
   text is never a type identifier or a lookup key. A JSON extraction pipeline

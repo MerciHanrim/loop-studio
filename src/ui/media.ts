@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 /**
  * The single source of truth for "this is the mobile view/run layout"
  * (docs/mobile.md §MV2). The identical text is used by the `@media` block in
- * `src/index.css`; `src/ui/media.query.test.ts` asserts the two stay in sync.
+ * `src/index.css`; `scripts/check-mobile-query.mjs` (`check:mobile-query`) asserts the two stay in sync.
  *
  *   - `max-width: 720px`             — every phone in portrait + a narrow window
  *   - the landscape-short clause     — a phone turned sideways (~844x390): short

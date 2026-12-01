@@ -122,7 +122,8 @@ Implementation was **three** PRs: **(1)** the shared label overlay — merged
 feature = `loop-model/2` — merged (PR #103, `c194629`); **(2)** this Template —
 `examples/coffee-roastery.json` (schema `loop-studio/graph/2`), a Korean label
 block, a fixture test, `src/model/templates.ts`, `src/components/templateKeys.ts`,
-**two** name/blurb keys in `en.ts` + `ko.ts`. **Nothing else** in `src/` for
+**two** name/blurb keys in `en.ts` + `ko.ts` (single files then; today
+`src/i18n/locales/{en,ko}/templates.ts`). **Nothing else** in `src/` for
 impl PR (2): no engine, schema, wire / `loop-revision/N` beyond what
 `loop-model/2` landed.
 
@@ -174,7 +175,8 @@ dessert).
   **build order** (§CR13);
 - **the 4th Templates entry** — name / blurb / role / default state (§CR2) — and
   the **minimal** registration code impl PR (2) adds (`templates.ts`,
-  `templateKeys.ts`, the KO dictionary entries, two `en.ts` + `ko.ts` menu keys).
+  `templateKeys.ts`, the KO dictionary entries, two menu keys in the en + ko
+  catalogues, `src/i18n/locales/{en,ko}/templates.ts`).
 
 **Out**
 
@@ -858,7 +860,8 @@ Template. So:
   positions are **not** translated (they are English/stable everywhere).
 - **Menu name / blurb** are per-locale via the app i18n catalog, like every
   Template — the impl PR adds two keys, `templates.coffeeRoastery.name` /
-  `.blurb`, to `en.ts` (EN) and `ko.ts` (KO), mirroring `templates.equilibrium.*`.
+  `.blurb`, to the EN and KO catalogues (`src/i18n/locales/{en,ko}/templates.ts`),
+  mirroring `templates.equilibrium.*`.
 - Result: **EN UI → English labels; KO UI → Korean labels**, from the same
   graph, with identical structure / expressions / run results (overlay
   invariants, §TLO6). No `.ko.json` for this Template.
@@ -921,7 +924,8 @@ The five surfaced Parameters (§CR6), in Korean *(row 1 changed rev 9)*:
      store's `modelVersion` from the file's `schema` (v2 — §CR2.1a);
    - `src/components/templateKeys.ts` — a 4th `TEMPLATE_KEY` entry;
    - `src/i18n/templateLabels/ko.ts` — a `coffee-roastery` KO node-label block;
-   - `src/i18n/locales/en.ts` + `ko.ts` — the two menu keys (§CR2 strings —
+   - `src/i18n/locales/{en,ko}/templates.ts` (single files `en.ts` + `ko.ts`
+     then) — the two menu keys (§CR2 strings —
      **`커피 로스터리 운영 흐름`**, never "운영 관리").
    **No engine / schema / wire change in PR (2)** beyond what `loop-model/2`
    landed; **no Coffee-specific engine hardcoding.**
@@ -983,7 +987,8 @@ The five surfaced Parameters (§CR6), in Korean *(row 1 changed rev 9)*:
   the §CR2 limitation marker), the `coffee-roastery` block in
   `src/i18n/templateLabels/ko.ts`, a `TEMPLATES[]` item in
   `src/model/templates.ts`, a `TEMPLATE_KEY` entry in
-  `src/components/templateKeys.ts`, and two menu keys in `en.ts` + `ko.ts`.
+  `src/components/templateKeys.ts`, and two menu keys in the en + ko catalogues
+  (`src/i18n/locales/{en,ko}/templates.ts`).
   **No other `src/` change; no engine / schema / wire / `loop-revision/N`
   beyond what `loop-model/2` already landed.**
 - Templates **1 / 2 / 3** keep their graphs, behaviour, and digests unchanged

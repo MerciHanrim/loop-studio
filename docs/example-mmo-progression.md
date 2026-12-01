@@ -426,7 +426,8 @@ reach-15 target still hold.
   `examples/mmo-progression.json` (built by constructing the graph in the app and
   exporting it); a third `TEMPLATES` entry in `src/model/templates.ts` that
   **loads that `.json`** (no inline duplicate, §EM12 Q5) + the `templateKeys.ts`
-  `id` map; `templates.<id>.name` / `.blurb` in `en.ts` + `ko.ts`; an
+  `id` map; `templates.<id>.name` / `.blurb` in the en + ko catalogues
+  (`src/i18n/locales/{en,ko}/templates.ts`); an
   `examples/README.md` row + a "how to read it" section; the §EM10 E2E incl. the
   §EM10.1 accounting invariants. No engine / wire / serialized change; the two
   existing Templates and every visual snapshot unchanged.
@@ -540,10 +541,12 @@ pass.
 
 Noted in the fixture header comment:
 
-1. **INTEGER Level, via a `pull all` meter Gate.** A `pullAll` *pool-fed*
-   Converter that is under-supplied **consumes its partial input without
-   producing** (SEMANTICS.md §6) — it would silently destroy XP and break the
-   `XP earned` counter. So the level-up per lane is a **`pull all` deterministic
+1. **INTEGER Level, via a `pull all` meter Gate.** A `pull any` Converter fed
+   by the XP Pool makes a fraction of a Level when XP is short (3 of 5 XP →
+   0.6 Level). (This note used to say a short `pullAll` *pool-fed* Converter
+   consumes its partial input without producing; it takes nothing — `pull all`
+   is atomic, SEMANTICS.md §6 — measured on 2026-12-01, #626.) The level-up per
+   lane is a **`pull all` deterministic
    METER GATE** that pulls exactly `xp_per_level` from the shared `XP` Pool
    (atomically — nothing when XP is short) feeding a Converter that turns that
    fixed amount into exactly `+1` Level. `Level` is a **whole number in a single
