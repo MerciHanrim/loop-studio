@@ -6,8 +6,8 @@ import { menuRow } from './support/workbenchMenus'
 // issue #344 Step 1 — docs/diagram-layout.md §DL1–§DL3: the 16 px grid, the
 // resource port row fixed 28 px below a node's top, snapping for pointer drags
 // (Alt = free), arrow keys (16 / Shift 64 px), frames (Ctrl / ⌘ = the frame
-// alone), new nodes, the one-time conversion of a pre-grid file (no undo
-// entry) and Tidy to grid (one undo entry).
+// alone), new nodes, a pre-grid file opening as written (#645: the one-time
+// conversion is gone; no undo entry) and Tidy to grid (one undo entry).
 
 type XY = { x: number; y: number }
 type Rect = { x: number; y: number; w: number; h: number }
@@ -34,10 +34,16 @@ const positions = (page: Page) =>
   page.evaluate(() => Object.fromEntries((window as unknown as Bridge).__loop.graph.getState().nodes.map((n) => [n.id, { ...n.position }])))
 const canUndo = (page: Page) => page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().canUndo)
 
-async function load(page: Page, opts: { legacyLayout?: boolean } = {}) {
+/** `preGrid`: open SCENE as the file it is, with no `layoutVersion` (`importGraph` stamps the current one) */
+async function load(page: Page, opts: { preGrid?: boolean } = {}) {
   await openApp(page)
   await resetAll(page)
-  await importGraph(page, SCENE, opts)
+  if (opts.preGrid) {
+    await page.evaluate((text) => {
+      const l = (window as unknown as { __loop: Record<string, { getState: () => any }> }).__loop
+      l.mc.getState().applyRecommended(l.graph.getState().loadJSON(text))
+    }, SCENE)
+  } else await importGraph(page, SCENE)
   await expect(page.locator('.react-flow__node')).toHaveCount(3)
   await page.evaluate(() => (window as unknown as Bridge).__loop.rf.setViewport({ x: 120, y: 160, zoom: 1 }, { duration: 0 }))
   await page.waitForTimeout(250)
@@ -177,12 +183,14 @@ test('a palette click places the new node on the grid, clear of the nodes alread
   expect(onGrid(added)).toBe(true)
 })
 
-test('a pre-grid file is re-placed once when it is opened, with no undo entry', async ({ page }) => {
-  await load(page, { legacyLayout: true })
+test('a pre-grid file opens with its positions as written, with no undo entry (#645)', async ({ page }) => {
+  await load(page, { preGrid: true })
+  expect(await positions(page)).toEqual({ a: { x: 3, y: 7 }, b: { x: 205, y: 11 }, c: { x: 410, y: 160 } })
+  expect(await canUndo(page)).toBe(false)
+  // Tidy to grid is the way onto the grid: the two connected Pools' port rows (35 and 39) then share one row
+  await (await menuRow(page, 'edit', 'Tidy to grid')).click()
   const p = await positions(page)
   for (const id of ['a', 'b', 'c']) expect(onGrid(p[id]), id).toBe(true)
-  expect(await canUndo(page)).toBe(false)
-  // the two connected Pools' port rows (35 and 39) share one row
   expect(p.a.y).toBe(p.b.y)
 })
 

@@ -297,19 +297,16 @@ export function mcSnapshot(page: Page): Promise<McSnapshot> {
 /** Load a serialized graph — same path as the Import button, including applying
  *  the file's `recommendedRunConfig` to the Monte-Carlo config.
  *
- *  issue #344 §DL2.8 — a file without `layoutVersion` is a pre-grid layout,
- *  which the app re-places once on open. A spec's hand-written scene is laid
- *  out deliberately, so it is imported AS AUTHORED (stamped with the current
- *  layout version) unless `legacyLayout` asks for the conversion. */
-export async function importGraph(page: Page, json: string, opts: { legacyLayout?: boolean; noRouteWait?: boolean } = {}): Promise<void> {
+ *  A spec's hand-written scene without `layoutVersion` is stamped with the
+ *  current one, so it reads like a file saved today. (Since #645 a pre-grid
+ *  file also opens as written; the stamp keeps the scene a current document.) */
+export async function importGraph(page: Page, json: string, opts: { noRouteWait?: boolean } = {}): Promise<void> {
   // issue #297 - the app (and its bridge) is loaded behind the storage gate,
   // after the document's load event; a spec that reloads and imports at once
   // must wait for the bridge the way `openApp` does
   await page.waitForFunction(() => Boolean((window as unknown as { __loop?: unknown }).__loop))
-  if (!opts.legacyLayout) {
-    const doc = JSON.parse(json) as Record<string, unknown>
-    if (doc.layoutVersion === undefined) json = JSON.stringify({ ...doc, layoutVersion: LAYOUT_VERSION })
-  }
+  const doc = JSON.parse(json) as Record<string, unknown>
+  if (doc.layoutVersion === undefined) json = JSON.stringify({ ...doc, layoutVersion: LAYOUT_VERSION })
   await page.evaluate((text) => {
     const l = (window as unknown as { __loop: Record<string, { getState: () => any }> }).__loop
     l.mc.getState().applyRecommended(l.graph.getState().loadJSON(text))

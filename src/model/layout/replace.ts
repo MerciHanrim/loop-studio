@@ -177,9 +177,9 @@ export function replaceOnGrid(nodes: readonly LoopNode[], edges: readonly LoopEd
   }
 
   // 4. frames: outward to the grid, grown to keep the nodes they held — fully
-  //    inside before the move, or the caller's own held set (`opts.held`: the
-  //    layout migration decides membership by the boxes the document was
-  //    drawn with, before the move changes any node's size)
+  //    inside before the move, or the caller's own held set (`opts.held`:
+  //    Tidy to grid decides membership by the boxes the document is drawn
+  //    with, before the move changes any node's size)
   const outFrames: ReplaceResult['frames'] = {}
   for (const f of [...frames].sort(byId)) {
     const given = opts.held?.[f.id]

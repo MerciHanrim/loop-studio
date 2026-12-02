@@ -173,7 +173,9 @@ confirmation unless the session is the untouched sample, one load, no auto-run.
 Two failures after a correct password are told apart (#420). A document that
 decrypts and parses but whose older layout cannot be re-placed fails in step 7:
 the "not a diagram" notice, the current document and any run in progress exactly
-as they were. A load that throws in step 9 — after the run-stop, possibly after
+as they were. (*Owner's decision, #645, 2026-12-02:* nothing is re-placed any
+more; a node entry with no `data` is refused by the reader at every layout
+version, with the same notice and the same untouched state.) A load that throws in step 9 — after the run-stop, possibly after
 the document was replaced (`loop-share/1` §U5.5 lists what can remain) — shows
 its own notice, which says that the run was stopped and that the canvas may
 show part of the diagram, and asks the person to check the canvas and, if they

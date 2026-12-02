@@ -764,11 +764,11 @@ only with `orthogonal`.
 - `route` absent = Bézier, everywhere, as before. Nothing reinterprets it.
 - A revision or proposal payload keeps its bytes, its digests AND its drawing:
   an absent `route` there is drawn as a Bézier.
-- The layout migration of an ordinary pre-grid document (`layoutVersion` < 1:
-  a graph file, a Workspace, a share link, the autosave without a Project
-  header — §DL2.8) writes `route: "orthogonal"` on every connection without a
-  `route`. Its full content digest changes; its engine digest does not. Tidy to
-  grid never writes a route.
+- A pre-grid document (`layoutVersion` < 1) keeps an absent `route` too: it
+  opens as written and its connections stay Béziers (owner's decision,
+  2026-12-02, #645, §DL2.8). Until #645 its one-time layout migration wrote
+  `route: "orthogonal"` on every connection without a `route`. Tidy to grid
+  never writes a route.
 - A new connection is created with `route: "orthogonal"`.
 - `orthogonal` without `waypoints` = **Auto** (the guarded route);
   with `waypoints` = **Manual** (routed through them).

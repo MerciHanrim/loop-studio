@@ -20,6 +20,15 @@ const DOC = JSON.stringify({
   nodes: [pool('feed', 'Feeder', 0, 400, 10, null), pool('tank', 'Tank', 300, 400, 0, 8)],
   edges: [st('m1', '+S'), st('m2', '-1')],
 })
+// the same document routed: as the pre-grid migration opened DOC until #645 removed it (positions on the grid,
+// `route: 'orthogonal'` on both connections), written out so the routed case keeps its exact scene
+const routed = (e: ReturnType<typeof st>) => ({ ...e, data: { ...e.data, route: 'orthogonal' } })
+const DOC_ROUTED = JSON.stringify({
+  schema: 'loop-studio/graph',
+  version: 1,
+  nodes: [pool('feed', 'Feeder', 0, 404, 10, null), pool('tank', 'Tank', 304, 404, 0, 8)],
+  edges: [routed(st('m1', '+S')), routed(st('m2', '-1'))],
+})
 
 type Diag = { groups: number; moved: string[]; unresolved: string[] }
 const diag = (page: Page): Promise<Diag> => page.evaluate(() => (window as any).__loop.routeMap.diagnostics().runForm)
@@ -64,12 +73,12 @@ test.beforeEach(async ({ page }) => {
   await resetAll(page)
 })
 
-for (const [name, legacyLayout] of [
-  ['Curved (as stored)', false],
-  ['routed (opened as a file: migrated to orthogonal)', true],
+for (const [name, doc] of [
+  ['Curved (as stored)', DOC],
+  ['routed (orthogonal, on the grid)', DOC_ROUTED],
 ] as const) {
   test(`${name}: after a step no chip meets another chip or a node / name / value, nothing moved, the leaders are inert`, async ({ page }) => {
-    await importGraph(page, DOC, { legacyLayout })
+    await importGraph(page, doc)
     await view(page)
     await expect.poll(() => diag(page).then((d) => d.groups)).toBe(1)
     expect((await diag(page)).moved.sort()).toEqual(['m1', 'm2'])
@@ -93,7 +102,7 @@ for (const [name, legacyLayout] of [
 }
 
 test('the pass off gives back exactly the rest placement (the overlap it removes is real)', async ({ page }) => {
-  await importGraph(page, DOC, { legacyLayout: true })
+  await importGraph(page, DOC_ROUTED)
   await view(page)
   await page.evaluate(() => (window as any).__loop.routeMap.setRunFormPass(false))
   await routesSettled(page)
@@ -103,7 +112,7 @@ test('the pass off gives back exactly the rest placement (the overlap it removes
 })
 
 test('state-verification: a member with no safe spot is reported unresolved and keeps its place', async ({ page }) => {
-  await importGraph(page, readFileSync(new URL('../examples/state-verification.json', import.meta.url), 'utf8'), { legacyLayout: true })
+  await importGraph(page, readFileSync(new URL('../examples/state-verification.json', import.meta.url), 'utf8'))
   await routesSettled(page)
   await expect.poll(() => diag(page).then((d) => d.groups)).toBe(1)
   const d = await diag(page)

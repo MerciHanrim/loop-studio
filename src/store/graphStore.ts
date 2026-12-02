@@ -14,7 +14,7 @@ import { relabelFramesForLocale, relabelNodesForLocale, relabelPhasesForLocale, 
 import { createNode, defaultData, nextId } from '../model/factory'
 import { dragSnap, snapDrag } from '../model/layout/dragSnap'
 import { useGuideStore } from './guideStore'
-import { convertLayout, isLegacyLayout, migrateDocument } from './layoutConvert'
+import { convertLayout } from './layoutConvert'
 import { GRID, snapNodePosition } from '../model/layout/grid'
 import { boxesOverlap, nearestFree } from '../model/layout/place'
 import { BASE_NODE_H } from '../components/nodes/silhouette'
@@ -86,10 +86,6 @@ export type LoadDocOptions = (
   | {
       mode: 'document-boundary'
       canvasLocked: boolean
-      /** issue #344 §DL2.8 — the opened file's `layoutVersion`: older than
-       *  `LAYOUT_VERSION` ⇒ re-placed on the grid once, before the history
-       *  starts. Absent ⇒ the caller's graph is already current (no conversion). */
-      layoutVersion?: number
       /** issue #344 step 3 — the document is a revision or proposal recorded
        *  before `loop-revision/10`: its Curved labels keep their recorded
        *  (Bézier middle) place (see `recordLabels`) */
@@ -128,8 +124,6 @@ export type LoadDocOptions = (
 export type FileOpenOptions = {
   /** the model-semantics version the digest proved, over the declared one */
   modelVersion?: ModelSemanticsVersion
-  /** open the layout exactly as written, even when it predates the grid */
-  keepLayout?: boolean
   /** a revision recorded before `loop-revision/10`: Curved labels keep their place */
   recordLabels?: boolean
 }
@@ -141,8 +135,6 @@ export function fileOpenOptions(parsed: ReturnType<typeof deserialize>, opts: Fi
     // #334 — another document: empty history, the file's own lock
     mode: 'document-boundary',
     canvasLocked: parsed.recommendedRunConfig?.canvasLocked === true,
-    // issue #344 — a legacy layout is re-placed once (never a revision's)
-    layoutVersion: opts.keepLayout ? undefined : parsed.layoutVersion,
     recordLabels: opts.recordLabels === true,
     modelVersion: opts.modelVersion ?? parsed.modelVersion,
     frames: parsed.frames,
@@ -379,7 +371,7 @@ type GraphStore = {
    *  (the palette click, which has no drop point of its own) */
   addNodeAt: (kind: NodeKind, position: XY, opts?: { free?: boolean; findFree?: boolean }) => void
   /** issue #344 §DL2.10 — re-place the current document on the grid by the
-   *  same rules as the one-time conversion: ONE undo entry (graph + saved
+   *  §DL2.2 rules: ONE undo entry (graph + saved
    *  frames), cosmetic (no simulation change). Returns how many nodes moved;
    *  0 ⇒ nothing changed and no entry was made. Refused while locked. */
   tidyToGrid: () => number
@@ -1651,16 +1643,11 @@ export const useGraphStore = create<GraphStore>((set, get) => {
      *  revision Apply on this one (one undo entry, refused while locked). */
     loadDoc: (doc, opts) => {
       const { modelVersion = 1, dataImports, kinds } = opts
-      let { nodes, edges } = doc
-      let frames = opts.frames
-      // issue #344 §DL2.8 — an older layout is re-placed once, here, before
-      // `enterDocument` starts the history: never an undo entry
-      if (opts.mode === 'document-boundary' && opts.layoutVersion != null && isLegacyLayout(opts.layoutVersion)) {
-        const c = migrateDocument({ nodes, edges, frames: frames ? [...frames] : undefined })
-        nodes = c.nodes
-        edges = c.edges
-        frames = c.frames
-      }
+      const { nodes, edges } = doc
+      // #645 (owner's decision) — a document opens with its positions as written,
+      // whatever its `layoutVersion`: the one-time pre-grid conversion is gone.
+      // Tidy to grid re-places a layout when the user asks for it.
+      const frames = opts.frames
       let history: ReturnType<typeof enterDocument> | null = null
       if (opts.mode === 'document-boundary') history = enterDocument(opts.canvasLocked)
       else {

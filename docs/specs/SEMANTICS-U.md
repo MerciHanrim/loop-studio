@@ -272,6 +272,15 @@ For a recognised prefix, run the full §U1.5 pipeline **to completion**:
    with no `data`, which `deserialize` accepts) fails as a validation failure,
    before the confirm and before any store changes.
 
+   *Owner's decision (#645, 2026-12-02):* there is no stage 5 any more. A
+   document opens with its positions as written, whatever its
+   `layoutVersion`. A node entry with no `data` (missing or `null`, and no
+   `type` that fills it) is refused by `deserialize` itself (stage 4,
+   `bad-node`), at every layout version, so it still fails as a validation
+   failure before the confirm and before any store changes. Before this, such
+   a node in a current-layout document passed every stage and failed during
+   the load (§U5.5).
+
 **If any stage fails**, the load is abandoned: the **current graph, sim, and MC
 state — including any run in progress — are left exactly as they were**, one
 console warning is emitted ("a share link was present but could not be read"),

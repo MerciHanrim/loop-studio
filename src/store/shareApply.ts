@@ -5,30 +5,17 @@
 // Kept apart from `shareLink.ts` so the plain (`g1`) and the protected (`p1`)
 // paths call the same code and neither imports the other.
 
-import { type deserialize, LAYOUT_VERSION } from '../model/serialize'
+import type { deserialize } from '../model/serialize'
 import { t } from '../i18n'
 import { useGraphStore } from './graphStore'
-import { isLegacyLayout, migrateDocument } from './layoutConvert'
 import { useMcStore } from './mcStore'
 import { useSimStore } from './simStore'
 
+// #645 (owner's decision, 2026-12-02) — a shared document opens with its positions as written: the one-time
+// re-placement of a pre-grid layout (issue #344, `prepareSharedGraph`) is gone. Its other job, failing before
+// any store changes on a node the layout code could not read (#420: no `data`), is the reader's now:
+// `deserialize` refuses a node with no data as `bad-node`, before the replace confirmation.
 export type SharedGraph = ReturnType<typeof deserialize>
-
-/**
- * SS U5.2, after `deserialize` - the last step of a load that can still fail,
- * done BEFORE the replace confirmation and before any store changes. An older
- * layout is re-placed here (issue #344), with the call `loadDoc` would make,
- * so a document the layout code cannot read - #420: a node entry with no
- * `data` passes `deserialize`, and the re-placement reads `data.label` - throws
- * while the current document, the run and the MC state are still untouched.
- * The result carries the current layout version, so `loadDoc` does not re-place
- * it again. A current-layout document comes back as it is.
- */
-export function prepareSharedGraph(parsed: SharedGraph): SharedGraph {
-  if (!isLegacyLayout(parsed.layoutVersion)) return parsed
-  const c = migrateDocument({ nodes: parsed.nodes, edges: parsed.edges, frames: [...parsed.frames] })
-  return { ...parsed, nodes: c.nodes, edges: c.edges, frames: c.frames ?? parsed.frames, layoutVersion: LAYOUT_VERSION }
-}
 
 /** the replace-confirm text, in the active UI language (`share.replacePrompt`) */
 export const replacePrompt = (): string => t('share.replacePrompt')
@@ -45,8 +32,8 @@ export function replaceConfirmed(confirm?: (message: string) => boolean): boolea
 }
 
 /** SS U5.5 - stop any run, then exactly one `loadDoc`. `parsed` has been
- *  through `prepareSharedGraph`; a throw from here on is a document that
- *  cannot be opened after the run was stopped (the caller reports it). */
+ *  through `deserialize`; a throw from here on is a document that cannot be
+ *  opened after the run was stopped (the caller reports it). */
 export function applySharedGraph(parsed: SharedGraph): void {
   useSimStore.getState().pause() // first point that run state changes
   // The link is a whole GraphDoc (the Share encoder is `exportJSON`, which
@@ -61,7 +48,6 @@ export function applySharedGraph(parsed: SharedGraph): void {
     {
       mode: 'document-boundary',
       canvasLocked: parsed.recommendedRunConfig?.canvasLocked === true,
-      layoutVersion: parsed.layoutVersion, // issue #344 — a legacy layout is re-placed once
       modelVersion: parsed.modelVersion,
       frames: parsed.frames,
       dataImports: parsed.dataImports,
