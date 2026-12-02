@@ -15,7 +15,7 @@
 //
 // A new version comparison that is genuinely about identity — the serializer
 // mapping a version to its schema string — is written as a table lookup
-// (`SCHEMA_BY_MODEL_VERSION`) and never trips this. The exceptions list below
+// (`MODEL_VERSION_SCHEMAS` in `src/model/modelVersion.ts`, #629) and never trips this. The exceptions list below
 // is deliberately empty: a site that needs one has a capability to name.
 //
 // What it CANNOT see: a comparison through an alias (`const v = modelVersion;

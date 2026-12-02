@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { LoopEdge, LoopNode } from './types'
-import { hasModelLayer, isModelSemanticsLabel, modelSemanticsLabel } from './modelVersion'
-import { deserialize, modelVersionForSchema, schemaForModelVersion } from './serialize'
+import { HIGHEST_READABLE_MODEL_VERSION, hasModelLayer, isModelSemanticsLabel, MODEL_VERSION_SCHEMAS, type ModelSemanticsVersion, modelSemanticsLabel, schemaLookups } from './modelVersion'
+import {
+  classifyStoredText,
+  deserialize,
+  modelVersionForSchema,
+  SCHEMA_V1,
+  SCHEMA_V2,
+  SCHEMA_V3,
+  SCHEMA_V4,
+  SCHEMA_V5,
+  SCHEMA_V6,
+  SCHEMA_V7,
+  schemaForModelVersion,
+} from './serialize'
 import { canonicalContent } from './revision'
 import { canonicalGraphString } from './workspace'
 import { parseFlow } from '../engine/flow'
@@ -96,5 +108,50 @@ describe('model-semantics version — capability checks (#471 version boundary)'
     expect(deserialize(v7).modelVersion).toBe(7)
     const v8 = JSON.stringify({ schema: 'loop-studio/graph/8', version: 1, nodes: [], edges: [] })
     expect(() => deserialize(v8)).toThrow()
+  })
+})
+
+// #629 — the versions are written once, in `MODEL_VERSION_SCHEMAS`; the lookups are derived from it by
+// `schemaLookups`, the same builder a test can hand another table
+describe('the one version table (#629)', () => {
+  it('every lookup agrees with the table: each version round-trips, the SCHEMA_V* names read from it, 7 is the highest readable', () => {
+    for (const [v, schema] of Object.entries(MODEL_VERSION_SCHEMAS)) {
+      expect(modelVersionForSchema(schema), schema).toBe(Number(v))
+      expect(schemaForModelVersion(Number(v) as ModelSemanticsVersion)).toBe(schema)
+    }
+    expect([SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]).toEqual(Object.values(MODEL_VERSION_SCHEMAS))
+    expect(HIGHEST_READABLE_MODEL_VERSION).toBe(7)
+    expect(schemaForModelVersion(undefined)).toBe('loop-studio/graph')
+  })
+
+  it('a version the table NAMES but cannot read yet (null) is refused both ways, and is not the highest readable', () => {
+    const named = schemaLookups({ ...MODEL_VERSION_SCHEMAS, 8: null })
+    // the readable versions are unchanged
+    for (const [v, schema] of Object.entries(MODEL_VERSION_SCHEMAS)) {
+      expect(named.versionForSchema(schema)).toBe(Number(v))
+      expect(named.schemaForVersion(Number(v) as 1)).toBe(schema)
+    }
+    // 8 is named, but no document may declare it: reading fails closed, writing refuses loudly
+    expect(named.versionForSchema('loop-studio/graph/8')).toBeNull()
+    expect(() => named.schemaForVersion(8)).toThrow('model-semantics version 8 has no schema string in this build')
+    expect(named.highestReadable).toBe(7)
+    // a gap is refused the same way, and the highest readable is still the highest WITH a schema
+    const gap = schemaLookups({ 1: 'a', 2: null, 3: 'c' })
+    expect(gap.versionForSchema('c')).toBe(3)
+    expect(() => gap.schemaForVersion(2)).toThrow('model-semantics version 2 has no schema string in this build')
+    expect(gap.highestReadable).toBe(3)
+  })
+
+  it('a stored record above the highest readable version is "newer"; at or below it, or malformed, it is not', () => {
+    const rec = (schema: string) => JSON.stringify({ schema, version: 1, nodes: [], edges: [] })
+    const newer = (schema: string) => {
+      const r = classifyStoredText(rec(schema))
+      return r.kind === 'unreadable' ? r.newer : 'read'
+    }
+    expect(newer(`loop-studio/graph/${HIGHEST_READABLE_MODEL_VERSION + 1}`)).toBe(true)
+    expect(newer(`loop-studio/graph/${HIGHEST_READABLE_MODEL_VERSION}`)).toBe('read')
+    expect(newer('loop-studio/graph/1')).toBe(false) // version 1 has no suffix: unreadable, not newer
+    expect(newer('loop-studio/graph/07')).toBe(false)
+    expect(newer('loop-studio/graph/0')).toBe(false)
   })
 })
