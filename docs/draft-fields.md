@@ -38,15 +38,19 @@ These are the events of `DraftNumberInput` today, pinned by `e2e/draft-number-ru
 | Pool starting amount, Parameter value (Inspector and Inputs panel) | live | invalid | drop |
 | Activator Offset (its text: `-?digits` only) | live | invalid | drop |
 | Seed, Monte Carlo Runs / Steps / Base seed, import Header row / Ignore last rows | confirm | nothing | drop |
+| Step length (a whole count from 1 to `STEP_VALUE_MAX`; its Enter leaves the field, so the confirm dialog the change may open takes the Enter) | confirm | nothing | drop |
+| Run rule Target level, Band (decimal text, `useDraftField` on a text input) | confirm | nothing | drop |
+| Run rule Lowest run, % (decimal text; a blank removes it) | confirm | clears | drop |
 
 ## DF4. Fields still to move, and fields left out
 
 To move, one per change, each with the events it changes pinned first and the rest shown unchanged:
 
 1. Done in step 2: the Parameter fields keyed per node and the Delay per connection, after the carry-over in DF2 item 5 was reproduced with a Shift+click.
-2. Number fields: activator Offset (done in step 3a: live, the invalid mark added, its section keyed per connection, its `-?digits` text rule kept), step length (confirm; its Enter must leave the field, so the confirm dialog it may open takes the Enter), the run-rule decimals (confirm; Lowest run % needs a blank that clears).
-3. Text fields: the accent Hex (`keep`), the unit fields, the data-import table rename (`keep`), the frame name.
-4. The Register expression (live, `keep`), once "an invalid draft stays after leaving the field" is pinned.
+2. Number fields: activator Offset (done in step 3a: live, the invalid mark added, its section keyed per connection, its `-?digits` text rule kept), step length and the run-rule decimals (done in step 3b: the step length gained the invalid mark and nothing else; the decimals changed no event, their blank, Enter and Escape pinned before the move).
+3. Escape cancels a draft, for every field on the rule (Lumi, after step 3b). In the Seed popover and the Monte Carlo dialog, closing on Escape must not let the blur it causes set the typed value (DF2 item 4); shown before and after.
+4. Text fields: the accent Hex (`keep`), the unit fields, the data-import table rename (`keep`), the frame name.
+5. The Register expression (live, `keep`), once "an invalid draft stays after leaving the field" is pinned.
 
 Left out of #631, by decision:
 

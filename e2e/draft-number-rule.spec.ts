@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, importGraph, openApp, readRiskyFactory, resetAll, test } from './support/loop'
 import { keepPanelDetailsOpen } from './support/panel'
-import { openMonteCarloDialog, openRunSettings } from './support/workbenchMenus'
+import { openInputsTab, openMonteCarloDialog, openRunSettings } from './support/workbenchMenus'
 
 // #631 step 1 — what `DraftNumberInput` does today on the four events no test pinned:
 // Escape, a selection change, its parent going away, and the stored value changing
@@ -326,5 +326,104 @@ test.describe('the activator Offset: its own text rule, the invalid mark, and no
     await expect.soft(offset(page)).not.toHaveAttribute('aria-invalid', 'true')
     await page.keyboard.press('2')
     expect(await exprs(page)).toEqual({ act1: '>= @hard_pity + 1', act2: '>= @hard_pity + 4' })
+  })
+})
+
+// #631 step 3b — the run rule's decimals (Target level, Band, Lowest run %) and the step length move onto
+// the shared rule. The decimals keep every event: pinned here on main's code before the move, for the
+// events no test pinned (a blank, Enter, Escape). The step length gains one: a count it cannot use is
+// marked while it is typed (before: no mark); what it stores, and its Enter, are unchanged.
+test.describe('the run rule decimals and the step length on the shared rule (#631)', () => {
+  type Bridge = { __loop: Record<string, { getState: () => any }> }
+  const pool = (id: string, x: number, initial: number) => ({ id, type: 'pool', position: { x, y: 0 }, data: { kind: 'pool', label: id, activation: 'passive', initial, capacity: null, mode: 'pullAny', resourceType: 'water' } })
+  const line = (id: string, source: string, target: string, flow: string, unit?: string) => ({ id, source, target, sourceHandle: 'out', targetHandle: 'in', type: 'loop', data: { kind: 'resource', flow, ...(unit ? { unit } : {}) } })
+  // a plant with a rule on RO: fill `store` to 150 with a band of 150 (the run-panels.spec plant)
+  const PLANT = JSON.stringify({
+    schema: 'loop-studio/graph/5',
+    version: 1,
+    nodes: [
+      pool('feed', 0, 100000),
+      { id: 'ro', type: 'converter', position: { x: 260, y: 0 }, data: { kind: 'converter', label: 'RO', activation: 'automatic', mode: 'pullAny' } },
+      pool('store', 520, 0),
+      { id: 'out', type: 'drain', position: { x: 780, y: 0 }, data: { kind: 'drain', label: 'Out', activation: 'automatic', mode: 'pullAny' } },
+    ],
+    edges: [line('in', 'feed', 'ro', '100', 'CMH'), line('made', 'ro', 'store', '100', 'CMH'), line('use', 'store', 'out', '~demand')],
+    kinds: [{ name: 'water', conserved: false, baseUnit: 'm³', rateUnits: [{ name: 'CMH', factor: '1', per: 'h' }] }],
+    time: { step: { value: 1, unit: 'h' } },
+    timetables: [{ id: 'demand', label: 'Demand', source: 'test', unit: 'CMH', timeUnit: 'h', read: 'hold', after: 'hold', end: '10', points: [['0', '25']] }],
+  })
+  const run = (page: Page) =>
+    page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().nodes.find((n: { id: string }) => n.id === 'ro').data.run as Record<string, string> | undefined)
+  const section = (page: Page) => page.locator('[data-run-rule="ro"]')
+  const focusedIn = (page: Page, name: string) => section(page).getByLabel(name).evaluate((el) => el === document.activeElement)
+  async function ruled(page: Page) {
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, PLANT)
+    await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().setSelection('ro', null))
+    await section(page).getByLabel('Runs at').selectOption('rule')
+    await section(page).locator('label.field').filter({ has: page.locator('.field__label', { hasText: /^Tank$/ }) }).locator('select').selectOption('store')
+    for (const name of ['Target level', 'Band']) {
+      await section(page).getByLabel(name).fill('150')
+      await section(page).getByLabel(name).press('Tab')
+    }
+    await expect.poll(() => run(page)).toEqual({ tank: 'store', level: '150', band: '150', side: 'fill' })
+  }
+
+  test('Target level: a blank left stores nothing, says nothing, and shows the stored level', async ({ page }) => {
+    await ruled(page)
+    const level = section(page).getByLabel('Target level')
+    await level.fill('')
+    await expect(level).not.toHaveAttribute('aria-invalid', 'true')
+    await level.press('Tab')
+    await expect(level).toHaveValue('150')
+    expect(await run(page)).toEqual({ tank: 'store', level: '150', band: '150', side: 'fill' })
+  })
+
+  test('Target level: Enter stores the typed level and the focus stays; Escape keeps the draft and leaving stores it', async ({ page }) => {
+    await ruled(page)
+    const level = section(page).getByLabel('Target level')
+    await level.fill('200')
+    await level.press('Enter')
+    await expect.poll(async () => (await run(page))?.level).toBe('200')
+    expect(await focusedIn(page, 'Target level')).toBe(true)
+    // Escape has no rule of its own today (the Escape step of #631 changes it)
+    await level.fill('300')
+    await level.press('Escape')
+    await expect(level).toHaveValue('300')
+    expect((await run(page))?.level).toBe('200')
+    await level.press('Tab')
+    await expect.poll(async () => (await run(page))?.level).toBe('300')
+  })
+
+  test('Lowest run %: a number is stored as a fraction; a blank left removes it; a blank over no value stores nothing', async ({ page }) => {
+    await ruled(page)
+    const lowest = section(page).getByLabel('Lowest run, %')
+    await lowest.fill('40')
+    await lowest.press('Tab')
+    await expect.poll(async () => (await run(page))?.lowest).toBe('0.4')
+    await lowest.fill('')
+    await lowest.press('Tab')
+    await expect.poll(async () => (await run(page))?.lowest).toBeUndefined()
+    await expect(lowest).toHaveValue('')
+    const past = await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().past.length as number)
+    await lowest.fill('')
+    await lowest.press('Tab')
+    expect(await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().past.length as number)).toBe(past)
+  })
+
+  test('step length: 0, 1.5 and 1000001 (over STEP_VALUE_MAX) are marked while typed and store nothing; leaving shows the stored count and opens no dialog', async ({ page }) => {
+    await ruled(page)
+    await openInputsTab(page)
+    const count = page.getByRole('spinbutton', { name: 'Step length value' })
+    for (const text of ['0', '1.5', '1000001']) {
+      await count.fill(text)
+      await expect.soft(count, `${text}: marked`).toHaveAttribute('aria-invalid', 'true')
+      await count.press('Tab')
+      await expect.soft(count, `${text}: on leaving, the stored count`).toHaveValue('1')
+      await expect.soft(count, `${text}: on leaving, no mark`).not.toHaveAttribute('aria-invalid', 'true')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().time)).toEqual({ step: { value: 1, unit: 'h' } })
+    }
   })
 })

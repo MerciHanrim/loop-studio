@@ -442,7 +442,6 @@ function TimeSection({ nodes, edges }: { nodes: LoopNode[]; edges: LoopEdge[] })
   const timetables = useGraphStore((s) => s.timetables)
   const setTime = useGraphStore((s) => s.setTime)
   const [pending, setPending] = useState<{ body: string; next: DocTime | undefined } | null>(null)
-  const [draft, setDraft] = useState<string | null>(null)
   const unitWord: Record<TimeUnit, MessageKey> = { s: 'panels.time.unit.s', min: 'panels.time.unit.min', h: 'panels.time.unit.h', d: 'panels.time.unit.d' }
   const propose = (next: DocTime | undefined) => {
     if (JSON.stringify(next?.step ?? null) === JSON.stringify(time?.step ?? null)) return
@@ -461,35 +460,33 @@ function TimeSection({ nodes, edges }: { nodes: LoopNode[]; edges: LoopEdge[] })
   // review P1 — the count edits a declared step only, and only once something is typed: a Tab
   // or a click through it is no edit. With no step declared the field is empty and disabled,
   // so a step length is declared by choosing its unit (§M4-3) and the count never picks hours
-  const commitValue = (text: string) => {
-    setDraft(null)
-    const v = Number(text)
-    if (time === undefined || !Number.isInteger(v) || v < 1 || v > STEP_VALUE_MAX) return
-    propose({ ...time, step: { value: v, unit: time.step.unit } })
-  }
   return (
     <>
       <h3 className="mpanel__sub">{t('panels.time.title')}</h3>
       <div className="mp-row mp-row--time">
         <span className="mp-row__label">{t('panels.time.step')}</span>
-        <input
-          type="number"
+        {/* #631 — a confirm field on the shared draft rule (docs/draft-fields.md): a whole
+            count from 1 to STEP_VALUE_MAX is proposed when the edit ends; anything else is
+            marked while typed, stores nothing, and the stored count shows again */}
+        <DraftNumberInput
           className="mp-row__val mp-row__time-value"
           // §L9.3 — a count, never prose
-          dir="ltr"
           inputMode="numeric"
           min={1}
           max={STEP_VALUE_MAX}
           step={1}
           aria-label={t('panels.time.value')}
           disabled={locked || time === undefined}
-          value={draft ?? (time === undefined ? '' : String(time.step.value))}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => {
-            if (draft !== null) commitValue(draft)
+          value={time === undefined ? null : time.step.value}
+          allowEmpty={false}
+          commitOnConfirm
+          valid={(n) => Number.isInteger(n) && n >= 1 && n <= STEP_VALUE_MAX}
+          onCommit={(n) => {
+            if (time !== undefined && n !== null) propose({ ...time, step: { value: n, unit: time.step.unit } })
           }}
           // the Enter must end here: left to run on, it pressed the button of the dialog
-          // the change had just opened, and the change was gone before it could be read
+          // the change had just opened, and the change was gone before it could be read.
+          // Prevented, so the field's own Enter does not confirm; leaving it does.
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return
             e.preventDefault()
