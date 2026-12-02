@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, importGraph, openApp, readRiskyFactory, resetAll, test } from './support/loop'
 import { keepPanelDetailsOpen } from './support/panel'
@@ -7,8 +8,9 @@ import { openMonteCarloDialog, openRunSettings } from './support/workbenchMenus'
 // Escape, a selection change, its parent going away, and the stored value changing
 // from outside the field. Pinned BEFORE the field's rule moved into `ui/draftField.ts`,
 // so the move is shown to change none of them. Some of these are not the rule the
-// later steps of #631 aim for (an unkeyed Inspector section carries a draft to the
-// next node); a step that changes one changes its test here, on purpose.
+// later steps of #631 aim for; a step that changes one changes its test here, on
+// purpose (step 2: the Parameter and Delay sections keyed, so a draft no longer
+// carries over to the next node or edge).
 
 type AnyLoop = Record<string, any>
 
@@ -128,15 +130,18 @@ test.describe('DraftNumberInput today: Escape, a selection change, its parent go
     expect(await stored(page, 'a', 'initial')).toBe(7)
   })
 
-  test('selection change in an UNKEYED section (Parameter Value): the draft and its mark carry over, and the next key stores into the new node', async ({ page }) => {
+  // #631 step 2 — until then this section was not keyed: the draft and its mark carried over and the next key
+  // stored -5 into Q. Keyed per node now, as the Pool fields are.
+  test('selection change in the Parameter section (keyed per node since #631 step 2): the field is new, unmarked and unfocused; the next key reaches nothing', async ({ page }) => {
     await scene(page, 'p')
     await minusOver(page, VALUE)
     await storeSelect(page, 'q')
     await expect(page.locator('.wb-panel__name').first()).toHaveText(/Q/)
-    await expect(input(page, VALUE)).toHaveAttribute('aria-invalid', 'true')
-    expect(await focused(page, VALUE)).toBe(true)
-    await input(page, VALUE).press('5')
-    await expect.poll(() => stored(page, 'q', 'value')).toBe(-5)
+    await expect(input(page, VALUE)).toHaveValue('9')
+    await expect(input(page, VALUE)).not.toHaveAttribute('aria-invalid', 'true')
+    expect(await focused(page, VALUE)).toBe(false)
+    await page.keyboard.press('5')
+    expect(await stored(page, 'q', 'value')).toBe(9)
     expect(await stored(page, 'p', 'value')).toBe(4)
   })
 
@@ -178,5 +183,73 @@ test.describe('DraftNumberInput today: Escape, a selection change, its parent go
     await expect(field).toHaveValue('77')
     await field.press('Enter')
     expect(await sim(page)).toBe(77)
+  })
+})
+
+// #631 step 2 — a Shift+click on the canvas changes the selection and keeps the focus in the Inspector
+// field (a user's own path, no store call). Before this step the Parameter and Delay sections were not
+// keyed: the draft typed for one node or edge stayed in the field and the next keys stored it into the
+// newly selected one (measured on main: Q's value became -5; another edge's delay became 3). Each
+// section is keyed now, as the Pool fields were: the field starts fresh for the new node or edge.
+test.describe('a Shift+click to another node or edge: the draft typed for the old one reaches neither (#631)', () => {
+  const selected = (page: Page) =>
+    page.evaluate(() => {
+      const s = (window as unknown as { __loop: AnyLoop }).__loop.graph.getState()
+      return { node: s.selectedNodeId as string | null, edge: s.selectedEdgeId as string | null }
+    })
+
+  test('Parameter Value: `-` on P, Shift+click Q, then 5 — Q and P keep their values', async ({ page }) => {
+    await scene(page, 'p')
+    await minusOver(page, VALUE)
+    await page.locator('.react-flow__node[data-id="q"]').click({ modifiers: ['Shift'] })
+    await expect.poll(() => selected(page)).toEqual({ node: 'q', edge: null })
+    // soft: a failure here still goes on to show what the next key stores, and where
+    await expect.soft(input(page, VALUE)).toHaveValue('9')
+    await expect.soft(input(page, VALUE)).not.toHaveAttribute('aria-invalid', 'true')
+    await page.keyboard.press('5')
+    expect(await stored(page, 'q', 'value')).toBe(9)
+    expect(await stored(page, 'p', 'value')).toBe(4)
+  })
+
+  test('Pool Starting amount (keyed before this step, the control): `-` on A, Shift+click B, then 5 — both keep their values', async ({ page }) => {
+    await scene(page, 'a')
+    await minusOver(page, START)
+    await page.locator('.react-flow__node[data-id="b"]').click({ modifiers: ['Shift'] })
+    await expect.poll(() => selected(page)).toEqual({ node: 'b', edge: null })
+    await expect(input(page, START)).toHaveValue('3')
+    await page.keyboard.press('5')
+    expect(await stored(page, 'b', 'initial')).toBe(3)
+    expect(await stored(page, 'a', 'initial')).toBe(7)
+  })
+
+  // `1` is a valid delay, stored on the edge it is typed for, as a live field does. No Backspace after the
+  // Shift+click: once the field has gone, a Backspace on the canvas deletes the selected edge (Canvas.tsx).
+  test('state-edge Delay: 1 typed on one edge, Shift+click another, then 3 — the first edge has 1, the other keeps its delay', async ({ page }) => {
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, readFileSync(new URL('../examples/state-verification.json', import.meta.url), 'utf8'))
+    const delays = () =>
+      page.evaluate(() =>
+        Object.fromEntries(
+          (window as unknown as { __loop: AnyLoop }).__loop.graph
+            .getState()
+            .edges.filter((e: { data?: { mode?: string } }) => e.data?.mode === 'trigger')
+            .map((e: { id: string; data: { delay?: number } }) => [e.id, e.data.delay ?? null]),
+        ),
+      )
+    await page.evaluate(() => (window as unknown as { __loop: AnyLoop }).__loop.graph.setState({ selectedEdgeId: 't_id_delayed', selectedNodeId: null }))
+    const delay = page.getByRole('spinbutton', { name: /^Delay — steps before the pulse is delivered/ })
+    await expect(delay).toHaveValue('2')
+    const before = await delays()
+    await delay.click()
+    await delay.press('Control+a')
+    await delay.press('1')
+    await expect.poll(async () => (await delays()).t_id_delayed).toBe(1)
+    // the two pulse_src → passive_drain edges lie on top of each other: the click lands on one of them
+    await page.locator('.react-flow__edge[data-id="t_pd_a"] .react-flow__edge-interaction').click({ modifiers: ['Shift'], force: true })
+    await expect.poll(async () => (await selected(page)).edge).toMatch(/^t_pd_[ab]$/)
+    await expect.soft(delay).toHaveValue('0')
+    await page.keyboard.press('3')
+    expect(await delays()).toEqual({ ...before, t_id_delayed: 1 })
   })
 })
