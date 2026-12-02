@@ -1,5 +1,6 @@
 import { SHARE_MAX_BYTES, SHARE_PREFIX, encodeShareText, fitsShareLink, shareCompressionAvailable } from '../model/share'
 import { PROTECTED_PREFIX, ProtectedShareError, sealShareText } from '../model/shareProtected'
+import type { MessageKey } from '../i18n'
 
 // SEMANTICS-U.md §U7 — the shared parts of "make a share link", used by the
 // desktop `ShareButton` and the mobile More menu. The one-time disclosure (an
@@ -85,4 +86,65 @@ export async function prepareProtectedShareLink(doc: string, password: string): 
   if (!fitsShareLink(sealed.bytes, cap)) return { status: 'too-large', bytes: sealed.bytes, cap }
   const url = buildShareUrl(sealed.payload, PROTECTED_PREFIX)
   return url == null ? { status: 'no-base' } : { status: 'ok', url }
+}
+
+// #627 — the share flow both surfaces ran in their own copy (the desktop's `useShareSurface`, the phone's
+// More menu): one link at a time, the three refusals a plain link alerts, and the protected order (anything
+// but `ok` goes back to the dialog; on `ok` the LINK is copied). What a surface shows after (a panel, a sheet)
+// stays with it.
+//
+// One at a time is a REF, not React state: two calls in the same tick both read the same render's state, and
+// only a ref is already set when the second one looks. The phone's copy used state; through the screen that
+// never made a second link, because the share dialog's own button and form keep their own ref
+// (`ShareCreateDialog`'s `busyRef`), so this makes the two guards one rule rather than fixing an observed
+// double link.
+
+/** "a share link is being made": the surface's ref, and its own busy flag for what it disables meanwhile */
+export type ShareGuard = { ref: { current: boolean }; setBusy?: (busy: boolean) => void }
+
+type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+
+/** run `make` unless a link is being made already (then `busyValue`), holding the guard meanwhile */
+async function once<T>(guard: ShareGuard, busyValue: T, make: () => Promise<T>): Promise<T> {
+  if (guard.ref.current) return busyValue
+  guard.ref.current = true
+  guard.setBusy?.(true)
+  try {
+    return await make()
+  } finally {
+    guard.ref.current = false
+    guard.setBusy?.(false)
+  }
+}
+
+/** what a plain link's refusal says (`null` for a link): over the cap, no public address, or no compression */
+export function plainShareRefusal(result: ShareLinkResult, t: Translate): string | null {
+  if (result.status === 'too-large') return t('share.tooLarge', { size: shareKb(result.bytes), cap: shareKb(result.cap) })
+  if (result.status === 'no-base') return t('share.noBase')
+  if (result.status === 'no-compression') return t('share.unavailable')
+  return null
+}
+
+/** make a plain link from `doc()` and copy it. A refusal is alerted and gives `null`, as does a second call
+ *  while one is running. `copied` is false where the clipboard refused: the surface shows the link to copy. */
+export function runPlainShareLink(doc: () => string, guard: ShareGuard, t: Translate): Promise<{ url: string; copied: boolean } | null> {
+  return once(guard, null, async () => {
+    const result = await prepareShareLink(doc())
+    if (result.status !== 'ok') {
+      window.alert(plainShareRefusal(result, t) ?? '') // every status but `ok` has its message
+      return null
+    }
+    return { url: result.url, copied: await copyShareLink(result.url) }
+  })
+}
+
+/** make a protected link from `doc()` with `password`. Anything but `ok` is returned for the dialog to show
+ *  (nothing is alerted); on `ok` the LINK is copied (never the password). A second call while one is running
+ *  gives `unavailable`. */
+export function runProtectedShareLink(doc: () => string, password: string, guard: ShareGuard): Promise<{ result: ProtectedShareLinkResult; copied: boolean }> {
+  return once<{ result: ProtectedShareLinkResult; copied: boolean }>(guard, { result: { status: 'unavailable' }, copied: false }, async () => {
+    const result = await prepareProtectedShareLink(doc(), password)
+    if (result.status !== 'ok') return { result, copied: false }
+    return { result, copied: await copyShareLink(result.url) }
+  })
 }

@@ -12,11 +12,11 @@
   "$implemented": "A row classed `auto` / `ltr` / `per-fragment` is an OPEN obligation: the evidence says the value needs bounding and the code does not bound it yet. C3.5 was scoped to fix the two families that were already evidenced — the unrecognized-column header and the five `import.loc.*` calls — and those moved to `isolate-obligations.json`. The checker asserts these rows are NOT wrapped, so implementing one without moving its row is red in both directions.",
   "$opaque": "Review I2 (2026-11-22). An argument object passed in a VARIABLE is read when the variable is a `const` of the same function initialized with an object literal: its properties are arguments, and so is every `<name>.<prop> = <expr>` that runs BEFORE the call (in that function, ahead of the call; one after the call or in a nested function makes the variable untraceable). What cannot be read that way, a variable of another shape or a `...spread` inside the object, is listed under `opaque` with the REASON it is safe, matched on (file, enclosing function, key, the object's source text). An unread object with no entry, an entry with no reason, and an entry nothing matches are all a STOP. Before, such an object gave no rows at all: the revision chip's title, the frame announcements' held-key path and the import wizard's commit error passed values that way, raw.",
   "totals": {
-    "arguments": 579,
-    "rows": 67,
+    "arguments": 577,
+    "rows": 65,
     "byClass": {
       "attribute": 18,
-      "closed-value": 49
+      "closed-value": 47
     },
     "recordedNotImplemented": 0,
     "attributeSink": 36,
@@ -420,18 +420,18 @@
       "evidence": "aria-label on a div. The value is the user FRAME NAME."
     },
     {
-      "file": "src/components/mobile/MobileMoreMenu.tsx",
-      "enclosing": "MobileMoreMenu>runShare",
+      "file": "src/ui/shareAction.ts",
+      "enclosing": "plainShareRefusal",
       "key": "share.tooLarge",
       "arg": "cap",
       "ord": 1,
       "sink": "indirect",
       "class": "closed-value",
-      "evidence": "KB, formatted by `shareKb()`."
+      "evidence": "KB, formatted by `shareKb()`. (#627: the desktop's and the phone's copies of this call, one row each, are now this one function.)"
     },
     {
-      "file": "src/components/mobile/MobileMoreMenu.tsx",
-      "enclosing": "MobileMoreMenu>runShare",
+      "file": "src/ui/shareAction.ts",
+      "enclosing": "plainShareRefusal",
       "key": "share.tooLarge",
       "arg": "size",
       "ord": 1,
@@ -472,26 +472,6 @@
     {
       "file": "src/components/toolbar/ShareCreateDialog.tsx",
       "enclosing": "ShareCreateBody",
-      "key": "share.tooLarge",
-      "arg": "size",
-      "ord": 1,
-      "sink": "indirect",
-      "class": "closed-value",
-      "evidence": "KB, formatted by `shareKb()`."
-    },
-    {
-      "file": "src/components/toolbar/useShareSurface.ts",
-      "enclosing": "useShareSurface>confirm",
-      "key": "share.tooLarge",
-      "arg": "cap",
-      "ord": 1,
-      "sink": "indirect",
-      "class": "closed-value",
-      "evidence": "KB, formatted by `shareKb()`."
-    },
-    {
-      "file": "src/components/toolbar/useShareSurface.ts",
-      "enclosing": "useShareSurface>confirm",
       "key": "share.tooLarge",
       "arg": "size",
       "ord": 1,
