@@ -9,6 +9,7 @@ import { useRunDiagnostics, useRunRefusal } from '../ui/runRefusal'
 import { Icon } from '../ui/icons'
 import { topOverlay } from '../ui/overlayStack'
 import { DraftNumberInput } from './DraftNumberInput'
+import { cancelFocusedDraft } from '../ui/draftField'
 import { useRunGuideTexts } from '../ui/runGuideText'
 import { phaseTexts, shownPhase } from '../ui/runPhase'
 // measured on the children's boxes: a right-to-left row spills on its start
@@ -279,6 +280,10 @@ export function PlayBar({ collapsed, onToggleCollapse }: Props) {
       // with the stack empty again, closes the popover and returns the focus.
       if (topOverlay() != null) return
       e.stopPropagation()
+      // #631 — this capture listener takes the Escape before the Seed field sees it,
+      // and moving the focus out runs the field's blur: the typed seed is cancelled
+      // first, so closing does not set it
+      if (!e.isComposing && e.keyCode !== 229) cancelFocusedDraft()
       setSettingsOpen(false)
       settingsBtnRef.current?.focus()
     }

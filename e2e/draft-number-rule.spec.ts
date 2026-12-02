@@ -10,7 +10,8 @@ import { openInputsTab, openMonteCarloDialog, openRunSettings } from './support/
 // so the move is shown to change none of them. Some of these are not the rule the
 // later steps of #631 aim for; a step that changes one changes its test here, on
 // purpose (step 2: the Parameter and Delay sections keyed, so a draft no longer
-// carries over to the next node or edge).
+// carries over to the next node or edge; the Escape step: Escape cancels the draft,
+// and closing on Escape no longer sets the typed value).
 
 type AnyLoop = Record<string, any>
 
@@ -65,19 +66,37 @@ const sim = (page: Page) => page.evaluate(() => (window as unknown as { __loop: 
 const runs = (page: Page) => page.evaluate(() => (window as unknown as { __loop: AnyLoop }).__loop.mc.getState().config.runs as number)
 
 test.describe('DraftNumberInput today: Escape, a selection change, its parent going away, an outside change (#631)', () => {
-  test('Escape in a live field (Parameter Value): the draft and its mark stay, the focus stays, nothing is stored; leaving shows the stored value', async ({ page }) => {
+  // #631 Escape step (Lumi) — Escape cancels the draft. Until then a live field kept the draft and its
+  // mark, and wherever Escape closed what the field sits in (the folded Run settings, the Monte Carlo
+  // dialog, an overlay panel) the blur that caused set the typed value.
+  test('Escape in a live field (Parameter Value): the half-typed draft and its mark go, the focus stays, nothing is stored, the stored value shows', async ({ page }) => {
     await scene(page, 'p')
     await minusOver(page, VALUE)
     await input(page, VALUE).press('Escape')
-    await expect(input(page, VALUE)).toHaveAttribute('aria-invalid', 'true')
+    await expect.soft(input(page, VALUE)).toHaveValue('4')
+    await expect.soft(input(page, VALUE)).not.toHaveAttribute('aria-invalid', 'true')
     expect(await focused(page, VALUE)).toBe(true)
     expect(await stored(page, 'p', 'value')).toBe(4)
-    await input(page, VALUE).press('Tab')
-    await expect(input(page, VALUE)).toHaveValue('4')
-    await expect(input(page, VALUE)).not.toHaveAttribute('aria-invalid', 'true')
   })
 
-  test('Escape in the Seed field (confirm mode): the folded Run settings close, the field is left, and the typed seed is set', async ({ page }) => {
+  test('Escape in a live field after valid keys: the value stored while typing stays; only the half-typed rest goes', async ({ page }) => {
+    await scene(page, 'p')
+    const field = input(page, VALUE)
+    await field.click()
+    await field.press('Control+a')
+    await field.press('1')
+    await field.press('2')
+    await expect.poll(() => stored(page, 'p', 'value')).toBe(12)
+    await field.press('e') // `12e`: half-typed, so invalid and not stored
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await field.press('Escape')
+    await expect.soft(field).toHaveValue('12')
+    await expect.soft(field).not.toHaveAttribute('aria-invalid', 'true')
+    expect(await focused(page, VALUE)).toBe(true)
+    expect(await stored(page, 'p', 'value')).toBe(12)
+  })
+
+  test('Escape in the Seed field (folded Run settings): the settings close as before, and the typed seed is not set', async ({ page }) => {
     await openApp(page)
     await resetAll(page)
     await importGraph(page, readRiskyFactory())
@@ -87,21 +106,43 @@ test.describe('DraftNumberInput today: Escape, a selection change, its parent go
     await field.fill('77')
     expect(await sim(page)).toBe(before) // typing alone sets nothing
     await field.press('Escape')
-    await expect.poll(() => sim(page)).toBe(77)
+    await expect(field).toBeHidden()
+    expect(await sim(page)).toBe(before)
+    await openRunSettings(page)
+    await expect(field).toHaveValue(String(before))
   })
 
-  test('Escape in the Monte Carlo Runs field (confirm mode): the dialog closes, the field is left on the way, and the typed runs are set', async ({ page }) => {
+  test('Escape in the Seed field in the run row (wide, no Run settings popover): the draft goes and the focus stays; leaving sets nothing', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 })
     await openApp(page)
     await resetAll(page)
     await importGraph(page, readRiskyFactory())
-    await openMonteCarloDialog(page)
-    const dlg = page.locator('.mcdlg[aria-labelledby="mcdlg-title"]')
-    const field = dlg.locator('input[type="number"]').first()
-    const next = (await runs(page)) + 7
-    await field.fill(String(next))
+    await expect(page.locator('.pstrip:not(.pstrip--mobile) .pstrip__settings-btn')).toBeHidden()
+    const field = page.locator('.pstrip__seed')
+    const before = await sim(page)
+    await field.fill('77')
     await field.press('Escape')
-    await expect(dlg).toBeHidden()
-    expect(await runs(page)).toBe(next)
+    await expect.soft(field).toHaveValue(String(before))
+    expect(await field.evaluate((el) => el === document.activeElement)).toBe(true)
+    await field.press('Tab')
+    expect(await sim(page)).toBe(before)
+  })
+
+  test('Escape in each Monte Carlo field (Runs, Steps, Base seed): the dialog closes as before, and the typed value is not set', async ({ page }) => {
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, readRiskyFactory())
+    const config = () => page.evaluate(() => (window as unknown as { __loop: AnyLoop }).__loop.mc.getState().config as Record<string, unknown>)
+    const before = await config()
+    const dlg = page.locator('.mcdlg[aria-labelledby="mcdlg-title"]')
+    for (const [i, name] of ['Runs', 'Steps', 'Base seed'].entries()) {
+      await openMonteCarloDialog(page)
+      const field = dlg.locator('input[type="number"]').nth(i)
+      await field.fill(String(Number(await field.inputValue()) + 3))
+      await field.press('Escape')
+      await expect(dlg).toBeHidden()
+      expect.soft(await config(), `${name}: not set`).toEqual(before)
+    }
   })
 
   test('the Monte Carlo dialog closed by its ✕ after typing Runs: the click leaves the field first, so the runs are set', async ({ page }) => {
@@ -356,11 +397,18 @@ test.describe('the run rule decimals and the step length on the shared rule (#63
     page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().nodes.find((n: { id: string }) => n.id === 'ro').data.run as Record<string, string> | undefined)
   const section = (page: Page) => page.locator('[data-run-rule="ro"]')
   const focusedIn = (page: Page, name: string) => section(page).getByLabel(name).evaluate((el) => el === document.activeElement)
-  async function ruled(page: Page) {
+  /** a folded panel opened as a user opens it, from its toggle (the narrow band: one overlay at a time) */
+  async function overlay(page: Page, side: 'left' | 'right') {
+    const panel = page.locator(`#wb-panel-${side}`)
+    if (!(await panel.isVisible())) await page.locator(`#wb-toggle-${side}`).click()
+    await expect(panel).toBeVisible()
+  }
+  async function ruled(page: Page, narrow = false) {
     await openApp(page)
     await resetAll(page)
     await importGraph(page, PLANT)
     await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().setSelection('ro', null))
+    if (narrow) await overlay(page, 'right')
     await section(page).getByLabel('Runs at').selectOption('rule')
     await section(page).locator('label.field').filter({ has: page.locator('.field__label', { hasText: /^Tank$/ }) }).locator('select').selectOption('store')
     for (const name of ['Target level', 'Band']) {
@@ -380,20 +428,82 @@ test.describe('the run rule decimals and the step length on the shared rule (#63
     expect(await run(page)).toEqual({ tank: 'store', level: '150', band: '150', side: 'fill' })
   })
 
-  test('Target level: Enter stores the typed level and the focus stays; Escape keeps the draft and leaving stores it', async ({ page }) => {
+  // #631 Escape step — until then Escape kept the draft, and leaving stored it
+  test('Target level: Enter stores the typed level and the focus stays; Escape drops the draft and leaving stores nothing', async ({ page }) => {
     await ruled(page)
     const level = section(page).getByLabel('Target level')
     await level.fill('200')
     await level.press('Enter')
     await expect.poll(async () => (await run(page))?.level).toBe('200')
     expect(await focusedIn(page, 'Target level')).toBe(true)
-    // Escape has no rule of its own today (the Escape step of #631 changes it)
     await level.fill('300')
     await level.press('Escape')
-    await expect(level).toHaveValue('300')
-    expect((await run(page))?.level).toBe('200')
+    await expect.soft(level).toHaveValue('200')
+    expect(await focusedIn(page, 'Target level')).toBe(true)
     await level.press('Tab')
-    await expect.poll(async () => (await run(page))?.level).toBe('300')
+    expect((await run(page))?.level).toBe('200')
+  })
+
+  test('step length: Escape drops the typed count; leaving stores nothing and opens no dialog', async ({ page }) => {
+    await ruled(page)
+    await openInputsTab(page)
+    const count = page.getByRole('spinbutton', { name: 'Step length value' })
+    await count.fill('3')
+    await count.press('Escape')
+    await expect.soft(count).toHaveValue('1')
+    await count.press('Tab')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().time)).toEqual({ step: { value: 1, unit: 'h' } })
+  })
+
+  // #631 Escape step — below 900 px a panel opens as an overlay, and Escape inside it closes it and
+  // moves the focus to its toggle. Until then the blur that caused stored the typed value.
+  test.describe('in an overlay panel (narrow band, 860 px)', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width: 860, height: 800 })
+    })
+
+    test('Target level: Escape closes the Inspector as before, and the typed level is not stored', async ({ page }) => {
+      await ruled(page, true)
+      const level = section(page).getByLabel('Target level')
+      await level.fill('300')
+      await level.press('Escape')
+      await expect(page.locator('#wb-panel-right')).toBeHidden()
+      expect(await run(page)).toEqual({ tank: 'store', level: '150', band: '150', side: 'fill' })
+    })
+
+    test('step length: Escape closes the Model panel as before, and the typed count is not stored', async ({ page }) => {
+      await ruled(page, true)
+      await overlay(page, 'left')
+      await openInputsTab(page)
+      const count = page.getByRole('spinbutton', { name: 'Step length value' })
+      await count.fill('3')
+      await count.press('Escape')
+      await expect(page.locator('#wb-panel-left')).toBeHidden()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().time)).toEqual({ step: { value: 1, unit: 'h' } })
+    })
+
+    test('a live field (Parameter Value): Escape closes the Inspector; the value stored while typing stays and the half-typed rest is not stored (as before)', async ({ page }) => {
+      await openApp(page)
+      await resetAll(page)
+      await importGraph(page, GRAPH)
+      await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().setSelection('p', null))
+      await overlay(page, 'right')
+      const field = input(page, VALUE)
+      await field.click()
+      await field.press('Control+a')
+      await field.press('1')
+      await field.press('2')
+      await expect.poll(() => stored(page, 'p', 'value')).toBe(12)
+      await field.press('e')
+      await field.press('Escape')
+      await expect(page.locator('#wb-panel-right')).toBeHidden()
+      expect(await stored(page, 'p', 'value')).toBe(12)
+      await overlay(page, 'right')
+      await expect(field).toHaveValue('12')
+      await expect(field).not.toHaveAttribute('aria-invalid', 'true')
+    })
   })
 
   test('Lowest run %: a number is stored as a fraction; a blank left removes it; a blank over no value stores nothing', async ({ page }) => {

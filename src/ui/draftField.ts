@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /**
  * #631 — the one rule a field with a local draft follows (docs/draft-fields.md).
@@ -54,10 +54,40 @@ export function commitOnConfirm<T>(
 }
 
 /**
+ * Escape in a field cancels its draft (#631, Lumi): not an Escape an earlier handler
+ * has used and said so (an armed canvas tool disarms first: one Escape, one step), nor
+ * one inside an input-method composition, which is the composition's own.
+ */
+export function escapeCancelsDraft(e: { key: string; defaultPrevented: boolean; isComposing?: boolean; keyCode?: number }): boolean {
+  return e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229
+}
+
+// the cancel of the draft field that has the focus (`focus` / `blur` below)
+let focusedCancel: (() => void) | null = null
+
+/**
+ * Cancels the draft of the field that has the focus. For an Escape that something
+ * around the field takes first and stops, so the field never sees it: the folded Run
+ * settings close on a capture listener and move the focus out, and the blur that
+ * causes must not set the typed Seed.
+ */
+export function cancelFocusedDraft(): void {
+  focusedCancel?.()
+}
+
+/**
  * The draft state for one field. `bad` is a flag the field's parser reads with the
  * text (a number input's `validity.badInput`); a field with no such flag leaves it
  * false. `noCommit` on an edit: change the draft only (a blank that would set what
  * is already stored).
+ *
+ * `cancel` drops the draft and commits nothing, and the `confirm` that a blur runs
+ * next commits nothing either: closing a dialog, a popover or an overlay panel on
+ * Escape moves the focus out within the same event, and that blur's handler still
+ * holds the draft it rendered with. In a live field the values committed while
+ * typing stay; only the text not yet stored goes (undo takes the rest back).
+ * The field calls `focus` and `blur` from its own events, so `cancelFocusedDraft`
+ * reaches it.
  */
 export function useDraftField<T>({
   value,
@@ -73,8 +103,11 @@ export function useDraftField<T>({
   onInvalidChange?: (invalid: boolean) => void
 }) {
   const [draft, setDraft] = useState<{ text: string; bad: boolean } | null>(null)
+  // set by `cancel`, so the blur that follows within the same event commits nothing
+  const cancelled = useRef(false)
   const invalid = draft !== null && draftIsInvalid(rule, read(draft.text, draft.bad))
   const edit = (text: string, bad = false, noCommit = false) => {
+    cancelled.current = false
     setDraft({ text, bad })
     const r = read(text, bad)
     onInvalidChange?.(draftIsInvalid(rule, r))
@@ -83,11 +116,41 @@ export function useDraftField<T>({
   }
   /** end the edit (Enter in a confirm field, leaving the field) */
   const confirm = () => {
+    if (cancelled.current) {
+      cancelled.current = false
+      return
+    }
     const end = draft === null ? null : commitOnConfirm(rule, read(draft.text, draft.bad), value)
     if (end?.commit) onCommit(end.commit.value)
     if (end?.keepDraft) return
     setDraft(null)
     onInvalidChange?.(false)
   }
-  return { text: draft?.text ?? null, bad: draft?.bad ?? false, invalid, edit, confirm }
+  /** Escape: the draft goes, nothing is committed, the stored value shows */
+  const cancel = () => {
+    if (draft === null) return
+    cancelled.current = true
+    setDraft(null)
+    onInvalidChange?.(false)
+  }
+  // `cancelFocusedDraft` reaches this field while it has the focus, through the latest `cancel`
+  const latestCancel = useRef(cancel)
+  useEffect(() => {
+    latestCancel.current = cancel
+  })
+  const mine = useRef(() => latestCancel.current())
+  useEffect(() => {
+    const own = mine.current
+    return () => {
+      if (focusedCancel === own) focusedCancel = null
+    }
+  }, [])
+  const focus = () => {
+    focusedCancel = mine.current
+  }
+  const blur = () => {
+    if (focusedCancel === mine.current) focusedCancel = null
+    confirm()
+  }
+  return { text: draft?.text ?? null, bad: draft?.bad ?? false, invalid, edit, confirm, cancel, focus, blur }
 }

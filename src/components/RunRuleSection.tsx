@@ -8,7 +8,7 @@ import { fieldUnitText, poolKindName, resolveFieldUnit } from '../model/units'
 import { useGraphStore } from '../store/graphStore'
 import { useSimStore } from '../store/simStore'
 import { fullPercent, poolAmounts, runNoticeText, runOffText, runRefusalText, runStreak, runWarningText } from '../ui/runMessages'
-import { type DraftRule, type FieldRead, useDraftField } from '../ui/draftField'
+import { type DraftRule, escapeCancelsDraft, type FieldRead, useDraftField } from '../ui/draftField'
 import { draftState, fractionOfPercent, isAboveZero, isPlainNumber, nextDraft, percentOfFraction, type RuleDraft } from '../ui/runRuleForm'
 import { useStageTag } from './nodes/stageTagHooks'
 
@@ -37,7 +37,7 @@ function DecimalField({ label, value, valid, hint, onCommit }: { label: string; 
   const rule: DraftRule = { mode: 'confirm', blank: valid('') ? 'clears' : 'nothing', invalidOnConfirm: 'drop' }
   const read = (text: string): FieldRead<string> =>
     text.trim() === '' ? { kind: 'blank' } : valid(text) ? { kind: 'value', value: text.trim() } : { kind: 'invalid' }
-  const { text: draft, invalid: bad, edit, confirm } = useDraftField<string>({
+  const { text: draft, invalid: bad, edit, confirm, cancel, focus, blur } = useDraftField<string>({
     value: value === '' ? null : value,
     rule,
     read,
@@ -53,9 +53,12 @@ function DecimalField({ label, value, valid, hint, onCommit }: { label: string; 
         value={draft ?? value}
         aria-invalid={bad || undefined}
         onChange={(e) => edit(e.target.value)}
-        onBlur={confirm}
+        onFocus={focus}
+        onBlur={blur}
         onKeyDown={(e) => {
           if (e.key === 'Enter') confirm()
+          // #631 — Escape cancels the draft; an overlay panel around it still closes
+          if (escapeCancelsDraft(e.nativeEvent)) cancel()
         }}
       />
       {bad && <span className="inspector__note inspector__note--warn">{t(hint)}</span>}

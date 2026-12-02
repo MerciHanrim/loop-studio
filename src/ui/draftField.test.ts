@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type DraftRule, type FieldRead, commitOnConfirm, commitOnEdit, draftIsInvalid } from './draftField'
+import { type DraftRule, type FieldRead, commitOnConfirm, commitOnEdit, draftIsInvalid, escapeCancelsDraft } from './draftField'
 
 // #631 — the shared draft rule (docs/draft-fields.md), on the three ways `DraftNumberInput`
 // uses it and on the `keep` option a field with error text will use.
@@ -58,5 +58,22 @@ describe('commitOnConfirm — Enter or leaving the field', () => {
     const clears: DraftRule = { ...CONFIRM, blank: 'clears' }
     expect(commitOnConfirm(clears, BLANK, 9)).toEqual({ commit: { value: null }, keepDraft: false })
     expect(commitOnConfirm(clears, BLANK, null)).toEqual({ commit: null, keepDraft: false })
+  })
+})
+
+describe('escapeCancelsDraft (#631 Escape step)', () => {
+  const key = (over: Partial<{ key: string; defaultPrevented: boolean; isComposing: boolean; keyCode: number }> = {}) => ({ key: 'Escape', defaultPrevented: false, isComposing: false, keyCode: 27, ...over })
+  it('an Escape cancels the draft', () => {
+    expect(escapeCancelsDraft(key())).toBe(true)
+  })
+  it('another key does not', () => {
+    expect(escapeCancelsDraft(key({ key: 'Enter', keyCode: 13 }))).toBe(false)
+  })
+  it('an Escape an earlier handler has used (an armed canvas tool disarming) does not: one Escape, one step', () => {
+    expect(escapeCancelsDraft(key({ defaultPrevented: true }))).toBe(false)
+  })
+  it('an Escape inside an input-method composition is the composition’s own', () => {
+    expect(escapeCancelsDraft(key({ isComposing: true }))).toBe(false)
+    expect(escapeCancelsDraft(key({ keyCode: 229 }))).toBe(false)
   })
 })
