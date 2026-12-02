@@ -25,6 +25,7 @@ import { useT, type MessageKey } from '../i18n'
 import { isolateAuto, isolateLtr } from '../i18n/bidiIsolate'
 import { ArrowIcon, Icon } from '../ui/icons'
 import { DraftNumberInput } from './DraftNumberInput'
+import { type DraftRule, escapeCancelsDraft, type FieldRead, useDraftField } from '../ui/draftField'
 
 // docs/module-system.md §MS5 — the Inputs and Summary panels. Two collapsible
 // sections at the top of the desktop right column, above the Inspector. Pure
@@ -528,10 +529,20 @@ function TimeSection({ nodes, edges }: { nodes: LoopNode[]; edges: LoopEdge[] })
 
 /** the base-unit field: a draft until blur / Enter, so typing a unit is one
  *  history entry, not one per keystroke */
+// #631 — a confirm field on the shared draft rule (docs/draft-fields.md): leaving
+// commits a text that differs from the stored one, a blank clears, and no text is
+// invalid here (the Units' unreadable entries are a follow-up). Escape cancels the
+// draft. Its Enter leaves the field, as before.
+const UNIT_RULE: DraftRule = { mode: 'confirm', blank: 'clears', invalidOnConfirm: 'drop' }
+const readUnitText = (text: string): FieldRead<string> => (text === '' ? { kind: 'blank' } : { kind: 'value', value: text })
+
 function UnitInput({ value, label, placeholder, disabled, onCommit, maxLength = 32 }: { value: string; label: string; placeholder: string; disabled: boolean; onCommit: (v: string) => void; maxLength?: number }) {
-  const [draft, setDraft] = useState(value)
-  const [editing, setEditing] = useState(false)
-  const shown = editing ? draft : value
+  const { text: draft, edit, cancel, focus, blur } = useDraftField<string>({
+    value: value === '' ? null : value,
+    rule: UNIT_RULE,
+    read: readUnitText,
+    onCommit: (v) => onCommit(v ?? ''),
+  })
   return (
     <input
       type="text"
@@ -539,13 +550,16 @@ function UnitInput({ value, label, placeholder, disabled, onCommit, maxLength = 
       dir="auto"
       aria-label={label}
       placeholder={placeholder}
-      value={shown}
+      value={draft ?? value}
       disabled={disabled}
       maxLength={maxLength}
-      onFocus={() => { setDraft(value); setEditing(true) }}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => { setEditing(false); if (draft !== value) onCommit(draft) }}
-      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+      onFocus={focus}
+      onChange={(e) => edit(e.target.value)}
+      onBlur={blur}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+        if (escapeCancelsDraft(e.nativeEvent)) cancel()
+      }}
     />
   )
 }
