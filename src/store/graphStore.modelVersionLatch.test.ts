@@ -7,10 +7,10 @@ import type { ModelSemanticsVersion } from '../model/modelVersion'
 import type { LoopEdge, LoopNode } from '../model/types'
 
 // #629 — every edit that raises the document's model version, from each starting version. Each setter keeps
-// its own trigger; the version comes from what the CHANGED content needs (`modelVersionNeeds`), except three
-// explicit rules: the two v2 commit-boundary latches, and a `unit` on a node that is not a Pool, which raises
-// a document to 4 although nothing in it needs 4 — kept as it was (#629 changes no behaviour; the
-// over-promotion is a separate problem). A version never goes down, and an undo restores the one before.
+// its own trigger; the version comes from what the CHANGED content needs (`modelVersionNeeds`), except two
+// explicit rules: the v2 commit-boundary latches. A version never goes down, and an undo restores the one before.
+// #765 — a Parameter's or a Register's `unit` used to raise a version 1–3 document to 4 although nothing needs it
+// (an advisory hint since loop-model/1); it raises nothing now.
 
 const g = () => useGraphStore.getState()
 const P = (x: number) => ({ x, y: 0 })
@@ -39,8 +39,6 @@ const TRIGGERS: [string, () => void, ModelSemanticsVersion][] = [
   ['a unit on a resource line', () => edge('f', { unit: 'L' }), 4],
   ["a Pool's unit", () => g().updateNodeData('p', { unit: 'L' } as never), 4],
   ["a Pool's unit (with its rules)", () => g().changePoolUnit('p', { unit: 'L' } as never, []), 4],
-  ["a Parameter's unit (the explicit exception)", () => g().updateNodeData('k', { unit: 'gold' } as never), 4],
-  ["a Register's unit (the explicit exception)", () => g().updateNodeData('r', { unit: 'gold' } as never), 4],
   ['a kinds table', () => g().setKinds(KINDS as never), 3],
   ['a kinds table with units', () => g().setKinds(KINDS_UNITS as never), 4],
   ['a step length', () => g().setTime(TIME as never), 4],
@@ -53,6 +51,9 @@ const NEUTRAL: [string, () => void][] = [
   ['a plain flow', () => edge('f', { flow: '2' })],
   ['an activator with a number', () => edge('a', { expr: '>=3' })],
   ["a Pool's label", () => g().updateNodeData('p', { label: 'Q' } as never)],
+  // #765 — an advisory hint: it needs nothing, at any version
+  ["a Parameter's unit", () => g().updateNodeData('k', { unit: 'gold' } as never)],
+  ["a Register's unit", () => g().updateNodeData('r', { unit: 'gold' } as never)],
 ]
 
 beforeEach(() => {
@@ -84,6 +85,20 @@ describe('#629 — what raises the model version', () => {
       }
     })
   }
+
+  it('#765 — a unit typed on a Parameter or a Register keeps a version-1 document at version 1, saved with the unit, which reopens', () => {
+    open(1)
+    g().updateNodeData('k', { unit: 'g' } as never) // the Inspector commits each keystroke
+    g().updateNodeData('k', { unit: 'gold' } as never)
+    g().updateNodeData('r', { unit: 'kKRW/day' } as never)
+    const saved = g().exportJSON()
+    expect(JSON.parse(saved).schema).toBe('loop-studio/graph')
+    g().newGraph()
+    g().loadJSON(saved)
+    expect(g().modelVersion).toBe(1)
+    const unitOf = (id: string) => (g().nodes.find((n) => n.id === id)!.data as { unit?: string }).unit
+    expect([unitOf('k'), unitOf('r')]).toEqual(['gold', 'kKRW/day'])
+  })
 
   it('emptying what raised the version does not lower it', () => {
     open(1)
