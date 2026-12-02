@@ -6,12 +6,10 @@ import { useGraphStore } from '../store/graphStore'
 import { useUiStore } from '../store/uiStore'
 import type { NodeKind } from '../model/types'
 import { useProjectStore } from '../store/projectStore'
-import { useReviewStore } from '../store/reviewStore'
-import { routeImport } from '../store/revisionIO'
 import { useIsMobile } from '../ui/media'
 import { useI18n } from '../i18n/store'
 import { useT, type MessageKey } from '../i18n'
-import { importErrorMessage } from '../ui/importError'
+import { importDocumentText } from '../ui/importAction'
 import { ConfirmDialog } from './ConfirmDialog'
 import { HelpMenu } from './HelpMenu'
 import { Logo } from './Logo'
@@ -304,25 +302,9 @@ export function Toolbar() {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
+    // #627 — the same Import action as the phone's (ui/importAction.ts); the desktop does not ask first
     file.text().then(
-      async (text) => {
-        try {
-          const r = await routeImport(text)
-          if (r.kind === 'proposal') {
-            useReviewStore.getState().open(r)
-            return
-          }
-          if (r.outcome.canvas) setViewport(r.outcome.canvas, { duration: 0 })
-          const warnings = [
-            ...(r.kind === 'project-dropped' ? [r.warning] : []),
-            ...('structuralWarning' in r && r.structuralWarning ? [r.structuralWarning] : []),
-            ...r.outcome.warnings,
-          ]
-          if (warnings.length) window.alert(warnings.join('\n'))
-        } catch (err) {
-          window.alert(importErrorMessage(err, t))
-        }
-      },
+      (text) => importDocumentText(text, { setViewport, t }),
       () => window.alert(t('import.readError')),
     )
   }
