@@ -8,6 +8,7 @@ import { fieldUnitText, poolKindName, resolveFieldUnit } from '../model/units'
 import { useGraphStore } from '../store/graphStore'
 import { useSimStore } from '../store/simStore'
 import { fullPercent, poolAmounts, runNoticeText, runOffText, runRefusalText, runStreak, runWarningText } from '../ui/runMessages'
+import { type DraftRule, type FieldRead, useDraftField } from '../ui/draftField'
 import { draftState, fractionOfPercent, isAboveZero, isPlainNumber, nextDraft, percentOfFraction, type RuleDraft } from '../ui/runRuleForm'
 import { useStageTag } from './nodes/stageTagHooks'
 
@@ -29,12 +30,19 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
  *  `500` never runs a level of `50` on the way. What does not read is dropped on blur. */
 function DecimalField({ label, value, valid, hint, onCommit }: { label: string; value: string; valid: (text: string) => boolean; hint: MessageKey; onCommit: (text: string) => void }) {
   const t = useT()
-  const [draft, setDraft] = useState<string | null>(null)
-  const bad = draft !== null && draft.trim() !== '' && !valid(draft)
-  const confirm = () => {
-    if (draft !== null && valid(draft) && draft.trim() !== value) onCommit(draft.trim())
-    setDraft(null)
-  }
+  // #631 — a confirm field on the shared draft rule (docs/draft-fields.md). A blank
+  // clears where the field's own rule takes a blank (Lowest run %) and otherwise is
+  // an edit in progress: unmarked, stored never. A text that does not read is
+  // marked, and dropped when the edit ends; a stored blank is no value.
+  const rule: DraftRule = { mode: 'confirm', blank: valid('') ? 'clears' : 'nothing', invalidOnConfirm: 'drop' }
+  const read = (text: string): FieldRead<string> =>
+    text.trim() === '' ? { kind: 'blank' } : valid(text) ? { kind: 'value', value: text.trim() } : { kind: 'invalid' }
+  const { text: draft, invalid: bad, edit, confirm } = useDraftField<string>({
+    value: value === '' ? null : value,
+    rule,
+    read,
+    onCommit: (v) => onCommit(v ?? ''),
+  })
   return (
     <Field label={label}>
       <input
@@ -44,7 +52,7 @@ function DecimalField({ label, value, valid, hint, onCommit }: { label: string; 
         dir="ltr"
         value={draft ?? value}
         aria-invalid={bad || undefined}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => edit(e.target.value)}
         onBlur={confirm}
         onKeyDown={(e) => {
           if (e.key === 'Enter') confirm()
