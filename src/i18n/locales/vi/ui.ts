@@ -251,6 +251,7 @@ const ui = {
   'import.error.badTimetable': 'Bảng thời gian {table} bị từ chối ở hàng {row}. Hãy sửa hàng đó trong tệp rồi mở lại.',
   'import.error.badTimetableWhole': 'Bảng thời gian {table} bị từ chối: một trường bị thiếu hoặc không hợp lệ.',
   'import.error.badRunRule': 'Quy tắc vận hành trên {node} bị từ chối: một trường bị thiếu hoặc không hợp lệ.',
+  'import.error.badStateMode': 'Liên kết {edge} dùng chế độ {mode}, chế độ mà Loop Studio không hỗ trợ, nên sơ đồ này chưa được mở.',
   'import.error.badNode': 'Một nút trong tệp này không có mã định danh hoặc không có vị trí.',
   'import.structuralWarning': 'Đồ thị này có vấn đề về cấu trúc và các liên kết đó bị bỏ qua:\n{detail}',
   'import.modelLayerUnreadable': 'Không đọc được phần nội dung tầng mô hình của tệp này ({detail}); dữ liệu dự án của nó đã bị bỏ qua.',

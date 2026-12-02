@@ -248,6 +248,7 @@ const ui = {
   'import.error.badTimetable': 'A tabela horária {table} foi recusada na linha {row}. Corrija essa linha no arquivo e abra-o novamente.',
   'import.error.badTimetableWhole': 'A tabela horária {table} foi recusada: um dos campos falta ou não é válido.',
   'import.error.badRunRule': 'A regra de marcha de {node} foi recusada: um dos campos falta ou não é válido.',
+  'import.error.badStateMode': 'A conexão {edge} tem o modo {mode}, que o Loop Studio não suporta, por isso este diagrama não foi aberto.',
   'import.error.badNode': 'Um nó neste arquivo não tem id ou não tem posição.',
   'import.structuralWarning': 'Este grafo tem problemas estruturais e essas conexões são ignoradas:\n{detail}',
   'import.modelLayerUnreadable': 'O conteúdo da camada de modelo deste arquivo não é legível ({detail}); os dados de projeto dele foram ignorados.',

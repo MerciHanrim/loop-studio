@@ -29,6 +29,15 @@ const UNREADABLE: Record<string, string> = {
   // review round 1: the key exists and holds an empty string — that is a record
   // this build cannot read, not "no record"
   'an empty value': '',
+  // #645 — a state connection in the retired `node` mode is refused when read:
+  // the record goes to recovery and is held, never converted or saved over
+  'a state connection in the retired node mode': JSON.stringify({
+    schema: 'loop-studio/graph',
+    version: 1,
+    layoutVersion: 1,
+    nodes: [MINE, { id: 'q', type: 'pool', position: { x: 200, y: 0 }, data: { kind: 'pool', label: 'Q', initial: 0 } }],
+    edges: [{ id: 'old1', source: 'mine', target: 'q', type: 'loop', sourceHandle: 'state-source', targetHandle: 'state-target', data: { kind: 'state', mode: 'node', expr: '+1' } }],
+  }),
 }
 const VALID_FILE = JSON.stringify({
   schema: 'loop-studio/graph',

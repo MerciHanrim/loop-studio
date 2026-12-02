@@ -4,9 +4,9 @@
   "$limit": "This manifest defends the call sites listed here, exactly and in both directions. It does NOT by itself discover a NEW ICU argument that starts carrying a user value later — that half is `scripts/check-icu-arguments.mjs`, which enumerates EVERY ICU argument in shipped source and refuses one that is neither mechanically classifiable nor dispositioned. The two together close the population; neither alone does. `scripts/content-direction.json` still carries the original unbounded limit, because a new text-rendering ELEMENT is a different question and only a census finds that.",
   "$history": "PR B recorded 11 decision rows and deferred them. C3.5 re-ran the population from the TypeScript type checker — 205 ICU arguments — and found 27 more that carry user or technical values: 8 in its first pass (the unrecognized-column header and the five `import.loc.*` calls) and 19 that its first pass only RECORDED as open. All 27 are implemented here, so no row of the disposition manifest is classed `auto`, `ltr` or `per-fragment` any more. #644 removed one of them, the activator hint's `@id` branches, which were never reached: its argument is now a plain number, so 26 remain.",
   "totals": {
-    "rows": 158,
-    "obligations": 90,
-    "callSites": 189
+    "rows": 159,
+    "obligations": 91,
+    "callSites": 190
   },
   "rowsBySource": {
     "pr-b-census": 11,
@@ -29,7 +29,8 @@
     "review-p3": 1,
     "review-i1": 8,
     "review-i2": 5,
-    "issue-619": 11
+    "issue-619": 11,
+    "issue-645": 1
   },
   "obligations": [
     {
@@ -1730,6 +1731,28 @@
           ],
           "args": [
             "node"
+          ],
+          "kind": "auto"
+        }
+      ]
+    },
+    {
+      "id": "import-error-state-mode",
+      "rows": [
+        "issue-645 the connection and the mode named when a document is refused"
+      ],
+      "file": "src/ui/importError.ts",
+      "enclosing": "badStateModeMessage",
+      "carries": "a connection id and a state mode from the document, both free text",
+      "why": "Free text of unknown direction, like the run rule's node id. One function serves the file Import and the share-link notices, so the two say the same sentence.",
+      "sites": [
+        {
+          "keys": [
+            "import.error.badStateMode"
+          ],
+          "args": [
+            "edge",
+            "mode"
           ],
           "kind": "auto"
         }

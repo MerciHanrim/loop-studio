@@ -6763,17 +6763,6 @@ a.sheet__row {
   color: var(--no);
 }
 
-.inspector__legacy {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.inspector__legacy code {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-2);
-}
-
 /* ==== P2 — Monte Carlo ================================================== */
 /* a dialog's primary button that does NOT start a run (Save, Confirm, Apply,
    Next, Import, Create the link …): neutral strong — the ink boundary and

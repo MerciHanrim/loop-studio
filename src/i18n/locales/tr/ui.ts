@@ -254,6 +254,7 @@ const ui = {
   'import.error.badTimetable': '{table} zaman tablosu {row}. satırda reddedildi. Dosyada o satırı düzeltip yeniden açın.',
   'import.error.badTimetableWhole': '{table} zaman tablosu reddedildi: alanlarından biri eksik veya geçersiz.',
   'import.error.badRunRule': '{node} üzerindeki çalışma kuralı reddedildi: alanlarından biri eksik veya geçersiz.',
+  'import.error.badStateMode': '{edge} bağlantısı {mode} kipini kullanıyor; Loop Studio bu kipi desteklemediği için bu diyagram açılmadı.',
   'import.error.badNode': 'Bu dosyadaki bir düğümün kimliği ya da konumu yok.',
   'import.structuralWarning':
     'Bu grafikte yapısal sorunlar var ve şu bağlantılar yok sayılıyor:\n{detail}',

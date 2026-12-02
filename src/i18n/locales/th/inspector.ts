@@ -6,8 +6,7 @@
 // WIRE ENUM TOKENS. `inspector.edge.type.*` keeps the raw `resource` / `state`
 // tokens the way `en`, `ko`, `ru` and `tr` do — they are the values written
 // into the file, and the row shows the token first, then explains it.
-// `enum.stateMode.*` and `inspector.edge.mode.*` ARE translated, the same
-// split those locales use.
+// `inspector.edge.mode.*` IS translated, the same split those locales use.
 //
 // `“…”` wraps a runtime label or id. The three `regExpr.row.*` keys quote with
 // straight ASCII quotes in `en`; Thai uses the Royal Institute's `“…”` for all
@@ -36,9 +35,6 @@ const inspector = {
   'enum.format.int': 'จำนวนเต็ม',
   'enum.format.float': 'ทศนิยม',
   'enum.format.percent': 'ร้อยละ',
-  'enum.stateMode.trigger': 'ทริกเกอร์',
-  'enum.stateMode.activator': 'ตัวกระตุ้น',
-  'enum.stateMode.label': 'ป้ายกำกับ',
   'inspector.field.activation': 'การกระตุ้น',
   'inspector.node.endNote': 'หยุดการรันทันทีที่มีทรัพยากรมาถึง',
   'inspector.field.startingAmount': 'ปริมาณเริ่มต้น',
@@ -175,10 +171,6 @@ const inspector = {
   'inspector.label.describe.add': 'บวก {amount} เข้าถังพักปลายทางในทุกขั้น',
   'inspector.label.describe.subtract': 'ลบ {amount} ออกจากถังพักปลายทางในทุกขั้น',
   'inspector.label.amountSource': 'ค่าของถังพักต้นทาง',
-  'inspector.legacy.note':
-    'เส้นเชื่อมที่ไม่รองรับ โหมด {mode} ไม่ถูกประมวลผล — เส้นเชื่อมนี้ไม่มีผลต่อการจำลอง Loop Studio ไม่แปลงให้เองโดยอัตโนมัติ เลือกว่าต้องการให้เป็นแบบใด แล้วสั่งแปลงอย่างชัดเจน',
-  'inspector.legacy.convertTo': 'แปลงเป็น',
-  'inspector.legacy.convertButton': 'แปลงเป็นโหมด {mode}',
   'stateExpr.activator.hint.empty': 'ใส่การเปรียบเทียบ เช่น >= 5',
   'stateExpr.activator.hint.opOnly': 'ใส่ตัวเลขเพิ่ม เช่น >= 5',
   'stateExpr.activator.hint.notAComparison': 'ใช้ >= <= > < == != แล้วตามด้วยตัวเลข',
