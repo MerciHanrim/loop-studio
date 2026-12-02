@@ -257,7 +257,11 @@ export function Inspector({ editLocked = false }: { editLocked?: boolean } = {})
           <PoolFields key={node.id} id={node.id} d={d} set={set} />
         )}
         {d.kind === 'gate' && <GateFields d={d} set={set} />}
-        {d.kind === 'parameter' && <ParameterFields d={d} set={set} />}
+        {d.kind === 'parameter' && (
+          // keyed per node, as PoolFields: a Shift+click to another Parameter keeps the focus in the
+          // field, and an unkeyed draft was stored into the new node by the next key (#631)
+          <ParameterFields key={node.id} d={d} set={set} />
+        )}
         {d.kind === 'register' && <RegisterFields id={node.id} d={d} set={set} />}
         </section>
         {/* keyed per node, so a half-made rule never carries over to the next stage */}
@@ -348,7 +352,8 @@ export function Inspector({ editLocked = false }: { editLocked?: boolean } = {})
               {timetableRef(ed.flow) === null && <EdgeUnitField key={`unit:${edge.id}`} edgeId={edge.id} ed={ed} setData={setData} />}
             </>
           ) : ed.mode === 'trigger' ? (
-            <TriggerFields ed={ed} setData={setData} />
+            // keyed per connection: a draft Delay never carries over to the next edge (#631)
+            <TriggerFields key={`trigger:${edge.id}`} ed={ed} setData={setData} />
           ) : ed.mode === 'activator' ? (
             <ActivatorField ed={ed} setData={setData} params={paramOptions} />
           ) : (
