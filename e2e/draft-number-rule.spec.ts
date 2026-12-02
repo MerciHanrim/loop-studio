@@ -1,0 +1,182 @@
+import type { Page } from '@playwright/test'
+import { expect, importGraph, openApp, readRiskyFactory, resetAll, test } from './support/loop'
+import { keepPanelDetailsOpen } from './support/panel'
+import { openMonteCarloDialog, openRunSettings } from './support/workbenchMenus'
+
+// #631 step 1 — what `DraftNumberInput` does today on the four events no test pinned:
+// Escape, a selection change, its parent going away, and the stored value changing
+// from outside the field. Pinned BEFORE the field's rule moved into `ui/draftField.ts`,
+// so the move is shown to change none of them. Some of these are not the rule the
+// later steps of #631 aim for (an unkeyed Inspector section carries a draft to the
+// next node); a step that changes one changes its test here, on purpose.
+
+type AnyLoop = Record<string, any>
+
+const GRAPH = JSON.stringify({
+  schema: 'loop-studio/graph',
+  version: 1,
+  nodes: [
+    { id: 'p', type: 'parameter', position: { x: 0, y: 0 }, data: { kind: 'parameter', label: 'P', value: 4 } },
+    { id: 'q', type: 'parameter', position: { x: 0, y: 200 }, data: { kind: 'parameter', label: 'Q', value: 9 } },
+    { id: 'a', type: 'pool', position: { x: 320, y: 0 }, data: { kind: 'pool', label: 'A', activation: 'passive', initial: 7, capacity: null, mode: 'pullAny' } },
+    { id: 'b', type: 'pool', position: { x: 320, y: 200 }, data: { kind: 'pool', label: 'B', activation: 'passive', initial: 3, capacity: null, mode: 'pullAny' } },
+  ],
+  edges: [],
+})
+
+async function scene(page: Page, id: string) {
+  await openApp(page)
+  await resetAll(page)
+  await importGraph(page, GRAPH)
+  await keepPanelDetailsOpen(page)
+  await page.locator(`.react-flow__node[data-id="${id}"]`).click()
+}
+// the Inspector's field; its name gains the hint while it shows, so match the start
+const VALUE = /^Value/
+const START = /^Starting amount/
+const input = (page: Page, name: RegExp) => page.locator('.inspector').getByRole('spinbutton', { name })
+const stored = (page: Page, id: string, key: string) =>
+  page.evaluate(([i, k]) => (window as unknown as { __loop: AnyLoop }).__loop.graph.getState().nodes.find((n: { id: string }) => n.id === i).data[k] ?? null, [id, key] as const)
+const focused = (page: Page, name: RegExp) => input(page, name).evaluate((el) => el === document.activeElement)
+/** selects one node through the store alone: the focus stays where it is (as a Shift+click keeps it) */
+const storeSelect = (page: Page, id: string) =>
+  page.evaluate((i) => {
+    const g = (window as unknown as { __loop: AnyLoop }).__loop.graph
+    const s = g.getState()
+    g.setState({
+      nodes: s.nodes.map((n: { id: string; selected?: boolean }) => (!!n.selected === (n.id === i) ? n : { ...n, selected: n.id === i })),
+      edges: s.edges.map((e: { selected?: boolean }) => (e.selected ? { ...e, selected: false } : e)),
+      selectedNodeId: i,
+      selectedEdgeId: null,
+    })
+  }, id)
+const updateNodeData = (page: Page, id: string, patch: Record<string, unknown>) =>
+  page.evaluate(([i, p]) => (window as unknown as { __loop: AnyLoop }).__loop.graph.getState().updateNodeData(i, p), [id, patch] as const)
+/** select all in the field, then type `-`: a half-typed number, so a draft that stores nothing */
+async function minusOver(page: Page, name: RegExp) {
+  await input(page, name).click()
+  await input(page, name).press('Control+a')
+  await input(page, name).press('Minus')
+  await expect(input(page, name)).toHaveAttribute('aria-invalid', 'true')
+}
+const sim = (page: Page) => page.evaluate(() => (window as unknown as { __loop: AnyLoop }).__loop.sim.getState().seed as number)
+const runs = (page: Page) => page.evaluate(() => (window as unknown as { __loop: AnyLoop }).__loop.mc.getState().config.runs as number)
+
+test.describe('DraftNumberInput today: Escape, a selection change, its parent going away, an outside change (#631)', () => {
+  test('Escape in a live field (Parameter Value): the draft and its mark stay, the focus stays, nothing is stored; leaving shows the stored value', async ({ page }) => {
+    await scene(page, 'p')
+    await minusOver(page, VALUE)
+    await input(page, VALUE).press('Escape')
+    await expect(input(page, VALUE)).toHaveAttribute('aria-invalid', 'true')
+    expect(await focused(page, VALUE)).toBe(true)
+    expect(await stored(page, 'p', 'value')).toBe(4)
+    await input(page, VALUE).press('Tab')
+    await expect(input(page, VALUE)).toHaveValue('4')
+    await expect(input(page, VALUE)).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
+  test('Escape in the Seed field (confirm mode): the folded Run settings close, the field is left, and the typed seed is set', async ({ page }) => {
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, readRiskyFactory())
+    await openRunSettings(page)
+    const field = page.locator('.pstrip__seed')
+    const before = await sim(page)
+    await field.fill('77')
+    expect(await sim(page)).toBe(before) // typing alone sets nothing
+    await field.press('Escape')
+    await expect.poll(() => sim(page)).toBe(77)
+  })
+
+  test('Escape in the Monte Carlo Runs field (confirm mode): the dialog closes, the field is left on the way, and the typed runs are set', async ({ page }) => {
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, readRiskyFactory())
+    await openMonteCarloDialog(page)
+    const dlg = page.locator('.mcdlg[aria-labelledby="mcdlg-title"]')
+    const field = dlg.locator('input[type="number"]').first()
+    const next = (await runs(page)) + 7
+    await field.fill(String(next))
+    await field.press('Escape')
+    await expect(dlg).toBeHidden()
+    expect(await runs(page)).toBe(next)
+  })
+
+  test('the Monte Carlo dialog closed by its ✕ after typing Runs: the click leaves the field first, so the runs are set', async ({ page }) => {
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, readRiskyFactory())
+    await openMonteCarloDialog(page)
+    const dlg = page.locator('.mcdlg[aria-labelledby="mcdlg-title"]')
+    const field = dlg.locator('input[type="number"]').first()
+    const next = (await runs(page)) + 7
+    await field.fill(String(next))
+    await dlg.locator('.mcdlg__x').click()
+    await expect(dlg).toBeHidden()
+    expect(await runs(page)).toBe(next)
+  })
+
+  test('selection change in a KEYED section (Pool Starting amount): the field is new, unmarked and unfocused; the next key reaches nothing', async ({ page }) => {
+    await scene(page, 'a')
+    await minusOver(page, START)
+    await storeSelect(page, 'b')
+    await expect(input(page, START)).toHaveValue('3')
+    await expect(input(page, START)).not.toHaveAttribute('aria-invalid', 'true')
+    expect(await focused(page, START)).toBe(false)
+    await page.keyboard.press('5')
+    expect(await stored(page, 'b', 'initial')).toBe(3)
+    expect(await stored(page, 'a', 'initial')).toBe(7)
+  })
+
+  test('selection change in an UNKEYED section (Parameter Value): the draft and its mark carry over, and the next key stores into the new node', async ({ page }) => {
+    await scene(page, 'p')
+    await minusOver(page, VALUE)
+    await storeSelect(page, 'q')
+    await expect(page.locator('.wb-panel__name').first()).toHaveText(/Q/)
+    await expect(input(page, VALUE)).toHaveAttribute('aria-invalid', 'true')
+    expect(await focused(page, VALUE)).toBe(true)
+    await input(page, VALUE).press('5')
+    await expect.poll(() => stored(page, 'q', 'value')).toBe(-5)
+    expect(await stored(page, 'p', 'value')).toBe(4)
+  })
+
+  test('its parent goes away (Parameter → Pool → Parameter): the draft is dropped, nothing stored, the stored value shows', async ({ page }) => {
+    await scene(page, 'p')
+    await minusOver(page, VALUE)
+    await storeSelect(page, 'a')
+    await expect(input(page, START)).toHaveValue('7')
+    await storeSelect(page, 'p')
+    await expect(input(page, VALUE)).toHaveValue('4')
+    await expect(input(page, VALUE)).not.toHaveAttribute('aria-invalid', 'true')
+    expect(await stored(page, 'p', 'value')).toBe(4)
+  })
+
+  test('the stored value changes from outside during a live draft: leaving shows the new value; typing on stores the draft over it', async ({ page }) => {
+    await scene(page, 'p')
+    await minusOver(page, VALUE)
+    await updateNodeData(page, 'p', { value: 7 })
+    await expect(input(page, VALUE)).toHaveAttribute('aria-invalid', 'true') // the draft still shows
+    await input(page, VALUE).press('Tab')
+    await expect(input(page, VALUE)).toHaveValue('7')
+    expect(await stored(page, 'p', 'value')).toBe(7)
+
+    await minusOver(page, VALUE)
+    await updateNodeData(page, 'p', { value: 8 })
+    await input(page, VALUE).press('5')
+    await expect.poll(() => stored(page, 'p', 'value')).toBe(-5)
+  })
+
+  test('the stored seed changes from outside during a confirm-mode draft: the draft still shows, and Enter sets it over the change', async ({ page }) => {
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, readRiskyFactory())
+    await openRunSettings(page)
+    const field = page.locator('.pstrip__seed')
+    await field.fill('77')
+    await page.evaluate(() => (window as unknown as { __loop: AnyLoop }).__loop.sim.getState().setSeed(9))
+    expect(await sim(page)).toBe(9)
+    await expect(field).toHaveValue('77')
+    await field.press('Enter')
+    expect(await sim(page)).toBe(77)
+  })
+})
