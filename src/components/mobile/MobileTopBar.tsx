@@ -1,11 +1,9 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import { useGraphStore } from '../../store/graphStore'
-import { useReviewStore } from '../../store/reviewStore'
-import { routeImport } from '../../store/revisionIO'
 import { selectOverlay, useUiStore } from '../../store/uiStore'
 import { useT } from '../../i18n'
-import { importErrorMessage } from '../../ui/importError'
+import { importDocumentText } from '../../ui/importAction'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { Logo } from '../Logo'
 import { RevisionChip } from '../RevisionChip'
@@ -29,24 +27,8 @@ export function MobileTopBar() {
   // Confirm or the no-confirm path; Cancel just drops the pending text.
   const [pendingImport, setPendingImport] = useState<string | null>(null)
 
-  const doImport = async (text: string) => {
-    try {
-      const r = await routeImport(text)
-      if (r.kind === 'proposal') {
-        useReviewStore.getState().open(r) // §R10.5 — Review only, no mutation
-        return
-      }
-      if (r.outcome.canvas) setViewport(r.outcome.canvas, { duration: 0 })
-      const warnings = [
-        ...(r.kind === 'project-dropped' ? [r.warning] : []),
-        ...('structuralWarning' in r && r.structuralWarning ? [r.structuralWarning] : []),
-        ...r.outcome.warnings,
-      ]
-      if (warnings.length) window.alert(warnings.join('\n'))
-    } catch (err) {
-      window.alert(importErrorMessage(err, t))
-    }
-  }
+  // #627 — the same Import action as the desktop's (ui/importAction.ts); asking first is the phone's own (below)
+  const doImport = (text: string) => importDocumentText(text, { setViewport, t })
 
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
