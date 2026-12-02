@@ -1,21 +1,13 @@
 import { useProjectStore } from '../store/projectStore'
-import { WORKSPACE_MAX_BYTES } from '../model/workspace'
 import { useGraphStore } from '../store/graphStore'
-import { recommendedRunConfigForExport, useMcStore } from '../store/mcStore'
-import { useSimStore } from '../store/simStore'
-import {
-  decideWorkspaceExport,
-  planWorkspaceExport,
-  type Viewport,
-  type WorkspaceFileOption,
-} from '../store/workspaceIO'
+import { recommendedRunConfigForExport } from '../store/mcStore'
+import type { Viewport } from '../store/workspaceIO'
 import { makeProposal } from '../ui/revisionActions'
 import { downloadText } from '../ui/download'
+import { planWorkspaceDownload, WORKSPACE_FILE_NAME } from '../ui/workspaceExportAction'
 import { useT } from '../i18n'
 import type { ToolbarDialog } from './toolbar/dialogTypes'
 import { DescribedRow } from './toolbar/DescribedMenu'
-
-const MiB = (n: number) => `${(n / (1024 * 1024)).toFixed(1)} MiB`
 
 /** §W8 — Graph JSON (today's file) / Workspace JSON (graph + run config +
  *  last completed distribution + view + canvas + a verified sim snapshot) /
@@ -67,55 +59,15 @@ export function ExportMenuItems({
     onOpenDialog({ kind: 'export-revision' })
   }
 
+  // #627 — the same Workspace export plan as the phone's (ui/workspaceExportAction.ts); the dialog is the
+  // desktop's own (DialogHost's `export-workspace`)
   const workspaceJSON = () => {
-    const mc = useMcStore.getState()
-    const sim = useSimStore.getState()
-    const { full, lean } = planWorkspaceExport(getViewport())
-    const cap = import.meta.env.DEV
-      ? ((window as unknown as { __workspaceMaxBytes?: number }).__workspaceMaxBytes ?? WORKSPACE_MAX_BYTES)
-      : WORKSPACE_MAX_BYTES
-    const decision = decideWorkspaceExport(full, lean, cap)
-
-    if (decision.kind === 'reject') {
-      window.alert(
-        t('export.workspace.reject', {
-          size: MiB(decision.bytes),
-          limit: MiB(WORKSPACE_MAX_BYTES),
-        }),
-      )
+    const step = planWorkspaceDownload(getViewport(), t)
+    if (step.kind === 'reject') {
+      window.alert(step.message)
       return
     }
-
-    const items = [t('export.workspace.item.runConfig')]
-    if (mc.status === 'done' && mc.result)
-      items.push(t('export.workspace.item.distribution', { runs: mc.config.runs }))
-    items.push(
-      t('export.workspace.item.timeline'),
-      t('export.workspace.item.canvas'),
-      t('export.workspace.item.liveRun', { step: sim.stepIndex }),
-    )
-    const summary = `${t('export.workspace.included', { items: items.join(', ') })}\n${t('export.workspace.excluded')}`
-    const write = (opt: WorkspaceFileOption) => () => downloadText(opt.text, 'loop-studio-workspace.json')
-
-    if (decision.kind === 'confirm-omit') {
-      onOpenDialog({
-        kind: 'export-workspace',
-        body: `${summary}\n\n${t('export.workspace.omit.body', {
-          full: MiB(decision.full.bytes),
-          limit: MiB(WORKSPACE_MAX_BYTES),
-          lean: MiB(decision.lean.bytes),
-        })}`,
-        confirmLabel: t('export.workspace.omit.confirm'),
-        run: write(decision.lean),
-      })
-      return
-    }
-    onOpenDialog({
-      kind: 'export-workspace',
-      body: summary,
-      confirmLabel: t('export.workspace.confirm'),
-      run: write(decision.option),
-    })
+    onOpenDialog({ kind: 'export-workspace', body: step.body, confirmLabel: step.confirmLabel, run: () => downloadText(step.text, WORKSPACE_FILE_NAME) })
   }
 
   const run = t('workbench.file.exportRun')

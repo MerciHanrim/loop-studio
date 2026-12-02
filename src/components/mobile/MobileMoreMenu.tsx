@@ -2,24 +2,18 @@ import { useRef, useState, type RefObject } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import { FEEDBACK_URL } from '../../feedback'
 import { MENU_GAME_TEMPLATES, MENU_TEMPLATES, MENU_TOP_TEMPLATES } from '../../model/templates'
-import { WORKSPACE_MAX_BYTES } from '../../model/workspace'
 import { useFilterStore } from '../../store/filterStore'
 import { useAutoFrameStore, hasAutoFrames } from '../../store/autoFrameStore'
 import { WORTH_IT_FLOOR } from '../frames/autoFrames'
 import { selectOnly, useGraphStore } from '../../store/graphStore'
-import { useMcStore } from '../../store/mcStore'
 import { useProjectStore } from '../../store/projectStore'
 import { exportableDocument } from '../../store/sessionActions'
 import { useSimStore } from '../../store/simStore'
 import { PHONE_SPEEDS } from '../../store/playbackTier'
 import { selectOverlay, useUiStore } from '../../store/uiStore'
-import {
-  decideWorkspaceExport,
-  planWorkspaceExport,
-  type Viewport,
-  type WorkspaceFileOption,
-} from '../../store/workspaceIO'
+import type { Viewport } from '../../store/workspaceIO'
 import { downloadText } from '../../ui/download'
+import { planWorkspaceDownload, WORKSPACE_FILE_NAME } from '../../ui/workspaceExportAction'
 import { exportProjectRevision, makeProposal } from '../../ui/revisionActions'
 import { type ProtectedShareLinkResult, copyShareLink, prepareProtectedShareLink, prepareShareLink, shareKb } from '../../ui/shareAction'
 import { useTourStore } from '../../store/tourStore'
@@ -56,7 +50,6 @@ type PendingConfirm = { title: string; body: string; confirmLabel: string; run: 
 // in place. Heavy logic (share encode, workspace plan/decide) is shared with
 // the desktop menus.
 
-const MiB = (n: number) => `${(n / (1024 * 1024)).toFixed(1)} MiB`
 // issue #330 PR 3 — each phone speed's name and per-step time, as literal keys
 const SPEED_KEYS = {
   slow: ['mobile.speed.slow', 'mobile.speed.slow.time'],
@@ -282,56 +275,23 @@ export function MobileMoreMenu({
     if (!r.ok) window.alert(r.message)
   }
 
+  // #627 — the same Workspace export plan as the desktop's (ui/workspaceExportAction.ts); the dialog and
+  // closing the sheet (after the save, and after a refusal) are the phone's own
   const workspaceJSON = () => {
-    const mc = useMcStore.getState()
-    const sim = useSimStore.getState()
-    const { full, lean } = planWorkspaceExport(getViewport())
-    const cap = import.meta.env.DEV
-      ? ((window as unknown as { __workspaceMaxBytes?: number }).__workspaceMaxBytes ??
-        WORKSPACE_MAX_BYTES)
-      : WORKSPACE_MAX_BYTES
-    const decision = decideWorkspaceExport(full, lean, cap)
-    const write = (opt: WorkspaceFileOption) => () => {
-      downloadText(opt.text, 'loop-studio-workspace.json')
+    const step = planWorkspaceDownload(getViewport(), t)
+    if (step.kind === 'reject') {
+      window.alert(step.message)
       closeOverlay()
-    }
-
-    if (decision.kind === 'reject') {
-      window.alert(
-        t('export.workspace.reject', { size: MiB(decision.bytes), limit: MiB(WORKSPACE_MAX_BYTES) }),
-      )
-      closeOverlay()
-      return
-    }
-
-    const items = [t('export.workspace.item.runConfig')]
-    if (mc.status === 'done' && mc.result)
-      items.push(t('export.workspace.item.distribution', { runs: mc.config.runs }))
-    items.push(
-      t('export.workspace.item.timeline'),
-      t('export.workspace.item.canvas'),
-      t('export.workspace.item.liveRun', { step: sim.stepIndex }),
-    )
-    const summary = `${t('export.workspace.included', { items: items.join(', ') })}\n${t('export.workspace.excluded')}`
-
-    if (decision.kind === 'confirm-omit') {
-      setPendingConfirm({
-        title: t('export.workspace.title'),
-        body: `${summary}\n\n${t('export.workspace.omit.body', {
-          full: MiB(decision.full.bytes),
-          limit: MiB(WORKSPACE_MAX_BYTES),
-          lean: MiB(decision.lean.bytes),
-        })}`,
-        confirmLabel: t('export.workspace.omit.confirm'),
-        run: write(decision.lean),
-      })
       return
     }
     setPendingConfirm({
       title: t('export.workspace.title'),
-      body: summary,
-      confirmLabel: t('export.workspace.confirm'),
-      run: write(decision.option),
+      body: step.body,
+      confirmLabel: step.confirmLabel,
+      run: () => {
+        downloadText(step.text, WORKSPACE_FILE_NAME)
+        closeOverlay()
+      },
     })
   }
 
