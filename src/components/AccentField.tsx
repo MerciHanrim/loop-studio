@@ -5,6 +5,17 @@ import { accentTargets, useGraphStore } from '../store/graphStore'
 import { readRecentAccents, rememberAccent } from '../store/recentAccents'
 import { accentNotices, FLOW_PALETTE, type AccentNotice } from '../ui/flowColour'
 import { useIsMobile } from '../ui/media'
+import { type DraftRule, escapeCancelsDraft, type FieldRead, useDraftField } from '../ui/draftField'
+
+// #631 — the Hex field's rule: set on Enter or leaving the field; a blank sets
+// nothing; a text it cannot use keeps its draft with the error text, shown once the
+// edit is confirmed and gone when typing starts again (never while typing)
+const ACCENT_RULE: DraftRule = { mode: 'confirm', blank: 'nothing', invalidOnConfirm: 'keep', markInvalid: 'confirmed' }
+const readAccentText = (text: string): FieldRead<string> => {
+  const parsed = parseAccentInput(text)
+  if (parsed.ok) return { kind: 'value', value: parsed.value }
+  return parsed.reason === 'empty' ? { kind: 'blank' } : { kind: 'invalid' }
+}
 
 // docs/flow-colour-and-compact-nodes.md FC-5 — the Inspector's Colour section.
 //
@@ -88,12 +99,29 @@ export function AccentField() {
   // canvas keeps the focus here), an unconfirmed draft is dropped: never shown
   // for the new targets, never written to them by a later Enter or blur, even
   // while the field keeps the focus. Dropping, like Escape, never writes.
+  // #631 — on the shared draft rule (docs/draft-fields.md): `forKey` is that drop.
   const targetKey = useMemo(() => `${targets.nodeIds.join('\n')}\t${targets.edgeIds.join('\n')}`, [targets])
-  const [draft, setDraft] = useState<{ text: string; error: 'alpha' | 'format' | null; forKey: string } | null>(null)
-  if (draft !== null && draft.forKey !== targetKey) setDraft(null)
-  const liveDraft = draft !== null && draft.forKey === targetKey ? draft : null
-  const hexDraft = liveDraft?.text ?? null
-  const hexError = liveDraft?.error ?? null
+  const {
+    text: hexDraft,
+    invalid: hexInvalid,
+    edit,
+    confirm,
+    cancel,
+    focus,
+    blur,
+  } = useDraftField<string>({
+    value: current.value,
+    rule: ACCENT_RULE,
+    read: readAccentText,
+    onCommit: (v) => {
+      if (v !== null) apply(v)
+    },
+    forKey: targetKey,
+    // a confirm writes even the stored colour, which moves it to the front of Recent
+    same: () => false,
+  })
+  const hexParsed = hexInvalid && hexDraft !== null ? parseAccentInput(hexDraft) : null
+  const hexError = hexParsed !== null && !hexParsed.ok && hexParsed.reason !== 'empty' ? hexParsed.reason : null
 
   const apply = (value: string | null) => {
     if (count === 0) return
@@ -120,20 +148,6 @@ export function AccentField() {
   useEffect(() => {
     if (pickerRef.current) pickerRef.current.value = pickerValue
   }, [pickerValue, hasTargets])
-
-  const commitHex = () => {
-    // only a draft typed for this render's targets: `apply` writes to them
-    if (liveDraft === null) return
-    const parsed = parseAccentInput(liveDraft.text)
-    if (parsed.ok) {
-      apply(parsed.value)
-      setDraft(null)
-    } else if (parsed.reason === 'empty') {
-      setDraft(null)
-    } else {
-      setDraft({ ...liveDraft, error: parsed.reason })
-    }
-  }
 
   if (count === 0) return null
 
@@ -235,16 +249,17 @@ export function AccentField() {
             placeholder={current.mixed ? t('inspector.accent.mixed') : '#336699'}
             aria-invalid={hexError ? true : undefined}
             aria-describedby={hexError ? `${ids}-hexerr` : undefined}
-            onChange={(e) => setDraft({ text: e.target.value, error: null, forKey: targetKey })}
+            onChange={(e) => edit(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
-                commitHex()
-              } else if (e.key === 'Escape') {
-                setDraft(null)
+                confirm()
+              } else if (escapeCancelsDraft(e.nativeEvent)) {
+                cancel()
               }
             }}
-            onBlur={commitHex}
+            onFocus={focus}
+            onBlur={blur}
           />
         </label>
         <label className="accent-field__picker">
