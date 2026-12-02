@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import {
   expect,
@@ -2567,4 +2568,65 @@ test('a tap on a stored line whose id starts as a read connection’s does selec
   await expect.poll(() => page.evaluate(() => (window as unknown as { __loop: Record<string, { getState: () => { selectedEdgeId: string | null } }> }).__loop.graph.getState().selectedEdgeId)).toBe('read:x')
   const node = await page.evaluate(() => (window as unknown as { __loop: Record<string, { getState: () => { selectedNodeId: string | null } }> }).__loop.graph.getState().selectedNodeId)
   expect(node).toBeNull()
+})
+
+// #627 — the phone's Workspace export over the size limit (§W4). The desktop's two cases are in
+// workspace.spec.ts ('§W4 size prompts (dev cap)'); these run the phone's own menu (More ▸ Export ▸ Workspace
+// JSON), with the dev build's lowered cap.
+test.describe('phone Workspace export — over the size limit (#627)', () => {
+  const SMALL = JSON.stringify({
+    schema: 'loop-studio/graph',
+    version: 1,
+    nodes: [
+      { id: 'src', type: 'source', position: { x: 0, y: 0 }, data: { kind: 'source', label: 'S', activation: 'automatic', mode: 'pushAny' } },
+      { id: 'pool', type: 'pool', position: { x: 240, y: 0 }, data: { kind: 'pool', label: 'P', activation: 'passive', initial: 0, capacity: null, mode: 'pullAny' } },
+    ],
+    edges: [{ id: 'e', type: 'loop', source: 'src', target: 'pool', sourceHandle: 'out', targetHandle: 'in', data: { kind: 'resource', flow: '2' } }],
+  })
+  const exportWorkspace = async (page: Page) => {
+    await page.getByRole('button', { name: 'More' }).click()
+    await page.locator('.sheet[aria-label="More"] .sheet__row', { hasText: 'Export' }).click()
+    await page.locator('.sheet[aria-label="Export"] .sheet__row', { hasText: 'Workspace JSON' }).click()
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, SMALL)
+    await runMc(page, { baseSeed: 1, runs: 40, steps: 4, tracked: [] })
+  })
+
+  test('over the limit only with the distribution: the phone asks to save without it; the file says it was left out; the sheet closes', async ({ page }) => {
+    // a cap between the size with the distribution and the size without it
+    await page.evaluate(() => {
+      const l = (window as unknown as { __loop: { io: { planWorkspaceExport: (v: unknown) => { full: { bytes: number }; lean: { bytes: number } } } } }).__loop
+      const plan = l.io.planWorkspaceExport({ x: 0, y: 0, zoom: 1 })
+      ;(window as unknown as { __workspaceMaxBytes: number }).__workspaceMaxBytes = Math.floor((plan.full.bytes + plan.lean.bytes) / 2)
+    })
+    const download = page.waitForEvent('download')
+    await exportWorkspace(page)
+    const dlg = page.locator('.mcdlg--confirm')
+    await expect(dlg).toBeVisible()
+    await expect(dlg).toContainText(/over the .* limit/)
+    await dlg.getByRole('button', { name: /save without it/i }).click()
+    const ws = JSON.parse(readFileSync((await (await download).path())!, 'utf8')).workspace
+    expect(ws.mc.resultOmitted).toBe('size-limit')
+    expect(ws.mc.result).toBeUndefined()
+    await expect(page.locator('.sheet')).toHaveCount(0)
+  })
+
+  test('over the limit even without the distribution: the phone alerts, saves nothing, and closes the sheet', async ({ page }) => {
+    await page.evaluate(() => ((window as unknown as { __workspaceMaxBytes: number }).__workspaceMaxBytes = 10))
+    let alerted = ''
+    page.once('dialog', (d) => {
+      alerted = d.message()
+      void d.accept()
+    })
+    const noDownload = page.waitForEvent('download', { timeout: 1500 }).catch(() => null)
+    await exportWorkspace(page)
+    expect(await noDownload).toBeNull()
+    expect(alerted).toMatch(/over the .* limit even without the distribution/)
+    await expect(page.locator('.mcdlg--confirm')).toHaveCount(0)
+    await expect(page.locator('.sheet')).toHaveCount(0)
+  })
 })
