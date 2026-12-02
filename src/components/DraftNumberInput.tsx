@@ -32,6 +32,7 @@ export function DraftNumberInput({
   value,
   allowEmpty,
   valid,
+  acceptsText,
   commitOnConfirm,
   onCommit,
   onInvalidChange,
@@ -41,6 +42,13 @@ export function DraftNumberInput({
   allowEmpty: boolean
   /** a further rule on a finite parse (e.g. `n >= 0`); absent ⇒ any finite number */
   valid?: (n: number) => boolean
+  /**
+   * a field's own rule on the TEXT, before it is read as a number (#631): a
+   * non-blank text it refuses is invalid. The activator Offset takes `-?digits`
+   * only, so `1e2` and `1.0`, numbers to the browser, store nothing there.
+   * Absent ⇒ any text the browser reads as a number.
+   */
+  acceptsText?: (text: string) => boolean
   /** commit on Enter or blur only, never while typing; a blank commits nothing */
   commitOnConfirm?: boolean
   onCommit: (n: number | null) => void
@@ -61,6 +69,7 @@ export function DraftNumberInput({
   // an "empty" is an edit in progress: never committed as a blank, and invalid.
   const read = (text: string, bad: boolean): FieldRead<number> => {
     if (text === '' && bad) return { kind: 'invalid' }
+    if (text !== '' && acceptsText && !acceptsText(text)) return { kind: 'invalid' }
     const r = readDraft(text, valid)
     return r.kind === 'value' ? { kind: 'value', value: r.n } : r
   }
