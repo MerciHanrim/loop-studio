@@ -8,16 +8,20 @@ import { ensureTimelineOpen, expect, openApp, resetAll, test, snap } from './sup
 // ring), keyboard-focus (dashed ring), and `invalid` (dashed --warn outline
 // + a corner `!` flag) states.
 
+// The positions are the grid places the pre-grid conversion gave this scene when it was opened (the pixel
+// baseline was taken of that scene); #645 removed the conversion, so the scene is written out at those places
+// and declares the current `layoutVersion`.
 const GRAPH = JSON.stringify({
   schema: 'loop-studio/graph',
   version: 1,
+  layoutVersion: 1,
   nodes: [
-    { id: 'gold', type: 'pool', position: { x: 40, y: 40 }, data: { kind: 'pool', label: 'Gold', activation: 'passive', initial: 3, capacity: null, mode: 'pullAny' } },
-    { id: 'p_rate', type: 'parameter', position: { x: 40, y: 200 }, data: { kind: 'parameter', label: 'Sale price', value: 4.5, min: 0, max: 10, step: 0.5, unit: 'gold' } },
-    { id: 'r_ok', type: 'register', position: { x: 320, y: 200 }, data: { kind: 'register', label: 'Revenue', expr: '@gold * @p_rate', format: 'float', unit: 'kKRW/day' } },
-    { id: 'r_bad', type: 'register', position: { x: 560, y: 200 }, data: { kind: 'register', label: 'Ratio', expr: '1 / (@gold - @gold)', unit: 'gold' } },
+    { id: 'gold', type: 'pool', position: { x: 48, y: 36 }, data: { kind: 'pool', label: 'Gold', activation: 'passive', initial: 3, capacity: null, mode: 'pullAny' } },
+    { id: 'p_rate', type: 'parameter', position: { x: 48, y: 196 }, data: { kind: 'parameter', label: 'Sale price', value: 4.5, min: 0, max: 10, step: 0.5, unit: 'gold' } },
+    { id: 'r_ok', type: 'register', position: { x: 320, y: 196 }, data: { kind: 'register', label: 'Revenue', expr: '@gold * @p_rate', format: 'float', unit: 'kKRW/day' } },
+    { id: 'r_bad', type: 'register', position: { x: 608, y: 196 }, data: { kind: 'register', label: 'Ratio', expr: '1 / (@gold - @gold)', unit: 'gold' } },
     // a Register with NO unit — must render exactly as before (no trailing span)
-    { id: 'r_plain', type: 'register', position: { x: 820, y: 200 }, data: { kind: 'register', label: 'Holdings', expr: '@gold', format: 'int' } },
+    { id: 'r_plain', type: 'register', position: { x: 864, y: 196 }, data: { kind: 'register', label: 'Holdings', expr: '@gold', format: 'int' } },
   ],
   edges: [],
 })

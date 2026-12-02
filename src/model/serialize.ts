@@ -26,8 +26,8 @@ export const SCHEMA_V6 = 'loop-studio/graph/6'
 export const SCHEMA_V7 = 'loop-studio/graph/7'
 const SCHEMA_VERSION = 1
 /** issue #344, docs/diagram-layout.md §DL2.8 — the current layout rules: 1 =
- *  the 16 px grid with the 28 px port row. A document with a lower (or no)
- *  `layoutVersion` is re-placed once when it is opened. */
+ *  the 16 px grid with the 28 px port row. Written on every save; since #645
+ *  a document with a lower (or no) `layoutVersion` opens as written. */
 export const LAYOUT_VERSION = 1
 
 import { hasKindsTable, hasRunRules, hasTableMeaning, hasTimetables, hasUnits, type ModelSemanticsVersion } from './modelVersion'
@@ -251,8 +251,9 @@ export type GraphDoc = {
   version: number
   /** issue #344, docs/diagram-layout.md §DL2.8 — which layout rules the
    *  positions follow. Written on every save (`LAYOUT_VERSION`); absent ⇒ 0, a
-   *  layout from before the grid, converted once when the document is opened.
-   *  Not part of either digest (the positions themselves are). */
+   *  layout from before the grid, which opens as written (#645; it was
+   *  converted once on open until then). Not part of either digest (the
+   *  positions themselves are). */
   layoutVersion?: number
   nodes: LoopNode[]
   edges: LoopEdge[]
@@ -882,6 +883,8 @@ function isDrawableNodeEntry(n: unknown): boolean {
   const p = o.position as { x?: unknown; y?: unknown } | undefined
   return !!p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y)
 }
+/** #645 — a normalized node the store can read: its `data` is present and not `null` (see `deserialize`) */
+const hasNodeData = (n: LoopNode): boolean => (n as { data?: unknown }).data != null
 /** a node with its rule in canonical form; a rule that does not read refuses the file */
 function canonicalRuleOn(n: LoopNode): LoopNode {
   const raw = (n.data as { run?: unknown } | undefined)?.run
@@ -972,7 +975,7 @@ export function deserialize(text: string): {
     throw new GraphFileError('missing-nodes-edges', 'Graph file is missing its nodes or edges.')
   }
   if (!obj.nodes.every(isDrawableNodeEntry)) {
-    throw new GraphFileError('bad-node', 'A node in this file has no id or no position.')
+    throw new GraphFileError('bad-node', 'A node in this file has no id, no position or no data.')
   }
   const rrc =
     obj.recommendedRunConfig && typeof obj.recommendedRunConfig === 'object' && !Array.isArray(obj.recommendedRunConfig)
@@ -994,6 +997,15 @@ export function deserialize(text: string): {
   // §M4-1 — a field's `unit` key, the unit lists and `time` are read only from
   // a `/graph/4` document; on an earlier schema the number is the base unit
   const graph = normalizeGraph({ nodes: obj.nodes as LoopNode[], edges: obj.edges as LoopEdge[] })
+  // #645 (reviewer's decision, 2026-12-02) — a node left with no `data` once it is normalized refuses the
+  // document. Normalizing fills a flow kind's defaults from its `type`, so this is a node with `data` missing or
+  // `null` and no `type` that fills it (none, an unknown one, or a parameter / register, whose reader does not
+  // make data from nothing): the store and the engine read `data.kind` on every node, and such a node used to stop the
+  // load part-way (a share link applied part of it). Any other `data` (an object with an unknown kind, an
+  // array, a string) still opens as written: the canvas draws it and the Inspector says it cannot be read.
+  if (!graph.nodes.every(hasNodeData)) {
+    throw new GraphFileError('bad-node', 'A node in this file has no id, no position or no data.')
+  }
   // #645 (owner's decision, 2026-12-02) — a state connection in a mode this
   // version does not read (the retired `node`, or anything else) refuses the
   // document whole, naming the connection and the mode. It used to open inert,

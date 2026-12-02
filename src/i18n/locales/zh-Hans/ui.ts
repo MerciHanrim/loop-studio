@@ -243,7 +243,7 @@ const ui = {
   'import.error.badTimetableWhole': '时间表 {table} 无法读取：某个字段缺失或无效。',
   'import.error.badRunRule': '{node} 的运行规则无法读取：某个字段缺失或无效。',
   'import.error.badStateMode': '连线 {edge} 使用的模式 {mode} 不受 Loop Studio 支持，因此未打开此图。',
-  'import.error.badNode': '此文件中的某个节点缺少 id 或位置。',
+  'import.error.badNode': '此文件中的某个节点缺少 id、位置或数据。',
   'import.structuralWarning': '这张图存在结构问题，下列连接被忽略：\n{detail}',
   'import.modelLayerUnreadable': '这个文件的模型层内容无法读取（{detail}），它的项目数据已被忽略。',
   'mobile.more.import': '导入文件',

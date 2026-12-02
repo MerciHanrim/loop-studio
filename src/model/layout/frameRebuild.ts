@@ -1,8 +1,8 @@
 // docs/diagram-layout.md §DL2.9 / §DL5.3 (issue #344) — the clearance a
 // re-placement keeps between nodes, and how a saved frame is rebuilt around the
 // nodes it shows once they have moved. Shared by the bundled Templates
-// (`placeTemplate`), the one-time conversion of an older document and Tidy to
-// grid. Pure and deterministic.
+// (`placeTemplate`) and Tidy to grid (the one-time conversion of an older
+// document used it too until #645 removed it). Pure and deterministic.
 
 import { GRID } from './grid'
 

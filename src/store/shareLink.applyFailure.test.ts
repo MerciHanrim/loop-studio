@@ -5,7 +5,6 @@ import { encodeShareText } from '../model/share'
 import { sealShareText } from '../model/shareProtected'
 import { useFrameStore } from './frameStore'
 import { persistNow, setDocumentBoundarySink, useGraphStore } from './graphStore'
-import { migrateDocument } from './layoutConvert'
 import { useMcStore } from './mcStore'
 import { useProjectStore } from './projectStore'
 import { __resetProtectedLinkForTests, dismissProtectedNotice, submitProtectedPassword, useProtectedLinkStore } from './protectedLink'
@@ -15,13 +14,11 @@ import { useSimStore } from './simStore'
 // #420 — a share link whose document `deserialize` accepts but the load cannot
 // open. Two different failures, two different outcomes:
 //
-//  - BEFORE the apply (`bad-graph`): the older-layout re-placement (issue
-//    #344, `layoutVersion: 0`) meets a node entry with no `data` — `deserialize`
-//    checks only id and position, the re-placement reads `data.label`. Until
-//    this fix the re-placement ran inside `loadDoc`, after the confirm and after
-//    the run-stop; the promise rejected, the fragment stayed, and the first-run
-//    Welcome card (which waits on the promise) never appeared. It now runs with
-//    the other validation (§U5.2 stage 5): nothing has changed when it fails.
+//  - BEFORE the apply (`bad-graph`): a node entry with no `data`. #420 caught
+//    it in the older-layout re-placement, which read `data.label`; #645 removed
+//    that re-placement, and the reader refuses such a node itself (`bad-node`),
+//    at every layout version. Before #645 a CURRENT-layout link with it passed
+//    the reader and failed during the apply, with part of it applied.
 //  - DURING the apply (`apply-failed`): a throw from `applySharedGraph` comes
 //    after `pause()` and possibly after `loadDoc`'s `set`. That state is NOT
 //    the one from before the link, and the outcome says so (§U5.5).
@@ -95,12 +92,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('before the apply — a plain link whose older layout cannot be re-placed', () => {
-  it('fails as bad-graph before the confirm: document, run, MC and frames untouched; fragment stripped; one warning', async () => {
+describe('before the apply — a plain link with a node that has no data', () => {
+  it.each([0, LAYOUT_VERSION])('fails as bad-graph before the confirm (layoutVersion %i): document, run, MC and frames untouched; fragment stripped; one warning', async (layoutVersion) => {
     const before = snapshot()
     let strips = 0
     const out = await consumeShareLink({
-      hash: await plainHash(docText([POOL, NO_DATA], 0)),
+      hash: await plainHash(docText([POOL, NO_DATA], layoutVersion)),
       confirm: NEVER, // the failure is a validation failure: no replace question
       stripFragment: () => {
         strips++
@@ -119,25 +116,22 @@ describe('before the apply — a plain link whose older layout cannot be re-plac
     expect(after.mc.config.runs).toBe(137)
     expect(after.frames).toEqual(before.frames)
     expect(strips).toBe(1)
-    expect(warn.mock.calls).toEqual([['Loop Studio: ignored a share link whose graph could not be opened.']])
+    expect(warn.mock.calls).toEqual([['Loop Studio: ignored a share link whose graph did not parse.']])
   })
 
-  it('a valid older-layout link still loads, nodes / connections / FRAMES re-placed exactly as `loadDoc` re-placed them', async () => {
+  it('a valid older-layout link loads as written (#645): nodes, connections and frames where the link put them', async () => {
     const text = docText([SOURCE, POOL], 0, { edges: [EDGE], frames: [FRAME] })
     const parsed = deserialize(text)
     expect(parsed.frames).toHaveLength(1) // the fixture's frame survives §R5-1.1
-    // what `loadDoc` computed under `isLegacyLayout(opts.layoutVersion)` before this change
-    const expected = migrateDocument({ nodes: parsed.nodes, edges: parsed.edges, frames: [...parsed.frames] })
-    expect(expected.frames![0].rect).not.toEqual(FRAME.rect) // the re-placement moves the frame too, so the check is not vacuous
     const out = await consumeShareLink({ hash: await plainHash(text), confirm: () => true, stripFragment: () => {} })
     expect(out).toEqual({ kind: 'loaded' })
     const g = useGraphStore.getState()
-    expect(g.nodes.map((n) => ({ id: n.id, position: n.position }))).toEqual(expected.nodes.map((n) => ({ id: n.id, position: n.position })))
-    expect(g.edges.map((e) => [e.id, (e.data as { route?: unknown } | undefined)?.route, (e.data as { waypoints?: unknown } | undefined)?.waypoints])).toEqual(
-      expected.edges.map((e) => [e.id, (e.data as { route?: unknown } | undefined)?.route, (e.data as { waypoints?: unknown } | undefined)?.waypoints]),
-    )
-    expect(useFrameStore.getState().snapshot()).toEqual(expected.frames) // the frame, rebuilt around the re-placed nodes
-    expect(LAYOUT_VERSION).toBeGreaterThan(0) // the re-placement is a real step, not a no-op
+    expect(g.nodes.map((n) => ({ id: n.id, position: n.position }))).toEqual([
+      { id: 's', position: SOURCE.position },
+      { id: 'p', position: POOL.position },
+    ])
+    expect(g.edges.map((e) => [e.id, (e.data as { route?: unknown } | undefined)?.route, (e.data as { waypoints?: unknown } | undefined)?.waypoints])).toEqual([['e', undefined, undefined]]) // still a curve
+    expect(useFrameStore.getState().snapshot()).toEqual(parsed.frames) // the frame as the link has it
     expect(useSimStore.getState().status).not.toBe('running') // the normal load still stops the run first
   })
 })
@@ -214,11 +208,11 @@ describe('during the apply — the load itself throws', () => {
 })
 
 describe('a protected link', () => {
-  it('older layout that cannot be re-placed: after the right password the "not a diagram" notice, nothing touched, the promise settles when the notice closes', async () => {
+  it.each([0, LAYOUT_VERSION])('a node with no data (layoutVersion %i): after the right password the "not a diagram" notice, nothing touched, the promise settles when the notice closes', async (layoutVersion) => {
     const before = snapshot()
     const strip = vi.fn()
     let settled: unknown = null
-    const done = consumeShareLink({ hash: await protectedHash(docText([POOL, NO_DATA], 0)), confirm: NEVER, stripFragment: strip }).then((o) => {
+    const done = consumeShareLink({ hash: await protectedHash(docText([POOL, NO_DATA], layoutVersion)), confirm: NEVER, stripFragment: strip }).then((o) => {
       settled = o
       return o
     })

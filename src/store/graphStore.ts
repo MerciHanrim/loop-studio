@@ -371,7 +371,7 @@ type GraphStore = {
    *  (the palette click, which has no drop point of its own) */
   addNodeAt: (kind: NodeKind, position: XY, opts?: { free?: boolean; findFree?: boolean }) => void
   /** issue #344 §DL2.10 — re-place the current document on the grid by the
-   *  same rules as the one-time conversion: ONE undo entry (graph + saved
+   *  §DL2.2 rules: ONE undo entry (graph + saved
    *  frames), cosmetic (no simulation change). Returns how many nodes moved;
    *  0 ⇒ nothing changed and no entry was made. Refused while locked. */
   tidyToGrid: () => number

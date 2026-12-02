@@ -172,11 +172,11 @@ export async function routeImport(text: string): Promise<RouteResult> {
   // PROVED (the declared one, or v2 for a recovered legacy file), then adopt
   // the header. `loaded` is that same projection, so the adopted baseline
   // digest equals what `projectStore.liveDigest()` computes right after.
-  // issue #344 §DL2.8 — a revision opens exactly as recorded (no layout
-  // re-placement), or it would differ from its own revision on open.
+  // A revision opens exactly as recorded (every document does since #645, which
+  // removed the pre-grid re-placement that `keepLayout` used to skip here).
   // issue #344 step 3 — a revision whose header declares semantics before
   // `loop-revision/10` keeps its recorded label places too (§ER15.1, §R10-6)
-  const outcome = await importFile(text, { modelVersion: read.modelVersion, keepLayout: true, recordLabels: recordKeepsLabels(read.project) })
+  const outcome = await importFile(text, { modelVersion: read.modelVersion, recordLabels: recordKeepsLabels(read.project) })
   useProjectStore.getState().openRevisionFromFile(read.project, digestOfCanonical(loaded))
   return { kind: 'revision', outcome, project: read.project, legacyV2Recovered: read.legacyV2Recovered }
 }

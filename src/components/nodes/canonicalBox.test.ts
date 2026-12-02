@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoopNode } from '../../model/types'
-import { canonicalBox, legacyCanonicalBoxBeforeOutlineContainment, textWidthBound, titleLines } from './canonicalBox'
-import LEGACY from '../../../test/fixtures/legacy-canonical-boxes.json'
-import eqDoc from '../../../test/fixtures/templates-before-step4/equilibrium.json'
-import dlDoc from '../../../test/fixtures/templates-before-step4/deadlock.json'
-import coffeeDoc from '../../../test/fixtures/templates-before-step4/coffee-roastery.json'
-import gachaDoc from '../../../test/fixtures/templates-before-step4/gacha-banner-zones.json'
-import mmoDoc from '../../../test/fixtures/templates-before-step4/mmo-progression.json'
+import { canonicalBox, textWidthBound, titleLines } from './canonicalBox'
 import { MAX_NODE_H, OUTLINE_DEPTH, portInsetFraction } from './silhouette'
 
 // issue #344 §DL2.1 — the canonical box: from the document alone, an upper
@@ -53,30 +47,6 @@ describe('canonicalBox', () => {
   it('counts combining marks as zero width and spacing vowels as wide', () => {
     expect(textWidthBound('ก่', 14)).toBe(textWidthBound('ก', 14))
     expect(textWidthBound('กา', 14)).toBeGreaterThan(textWidthBound('ก', 14))
-  })
-})
-
-// the layout migration's frame membership (§DL2.8) — FROZEN: the box of every
-// node of the Templates as they stood before step 4, as Step 4's canonicalBox
-// gave it (checked node for node against that code when this was written)
-describe('legacyCanonicalBoxBeforeOutlineContainment (frozen)', () => {
-  const docs = { equilibrium: eqDoc, deadlock: dlDoc, 'coffee-roastery': coffeeDoc, 'gacha-banner-zones': gachaDoc, 'mmo-progression': mmoDoc } as unknown as Record<string, { nodes: LoopNode[] }>
-  it('gives every node of the pre-step-4 Templates exactly the recorded box', () => {
-    const table: Record<string, Record<string, number[]>> = {}
-    for (const [name, doc] of Object.entries(docs)) {
-      table[name] = {}
-      for (const n of [...doc.nodes].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-        const b = legacyCanonicalBoxBeforeOutlineContainment(n)
-        table[name][n.id] = [b.w, b.h]
-      }
-    }
-    expect(table).toEqual(LEGACY)
-  })
-
-  it('is not the current canonical box: a Converter is narrower without the #337 outline room', () => {
-    const conv = node('converter', { label: 'Gekaufte Nahrung (Einheiten)', mode: 'pullAny' })
-    expect(legacyCanonicalBoxBeforeOutlineContainment(conv).w).toBe(12 + 14 + 135 + 12)
-    expect(canonicalBox(conv).w).toBeGreaterThan(legacyCanonicalBoxBeforeOutlineContainment(conv).w)
   })
 })
 

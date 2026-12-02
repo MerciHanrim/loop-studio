@@ -31,28 +31,25 @@ The release notes, the change declaration and the baselines are settled once, af
 - DL2.3 Idempotent: re-placing a re-placed graph changes nothing.
 - DL2.4 Engine digest and simulation results never change; the full content digest changes (positions are cosmetic content).
 
-## DL2.8. The one-time conversion and `layoutVersion`
+## DL2.8. `layoutVersion`, and no conversion on open
 
 - The file carries `layoutVersion` (`LAYOUT_VERSION = 1`), written on every save; absent means 0, a pre-grid layout. It is not part of either digest.
-- A document with an older `layoutVersion` is re-placed ONCE when it is opened — a graph file, a Workspace, a share link, the autosave record (converted by the boot module before the stores read it) — **before its history starts**: never an undo entry. The next save writes the current version, so it never runs again.
-- **Records are never re-placed automatically** (Lumi, 2026-10-09). A revision or proposal payload is a record with its own digest and a comparison base, not an ordinary document:
-  - a revision file and a proposal payload always keep their recorded coordinates — opened, opened as a document, or applied;
-  - a Project autosave based on a revision (an autosave record carrying a Project header) is not converted either;
-  - the base revision and the proposal source stay as recorded, so Review shows the real layout differences;
-  - **Tidy to grid** on such a document changes only the current document, as one cosmetic change and one undo step, like any other edit.
-  Converting them on open would make a document differ from its own revision the moment it opens and turn every exact proposal into a non-exact one.
-- Ordinary documents, files and share links are converted once, by their `layoutVersion`.
-- Bundled Templates and modules are never converted: they open at their source coordinates (step 4 re-places those).
+- **Every document opens with its positions as written** (owner's decision, 2026-12-02, #645): a graph file, a Workspace, a share link, a protected link, the autosave record, a revision, a proposal. Nothing re-places it on open.
+  - A pre-grid document (`layoutVersion` 0) opens where it was drawn, its connections without a `route` still curves (§ER14.1). Its next save writes `layoutVersion: 1`; that is the only change the save makes, and it is intended.
+  - **Tidy to grid** is the one way to re-place a document: one cosmetic change and one undo step, like any other edit.
+  - Until #645, a pre-grid ordinary document was re-placed once when it was opened (v0.25.0, issue #344), records excepted. The autosave record was converted by the boot module (`layoutBoot.ts`), whose rewrite also dropped the record's kinds, time, timetables and recommended run settings; removing it removes that save path.
+- **Records are never re-placed automatically** (Lumi, 2026-10-09): a revision file and a proposal payload keep their recorded coordinates, so a document never differs from its own revision the moment it opens. Since #645 this holds for every document.
+- Bundled Templates and modules open at their source coordinates (step 4 re-places those).
 - A position placed freely with Alt in a current document is kept.
 
-## DL2.9. Frames in a re-placement (the one-time conversion and Tidy to grid)
+## DL2.9. Frames in a re-placement (Tidy to grid)
 
-- Each node's box BEFORE the move is read first, before any node's size or place changes: the one-time conversion reads the box the document was drawn with when it was saved (`legacyCanonicalBoxBeforeOutlineContainment`, frozen — the canonical box before #337 drew the five kinds for their own width), Tidy to grid the current canonical box.
+- Each node's box BEFORE the move is read first, before any node's size or place changes: the current canonical box. (The one-time conversion, removed in #645, read a frozen box from before #337, so a node #337 draws wider stayed its frame's.)
 - Two sets per frame, from those boxes:
   - the **held set** — the nodes fully inside: the frame's members, as before;
   - the **visual coverage set** — the nodes whose centre was inside. It decides no membership; it only sizes the frame.
 - The rebuilt frame covers every node of both sets at its new place and current size, keeps its own padding on each side where it had more than 24 px, at least 24 px, and is snapped outward. A frame that showed no node keeps its snapped rect.
-- So no frame edge runs through a node that sat in it, and a node #337 draws wider never falls out of its frame.
+- So no frame edge runs through a node that sat in it.
 - Membership afterwards (Lumi, 2026-10-10):
   - before the re-placement, the held set is computed by the usual full-containment rule;
   - the re-placement rebuilds each frame so it also covers the nodes that sat in it visually (the coverage set);

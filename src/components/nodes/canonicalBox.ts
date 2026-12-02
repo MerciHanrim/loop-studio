@@ -1,6 +1,6 @@
 // docs/diagram-layout.md §DL2.1 (issue #344) — a node's CANONICAL box.
 //
-// The one-time layout conversion and Tidy to grid must give the same result in
+// Tidy to grid and the Templates' placement must give the same result in
 // every language, browser and platform, so they never measure the DOM or a
 // font. This is the widest box a node's content can take, from the document
 // alone: every character is given an UPPER-BOUND advance for its script (any
@@ -163,26 +163,6 @@ function outlineReach(kind: NodeKind, h: number): [number, number] {
     r = Math.max(r, REF - s[1])
   }
   return [l + ROW_CLEAR, r + ROW_CLEAR]
-}
-
-/** FROZEN — the canonical box as it was computed before #337 drew the Pool,
- *  Source, Drain, Converter and Gate for their own width (the content and the
- *  kind's paddings only). Used ONLY by the layout migration, to decide which
- *  nodes a saved frame held as the document was drawn when it was saved
- *  (§DL2.8): a node #337 draws wider stays its frame's. Never changes; pinned
- *  by `canonicalBox.test.ts` over the Templates as they stood before step 4. */
-export function legacyCanonicalBoxBeforeOutlineContainment(node: LoopNode): CanonicalBox {
-  const kind = node.type as NodeKind
-  const title = String((node.data as { label?: unknown }).label ?? '')
-  const lines = titleLines(title, kind === 'parameter' || kind === 'register' ? NARROW_TITLE : undefined)
-  const rs = rows(node)
-  const titleW = lines.length > 1 ? TITLE_MAX : lines[0]
-  const content = Math.max(CHIP + titleW, ...rs.map(([t, px]) => textWidthBound(t, px)))
-  const [pl, pr] = PAD[kind] ?? [12, 12]
-  const w = Math.min(MAX_W, Math.max(kind === 'gate' ? MIN_W_GATE : MIN_W, Math.ceil(content + pl + pr)))
-  const stack = lines.length * TITLE_LH + rs.reduce((a, [, px, own]) => a + (own ? (px === VALUE_PX ? VALUE_LH : SUB_LH) : 0), 0)
-  const h = Math.max(BASE_NODE_H, Math.min(MAX_NODE_H[kind] ?? 132, Math.ceil(stack + (VESSEL_INSET_Y[kind] ?? 16) + 2 * VESSEL_MIN_PAD_Y) + 2))
-  return { w, h }
 }
 
 /** the canonical (widest) box of a node, from the document alone */

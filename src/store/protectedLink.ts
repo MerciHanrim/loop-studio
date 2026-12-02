@@ -26,7 +26,7 @@ import { create } from 'zustand'
 import { deserialize, GraphFileError } from '../model/serialize'
 import { type FragmentKind, shareCompressionAvailable } from '../model/share'
 import { ProtectedShareError, openProtectedBytes, protectedShareAvailable, readProtectedPayload } from '../model/shareProtected'
-import { type SharedGraph, applySharedGraph, prepareSharedGraph, replaceConfirmed } from './shareApply'
+import { type SharedGraph, applySharedGraph, replaceConfirmed } from './shareApply'
 
 export type ProtectedNotice =
   | 'damaged' // not a well-formed protected link; no password was asked for
@@ -228,10 +228,10 @@ export async function submitProtectedPassword(password: string): Promise<void> {
     if (mine !== generation) return
     let parsed: SharedGraph
     try {
-      // #420 — an older layout is re-placed here too, before the confirm and
-      // before any store changes; a document the layout code cannot read is
-      // "not a diagram" for this flow, like one that does not parse
-      parsed = prepareSharedGraph(deserialize(text))
+      // #420 / #645 — a node with no data is refused by the reader (`bad-node`),
+      // before the confirm and before any store changes: "not a diagram" for
+      // this flow, like one that does not parse
+      parsed = deserialize(text)
     } catch (e) {
       // #645 — a diagram, but one with a state mode this version does not read
       const edge = badStateMode(e)

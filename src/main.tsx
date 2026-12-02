@@ -90,11 +90,9 @@ async function recoverIfUnreadable(): Promise<void> {
 
 async function start(): Promise<void> {
   await recoverIfUnreadable()
-  // issue #344 §DL2.8 — a legacy autosave record is re-placed on the grid once,
-  // here, before `startApp` evaluates the stores that read it (no store is
-  // imported by this module, and the session is open by now)
-  const { convertAutosaveLayout } = await import('./store/layoutBoot')
-  convertAutosaveLayout()
+  // #645 (owner's decision, 2026-12-02) — an autosave record opens as written: the boot no longer re-places a
+  // pre-grid record (the removed `layoutBoot.ts`, whose rewrite also dropped the record's kinds, time, timetables
+  // and recommended run settings)
   const { startApp } = await import('./startApp')
   await startApp()
 }

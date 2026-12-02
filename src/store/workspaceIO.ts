@@ -114,10 +114,6 @@ export async function importFile(
    *    the v0.10.0 legacy-envelope recovery proved (by digest) that a
    *    declared-v1 revision / proposal file is v2 content. Absent ⇒ the
    *    declared version, as always.
-   *  - `keepLayout` (issue #344 §DL2.8) opens the layout exactly as written,
-   *    even when it predates the grid: a Project revision's digest covers the
-   *    positions, so a re-placement would make the file differ from its own
-   *    revision the moment it opens.
    *  - `recordLabels` (issue #344 step 3): the file is a revision recorded
    *    before `loop-revision/10`, and its Curved labels keep their place. */
   opts: FileOpenOptions = {},

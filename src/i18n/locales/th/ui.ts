@@ -276,7 +276,7 @@ const ui = {
   'import.error.badTimetableWhole': 'ตารางเวลา {table} ถูกปฏิเสธ: มีช่องข้อมูลหายไปหรือไม่ถูกต้อง',
   'import.error.badRunRule': 'กฎการทำงานบน {node} ถูกปฏิเสธ: มีช่องข้อมูลหายไปหรือไม่ถูกต้อง',
   'import.error.badStateMode': 'เส้นเชื่อม {edge} ใช้โหมด {mode} ซึ่ง Loop Studio ไม่รองรับ จึงไม่ได้เปิดไดอะแกรมนี้',
-  'import.error.badNode': 'โหนดในไฟล์นี้ไม่มีรหัสหรือไม่มีตำแหน่ง',
+  'import.error.badNode': 'โหนดในไฟล์นี้ไม่มีรหัส ไม่มีตำแหน่ง หรือไม่มีข้อมูล',
   'import.structuralWarning': 'กราฟนี้มีปัญหาเชิงโครงสร้าง และเส้นเชื่อมเหล่านี้ถูกข้ามไป:\n{detail}',
   'import.modelLayerUnreadable':
     'เนื้อหาชั้นแบบจำลองของไฟล์นี้อ่านไม่ได้ ({detail}) ข้อมูลโปรเจกต์จึงถูกข้ามไป',

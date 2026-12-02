@@ -3,6 +3,7 @@ import { useGraphStore } from '../store/graphStore'
 import { readParameterData, SOURCE_ID_MAX_BYTES, SOURCE_KEY_MAX_BYTES } from './model'
 import {
   STORAGE_KEY,
+  classifyStoredText,
   deserialize,
   hasRawDataImportTableSignal,
   hasRawParameterProvenanceKeys,
@@ -457,6 +458,43 @@ describe('loop-model/2 — schema discriminator (SEMANTICS-M2.md §M2-1)', () =>
     expect(code(file([null])), 'null entry').toBe('bad-node')
     expect(code(file([{ id: 'a', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool' } }])), 'a drawable node').toBeNull()
     expect(code(file([])), 'no nodes').toBeNull()
+  })
+
+  // #645 (reviewer's decision, 2026-12-02) — a node left with no `data` once normalized is refused before the
+  // document is applied. Such a node stopped the store part-way (`data.kind` of undefined): a file Import threw,
+  // a share link applied part of the document. The narrowest condition: `data` missing or null AND no `type`
+  // that fills it (a flow kind's `type` fills its defaults). Every other shape below opened and drew before this change and still does (the canvas
+  // draws it; the Inspector says its data cannot be read), so none of them is newly refused.
+  it('a node with no data and no known type is refused (bad-node); every other data shape still reads', () => {
+    const P = { x: 0, y: 80 }
+    const POOL = { id: 'p', type: 'pool', position: { x: 200, y: 0 }, data: { kind: 'pool', label: 'P', initial: 3 } }
+    const file = (node: unknown) => JSON.stringify({ schema: 'loop-studio/graph', version: 1, layoutVersion: 1, nodes: [POOL, node], edges: [] })
+    const code = (text: string) => { try { deserialize(text); return null } catch (e) { return (e as GraphFileError).code } }
+    expect(code(file({ id: 'n', position: P })), 'no data, no type').toBe('bad-node')
+    expect(code(file({ id: 'n', position: P, data: null })), 'data null, no type').toBe('bad-node')
+    expect(code(file({ id: 'n', type: 'foo', position: P })), 'no data, an unknown type').toBe('bad-node')
+    expect(code(file({ id: 'n', type: 'foo', position: P, data: null })), 'data null, an unknown type').toBe('bad-node')
+    // a parameter or a register is not filled from nothing: its reader refuses missing data, the node stays as
+    // authored with no `data`, and the store stopped on it the same way
+    expect(code(file({ id: 'n', type: 'parameter', position: P })), 'no data, type parameter').toBe('bad-node')
+    expect(code(file({ id: 'n', type: 'register', position: P, data: null })), 'data null, type register').toBe('bad-node')
+    expect(() => deserialize(file({ id: 'n', position: P }))).toThrow('A node in this file has no id, no position or no data.')
+    // an autosave record with such a node goes to the unreadable-record recovery and is held as it is
+    expect(classifyStoredText(file({ id: 'n', position: P }))).toEqual({ kind: 'unreadable', text: file({ id: 'n', position: P }), reason: 'bad-node', newer: false })
+
+    const reads = {
+      'no data, type pool': { id: 'n', type: 'pool', position: P },
+      'data null, type pool': { id: 'n', type: 'pool', position: P, data: null },
+      'data {}, no type': { id: 'n', position: P, data: {} },
+      'data [], no type': { id: 'n', position: P, data: [] },
+      'data a string, no type': { id: 'n', position: P, data: 'pool' },
+      'data a number, no type': { id: 'n', position: P, data: 7 },
+      'data false, no type': { id: 'n', position: P, data: false },
+      'an unknown kind': { id: 'n', position: P, data: { kind: 'foo', label: 'F' } },
+      'an unknown type, data {}': { id: 'n', type: 'foo', position: P, data: {} },
+      'a normal gate': { id: 'n', type: 'gate', position: P, data: { kind: 'gate', label: 'G', activation: 'automatic', distribution: 'deterministic' } },
+    }
+    for (const [name, node] of Object.entries(reads)) expect(code(file(node)), name).toBeNull()
   })
 
   it('a v1 document with a stray "@foo" flow round-trips byte-identically and stays v1 (§M2-INV-1)', () => {
