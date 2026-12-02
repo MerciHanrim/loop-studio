@@ -27,25 +27,26 @@ const NEW_NODE_W = 130
 // own trigger (the field it changes); what version that change needs comes from
 // `modelVersionNeeds` (serialize.ts), the list `serialize` refuses by, read on
 // the CHANGED content only — never the whole document, where another field
-// could raise it unexpectedly. Three triggers are rules of their own and say
-// their number: the two v2 commit-boundary latches (a committed `@` flow, an
-// activator reading a Parameter), which `serialize` never refuses on, and a
-// `unit` on a node that is not a Pool (a Parameter's or a Register's), which
-// promotes to 4 although nothing needs it — kept as it is (#629 is no
-// behaviour change; the over-promotion is a separate issue).
+// could raise it unexpectedly. Two triggers are rules of their own and say
+// their number: the v2 commit-boundary latches (a committed `@` flow, an
+// activator reading a Parameter), which `serialize` never refuses on.
+// #765 — a `unit` on a Parameter or a Register used to be a third: it raised a
+// version 1–3 document to 4 although that unit is an advisory display string
+// version 1 already reads (SEMANTICS-M.md §M1.2, and the Register's unit by the
+// same rules; SEMANTICS-M4.md §M4-2: a field unit is a Pool's or a resource line's).
+// It is now judged like the rest, and needs nothing.
 
 /** a version raised to `to`, never lowered: every latch is one-way */
 const raisedTo = (cur: ModelSemanticsVersion, to: ModelSemanticsVersion): ModelSemanticsVersion => (to > cur ? to : cur)
 /** the version the changed content alone needs (1 when it needs nothing) */
 const neededBy = (changed: { nodes?: readonly LoopNode[]; edges?: readonly LoopEdge[]; kinds?: readonly ResourceKindDecl[]; time?: DocTime; timetables?: readonly Timetable[] }): ModelSemanticsVersion =>
   minimumModelVersion({ nodes: changed.nodes ?? [], edges: changed.edges ?? [], kinds: changed.kinds, time: changed.time, timetables: changed.timetables })
-/** a node edit that sets a `unit`: a Pool's is judged by that unit alone (not
- *  the rest of the node: a `run` key it may already hold is not this edit's);
- *  any other node's (a Parameter's, a Register's) is latched to 4, the
- *  explicit exception */
-const NON_POOL_UNIT_LATCH: ModelSemanticsVersion = 4
+/** a node edit that sets a `unit`, judged by that unit alone on that node's kind
+ *  (not the rest of the node: a `run` key it may already hold is not this
+ *  edit's). A Pool's needs 4; a Parameter's or a Register's needs nothing (#765);
+ *  an id that names no node changes nothing, so it needs nothing either. */
 const unitEditVersion = (node: LoopNode | undefined, unit: string): ModelSemanticsVersion =>
-  node?.data.kind === 'pool' ? neededBy({ nodes: [{ data: { kind: 'pool', unit } } as unknown as LoopNode] }) : NON_POOL_UNIT_LATCH
+  node ? neededBy({ nodes: [{ data: { kind: node.data.kind, unit } } as unknown as LoopNode] }) : 1
 /** the version the two v2 commit-boundary latches raise to */
 const MODEL_LAYER_LATCH: ModelSemanticsVersion = 2
 import { uniqueNodeLabel } from '../model/nodeLabel'
@@ -1388,7 +1389,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       })
       // loop-model/4 (SEMANTICS-M4.md §M4-1) — a Pool authored in a unit is
       // /graph/4 content: the commit latches the version, one-way (any other
-      // node's unit too: the explicit exception, `unitEditVersion`)
+      // node's unit needs nothing, #765: `unitEditVersion`)
       if (typeof patch.unit === 'string' && patch.unit !== '' && !hasUnits(get().modelVersion)) {
         set({ modelVersion: raisedTo(get().modelVersion, unitEditVersion(get().nodes.find((n) => n.id === id), patch.unit)) })
       }
