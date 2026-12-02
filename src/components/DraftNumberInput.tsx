@@ -1,5 +1,6 @@
-import { useState, type InputHTMLAttributes } from 'react'
+import type { InputHTMLAttributes } from 'react'
 import { readDraft } from '../ui/draftNumber'
+import { type DraftRule, type FieldRead, useDraftField } from '../ui/draftField'
 
 /**
  * A number input whose stored value must be a finite number (optionally with a
@@ -46,38 +47,25 @@ export function DraftNumberInput({
   /** told whenever the draft turns invalid / valid again, for a hint beside the field */
   onInvalidChange?: (invalid: boolean) => void
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur' | 'type'>) {
-  const [draft, setDraft] = useState<string | null>(null)
+  // #631 — the field's rule is the shared draft rule (ui/draftField.ts): live or
+  // confirm; a blank clears (`allowEmpty`), is an edit in progress (confirm mode:
+  // it commits nothing and is not an error) or is invalid; an invalid draft is
+  // dropped when the edit ends, since a number field has no error text of its own.
+  const rule: DraftRule = {
+    mode: commitOnConfirm ? 'confirm' : 'live',
+    blank: commitOnConfirm ? 'nothing' : allowEmpty ? 'clears' : 'invalid',
+    invalidOnConfirm: 'drop',
+  }
   // #615 item 2 — a number input reports a half-typed number (`-`, `1e`) as the
   // empty value, the same as a blank; `validity.badInput` tells them apart. Such
   // an "empty" is an edit in progress: never committed as a blank, and invalid.
-  const [badInput, setBadInput] = useState(false)
-  const shown = draft ?? (value == null ? '' : String(value))
-  const isInvalid = (text: string, bad = false) => {
-    if (text === '' && bad) return true
+  const read = (text: string, bad: boolean): FieldRead<number> => {
+    if (text === '' && bad) return { kind: 'invalid' }
     const r = readDraft(text, valid)
-    // a blank that commits nothing is an edit in progress, not an error
-    return r.kind === 'blank' ? !allowEmpty && !commitOnConfirm : r.kind === 'invalid'
+    return r.kind === 'value' ? { kind: 'value', value: r.n } : r
   }
-  const draftInvalid = draft !== null && isInvalid(draft, badInput)
-  /** one edit of the text; `noCommit` when a blank would only set what is already stored */
-  const edit = (text: string, bad: boolean, noCommit = false) => {
-    setDraft(text)
-    setBadInput(bad)
-    const invalid = isInvalid(text, bad)
-    onInvalidChange?.(invalid)
-    if (invalid || commitOnConfirm || noCommit) return
-    onCommit(text === '' ? null : Number(text))
-  }
-  /** end the edit: under `commitOnConfirm` a valid number is set now */
-  const confirm = () => {
-    if (commitOnConfirm && draft !== null) {
-      const r = readDraft(draft, valid)
-      if (r.kind === 'value' && r.n !== value) onCommit(r.n)
-    }
-    setDraft(null)
-    setBadInput(false)
-    onInvalidChange?.(false)
-  }
+  const { text: draft, bad: badInput, invalid: draftInvalid, edit, confirm } = useDraftField({ value, rule, read, onCommit, onInvalidChange })
+  const shown = draft ?? (value == null ? '' : String(value))
   return (
     <input
       dir="ltr"
