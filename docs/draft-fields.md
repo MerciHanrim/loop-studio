@@ -14,6 +14,9 @@ Every field on the rule states three options.
 | `mode` | `live` · `confirm` | `live`: every valid text is committed as it is typed. `confirm`: only Enter or leaving the field commits. |
 | `blank` | `clears` · `nothing` · `invalid` | A blank text: committed as no value; an edit in progress that commits nothing and is not marked; or marked as invalid and committed never. |
 | `invalidOnConfirm` | `drop` · `keep` | An invalid draft when the edit ends: dropped, so the field shows the stored value again (a number field with no error text); or kept with its mark (a field whose error text says what is wrong). |
+| `markInvalid` | `typing` (default) · `confirmed` | When an invalid draft is marked: as soon as it is typed; or only once the edit is confirmed, until typing starts again, for a field whose long error text must not show while the text is still being typed (Lumi). |
+
+Two choices belong to the field, not the rule: what its draft was typed for (`forKey`: when that changes the draft is dropped while the field keeps the focus, where keying the field would remount it and send the focus to the page), and when a confirmed text counts as the stored value (`===` unless the field says otherwise).
 
 What the text stands for (blank, invalid, a value) is read by the field's own parser; for a number it is `readDraft` (`src/ui/draftNumber.ts`) plus the browser's `validity.badInput`, so a half-typed `-` or `1e` is invalid, never a blank. A field may add its own rule on the text before it is read as a number (`acceptsText`): the activator Offset takes `-?digits` only, so `1e2` and `1.0`, numbers to the browser, are invalid there.
 
@@ -42,6 +45,7 @@ These are the events of `DraftNumberInput` today, pinned by `e2e/draft-number-ru
 | Run rule Target level, Band (decimal text, `useDraftField` on a text input) | confirm | nothing | drop |
 | Run rule Lowest run, % (decimal text; a blank removes it) | confirm | clears | drop |
 | Unit fields: Base unit, Units (text, nothing invalid; their Enter leaves the field) | confirm | clears | drop |
+| Accent Hex (`markInvalid: confirmed`; its draft is per selection, `forKey`; a confirm writes even the stored colour, which moves it to the front of Recent) | confirm | nothing | keep |
 
 ## DF4. Fields still to move, and fields left out
 
@@ -50,7 +54,7 @@ To move, one per change, each with the events it changes pinned first and the re
 1. Done in step 2: the Parameter fields keyed per node and the Delay per connection, after the carry-over in DF2 item 5 was reproduced with a Shift+click.
 2. Number fields: activator Offset (done in step 3a: live, the invalid mark added, its section keyed per connection, its `-?digits` text rule kept), step length and the run-rule decimals (done in step 3b: the step length gained the invalid mark and nothing else; the decimals changed no event, their blank, Enter and Escape pinned before the move).
 3. Done in the Escape step: Escape cancels a draft in every field on the rule (DF2 item 4), and closing the Seed popover, the Monte Carlo dialog or an overlay panel on Escape no longer sets the typed value; shown before and after.
-4. Text fields, one per change (Lumi): the unit fields (done: Escape cancels, and a change made elsewhere while the field only has the focus is no longer written back over, DF2 item 8), the accent Hex (`keep`), the data-import table rename (`keep`; its Enter will confirm), the frame name (its implementation kept: its blank pinned only). In a `keep` field the error text shows once the edit is confirmed and goes when typing starts again: never while typing.
+4. Text fields, one per change (Lumi): the unit fields (done: Escape cancels, and a change made elsewhere while the field only has the focus is no longer written back over, DF2 item 8), the accent Hex (done: `keep` with `markInvalid: confirmed`, no event changed), the data-import table rename (`keep`; its Enter will confirm), the frame name (its implementation kept: its blank pinned only). In a `keep` field the error text shows once the edit is confirmed and goes when typing starts again: never while typing.
 5. The Register expression (live, `keep`), once "an invalid draft stays after leaving the field" is pinned.
 
 Left out of #631, by decision:
@@ -64,5 +68,5 @@ Follow-up, not fixed in #631: the Units field drops the entries it cannot read w
 
 - `src/ui/draftField.test.ts` — the rule's options, and which Escape cancels a draft.
 - `src/ui/draftNumber.test.ts` — `readDraft`.
-- `e2e/draft-number-rule.spec.ts` — DF2 items 4, 5, 6 and 8; item 4 in a live field, the Seed (folded and in the run row), the three Monte Carlo fields, the Target level, the step length, the unit fields, and in overlay panels at 860 px; item 8 for the unit fields with the focus only; item 5 also through a Shift+click on the canvas, for the Parameter value, the Pool starting amount and the Delay.
+- `e2e/draft-number-rule.spec.ts` — DF2 items 4, 5, 6 and 8; item 4 in a live field, the Seed (folded and in the run row), the three Monte Carlo fields, the Target level, the step length, the unit fields, and in overlay panels at 860 px; item 8 for the unit fields with the focus only; the accent Hex's error after a confirm, Escape, Recent and overlay Escape (its per-selection drop: `e2e/flow-colour.spec.ts`); item 5 also through a Shift+click on the canvas, for the Parameter value, the Pool starting amount and the Delay.
 - `e2e/number-field-blank.spec.ts`, `e2e/parameter-inputs.spec.ts`, `e2e/import-row-fields.spec.ts` — DF2 items 1, 2, 3 and 7.

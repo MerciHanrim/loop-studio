@@ -21,6 +21,13 @@ export type DraftRule = {
    * draft and its mark, for a field whose error text says what is wrong
    */
   invalidOnConfirm: 'drop' | 'keep'
+  /**
+   * when an invalid draft is marked: `typing` (the default) as soon as it is typed;
+   * `confirmed` only once the edit is confirmed, until typing starts again — for a
+   * field whose long error text must not show while the text is still being typed
+   * (the accent Hex, the table rename; Lumi, #631)
+   */
+  markInvalid?: 'typing' | 'confirmed'
 }
 
 export type Commit<T> = { value: T | null } | null
@@ -88,6 +95,12 @@ export function cancelFocusedDraft(): void {
  * typing stay; only the text not yet stored goes (undo takes the rest back).
  * The field calls `focus` and `blur` from its own events, so `cancelFocusedDraft`
  * reaches it.
+ *
+ * `forKey`: what the draft was typed for (the accent's selection). When it changes
+ * the draft is dropped, unconfirmed and unwritten, while the field keeps the focus;
+ * keying the field instead would remount it and move the focus to the page.
+ * `same`: when a confirm field's text equals the stored value (`===` by default); a
+ * field that always writes on a confirm passes one that is never true.
  */
 export function useDraftField<T>({
   value,
@@ -95,22 +108,30 @@ export function useDraftField<T>({
   read,
   onCommit,
   onInvalidChange,
+  forKey = '',
+  same,
 }: {
   value: T | null
   rule: DraftRule
   read: (text: string, bad: boolean) => FieldRead<T>
   onCommit: (value: T | null) => void
   onInvalidChange?: (invalid: boolean) => void
+  forKey?: string
+  same?: (a: T, b: T | null) => boolean
 }) {
-  const [draft, setDraft] = useState<{ text: string; bad: boolean } | null>(null)
+  // `confirmed`: an invalid draft that an Enter or a blur has kept (rule `keep`), so
+  // a `confirmed`-marking field shows it now; typing starts a new draft without it
+  const [stored, setDraft] = useState<{ text: string; bad: boolean; forKey: string; confirmed: boolean } | null>(null)
+  if (stored !== null && stored.forKey !== forKey) setDraft(null)
+  const draft = stored !== null && stored.forKey === forKey ? stored : null
   // set by `cancel`, so the blur that follows within the same event commits nothing
   const cancelled = useRef(false)
-  const invalid = draft !== null && draftIsInvalid(rule, read(draft.text, draft.bad))
+  const invalid = draft !== null && draftIsInvalid(rule, read(draft.text, draft.bad)) && (rule.markInvalid !== 'confirmed' || draft.confirmed)
   const edit = (text: string, bad = false, noCommit = false) => {
     cancelled.current = false
-    setDraft({ text, bad })
+    setDraft({ text, bad, forKey, confirmed: false })
     const r = read(text, bad)
-    onInvalidChange?.(draftIsInvalid(rule, r))
+    onInvalidChange?.(rule.markInvalid !== 'confirmed' && draftIsInvalid(rule, r))
     const c = noCommit ? null : commitOnEdit(rule, r)
     if (c) onCommit(c.value)
   }
@@ -120,9 +141,13 @@ export function useDraftField<T>({
       cancelled.current = false
       return
     }
-    const end = draft === null ? null : commitOnConfirm(rule, read(draft.text, draft.bad), value)
+    const end = draft === null ? null : commitOnConfirm(rule, read(draft.text, draft.bad), value, same)
     if (end?.commit) onCommit(end.commit.value)
-    if (end?.keepDraft) return
+    if (end?.keepDraft) {
+      if (draft !== null && !draft.confirmed) setDraft({ ...draft, confirmed: true })
+      onInvalidChange?.(true)
+      return
+    }
     setDraft(null)
     onInvalidChange?.(false)
   }

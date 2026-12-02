@@ -636,3 +636,81 @@ test.describe('the unit fields on the shared rule (#631)', () => {
     expect(await water(page)).toEqual(before)
   })
 })
+
+// #631 text fields, step 2 — the accent Hex moves onto the shared rule: confirm, a blank drops, an invalid
+// draft is KEPT with its error text, which shows once the edit is confirmed, never while typing (Lumi). Its
+// draft belongs to the selection it was typed for; a confirm writes even the stored colour, which moves it to
+// the front of Recent (Lumi: kept). These pin today's events, measured on main's code before the move;
+// the move changes none of them. (An overlay Inspector moves the focus to its toggle a frame after the
+// close, by when the cancelled draft is gone, so its Escape never wrote the colour.)
+test.describe('the accent Hex on the shared rule (#631)', () => {
+  const hex = (page: Page) => page.locator('.accent-field').getByRole('textbox', { name: 'Hex' })
+  const error = (page: Page) => page.locator('.accent-field .inspector__note--warn').filter({ hasText: /^(Transparency is not supported|Not a colour)/ })
+  const accent = (page: Page, id: string) =>
+    page.evaluate((i) => ((window as unknown as { __loop: AnyLoop }).__loop.graph.getState().nodes.find((n: { id: string }) => n.id === i)?.data?.accent ?? null) as string | null, id)
+  const recent = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('loop-studio:recent-accents') ?? '[]') as string[])
+
+  test('a text it cannot use shows no error while typing; Enter shows the error and aria-invalid, keeps the draft and the focus; typing again clears it (as before)', async ({ page }) => {
+    await scene(page, 'a')
+    await hex(page).fill('#3a7bd580')
+    await expect(error(page)).toHaveCount(0)
+    await expect(hex(page)).not.toHaveAttribute('aria-invalid', 'true')
+    await hex(page).press('Enter')
+    await expect(error(page)).toHaveText(/^Transparency is not supported/)
+    await expect(hex(page)).toHaveAttribute('aria-invalid', 'true')
+    await expect(hex(page)).toHaveValue('#3a7bd580')
+    expect(await hex(page).evaluate((el) => el === document.activeElement)).toBe(true)
+    expect(await accent(page, 'a')).toBe(null)
+    await hex(page).press('Backspace')
+    await expect(error(page)).toHaveCount(0)
+    await expect(hex(page)).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
+  test('Escape drops the draft and its error; the focus stays; leaving writes nothing (as before)', async ({ page }) => {
+    await scene(page, 'a')
+    await hex(page).fill('zz')
+    await hex(page).press('Enter')
+    await expect(error(page)).toHaveText(/^Not a colour/)
+    await hex(page).press('Escape')
+    await expect(hex(page)).toHaveValue('')
+    await expect(error(page)).toHaveCount(0)
+    expect(await hex(page).evaluate((el) => el === document.activeElement)).toBe(true)
+    await hex(page).fill('#123456')
+    await hex(page).press('Escape')
+    await hex(page).press('Tab')
+    expect(await accent(page, 'a')).toBe(null)
+  })
+
+  test('confirming the stored colour again moves it to the front of Recent (as before)', async ({ page }) => {
+    await scene(page, 'a')
+    await hex(page).fill('#123456')
+    await hex(page).press('Enter')
+    await expect.poll(() => accent(page, 'a')).toBe('#123456')
+    await page.locator('.react-flow__node[data-id="b"]').click()
+    await hex(page).fill('#654321')
+    await hex(page).press('Enter')
+    await expect.poll(() => recent(page)).toEqual(['#654321', '#123456'])
+    await page.locator('.react-flow__node[data-id="a"]').click()
+    await expect(hex(page)).toHaveValue('#123456')
+    // the stored colour typed again (`#123456` as shown makes no change, so no draft: e2e-accent-on-main1)
+    await hex(page).fill('123456')
+    await hex(page).press('Enter')
+    await expect.poll(() => recent(page)).toEqual(['#123456', '#654321'])
+  })
+
+  test('in the overlay Inspector (860 px): Escape closes it as before, and the typed colour is not written', async ({ page }) => {
+    await page.setViewportSize({ width: 860, height: 800 })
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, GRAPH)
+    await page.evaluate(() => (window as unknown as { __loop: AnyLoop }).__loop.graph.getState().setSelection('a', null))
+    const panel = page.locator('#wb-panel-right')
+    if (!(await panel.isVisible())) await page.locator('#wb-toggle-right').click()
+    await expect(panel).toBeVisible()
+    await keepPanelDetailsOpen(page)
+    await hex(page).fill('#123456')
+    await hex(page).press('Escape')
+    await expect(panel).toBeHidden()
+    expect(await accent(page, 'a')).toBe(null)
+  })
+})
