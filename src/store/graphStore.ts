@@ -22,6 +22,32 @@ import { BASE_NODE_H } from '../components/nodes/silhouette'
 /** a not-yet-measured node's width for the palette's free-spot search (the
  *  router's own default, `routeMap.ts`) */
 const NEW_NODE_W = 130
+
+// #629 — how an edit raises the document's model version. Each setter keeps its
+// own trigger (the field it changes); what version that change needs comes from
+// `modelVersionNeeds` (serialize.ts), the list `serialize` refuses by, read on
+// the CHANGED content only — never the whole document, where another field
+// could raise it unexpectedly. Three triggers are rules of their own and say
+// their number: the two v2 commit-boundary latches (a committed `@` flow, an
+// activator reading a Parameter), which `serialize` never refuses on, and a
+// `unit` on a node that is not a Pool (a Parameter's or a Register's), which
+// promotes to 4 although nothing needs it — kept as it is (#629 is no
+// behaviour change; the over-promotion is a separate issue).
+
+/** a version raised to `to`, never lowered: every latch is one-way */
+const raisedTo = (cur: ModelSemanticsVersion, to: ModelSemanticsVersion): ModelSemanticsVersion => (to > cur ? to : cur)
+/** the version the changed content alone needs (1 when it needs nothing) */
+const neededBy = (changed: { nodes?: readonly LoopNode[]; edges?: readonly LoopEdge[]; kinds?: readonly ResourceKindDecl[]; time?: DocTime; timetables?: readonly Timetable[] }): ModelSemanticsVersion =>
+  minimumModelVersion({ nodes: changed.nodes ?? [], edges: changed.edges ?? [], kinds: changed.kinds, time: changed.time, timetables: changed.timetables })
+/** a node edit that sets a `unit`: a Pool's is judged by that unit alone (not
+ *  the rest of the node: a `run` key it may already hold is not this edit's);
+ *  any other node's (a Parameter's, a Register's) is latched to 4, the
+ *  explicit exception */
+const NON_POOL_UNIT_LATCH: ModelSemanticsVersion = 4
+const unitEditVersion = (node: LoopNode | undefined, unit: string): ModelSemanticsVersion =>
+  node?.data.kind === 'pool' ? neededBy({ nodes: [{ data: { kind: 'pool', unit } } as unknown as LoopNode] }) : NON_POOL_UNIT_LATCH
+/** the version the two v2 commit-boundary latches raise to */
+const MODEL_LAYER_LATCH: ModelSemanticsVersion = 2
 import { uniqueNodeLabel } from '../model/nodeLabel'
 import { insertGraph, type GraphDocLike } from '../model/moduleGraph'
 import { buildImportCommit, type ImportCommitResult, type PlacementChoice } from '../model/dataImportCommit'
@@ -30,7 +56,7 @@ import { buildRefreshCommit, parameterLabel, type RefreshCommitResult, type Refr
 import { ImportTableLookup } from '../model/dataImportIndex'
 import { hasModelLayer, hasRunRules, hasTableMeaning, hasTimetables, hasUnits } from '../model/modelVersion'
 import { anyRunRule, ruleOf, runGroupOf, type RunRule } from '../model/runRule'
-import { canonicalKinds, kindsDeclareUnits, resolveKinds, type ResourceKindDecl } from '../model/kinds'
+import { canonicalKinds, resolveKinds, type ResourceKindDecl } from '../model/kinds'
 import { exportUnits, type ExportUnits } from '../model/exportUnits'
 import { canonicalDocTime, type DocTime } from '../model/units'
 import { canonicalTimetable, meaningOf, timetableLines, type Timetable } from '../model/timetable'
@@ -40,6 +66,7 @@ import {
   deserialize,
   loadFromStorage,
   DI_LABEL_MAX,
+  minimumModelVersion,
   type ModelSemanticsVersion,
   normalizeGraph,
   saveToStorage,
@@ -1360,8 +1387,11 @@ export const useGraphStore = create<GraphStore>((set, get) => {
         ),
       })
       // loop-model/4 (SEMANTICS-M4.md §M4-1) — a Pool authored in a unit is
-      // /graph/4 content: the commit latches the version, one-way
-      if (typeof patch.unit === 'string' && patch.unit !== '' && !hasUnits(get().modelVersion)) set({ modelVersion: 4 })
+      // /graph/4 content: the commit latches the version, one-way (any other
+      // node's unit too: the explicit exception, `unitEditVersion`)
+      if (typeof patch.unit === 'string' && patch.unit !== '' && !hasUnits(get().modelVersion)) {
+        set({ modelVersion: raisedTo(get().modelVersion, unitEditVersion(get().nodes.find((n) => n.id === id), patch.unit)) })
+      }
       // a pure `label` rename does not change what a simulation computes, and
       // neither does a flow colour (FC-2.4) or an icon (R12). #619 item 1 —
       // nor does `labelAutoComposed`, which the Inspector sends with the first
@@ -1450,7 +1480,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
         after.flow.trim().startsWith('@') &&
         !Object.is(before?.flow, after.flow)
       ) {
-        set({ modelVersion: 2 })
+        set({ modelVersion: raisedTo(get().modelVersion, MODEL_LAYER_LATCH) })
       }
       // docs/parameter-activator.md §PA11-D4 — the SAME one-way latch extends
       // to a state-edge `activator` whose committed `expr` is a `param-term`
@@ -1469,7 +1499,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
         !Object.is(before?.expr, after.expr)
       ) {
         const parsedAsV2 = parseActivatorExpr(after.expr, 2)
-        if (parsedAsV2.ok && parsedAsV2.rhs.kind === 'param') set({ modelVersion: 2 })
+        if (parsedAsV2.ok && parsedAsV2.rhs.kind === 'param') set({ modelVersion: raisedTo(get().modelVersion, MODEL_LAYER_LATCH) })
       }
       // loop-model/4 (SEMANTICS-M4.md §M4-1) — a connection authored in a unit
       // is /graph/4 content: the commit latches the version, one-way
@@ -1480,7 +1510,8 @@ export const useGraphStore = create<GraphStore>((set, get) => {
         (after as { unit: string }).unit !== '' &&
         !Object.is((before as { unit?: unknown } | undefined)?.unit, (after as { unit?: unknown }).unit)
       ) {
-        set({ modelVersion: 4 })
+        // judged by the unit alone, not the rest of the line's data
+        set({ modelVersion: raisedTo(get().modelVersion, neededBy({ edges: [{ data: { kind: 'resource', unit: (after as { unit: string }).unit } } as unknown as LoopEdge] })) })
       }
       if (!touched.every((k) => COSMETIC.has(k))) bump()
       persist()
@@ -1870,7 +1901,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
         // §M3-1 — the first declaration promotes the document to /graph/3,
         // one-way: an emptied table does not demote it (the v2 latch's rule);
         // §M4-1 — a unit list promotes it to /graph/4 the same way
-        modelVersion: kindsDeclareUnits(kinds) && !hasUnits(cur.modelVersion) ? 4 : kinds.length > 0 && cur.modelVersion < 3 ? 3 : cur.modelVersion,
+        modelVersion: raisedTo(cur.modelVersion, neededBy({ kinds })),
       })
       bump() // a conserved kind can refuse the run; the sim re-reads the table
       persist()
@@ -1897,7 +1928,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       set({
         time,
         // §M4-1 — a step length promotes the document to /graph/4, one-way
-        modelVersion: time !== undefined && !hasUnits(cur.modelVersion) ? 4 : cur.modelVersion,
+        modelVersion: raisedTo(cur.modelVersion, neededBy({ time })),
       })
       // `display` alone is presentation, but the store does not tell the two
       // apart here: a per-time field's engine value depends on `step`, and the
@@ -1915,8 +1946,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       lastTag = ''
       // §M5-1 — a table promotes the document to /graph/5, one-way; §M7-1 — a table of
       // what a line can move, to /graph/7
-      const wants = timetables.some((x) => x.means === 'available') ? 7 : timetables.length > 0 ? 5 : 1
-      set({ timetables, modelVersion: Math.max(cur.modelVersion ?? 1, wants) as ModelSemanticsVersion })
+      set({ timetables, modelVersion: raisedTo(cur.modelVersion ?? 1, neededBy({ timetables })) })
       bump()
       persist()
     },
@@ -1930,14 +1960,15 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       const changed = [...new Set([...Object.keys(was), ...Object.keys(next)])].filter((k) => was[k] !== next[k])
       if (changed.length === 0) return
       commit(changed.length === 1 ? `data:${id}:run.${changed[0]}` : '')
+      const ruled = (n: LoopNode): LoopNode => {
+        const { run: _old, ...rest } = n.data as unknown as Record<string, unknown>
+        return { ...n, data: (rule ? { ...rest, run: rule } : rest) as unknown as LoopNode['data'] }
+      }
       set({
-        nodes: get().nodes.map((n) => {
-          if (n.id !== id) return n
-          const { run: _old, ...rest } = n.data as unknown as Record<string, unknown>
-          return { ...n, data: (rule ? { ...rest, run: rule } : rest) as unknown as LoopNode['data'] }
-        }),
-        // §M6-1 — a rule promotes the document to /graph/6, one-way
-        ...(rule && !hasRunRules(get().modelVersion) ? { modelVersion: 6 as const } : {}),
+        nodes: get().nodes.map((n) => (n.id === id ? ruled(n) : n)),
+        // §M6-1 — a rule promotes the document to /graph/6, one-way: judged by this
+        // rule alone (not the rest of the node), and a removal raises nothing
+        modelVersion: rule ? raisedTo(get().modelVersion, neededBy({ nodes: [{ data: { run: rule } } as unknown as LoopNode] })) : get().modelVersion,
       })
       bump()
       persist()
@@ -1953,7 +1984,10 @@ export const useGraphStore = create<GraphStore>((set, get) => {
           return held ? { ...n, data: { ...n.data, run: held.rule } as unknown as LoopNode['data'] } : n
         }),
       })
-      if (typeof patch.unit === 'string' && patch.unit !== '' && !hasUnits(get().modelVersion)) set({ modelVersion: 4 })
+      // the same unit rule as `updateNodeData`
+      if (typeof patch.unit === 'string' && patch.unit !== '' && !hasUnits(get().modelVersion)) {
+        set({ modelVersion: raisedTo(get().modelVersion, unitEditVersion(get().nodes.find((n) => n.id === id), patch.unit)) })
+      }
       bump()
       persist()
     },

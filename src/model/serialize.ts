@@ -11,26 +11,33 @@ export const STORAGE_KEY = 'loop-studio:graph:v1'
  *  `schema` string, NOT `version`: a reader that does not recognise a `schema`
  *  value already rejects the file, so a pre-`loop-model/2` client fail-closes on
  *  a v2 document with no code change. `version` stays `1` for both (the JSON
- *  envelope shape is unchanged). */
-export const SCHEMA_V1 = 'loop-studio/graph'
-export const SCHEMA_V2 = 'loop-studio/graph/2'
-/** loop-model/3 (SEMANTICS-M3.md §M3-1) — a document with a kinds table. */
-export const SCHEMA_V3 = 'loop-studio/graph/3'
-/** loop-model/4 (SEMANTICS-M4.md §M4-1) — a document with units or a step length. */
-export const SCHEMA_V4 = 'loop-studio/graph/4'
-/** loop-model/5 (SEMANTICS-M5.md §M5-1) — a document with timetables. */
-export const SCHEMA_V5 = 'loop-studio/graph/5'
-/** loop-model/6 (SEMANTICS-M6.md §M6-1) — a document with run rules. */
-export const SCHEMA_V6 = 'loop-studio/graph/6'
-/** loop-model/7 (SEMANTICS-M7.md §M7-1) — a document with a table of what a line can move. */
-export const SCHEMA_V7 = 'loop-studio/graph/7'
+ *  envelope shape is unchanged). #629 — the strings live in ONE table,
+ *  `MODEL_VERSION_SCHEMAS` (modelVersion.ts); these names read from it. */
+export const SCHEMA_V1 = MODEL_VERSION_SCHEMAS[1]
+export const SCHEMA_V2 = MODEL_VERSION_SCHEMAS[2]
+export const SCHEMA_V3 = MODEL_VERSION_SCHEMAS[3]
+export const SCHEMA_V4 = MODEL_VERSION_SCHEMAS[4]
+export const SCHEMA_V5 = MODEL_VERSION_SCHEMAS[5]
+export const SCHEMA_V6 = MODEL_VERSION_SCHEMAS[6]
+export const SCHEMA_V7 = MODEL_VERSION_SCHEMAS[7]
 const SCHEMA_VERSION = 1
 /** issue #344, docs/diagram-layout.md §DL2.8 — the current layout rules: 1 =
  *  the 16 px grid with the 28 px port row. Written on every save; since #645
  *  a document with a lower (or no) `layoutVersion` opens as written. */
 export const LAYOUT_VERSION = 1
 
-import { hasKindsTable, hasRunRules, hasTableMeaning, hasTimetables, hasUnits, type ModelSemanticsVersion } from './modelVersion'
+import {
+  HIGHEST_READABLE_MODEL_VERSION,
+  MODEL_VERSION_SCHEMAS,
+  hasKindsTable,
+  hasRunRules,
+  hasTableMeaning,
+  hasTimetables,
+  hasUnits,
+  modelVersionForSchema,
+  schemaForModelVersion,
+  type ModelSemanticsVersion,
+} from './modelVersion'
 import { anyRunRule, readRunRule, stripRunRules } from './runRule'
 import { canonicalKinds, kindsDeclareUnits, readKindsAt, type ResourceKindDecl } from './kinds'
 import { canonicalDocTime, readDocTime, type DocTime } from './units'
@@ -43,46 +50,9 @@ export type { ResourceKindDecl } from './kinds'
 export type { DocTime } from './units'
 export type { Timetable } from './timetable'
 
-/** The model-semantics versions a document may DECLARE in this build — the
- *  readable set, one schema string per version (§M2-1, §M3-1). A version
- *  `ModelSemanticsVersion` names but this map does not is one no document can
- *  declare yet: such a file is "a newer schema" to this build and fails closed
- *  on open, and `schemaForModelVersion` refuses to write it. */
-const SCHEMA_BY_MODEL_VERSION: Partial<Record<ModelSemanticsVersion, string>> = {
-  1: SCHEMA_V1,
-  2: SCHEMA_V2,
-  3: SCHEMA_V3,
-  4: SCHEMA_V4,
-  5: SCHEMA_V5,
-  6: SCHEMA_V6,
-  7: SCHEMA_V7,
-}
-/** The envelope `schema` string a document of this model-semantics version is
- *  written with (§M2-1). The ONE writer-side mapping — `serialize()` and the
- *  `loop-revision/*` file builder both go through it, so a v2 document can
- *  never again be written with a v1 envelope. */
-export function schemaForModelVersion(modelVersion: ModelSemanticsVersion | undefined): string {
-  const schema = SCHEMA_BY_MODEL_VERSION[modelVersion ?? 1]
-  if (schema === undefined) {
-    // A version this build names but cannot yet declare: writing it with an
-    // older envelope would be the silent downgrade the capability checks exist
-    // to prevent, so refuse loudly instead.
-    throw new Error(`model-semantics version ${modelVersion} has no schema string in this build`)
-  }
-  return schema
-}
-/** The model-semantics version a `schema` string denotes, or `null` if the
- *  string is not a Loop Studio graph schema at all (⇒ the reader rejects it). */
-export function modelVersionForSchema(schema: unknown): ModelSemanticsVersion | null {
-  if (schema === SCHEMA_V1) return 1
-  if (schema === SCHEMA_V2) return 2
-  if (schema === SCHEMA_V3) return 3
-  if (schema === SCHEMA_V4) return 4
-  if (schema === SCHEMA_V5) return 5
-  if (schema === SCHEMA_V6) return 6
-  if (schema === SCHEMA_V7) return 7
-  return null
-}
+// #629 — the read and write lookups are derived from `MODEL_VERSION_SCHEMAS`
+// (modelVersion.ts); re-exported here, where their callers have always found them
+export { modelVersionForSchema, schemaForModelVersion }
 
 /**
  * Advisory execution defaults saved alongside the graph so a shared file
@@ -1153,9 +1123,6 @@ export function loadFromStorage():
   return null
 }
 
-/** the highest `loop-studio/graph/<n>` this build reads (`SCHEMA_V7`). It had stayed at
- *  4 through /graph/5 and /6, so an unreadable /5 or /6 record was called newer. */
-const KNOWN_SCHEMA_MAX = 7
 
 /** #420 — what is in the work record, told apart: nothing, a document, text this
  *  build cannot read (kept as it is, with the reason and whether a newer
@@ -1180,7 +1147,10 @@ export function classifyStoredText(text: string | null): Exclude<StoredRecordRea
     try {
       const schema = (JSON.parse(text) as { schema?: unknown }).schema
       const m = typeof schema === 'string' ? /^loop-studio\/graph\/(\d+)$/.exec(schema) : null
-      newer = m != null && Number(m[1]) > KNOWN_SCHEMA_MAX
+      // #629 — above the highest version the table reads. A hand-written copy of
+      // that number had stayed at 4 through /graph/5 and /6, so an unreadable
+      // /5 or /6 record was called newer.
+      newer = m != null && Number(m[1]) > HIGHEST_READABLE_MODEL_VERSION
     } catch {
       newer = false
     }
