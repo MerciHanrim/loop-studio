@@ -1,0 +1,107 @@
+// #627 — what the run bars say when the run cannot start, and the list of the step's notices: one copy for the
+// desktop's PlayBar and the phone's MobileRunBar. Each surface keeps its own markup.
+//
+// A run is refused before Play by the first of: a Converter group that splits and rejoins (#471, F1), a kind
+// finding where a conserved kind is involved (SEMANTICS-M3.md §M3-4), a timetable line that cannot be read
+// (SEMANTICS-M5.md §M5-5), a run rule that cannot run (SEMANTICS-M6.md §M6-3). The line names the first; Show
+// selects what it is about. The notices list words the engine's structured notices in the user's language,
+// ahead of the engine's own diagnostics.
+
+import { useMemo } from 'react'
+import type { ConverterGroup } from '../engine/converterGroups'
+import { useT, type MessageKey } from '../i18n'
+import { isolateAuto } from '../i18n/bidiIsolate'
+import { kindFindingEdgeId, kindFindingNodeId, type KindFinding } from '../model/kinds'
+import type { RunFinding } from '../model/runRule'
+import type { Timetable, TimetableFinding } from '../model/timetable'
+import type { LoopNode } from '../model/types'
+import { useGraphStore } from '../store/graphStore'
+import { useSimStore } from '../store/simStore'
+import { documentPoolAmounts, runNoticeText, runRefusalText, runStreak, timetableNoticeText, timetableRefusalText } from './runMessages'
+
+type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+
+/** the four lists that refuse a run */
+export type RunRefusals = {
+  refusals: readonly ConverterGroup[]
+  kindRefusals: readonly KindFinding[]
+  timetableRefusals: readonly TimetableFinding[]
+  runRefusals: readonly RunFinding[]
+}
+
+export const isRefused = (r: RunRefusals): boolean => r.refusals.length > 0 || r.kindRefusals.length > 0 || r.timetableRefusals.length > 0 || r.runRefusals.length > 0
+
+/** the refusal line: a split that rejoins first, else the kind findings, else a table line, else a rule ('' when
+ *  nothing refuses) */
+export function refusalLine(r: RunRefusals, timetables: readonly Timetable[], nodes: readonly LoopNode[], t: Translate): string {
+  if (r.refusals.length > 0) return t('playbar.refused', { n: r.refusals.length })
+  if (r.kindRefusals.length > 0) return t('playbar.refused.kinds', { n: r.kindRefusals.length })
+  if (r.timetableRefusals.length > 0) return timetableRefusalText(r.timetableRefusals[0], timetables, t)
+  if (r.runRefusals.length > 0) return runRefusalText(r.runRefusals[0], nodes, t)
+  return ''
+}
+
+/** what Show selects for the refusal line, in the same order (`null`: nothing refuses) */
+export function refusalTarget(r: RunRefusals): { nodeId: string | null; edgeId: string | null } | null {
+  const g = r.refusals[0]
+  if (g) return { nodeId: g.split ?? g.members[0], edgeId: null }
+  const f = r.kindRefusals[0]
+  if (f) {
+    const nodeId = kindFindingNodeId(f)
+    return { nodeId, edgeId: nodeId ? null : kindFindingEdgeId(f) }
+  }
+  const line = r.timetableRefusals[0]
+  if (line) return { nodeId: null, edgeId: line.edgeId }
+  const rule = r.runRefusals[0]
+  if (rule) return { nodeId: rule.stage, edgeId: null }
+  return null
+}
+
+/** the run bars' refusal state: whether the run can start, the line, and Show */
+export function useRunRefusal(): { refused: boolean; cannotRun: boolean; refusedText: string; showRefused: () => void } {
+  const t = useT()
+  const initError = useSimStore((s) => s.initError)
+  const refusals = useSimStore((s) => s.refusals)
+  const kindRefusals = useSimStore((s) => s.kindRefusals)
+  const timetableRefusals = useSimStore((s) => s.timetableRefusals)
+  const runRefusals = useSimStore((s) => s.runRefusals)
+  const timetables = useGraphStore((s) => s.timetables)
+  const r = { refusals, kindRefusals, timetableRefusals, runRefusals }
+  const refused = isRefused(r)
+  return {
+    refused,
+    cannotRun: initError != null || refused,
+    refusedText: refusalLine(r, timetables, useGraphStore.getState().nodes, t),
+    showRefused: () => {
+      const target = refusalTarget(r)
+      if (target) useGraphStore.getState().setSelection(target.nodeId, target.edgeId)
+    },
+  }
+}
+
+/** #471 (Deploy 2) — the step's notices, worded here in the user's language (the node label isolated), ahead of
+ *  the engine's own diagnostics in the same list; SEMANTICS-E.md §E17 — and how many moved amounts were too small
+ *  to be shown */
+export function useRunDiagnostics(): string[] {
+  const t = useT()
+  const engineDiagnostics = useSimStore((s) => s.diagnostics)
+  const notices = useSimStore((s) => s.notices)
+  const movesNotShown = useSimStore((s) => s.smallMoves.moves.length)
+  return useMemo(
+    () => [
+      ...notices.map((x) =>
+        x.kind === 'runHeld' || x.kind === 'runCapped'
+          ? runNoticeText(x, runStreak(useSimStore.getState().series, x.group), t, documentPoolAmounts())
+          : x.kind === 'timetableEnded' || x.kind === 'timetableUnmet'
+            ? timetableNoticeText(x, t)
+            : t(x.kind === 'multiSupplyHeld' ? 'playbar.diag.multiSupplyHeld' : 'playbar.diag.multiSupplyLoss', {
+                label: isolateAuto(x.label),
+                amount: x.amount,
+              }),
+      ),
+      ...(movesNotShown > 0 ? [t('playbar.diag.movesNotShown', { n: movesNotShown })] : []),
+      ...engineDiagnostics,
+    ],
+    [notices, movesNotShown, engineDiagnostics, t],
+  )
+}
