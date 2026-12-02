@@ -2570,6 +2570,59 @@ test('a tap on a stored line whose id starts as a read connection’s does selec
   expect(node).toBeNull()
 })
 
+// #627 — a fast double tap on the phone's Share "Create link" makes ONE link (one clipboard write), for a plain
+// and a protected link. Lumi, 2026-12-02: the phone's share busy guard was React state, which two taps in one
+// tick both pass; this was to fail before its fix. Three ways to tap twice: Playwright's double click, two
+// clicks in the same task (the tightest race), and, for a protected link, two submits in the same task.
+test.describe('phone Share — a fast double tap makes one link (#627)', () => {
+  const PASSWORD = 'phone e2e password 7' // never a real one
+  const writes = (page: Page) => page.evaluate(() => (window as unknown as { __clipWrites: string[] }).__clipWrites)
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      ;(window as unknown as { __clipWrites: string[] }).__clipWrites = []
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (t: string) => void (window as unknown as { __clipWrites: string[] }).__clipWrites.push(t) },
+      })
+    })
+    await loadDiagram(page)
+    await page.getByRole('button', { name: 'More' }).click()
+    await page.locator('.sheet[aria-label="More"] .sheet__row', { hasText: 'Share link' }).click()
+    await expect(page.locator('.mcdlg--share[data-share-create]')).toBeVisible()
+  })
+
+  test('plain: a double click on Create link', async ({ page }) => {
+    await page.locator('.mcdlg--share').getByRole('button', { name: 'Create link' }).dblclick()
+    await expect(page.locator('.sheet .share-pop__url')).toHaveValue(/#g1=/)
+    await page.waitForTimeout(400)
+    expect(await writes(page)).toHaveLength(1)
+  })
+
+  test('plain: two clicks on Create link in the same task', async ({ page }) => {
+    await page.locator('.mcdlg--share').getByRole('button', { name: 'Create link' }).evaluate((b) => {
+      ;(b as HTMLButtonElement).click()
+      ;(b as HTMLButtonElement).click()
+    })
+    await expect(page.locator('.sheet .share-pop__url')).toHaveValue(/#g1=/)
+    await page.waitForTimeout(400)
+    expect(await writes(page)).toHaveLength(1)
+  })
+
+  test('protected: two submits in the same task', async ({ page }) => {
+    const dlg = page.locator('.mcdlg--share[data-share-create]')
+    await dlg.locator('[data-share-protect="option"]').check()
+    await dlg.locator('[data-share-protect="password"]').fill(PASSWORD)
+    await dlg.locator('[data-share-protect="confirm"]').fill(PASSWORD)
+    await dlg.locator('form.share-protect').evaluate((f) => {
+      ;(f as HTMLFormElement).requestSubmit()
+      ;(f as HTMLFormElement).requestSubmit()
+    })
+    await expect(page.locator('.sheet .share-pop__url')).toHaveValue(/#p1=/)
+    await page.waitForTimeout(400)
+    expect(await writes(page)).toHaveLength(1)
+  })
+})
+
 // #627 — the phone's Workspace export over the size limit (§W4). The desktop's two cases are in
 // workspace.spec.ts ('§W4 size prompts (dev cap)'); these run the phone's own menu (More ▸ Export ▸ Workspace
 // JSON), with the dev build's lowered cap.
