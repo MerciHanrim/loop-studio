@@ -537,3 +537,102 @@ test.describe('the run rule decimals and the step length on the shared rule (#63
     }
   })
 })
+
+// #631 text fields, step 1 — the Kinds panel's unit fields (Base unit, Units) move onto the shared rule:
+// confirm, a blank clears, nothing is invalid (the Units' unreadable entries are a follow-up). Their Enter
+// still leaves the field. What changes is Escape (DF2 item 4): until then it did nothing, leaving stored
+// the draft, and in an overlay panel the close stored it.
+test.describe('the unit fields on the shared rule (#631)', () => {
+  type Bridge = { __loop: Record<string, { getState: () => any }> }
+  const KINDS = JSON.stringify({
+    schema: 'loop-studio/graph/5',
+    version: 1,
+    nodes: [{ id: 'tank', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'Tank', activation: 'passive', initial: 5, capacity: null, mode: 'pullAny', resourceType: 'water' } }],
+    edges: [],
+    kinds: [{ name: 'water', conserved: false, baseUnit: 'm³', rateUnits: [{ name: 'CMH', factor: '1', per: 'h' }] }],
+    time: { step: { value: 1, unit: 'h' } },
+  })
+  const water = (page: Page) =>
+    page.evaluate(() => {
+      const k = (window as unknown as Bridge).__loop.graph.getState().kinds.find((x: { name: string }) => x.name === 'water')
+      return { baseUnit: k?.baseUnit ?? '', rateUnits: k?.rateUnits ?? [] } as { baseUnit: string; rateUnits: unknown[] }
+    })
+  const base = (page: Page) => page.getByLabel('Base unit of water')
+  const units = (page: Page) => page.getByLabel('Units of water')
+  const isFocused = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null)
+  async function kinds(page: Page) {
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, KINDS)
+    const panel = page.locator('#wb-panel-left')
+    if (!(await panel.isVisible())) await page.locator('#wb-toggle-left').click()
+    await expect(panel).toBeVisible()
+    await openInputsTab(page)
+    if (!(await base(page).isVisible())) await page.getByRole('button', { name: /^Kinds/ }).click()
+    await expect(base(page)).toHaveValue('m³')
+  }
+
+  test('Base unit: Enter stores the typed unit and leaves the field (as before)', async ({ page }) => {
+    await kinds(page)
+    await base(page).fill('L')
+    await base(page).press('Enter')
+    await expect.poll(async () => (await water(page)).baseUnit).toBe('L')
+    expect(await isFocused(page)).not.toBe('Base unit of water')
+  })
+
+  test('Base unit: a blank left clears it (as before)', async ({ page }) => {
+    await kinds(page)
+    await base(page).fill('')
+    await base(page).press('Tab')
+    await expect.poll(async () => (await water(page)).baseUnit).toBe('')
+    await expect(base(page)).toHaveValue('')
+  })
+
+  test('Base unit: Escape drops the draft and the focus stays; leaving stores nothing', async ({ page }) => {
+    await kinds(page)
+    const before = await water(page)
+    await base(page).fill('L')
+    await base(page).press('Escape')
+    await expect.soft(base(page)).toHaveValue('m³')
+    expect(await isFocused(page)).toBe('Base unit of water')
+    await base(page).press('Tab')
+    expect(await water(page)).toEqual(before)
+  })
+
+  test('Units: Escape drops the draft; leaving stores nothing', async ({ page }) => {
+    await kinds(page)
+    const before = await water(page)
+    const shown = await units(page).inputValue()
+    await units(page).fill('L=0.001')
+    await units(page).press('Escape')
+    await expect.soft(units(page)).toHaveValue(shown)
+    await units(page).press('Tab')
+    expect(await water(page)).toEqual(before)
+  })
+
+  // Until this step the field copied the stored text into its draft on focus and committed that copy on
+  // leaving when it differed: a change made elsewhere while the field only had the focus was written
+  // back over. Only this case is covered: nothing typed. A change made elsewhere after a draft is typed
+  // is DF2 item 8, unchanged.
+  test('Base unit focused, nothing typed: a change made elsewhere shows, and leaving does not write the old unit back', async ({ page }) => {
+    await kinds(page)
+    await base(page).click()
+    await page.evaluate(() => {
+      const g = (window as unknown as Bridge).__loop.graph.getState()
+      g.setKinds(g.kinds.map((k: { name: string }) => (k.name === 'water' ? { ...k, baseUnit: 'kg' } : k)))
+    })
+    await expect.soft(base(page)).toHaveValue('kg')
+    await base(page).press('Tab')
+    expect((await water(page)).baseUnit).toBe('kg')
+  })
+
+  test('Base unit in the overlay Model panel (860 px): Escape closes the panel as before, and the typed unit is not stored', async ({ page }) => {
+    await page.setViewportSize({ width: 860, height: 800 })
+    await kinds(page)
+    const before = await water(page)
+    await base(page).fill('L')
+    await base(page).press('Escape')
+    await expect(page.locator('#wb-panel-left')).toBeHidden()
+    expect(await water(page)).toEqual(before)
+  })
+})
