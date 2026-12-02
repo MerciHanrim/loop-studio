@@ -39,11 +39,13 @@ const raisedTo = (cur: ModelSemanticsVersion, to: ModelSemanticsVersion): ModelS
 /** the version the changed content alone needs (1 when it needs nothing) */
 const neededBy = (changed: { nodes?: readonly LoopNode[]; edges?: readonly LoopEdge[]; kinds?: readonly ResourceKindDecl[]; time?: DocTime; timetables?: readonly Timetable[] }): ModelSemanticsVersion =>
   minimumModelVersion({ nodes: changed.nodes ?? [], edges: changed.edges ?? [], kinds: changed.kinds, time: changed.time, timetables: changed.timetables })
-/** a node edit that sets a `unit`: a Pool's needs model version 4 by the rule
- *  above; any other node's (a Parameter's, a Register's) is latched to 4 too,
- *  the explicit exception */
+/** a node edit that sets a `unit`: a Pool's is judged by that unit alone (not
+ *  the rest of the node: a `run` key it may already hold is not this edit's);
+ *  any other node's (a Parameter's, a Register's) is latched to 4, the
+ *  explicit exception */
 const NON_POOL_UNIT_LATCH: ModelSemanticsVersion = 4
-const unitEditVersion = (node: LoopNode): ModelSemanticsVersion => (node.data.kind === 'pool' ? neededBy({ nodes: [node] }) : NON_POOL_UNIT_LATCH)
+const unitEditVersion = (node: LoopNode | undefined, unit: string): ModelSemanticsVersion =>
+  node?.data.kind === 'pool' ? neededBy({ nodes: [{ data: { kind: 'pool', unit } } as unknown as LoopNode] }) : NON_POOL_UNIT_LATCH
 /** the version the two v2 commit-boundary latches raise to */
 const MODEL_LAYER_LATCH: ModelSemanticsVersion = 2
 import { uniqueNodeLabel } from '../model/nodeLabel'
@@ -1388,8 +1390,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       // /graph/4 content: the commit latches the version, one-way (any other
       // node's unit too: the explicit exception, `unitEditVersion`)
       if (typeof patch.unit === 'string' && patch.unit !== '' && !hasUnits(get().modelVersion)) {
-        const node = get().nodes.find((n) => n.id === id)
-        set({ modelVersion: raisedTo(get().modelVersion, node ? unitEditVersion(node) : NON_POOL_UNIT_LATCH) })
+        set({ modelVersion: raisedTo(get().modelVersion, unitEditVersion(get().nodes.find((n) => n.id === id), patch.unit)) })
       }
       // a pure `label` rename does not change what a simulation computes, and
       // neither does a flow colour (FC-2.4) or an icon (R12). #619 item 1 —
@@ -1509,7 +1510,8 @@ export const useGraphStore = create<GraphStore>((set, get) => {
         (after as { unit: string }).unit !== '' &&
         !Object.is((before as { unit?: unknown } | undefined)?.unit, (after as { unit?: unknown }).unit)
       ) {
-        set({ modelVersion: raisedTo(get().modelVersion, neededBy({ edges: [{ id, data } as LoopEdge] })) })
+        // judged by the unit alone, not the rest of the line's data
+        set({ modelVersion: raisedTo(get().modelVersion, neededBy({ edges: [{ data: { kind: 'resource', unit: (after as { unit: string }).unit } } as unknown as LoopEdge] })) })
       }
       if (!touched.every((k) => COSMETIC.has(k))) bump()
       persist()
@@ -1964,8 +1966,9 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       }
       set({
         nodes: get().nodes.map((n) => (n.id === id ? ruled(n) : n)),
-        // §M6-1 — a rule promotes the document to /graph/6, one-way
-        modelVersion: raisedTo(get().modelVersion, neededBy({ nodes: [ruled(node)] })),
+        // §M6-1 — a rule promotes the document to /graph/6, one-way: judged by this
+        // rule alone (not the rest of the node), and a removal raises nothing
+        modelVersion: rule ? raisedTo(get().modelVersion, neededBy({ nodes: [{ data: { run: rule } } as unknown as LoopNode] })) : get().modelVersion,
       })
       bump()
       persist()
@@ -1983,8 +1986,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       })
       // the same unit rule as `updateNodeData`
       if (typeof patch.unit === 'string' && patch.unit !== '' && !hasUnits(get().modelVersion)) {
-        const node = get().nodes.find((n) => n.id === id)
-        set({ modelVersion: raisedTo(get().modelVersion, node ? unitEditVersion(node) : NON_POOL_UNIT_LATCH) })
+        set({ modelVersion: raisedTo(get().modelVersion, unitEditVersion(get().nodes.find((n) => n.id === id), patch.unit)) })
       }
       bump()
       persist()

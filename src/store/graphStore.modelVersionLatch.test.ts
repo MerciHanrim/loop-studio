@@ -98,6 +98,32 @@ describe('#629 — what raises the model version', () => {
     expect(g().modelVersion).toBe(7)
   })
 
+  // Lumi's review of #764's first head: a Pool unit edit judged the whole node, so a `run` key the Pool already
+  // held raised the document to 6; a rule removal judged the rest of the node. On a document loaded at a low
+  // version with other content (`loadGraph` takes the graph as given), each edit must raise only for what IT set.
+  const withPool = (data: Record<string, unknown>) => NODES.map((n) => (n.id === 'p' ? ({ ...n, data: { ...n.data, ...data } } as LoopNode) : n))
+  const withConverter = (data: Record<string, unknown>) => NODES.map((n) => (n.id === 'c' ? ({ ...n, data: { ...n.data, ...data } } as LoopNode) : n))
+  const RULE = { tank: 'p', level: '5', band: '3', side: 'fill' }
+
+  it("a Pool's unit is judged by the unit alone: a `run` key the Pool already holds does not raise it past 4", () => {
+    for (const edit of [() => g().updateNodeData('p', { unit: 'L' } as never), () => g().changePoolUnit('p', { unit: 'L' } as never, [])]) {
+      g().newGraph()
+      g().loadGraph({ nodes: withPool({ run: RULE }), edges: EDGES }, { canvasLocked: false, modelVersion: 1 })
+      expect((g().nodes.find((n) => n.id === 'p')!.data as { run?: unknown }).run).toEqual(RULE) // the other content is there
+      edit()
+      expect(g().modelVersion).toBe(4)
+    }
+  })
+
+  it('a rule removal raises nothing, and a rule is judged by itself, whatever else the document holds', () => {
+    // a version-1 document whose Converter already holds a rule and whose Pool holds a unit
+    g().loadGraph({ nodes: withConverter({ run: RULE }).map((n) => (n.id === 'p' ? ({ ...n, data: { ...n.data, unit: 'L' } } as LoopNode) : n)), edges: EDGES }, { canvasLocked: false, modelVersion: 1 })
+    g().setRunRule('c', null)
+    expect(g().modelVersion).toBe(1)
+    g().setRunRule('c', RULE as never)
+    expect(g().modelVersion).toBe(6)
+  })
+
   it('a setter judges only what it changed, not the rest of the document', () => {
     // a document holding a Pool unit at version 1 (`loadGraph` takes the graph as given; the file reader would
     // drop the unit): a kinds table raises it to 3, what the TABLE needs — the Pool's unit, which would need 4,
