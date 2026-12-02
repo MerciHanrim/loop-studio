@@ -1,6 +1,6 @@
 import type { InputHTMLAttributes } from 'react'
 import { readDraft } from '../ui/draftNumber'
-import { type DraftRule, type FieldRead, useDraftField } from '../ui/draftField'
+import { type DraftRule, escapeCancelsDraft, type FieldRead, useDraftField } from '../ui/draftField'
 
 /**
  * A number input whose stored value must be a finite number (optionally with a
@@ -73,7 +73,7 @@ export function DraftNumberInput({
     const r = readDraft(text, valid)
     return r.kind === 'value' ? { kind: 'value', value: r.n } : r
   }
-  const { text: draft, bad: badInput, invalid: draftInvalid, edit, confirm } = useDraftField({ value, rule, read, onCommit, onInvalidChange })
+  const { text: draft, bad: badInput, invalid: draftInvalid, edit, confirm, cancel, focus, blur } = useDraftField({ value, rule, read, onCommit, onInvalidChange })
   const shown = draft ?? (value == null ? '' : String(value))
   return (
     <input
@@ -85,6 +85,14 @@ export function DraftNumberInput({
       onKeyDown={(e) => {
         rest.onKeyDown?.(e)
         if (commitOnConfirm && e.key === 'Enter' && !e.defaultPrevented) confirm()
+        // #631 — Escape cancels the draft. Not prevented: a dialog or an overlay panel
+        // around the field still closes on the same Escape, and the blur that causes
+        // commits nothing
+        if (escapeCancelsDraft(e.nativeEvent)) cancel()
+      }}
+      onFocus={(e) => {
+        rest.onFocus?.(e)
+        focus()
       }}
       onChange={(e) => edit(e.target.value, e.target.validity?.badInput === true)}
       onInput={(e) => {
@@ -100,7 +108,7 @@ export function DraftNumberInput({
         if (bad === badInput) return
         edit('', bad, value === null)
       }}
-      onBlur={confirm}
+      onBlur={blur}
     />
   )
 }

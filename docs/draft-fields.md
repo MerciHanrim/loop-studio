@@ -24,7 +24,7 @@ These are the events of `DraftNumberInput` today, pinned by `e2e/draft-number-ru
 1. **Typing.** A live field commits each valid text at once; a blank only when `blank` is `clears`. A confirm field changes its draft only.
 2. **Leaving the field.** A confirm field commits a valid draft that differs (`===`) from the stored value. Then the draft is dropped and the stored value shows; with `keep`, an invalid draft stays instead.
 3. **Enter.** In a confirm field, the same as leaving it; the focus stays. A live field does nothing on Enter.
-4. **Escape.** The field has no rule of its own: the draft stays. What the field sits in may act: Escape closes the folded Run settings and the Monte Carlo dialog, the focus leaves the field on the way, and so the typed Seed or Runs is set (measured, #631).
+4. **Escape.** The draft is cancelled: nothing is committed, the mark goes, the stored value shows and the focus stays. In a live field the values committed while typing stay; only the text not yet stored goes, and undo takes the rest back. The Escape is not prevented, so what the field sits in still acts on it as before: the folded Run settings, the Monte Carlo dialog and an overlay panel (below 900 px) close, and the blur that causes commits nothing. The folded Run settings take the Escape on a capture listener before the field sees it, so they cancel the focused draft first (`cancelFocusedDraft`). Not cancelled: an Escape an earlier handler has used and said so (an armed canvas tool disarms first: one Escape, one step), and one inside an input-method composition. Until the Escape step of #631 the draft stayed, and wherever Escape closed what the field sits in, the typed value was set (the Seed, all three Monte Carlo fields, and in an overlay panel the run rule decimals and the step length).
 5. **The selection changes.** The field has no rule of its own; it follows its section, and every section with a draft number field is keyed per node or per connection (Pool fields, Parameter fields, the state-edge Delay, the activator Offset). A Shift+click on the canvas changes the selection and keeps the focus in the field; the keyed section then gives a new field: the draft is gone, the field shows the new node's or connection's value, and the next key reaches nothing. Until #631 step 2 the Parameter fields and the Delay were not keyed, nor the activator until step 3a, and the next key stored the old draft into the newly selected node or connection. A plain click on the canvas leaves the field first, so a confirm field commits to the node it was typed for.
 6. **The field goes away.** The draft is dropped and nothing is committed, unless leaving the field came first (a click on a dialog's ✕ does).
 7. **An invalid draft.** It is never committed. It is marked (`aria-invalid` and the caller's hint) while typing. In a live field the value stored is the last valid text on the way (`1e` leaves `1`).
@@ -48,7 +48,7 @@ To move, one per change, each with the events it changes pinned first and the re
 
 1. Done in step 2: the Parameter fields keyed per node and the Delay per connection, after the carry-over in DF2 item 5 was reproduced with a Shift+click.
 2. Number fields: activator Offset (done in step 3a: live, the invalid mark added, its section keyed per connection, its `-?digits` text rule kept), step length and the run-rule decimals (done in step 3b: the step length gained the invalid mark and nothing else; the decimals changed no event, their blank, Enter and Escape pinned before the move).
-3. Escape cancels a draft, for every field on the rule (Lumi, after step 3b). In the Seed popover and the Monte Carlo dialog, closing on Escape must not let the blur it causes set the typed value (DF2 item 4); shown before and after.
+3. Done in the Escape step: Escape cancels a draft in every field on the rule (DF2 item 4), and closing the Seed popover, the Monte Carlo dialog or an overlay panel on Escape no longer sets the typed value; shown before and after.
 4. Text fields: the accent Hex (`keep`), the unit fields, the data-import table rename (`keep`), the frame name.
 5. The Register expression (live, `keep`), once "an invalid draft stays after leaving the field" is pinned.
 
@@ -61,7 +61,7 @@ Follow-up, not fixed in #631: the Units field drops the entries it cannot read w
 
 ## DF5. Tests
 
-- `src/ui/draftField.test.ts` — the rule's options.
+- `src/ui/draftField.test.ts` — the rule's options, and which Escape cancels a draft.
 - `src/ui/draftNumber.test.ts` — `readDraft`.
-- `e2e/draft-number-rule.spec.ts` — DF2 items 4, 5, 6 and 8; item 5 also through a Shift+click on the canvas, for the Parameter value, the Pool starting amount and the Delay.
+- `e2e/draft-number-rule.spec.ts` — DF2 items 4, 5, 6 and 8; item 4 in a live field, the Seed (folded and in the run row), the three Monte Carlo fields, the Target level, the step length, and in overlay panels at 860 px; item 5 also through a Shift+click on the canvas, for the Parameter value, the Pool starting amount and the Delay.
 - `e2e/number-field-blank.spec.ts`, `e2e/parameter-inputs.spec.ts`, `e2e/import-row-fields.spec.ts` — DF2 items 1, 2, 3 and 7.
