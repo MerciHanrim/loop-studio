@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import type { Viewport } from '@xyflow/react'
 import { importDocumentText } from './importAction'
 import { useGraphStore } from '../store/graphStore'
 import { useProjectStore } from '../store/projectStore'
@@ -12,12 +13,12 @@ import workspaceFixture from '../../test/fixtures/workspace-v2-engine-revision-1
 
 const t = (key: string) => key
 const graph = () => JSON.stringify({ nodes: useGraphStore.getState().nodes.map((n) => n.id), edges: useGraphStore.getState().edges.map((e) => e.id) })
-let alert: ReturnType<typeof vi.fn>
-let setViewport: ReturnType<typeof vi.fn>
+let alert: Mock<(message: string) => void>
+let setViewport: Mock<(viewport: Viewport, options: { duration: number }) => unknown>
 
 beforeEach(() => {
-  alert = vi.fn()
-  setViewport = vi.fn()
+  alert = vi.fn<(message: string) => void>()
+  setViewport = vi.fn<(viewport: Viewport, options: { duration: number }) => unknown>()
   vi.stubGlobal('window', { alert })
   useReviewStore.getState().close()
   useProjectStore.getState().clear()
