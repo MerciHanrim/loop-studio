@@ -1157,6 +1157,27 @@ test.describe('mobile view/run — Slice 3 editing lock', () => {
     expect(await simRev(page), 'exactly one simulationRev bump').toBe(revBefore + 1)
   })
 
+  // #627 — the phone's rule is not the desktop's (`template-replace-confirm.spec.ts`): it asks unless the session
+  // is the untouched first-boot sample, so it asks over an EMPTY canvas too. Lumi, 2026-12-02: each surface keeps
+  // its own rule; this pins the phone's for the case where the two differ.
+  test('an empty canvas that is not the sample: the mobile Template still confirms (the phone asks unless pristine)', async ({ page }) => {
+    await openApp(page)
+    await resetAll(page)
+    await page.evaluate(() => (window as unknown as { __loop: { graph: { getState: () => { newGraph: () => void } } } }).__loop.graph.getState().newGraph())
+    const st = () =>
+      page.evaluate(() => {
+        const g = (window as unknown as { __loop: { graph: { getState: () => { pristineSample: boolean; nodes: unknown[] } } } }).__loop.graph.getState()
+        return { pristine: g.pristineSample, nodes: g.nodes.length }
+      })
+    expect(await st(), 'an empty diagram, not the untouched sample').toEqual({ pristine: false, nodes: 0 })
+    const revBefore = await simRev(page)
+    await openTemplatesSheet(page)
+    await page.locator('.sheet[aria-label="Templates"] .sheet__row').first().click()
+    await answerDialog(page, 'cancel', /replace/i) // it asked
+    expect(await st(), 'cancel keeps the empty canvas').toEqual({ pristine: false, nodes: 0 })
+    expect(await simRev(page), 'cancel does not bump').toBe(revBefore)
+  })
+
   test('pristine first boot shows the "Open a file" card (no account sync); its button opens the picker; it clears once a file loads', async ({ page }) => {
     await page.addInitScript(() => {
       try {

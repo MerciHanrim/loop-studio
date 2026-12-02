@@ -1,8 +1,7 @@
 import { useRef, useState, type RefObject } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import { FEEDBACK_URL } from '../../feedback'
-import { openTemplate } from '../../i18n/templateLabels'
-import { MENU_GAME_TEMPLATES, MENU_TEMPLATES, MENU_TOP_TEMPLATES, TEMPLATES } from '../../model/templates'
+import { MENU_GAME_TEMPLATES, MENU_TEMPLATES, MENU_TOP_TEMPLATES } from '../../model/templates'
 import { WORKSPACE_MAX_BYTES } from '../../model/workspace'
 import { useFilterStore } from '../../store/filterStore'
 import { useAutoFrameStore, hasAutoFrames } from '../../store/autoFrameStore'
@@ -38,6 +37,7 @@ import { FilterControls } from '../FilterPanel'
 import { InlineHintNote } from '../HintNote'
 import { LanguageSwitch } from '../LanguageSwitch'
 import { TEMPLATE_KEY } from '../templateKeys'
+import { loadTemplate } from '../templateActions'
 import { MobileSheet } from './MobileSheet'
 import { ThemeToggle } from '../ThemeToggle'
 import { StoragePrivacyDialog } from '../StoragePrivacyDialog'
@@ -47,7 +47,7 @@ import { ArrowIcon, Icon } from '../../ui/icons'
 
 // docs/localization.md Slice 2b — Templates replace, the Project-revision
 // disclosure, and the Workspace-JSON summary are in-app ConfirmDialogs now;
-// `loadGraph` / `exportProjectRevision` / the download run only from Confirm.
+// the Template load / `exportProjectRevision` / the download run only from Confirm.
 type PendingConfirm = { title: string; body: string; confirmLabel: string; run: () => void } | null
 
 // docs/mobile.md §MV6 — the compact top bar's "More" menu and its three
@@ -120,7 +120,6 @@ export function MobileMoreMenu({
   // §L9.3 — a direction-aware CHARACTER from the shared table, never a transform
   const { fitView } = useReactFlow()
 
-  const loadGraph = useGraphStore((s) => s.loadGraph)
   const projectOpen = useProjectStore((s) => s.open)
 
   // docs/contextual-inline-help.md §CIH3 #4 / §CIH6 — Focus/Filter discovery,
@@ -234,24 +233,11 @@ export function MobileMoreMenu({
     }
   }
 
+  // #627 — the same Template action as the desktop's (`loadTemplate`, templateActions.ts);
+  // the sheet closing is the phone's own. The question before replacing stays per
+  // surface (`pickTemplate` below; the desktop's in Toolbar.tsx).
   const doLoadTemplate = (id: string) => {
-    const tpl = TEMPLATES.find((x) => x.id === id)
-    if (!tpl) return
-    useSimStore.getState().pause()
-    // docs/template-label-overlay.md — deep clone + current-locale label overlay
-    const { graph, recommendedRunConfig, modelVersion, kinds, time, timetables, phases } = openTemplate(tpl)
-    // §MML3 — one bump; MMO frames its early band. #334 — a document boundary
-    loadGraph(graph, {
-      canvasLocked: recommendedRunConfig?.canvasLocked === true,
-      modelVersion,
-      initialView: tpl.initialView ?? null,
-      frames: graph.frames,
-      kinds, // loop-model/3 and /4 — the Template's kinds table and step length
-      time,
-      timetables, // loop-model/5
-      phases, // docs/run-phases.md
-    })
-    useMcStore.getState().applyRecommended(recommendedRunConfig)
+    loadTemplate(id)
     closeOverlay()
   }
 
