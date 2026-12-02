@@ -267,6 +267,7 @@ const ui = {
   'import.error.badTimetable': 'Die Zeittabelle {table} wurde in Zeile {row} abgelehnt. Korrigieren Sie diese Zeile in der Datei und öffnen Sie sie erneut.',
   'import.error.badTimetableWhole': 'Die Zeittabelle {table} wurde abgelehnt: Ein Feld fehlt oder ist ungültig.',
   'import.error.badRunRule': 'Die Laufregel auf {node} wurde abgelehnt: Ein Feld fehlt oder ist ungültig.',
+  'import.error.badStateMode': 'Die Verbindung {edge} hat den Modus {mode}, den Loop Studio nicht unterstützt. Dieses Diagramm wurde deshalb nicht geöffnet.',
   'import.error.badNode': 'Ein Knoten in dieser Datei hat keine ID oder keine Position.',
   'import.structuralWarning':
     'Dieser Graph hat strukturelle Probleme, und diese Verbindungen werden ignoriert:\n{detail}',

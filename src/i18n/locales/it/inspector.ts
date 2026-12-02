@@ -7,8 +7,8 @@
 // and the Vietnamese arc found nineteen of these left in English as the single
 // largest leak in that catalog — this file is written with that in mind.
 //
-// `Attivatore` is the Activator MODE (`enum.stateMode.activator`,
-// `inspector.edge.mode.activator`, `inspector.activator.*`). `Condizione` is
+// `Attivatore` is the Activator MODE (`inspector.edge.mode.activator`,
+// `inspector.activator.*`). `Condizione` is
 // reserved for `inspector.field.condition`, which is a different control.
 // Vietnamese shipped with these two swapped in places; they are kept apart
 // here by construction.
@@ -44,9 +44,6 @@ const inspector = {
   'enum.format.int': 'intero',
   'enum.format.float': 'decimale',
   'enum.format.percent': 'percentuale',
-  'enum.stateMode.trigger': 'impulso',
-  'enum.stateMode.activator': 'attivatore',
-  'enum.stateMode.label': 'etichetta',
   'inspector.field.activation': 'Attivazione',
   'inspector.node.endNote': 'Ferma l’esecuzione nel momento in cui una risorsa lo raggiunge.',
   'inspector.field.startingAmount': 'Quantità iniziale',
@@ -177,9 +174,6 @@ const inspector = {
   'inspector.label.describe.add': 'aggiunge {amount} al Serbatoio di destinazione a ogni passo',
   'inspector.label.describe.subtract': 'sottrae {amount} dal Serbatoio di destinazione a ogni passo',
   'inspector.label.amountSource': 'il valore del Serbatoio di origine',
-  'inspector.legacy.note': 'Connessione non supportata. La modalità {mode} non viene eseguita — questo collegamento non ha effetto sulla simulazione. Loop Studio non la converte mai in automatico; scegli che cosa deve diventare, poi convertila esplicitamente.',
-  'inspector.legacy.convertTo': 'Converti in',
-  'inspector.legacy.convertButton': 'Converti in {mode}',
   'stateExpr.activator.hint.empty': 'inserisci un confronto, ad esempio >= 5',
   'stateExpr.activator.hint.opOnly': 'aggiungi un numero, ad esempio >= 5',
   'stateExpr.activator.hint.notAComparison': 'usa >= <= > < == != seguito da un numero',

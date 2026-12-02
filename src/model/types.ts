@@ -135,8 +135,9 @@ export type ModelNodeData = ParameterData | RegisterData
 
 export type NodeData = FlowNodeData | ModelNodeData
 
-/** How a state connection acts on its target. */
-export type StateMode = 'label' | 'node' | 'trigger' | 'activator'
+/** How a state connection acts on its target. #645 retired `node`: a document
+ *  that carries it, or any other mode, is refused when it is read. */
+export type StateMode = 'label' | 'trigger' | 'activator'
 
 /** loop-revision/3 (SEMANTICS-R3.md) — edge-routing user intent. Cosmetic wire
  *  content: projected + diffed + dirty-tracked, never engine-affecting. Absent

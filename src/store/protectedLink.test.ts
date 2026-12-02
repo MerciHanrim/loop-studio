@@ -228,6 +228,47 @@ describe('content that authenticates and is not a diagram', () => {
   })
 })
 
+// #645 — a diagram whose state connection has a mode this version does not read
+// (the retired `node`): refused when it is read, with a notice that names the
+// connection and the mode; nothing is loaded and nothing is saved
+const NODE_MODE_DOC = JSON.stringify({
+  schema: 'loop-studio/graph',
+  version: 1,
+  layoutVersion: 1,
+  nodes: [
+    { id: 's', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'S', initial: 3 } },
+    { id: 'p', type: 'pool', position: { x: 200, y: 0 }, data: { kind: 'pool', label: 'P', initial: 0 } },
+  ],
+  edges: [{ id: 'old1', source: 's', target: 'p', type: 'loop', sourceHandle: 'state-source', targetHandle: 'state-target', data: { kind: 'state', mode: 'node', expr: '+1' } }],
+})
+
+describe('a diagram with a state connection in an unsupported mode (#645)', () => {
+  it('a protected link ⇒ the state-mode notice with the connection and the mode, nothing touched', async () => {
+    const before = { ids: nodeIds(), rev: rev() }
+    const { done } = start(await protectedHash(NODE_MODE_DOC))
+    await tick()
+    await submitProtectedPassword(PASSWORD)
+    expect(phase()).toEqual({ phase: 'notice', notice: 'state-mode', edge: { id: 'old1', mode: 'node' } })
+    dismissProtectedNotice()
+    expect(await done).toEqual({ kind: 'failed', reason: 'unsupported-state-mode' })
+    expect({ ids: nodeIds(), rev: rev() }).toEqual(before)
+    expect(warn.mock.calls).toEqual([['Loop Studio: a protected share link was not opened; a connection in it uses a state mode this version does not read.']])
+  })
+
+  it('a plain link ⇒ the "Share link" state-mode notice with the connection and the mode, the fragment removed, nothing touched', async () => {
+    const before = { ids: nodeIds(), rev: rev() }
+    const { strip, result, done } = start(`#g1=${(await encodeShareText(NODE_MODE_DOC)).payload}`)
+    // the plain path decodes (inflates) before it reads: wait for the notice, not one tick
+    await vi.waitFor(() => expect(phase().phase).toBe('notice'))
+    expect(phase()).toEqual({ phase: 'notice', notice: 'plain-state-mode', edge: { id: 'old1', mode: 'node' } })
+    expect(result.outcome).toBeNull() // the boot flow waits for the notice
+    expect(strip).toHaveBeenCalledTimes(1)
+    dismissProtectedNotice()
+    expect(await done).toEqual({ kind: 'failed', reason: 'unsupported-state-mode' })
+    expect({ ids: nodeIds(), rev: rev() }).toEqual(before)
+  })
+})
+
 describe('one operation at a time, and cancel', () => {
   it('a second submit while the first is deriving is ignored: one derivation, busy shown', async () => {
     const hash = await protectedHash()

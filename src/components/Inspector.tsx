@@ -67,12 +67,9 @@ import type {
   RegisterData,
   SourceData,
   StateEdgeData,
-  StateMode,
 } from '../model/types'
 
 const ACTIVATIONS = ['passive', 'automatic', 'onStart', 'interactive'] as const
-/** modes the engine executes; `node` (and anything unknown) is inert legacy data */
-const KNOWN_STATE_MODES: readonly StateMode[] = ['trigger', 'activator', 'label']
 
 // docs/localization.md §L3.4 (refined) — a wire enum's OPTION LABEL is localized
 // UI text; the `<option value>` stays the token, so GraphDoc / digest are
@@ -319,8 +316,8 @@ export function Inspector({ editLocked = false }: { editLocked?: boolean } = {})
     const kind = connectKindOf(edge)
     const sourceKind = (nodes.find((n) => n.id === edge.source)?.data as { kind?: NodeKind } | undefined)?.kind
     const targetKind = (nodes.find((n) => n.id === edge.target)?.data as { kind?: NodeKind } | undefined)?.kind
-    // a state connection with a mode Loop Studio no longer offers (legacy)
-    const legacyState = ed.kind === 'state' && !KNOWN_STATE_MODES.includes(ed.mode)
+    // #645 — a state connection here has one of the three modes: a document with
+    // any other mode is refused when it is read (`deserialize`)
     return (
       <aside className="inspector">
         <Editing locked={editLocked}>
@@ -350,8 +347,6 @@ export function Inspector({ editLocked = false }: { editLocked?: boolean } = {})
                   that reads a table takes the table's unit */}
               {timetableRef(ed.flow) === null && <EdgeUnitField key={`unit:${edge.id}`} edgeId={edge.id} ed={ed} setData={setData} />}
             </>
-          ) : legacyState ? (
-            <LegacyStateEdge ed={ed} setData={setData} />
           ) : ed.mode === 'trigger' ? (
             <TriggerFields ed={ed} setData={setData} />
           ) : ed.mode === 'activator' ? (
@@ -1285,43 +1280,6 @@ function LabelTimingField({
         {groupLine}
       </p>
     </FieldDiv>
-  )
-}
-
-function LegacyStateEdge({
-  ed,
-  setData,
-}: {
-  ed: StateEdgeData
-  setData: (data: LoopEdgeData) => void
-}) {
-  const t = useT()
-  const [to, setTo] = useState<StateMode>('trigger')
-  return (
-    <div className="inspector__legacy">
-      <p className="inspector__note">{t('inspector.legacy.note', { mode: ed.mode })}</p>
-      <Field label={t('inspector.legacy.convertTo')}>
-        <select value={to} onChange={(e) => setTo(e.target.value as StateMode)}>
-          <option value="trigger">{t('enum.stateMode.trigger')}</option>
-          <option value="activator">{t('enum.stateMode.activator')}</option>
-          <option value="label">{t('enum.stateMode.label')}</option>
-        </select>
-      </Field>
-      <button
-        type="button"
-        className="btn"
-        onClick={() =>
-          setData({
-            kind: 'state',
-            mode: to,
-            expr: ed.expr ?? '',
-            ...(ed.delay != null ? { delay: ed.delay } : {}),
-          })
-        }
-      >
-        {t('inspector.legacy.convertButton', { mode: to })}
-      </button>
-    </div>
   )
 }
 

@@ -268,6 +268,7 @@ const ui = {
   'import.error.badTimetable': 'رُفض الجدول الزمني {table} عند الصف {row}. صحّح ذلك الصف في الملف ثم افتحه من جديد.',
   'import.error.badTimetableWhole': 'رُفض الجدول الزمني {table}: أحد حقوله مفقود أو غير صالح.',
   'import.error.badRunRule': 'رُفضت قاعدة التشغيل في {node}: أحد حقولها مفقود أو غير صالح.',
+  'import.error.badStateMode': 'يستخدم الاتصال {edge} الوضع {mode}، ولا يدعمه Loop Studio، لذا لم يُفتح هذا المخطط.',
   'import.error.badNode': 'إحدى العقد في هذا الملف بلا معرّف أو بلا موضع.',
   'import.structuralWarning': 'لهذا المخطط مشكلات بنيوية وتُتجاهل تلك الاتصالات:\n{detail}',
   'import.modelLayerUnreadable': 'محتوى طبقة النموذج في هذا الملف غير قابل للقراءة ({detail})؛ وتُجوهلت بيانات مشروعه.',

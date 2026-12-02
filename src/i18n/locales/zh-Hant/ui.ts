@@ -250,6 +250,7 @@ const ui = {
   'import.error.badTimetable': '時間表 {table} 的第 {row} 列無法讀取。請在檔案中更正該列後重新開啟。',
   'import.error.badTimetableWhole': '時間表 {table} 無法讀取：某個欄位缺少或無效。',
   'import.error.badRunRule': '{node} 的運轉規則無法讀取：某個欄位缺少或無效。',
+  'import.error.badStateMode': '連線 {edge} 使用的模式 {mode} 不受 Loop Studio 支援，因此未開啟此圖。',
   'import.error.badNode': '此檔案中的某個節點缺少 id 或位置。',
   'import.structuralWarning': '這張圖有結構問題，下列連線被忽略：\n{detail}',
   'import.modelLayerUnreadable': '這個檔案的模型層內容無法讀取（{detail}），它的專案資料已被忽略。',

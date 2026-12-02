@@ -1,5 +1,7 @@
-import { expect, importGraph, openApp, resetAll, test, snap } from './support/loop'
+import { expect, importGraph, openApp, resetAll, test, snap, waitForAppReady } from './support/loop'
 import type { Page } from '@playwright/test'
+import { unwrapIsolates } from '../src/i18n/bidiIsolate'
+import { encodeShareText } from '../src/model/share'
 import { openPanelDetails } from './support/panel'
 
 // State Slice 5 — the Inspector editor for `trigger` / `activator` / `label`
@@ -32,6 +34,20 @@ const DEMO = JSON.stringify({
     { id: 'm1', source: 'feed', target: 'tank', sourceHandle: 'state-source', targetHandle: 'state-target', type: 'loop', data: { kind: 'state', mode: 'label', expr: '+S' } },
     { id: 'm2', source: 'feed', target: 'tank', sourceHandle: 'state-source', targetHandle: 'state-target', type: 'loop', data: { kind: 'state', mode: 'label', expr: '-1' } },
     { id: 'e_tank_out', source: 'tank', target: 'tout', sourceHandle: 'out', targetHandle: 'in', type: 'loop', data: { kind: 'resource', flow: '4' } },
+  ],
+})
+
+// #645 — a document with a state connection in the retired `node` mode, which
+// Loop Studio refuses when it is read (it used to open inert, with Convert)
+const LEGACY_NODE_MODE = JSON.stringify({
+  schema: 'loop-studio/graph',
+  version: 1,
+  layoutVersion: 1,
+  nodes: [
+    { id: 'feed', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'Feeder', activation: 'passive', initial: 10, capacity: null, mode: 'pullAny' } },
+    { id: 'p', type: 'pool', position: { x: 220, y: 0 }, data: { kind: 'pool', label: 'P', activation: 'passive', initial: 0, capacity: null, mode: 'pullAny' } },
+  ],
+  edges: [
     { id: 'legacy1', source: 'feed', target: 'p', sourceHandle: 'state-source', targetHandle: 'state-target', type: 'loop', data: { kind: 'state', mode: 'node', expr: '+1' } },
   ],
 })
@@ -188,22 +204,42 @@ test.describe('Slice 5 — Inspector editing', () => {
     expect(d.expr).toBe('+3') // last-edited expr kept even though trigger ignores it
   })
 
-  test('legacy `node` mode is shown as unsupported and only ever converts on an explicit click', async ({ page }) => {
-    // import did NOT rewrite it
-    await expect.poll(() => edgeData(page, 'legacy1').then((d) => d.mode)).toBe('node')
+  // #645 (owner's decision) — the retired `node` mode is refused when the file is
+  // read: the Import says which connection and which mode, and the open document
+  // stays exactly as it was
+  test('a file with a `node`-mode connection is refused on Import, naming the connection and the mode; the open document is kept', async ({ page }) => {
+    const before = await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().edges.map((e: any) => e.id).sort())
+    const message = new Promise<string>((resolve) =>
+      page.once('dialog', (d) => {
+        resolve(d.message())
+        void d.accept()
+      }),
+    )
+    await page.locator('input[type=file][accept*="json"]').first().setInputFiles({ name: 'legacy.json', mimeType: 'application/json', buffer: Buffer.from(LEGACY_NODE_MODE, 'utf8') })
+    const text = unwrapIsolates(await message)
+    expect(text).toContain('legacy1')
+    expect(text).toContain('node')
+    expect(text).toMatch(/does not support, so this diagram was not opened/)
+    expect(await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().edges.map((e: any) => e.id).sort())).toEqual(before)
+  })
 
-    await selectEdge(page, 'legacy1')
-    const insp = page.locator('.inspector')
-    await expect(insp.locator('.inspector__legacy')).toContainText('Unsupported')
-    // the inert mode token is shown verbatim in the note (i18n Slice 2a moved
-    // this note into an ICU message, which cannot carry an inline <code> box)
-    await expect(insp.locator('.inspector__legacy .inspector__note')).toContainText('node')
-
-    await insp.locator('.inspector__legacy select').selectOption('activator')
-    await insp.getByRole('button', { name: /Convert to activator/ }).click()
-    const d = await edgeData(page, 'legacy1')
-    expect(d.mode).toBe('activator')
-    expect(d.expr).toBe('+1') // the old expr string is carried, not discarded
+  test('a share link whose diagram has a `node`-mode connection opens a notice naming the connection and the mode; the open document is kept', async ({ page }) => {
+    await page.evaluate(() => (window as unknown as { __loop: { autosave: { flush: () => void } } }).__loop.autosave.flush())
+    const before = await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().edges.map((e: any) => e.id).sort())
+    const { payload } = await encodeShareText(LEGACY_NODE_MODE)
+    await page.goto('about:blank')
+    await page.goto(`/#g1=${payload}`)
+    await waitForAppReady(page)
+    const notice = page.locator('[data-protected-open="notice"][data-notice="plain-state-mode"]')
+    await expect(notice).toBeVisible()
+    await expect(notice).toContainText('Share link')
+    const text = unwrapIsolates((await notice.locator('.mcdlg__note').textContent()) ?? '')
+    expect(text).toContain('legacy1')
+    expect(text).toContain('node')
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe('') // the dead fragment is removed
+    await notice.getByRole('button', { name: 'Close' }).click()
+    await expect(notice).toHaveCount(0)
+    expect(await page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().edges.map((e: any) => e.id).sort())).toEqual(before)
   })
 
   test('Export → Import round-trips every edited state mode, including trigger delay', async ({ page }) => {

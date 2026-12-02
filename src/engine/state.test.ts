@@ -239,13 +239,15 @@ describe('a trigger source that did not fire schedules no pulse', () => {
   })
 })
 
-// ── legacy `node` mode ──────────────────────────────────────────────────
-describe('a legacy `node` mode state edge is inert with one diagnostic', () => {
+// ── an unsupported mode (the retired `node`) ────────────────────────────
+// #645: a file with one is refused when it is read; the engine keeps its own
+// rule for a graph built in code — an unknown mode is inert with a diagnostic
+describe('a state edge in an unsupported mode (the retired `node`) is inert with one diagnostic', () => {
   const nodes = [source('Src'), pool('P'), drain('D', 'passive')]
   const nodeEdge: LoopEdge = {
     id: 'x1', source: 'Src', target: 'D', type: 'loop',
     sourceHandle: 'state-source', targetHandle: 'state-target',
-    data: { kind: 'state', mode: 'node', expr: '' },
+    data: { kind: 'state', mode: 'node' as never, expr: '' },
   }
   const edges = [res('e1', 'Src', 'P', '2'), res('e2', 'P', 'D', '1'), nodeEdge]
   const { frames, diags } = run(nodes, edges, 3)

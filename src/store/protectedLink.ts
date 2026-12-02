@@ -23,7 +23,7 @@
 // link write the SAME line - the reason the browser gave is never printed.
 
 import { create } from 'zustand'
-import { deserialize } from '../model/serialize'
+import { deserialize, GraphFileError } from '../model/serialize'
 import { type FragmentKind, shareCompressionAvailable } from '../model/share'
 import { ProtectedShareError, openProtectedBytes, protectedShareAvailable, readProtectedPayload } from '../model/shareProtected'
 import { type SharedGraph, applySharedGraph, prepareSharedGraph, replaceConfirmed } from './shareApply'
@@ -42,10 +42,17 @@ export type ProtectedNotice =
   // for the dialog title: one for a protected link, one for a plain `g1` link.
   | 'no-compression'
   | 'plain-no-compression'
+  // #645 - the document a link carries has a state connection in a mode this
+  // version does not read; the notice names the connection and the mode. Two
+  // names only for the dialog title, as above. The fragment is removed: no
+  // version of Loop Studio reads that mode again.
+  | 'state-mode'
+  | 'plain-state-mode'
 
 export type ProtectedOpenState =
   | { phase: 'idle' }
-  | { phase: 'notice'; notice: ProtectedNotice }
+  /** `edge` — for `state-mode` / `plain-state-mode`: the connection and its mode */
+  | { phase: 'notice'; notice: ProtectedNotice; edge?: { id: string; mode: string } }
   /** `failures` counts wrong-password answers; the dialog re-selects its input on each change */
   | { phase: 'prompt'; busy: boolean; failures: number }
 
@@ -54,7 +61,7 @@ export type ProtectedOutcome =
   | { kind: 'cancelled' }
   | {
       kind: 'failed'
-      reason: 'protected-damaged' | 'protected-unavailable' | 'protected-newer' | 'protected-content' | 'protected-apply-failed' | 'share-unavailable'
+      reason: 'protected-damaged' | 'protected-unavailable' | 'protected-newer' | 'protected-content' | 'protected-apply-failed' | 'share-unavailable' | 'unsupported-state-mode'
     }
 
 type ProtectedFragment = Extract<FragmentKind, { kind: 'protected' | 'protected-unsupported' | 'protected-malformed' }>
@@ -70,6 +77,8 @@ const LINE = {
   apply: 'Loop Studio: a protected share link failed while it was being applied; the run was stopped and the diagram may be partly replaced.',
   'no-compression': 'Loop Studio: this browser cannot open share links; a current browser is required.',
   'plain-no-compression': 'Loop Studio: this browser cannot open share links; a current browser is required.',
+  'state-mode': 'Loop Studio: a protected share link was not opened; a connection in it uses a state mode this version does not read.',
+  'plain-state-mode': 'Loop Studio: a share link was not opened; a connection in it uses a state mode this version does not read.',
 } as const
 
 const NOTICE_REASON = {
@@ -80,6 +89,8 @@ const NOTICE_REASON = {
   apply: 'protected-apply-failed',
   'no-compression': 'share-unavailable',
   'plain-no-compression': 'share-unavailable',
+  'state-mode': 'unsupported-state-mode',
+  'plain-state-mode': 'unsupported-state-mode',
 } as const
 
 /** the sealed bytes of the link being opened - memory only */
@@ -106,13 +117,17 @@ function end(outcome: ProtectedOutcome): void {
   done?.(outcome)
 }
 
-function showNotice(notice: ProtectedNotice): void {
+function showNotice(notice: ProtectedNotice, edge?: { id: string; mode: string }): void {
   sealed = null
   generation++
   console.warn(LINE[notice])
   noticeOutcome = { kind: 'failed', reason: NOTICE_REASON[notice] }
-  setOpen({ phase: 'notice', notice })
+  setOpen(edge ? { phase: 'notice', notice, edge } : { phase: 'notice', notice })
 }
+
+/** #645 — the connection a refused document names, when the read failed for its state mode */
+const badStateMode = (e: unknown): { id: string; mode: string } | undefined =>
+  e instanceof GraphFileError && e.code === 'bad-state-mode' ? e.edge : undefined
 
 /**
  * Start opening a protected fragment. Resolves when the whole flow has ended -
@@ -174,6 +189,20 @@ export function openUnavailableShareLink(): Promise<ProtectedOutcome> {
 }
 
 /**
+ * #645 - a plain `g1` link whose document has a state connection in a mode this
+ * version does not read. Nothing was loaded; the notice names the connection
+ * and the mode. Resolves when the notice is dismissed, like the one above.
+ */
+export function openUnsupportedModeShareLink(edge: { id: string; mode: string }): Promise<ProtectedOutcome> {
+  return new Promise((resolve) => {
+    if (settle) end({ kind: 'cancelled' })
+    settle = resolve
+    confirmReplace = undefined
+    showNotice('plain-state-mode', edge)
+  })
+}
+
+/**
  * One password attempt. Ignored unless the prompt is open and idle. A wrong
  * password leaves the prompt open; there is no limit and no lock-out.
  */
@@ -203,7 +232,10 @@ export async function submitProtectedPassword(password: string): Promise<void> {
       // before any store changes; a document the layout code cannot read is
       // "not a diagram" for this flow, like one that does not parse
       parsed = prepareSharedGraph(deserialize(text))
-    } catch {
+    } catch (e) {
+      // #645 — a diagram, but one with a state mode this version does not read
+      const edge = badStateMode(e)
+      if (edge) return showNotice('state-mode', edge)
       return showNotice('content')
     }
     if (!replaceConfirmed(confirmReplace)) return end({ kind: 'cancelled' })

@@ -17,7 +17,7 @@
 //
 // The Share *encoder* / UI is step 3.
 
-import { deserialize } from '../model/serialize'
+import { deserialize, GraphFileError } from '../model/serialize'
 import {
   type ShareFailure,
   ShareError,
@@ -25,7 +25,7 @@ import {
   decodeShareText,
   shareCompressionAvailable,
 } from '../model/share'
-import { type ProtectedOutcome, openProtectedLink, openUnavailableShareLink } from './protectedLink'
+import { type ProtectedOutcome, openProtectedLink, openUnavailableShareLink, openUnsupportedModeShareLink } from './protectedLink'
 import { type SharedGraph, applySharedGraph, prepareSharedGraph, replaceConfirmed, replacePrompt } from './shareApply'
 
 export { replacePrompt }
@@ -112,8 +112,11 @@ export async function consumeShareLink(opts: Options = {}): Promise<ShareLoadOut
   let parsed: SharedGraph
   try {
     parsed = deserialize(text)
-  } catch {
+  } catch (e) {
     strip()
+    // #645 — a diagram with a state mode this version does not read: nothing is
+    // loaded, and a notice names the connection and the mode
+    if (e instanceof GraphFileError && e.code === 'bad-state-mode' && e.edge) return openUnsupportedModeShareLink(e.edge)
     console.warn('Loop Studio: ignored a share link whose graph did not parse.')
     return { kind: 'failed', reason: 'bad-graph' }
   }

@@ -273,6 +273,7 @@ const ui = {
   'import.error.badTimetable': 'Таблица времени {table} отклонена в строке {row}. Исправьте эту строку в файле и откройте его снова.',
   'import.error.badTimetableWhole': 'Таблица времени {table} отклонена: одно из её полей отсутствует или неверно.',
   'import.error.badRunRule': 'Правило работы на {node} отклонено: одно из его полей отсутствует или неверно.',
+  'import.error.badStateMode': 'Связь {edge} использует режим {mode}, который Loop Studio не поддерживает, поэтому эта диаграмма не открыта.',
   'import.error.badNode': 'У узла в этом файле нет id или нет позиции.',
   'import.structuralWarning':
     'В этом графе есть структурные проблемы, и эти связи игнорируются:\n{detail}',

@@ -79,6 +79,18 @@ On the eventual fold into `SEMANTICS.md`: edits to §2 (state carries `fired` +
    creating or destroying resources. An automatic conversion is approved only
    if a fixture demonstrates the intended meaning; otherwise migration is an
    explicit UI action (§S13 slice 5).
+
+   *Owner's decision (#645, 2026-12-02):* no document still uses `node`, so
+   its compatibility is retired at the FILE READER, not in the engine. A
+   document whose state connection carries a mode other than `trigger`,
+   `activator` or `label` is refused when it is read (`deserialize`,
+   `GraphFileError` code `bad-state-mode`), with a message naming the
+   connection and the mode. That holds for a file, a share link, a protected
+   link, a Workspace, a revision and the autosave record (which goes to the
+   unreadable-record recovery and is kept as it is). Nothing converts it and
+   nothing saves over it. The explicit Convert action of §S13 slice 5 is
+   removed with it. The engine rule above is unchanged: a graph that does reach
+   the engine with an unknown mode keeps it inert with the diagnostic.
 4. **`activator` / `label` sources must be Pools.** Their read value is the
    source Pool's snapshot `S[source]`. A non-Pool source ⇒ the edge is **inert +
    diagnostic**. Only `trigger` accepts any node as its source (the signal is
@@ -570,4 +582,7 @@ slice.**
    `activator`, delta flash for `label`; Inspector gains `delay` and validates
    `expr` per mode; **legacy `mode: 'node'` / unknown modes load inert with a
    diagnostic — no automatic `node → label` conversion** (an explicit migration
-   action only, and only if a fixture proves the intended meaning).
+   action only, and only if a fixture proves the intended meaning). *#645
+   (2026-12-02): a document with such a mode is now refused when it is read,
+   and the migration action is removed; see the owner's decision under §S0.1
+   item 3.*

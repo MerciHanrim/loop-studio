@@ -10,6 +10,7 @@ import {
   useProtectedLinkStore,
 } from '../store/protectedLink'
 import { selectTemporary, useSessionStore } from '../store/sessionStore'
+import { badStateModeMessage } from '../ui/importError'
 import { DialogScrim } from './DialogScrim'
 import { useCompositionGuard } from './useCompositionGuard'
 import { useDialogFocus } from './useDialogFocus'
@@ -27,6 +28,8 @@ import { useDialogFocus } from './useDialogFocus'
 // field. Whether a browser or a password manager offers to fill or save it is
 // theirs to decide (`autocomplete="current-password"`).
 
+/** the notices whose sentence takes no argument; `state-mode` / `plain-state-mode`
+ *  (#645) name the connection and its mode, through `badStateModeMessage` */
 const NOTICE_KEY = {
   damaged: 'share.open.notice.damaged',
   unavailable: 'share.open.notice.unavailable',
@@ -36,16 +39,16 @@ const NOTICE_KEY = {
   // issue #301 decision 1 - the same sentence for either kind of link
   'no-compression': 'share.unavailable',
   'plain-no-compression': 'share.unavailable',
-} as const satisfies Record<ProtectedNotice, MessageKey>
+} as const satisfies Record<Exclude<ProtectedNotice, 'state-mode' | 'plain-state-mode'>, MessageKey>
 
 /** a plain `g1` link is not a "protected link": its notice is titled "Share link" */
 const noticeTitleKey = (notice: ProtectedNotice): MessageKey =>
-  notice === 'plain-no-compression' ? 'share.panel.label' : 'share.open.notice.title'
+  notice === 'plain-no-compression' || notice === 'plain-state-mode' ? 'share.panel.label' : 'share.open.notice.title'
 
 export function ProtectedLinkDialog() {
   const open = useProtectedLinkStore((s) => s.open)
   if (open.phase === 'prompt') return <Prompt busy={open.busy} failures={open.failures} />
-  if (open.phase === 'notice') return <Notice notice={open.notice} />
+  if (open.phase === 'notice') return <Notice notice={open.notice} edge={open.edge} />
   return null
 }
 
@@ -157,7 +160,7 @@ function Prompt({ busy, failures }: { busy: boolean; failures: number }) {
   )
 }
 
-function Notice({ notice }: { notice: ProtectedNotice }) {
+function Notice({ notice, edge }: { notice: ProtectedNotice; edge?: { id: string; mode: string } }) {
   const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -181,7 +184,9 @@ function Notice({ notice }: { notice: ProtectedNotice }) {
         </div>
         <div className="mcdlg__body">
           <p id={bodyId} className="mcdlg__note">
-            {t(NOTICE_KEY[notice])}
+            {notice === 'state-mode' || notice === 'plain-state-mode'
+              ? badStateModeMessage(edge ?? { id: '?', mode: '?' }, t)
+              : t(NOTICE_KEY[notice])}
           </p>
         </div>
         <div className="mcdlg__foot">

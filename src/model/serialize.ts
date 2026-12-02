@@ -2,7 +2,7 @@ import { readRoutingPayload } from './edgeRouting'
 import { defaultData } from './factory'
 import { canonicalPorts } from './ports'
 import { readAccent, readIcon, readParameterData, readRegisterData, SOURCE_ID_MAX_BYTES, SOURCE_KEY_MAX_BYTES, utf8Len } from './model'
-import type { LoopEdge, LoopNode, NodeKind } from './types'
+import type { LoopEdge, LoopNode, NodeKind, StateMode } from './types'
 import { StorageHeldError, storagePort, storageSession } from '../storage/storagePort'
 
 export const STORAGE_KEY = 'loop-studio:graph:v1'
@@ -865,7 +865,10 @@ export function serialize(
 /** why `deserialize` rejected a file — a CODE the UI maps to a localized
  *  message (`import.error.*`). `message` keeps the historical English text
  *  for logs / tests. */
-export type GraphFileErrorCode = 'invalid-json' | 'unexpected' | 'not-loop-studio' | 'missing-nodes-edges' | 'bad-node' | 'bad-timetable' | 'bad-run-rule'
+export type GraphFileErrorCode = 'invalid-json' | 'unexpected' | 'not-loop-studio' | 'missing-nodes-edges' | 'bad-node' | 'bad-timetable' | 'bad-run-rule' | 'bad-state-mode'
+
+/** the state modes a document may carry (#645: the retired `node` is refused) */
+export const STATE_MODES: readonly StateMode[] = ['trigger', 'activator', 'label']
 
 /** issue #392 B — a node entry the canvas can draw: an object with a string
  *  `id` and a finite `position`. Anything else used to pass this reader, reach
@@ -894,12 +897,15 @@ export class GraphFileError extends Error {
   table?: { id: string | null; row: number | null }
   /** `bad-run-rule` — the stage, for the message */
   stage?: string
-  constructor(code: GraphFileErrorCode, message: string, table?: { id: string | null; row: number | null }, stage?: string) {
+  /** `bad-state-mode` — the connection and the mode it carries, for the message */
+  edge?: { id: string; mode: string }
+  constructor(code: GraphFileErrorCode, message: string, table?: { id: string | null; row: number | null }, stage?: string, edge?: { id: string; mode: string }) {
     super(message)
     this.name = 'GraphFileError'
     this.stage = stage
     this.code = code
     if (table) this.table = table
+    if (edge) this.edge = edge
   }
 }
 
@@ -988,6 +994,17 @@ export function deserialize(text: string): {
   // §M4-1 — a field's `unit` key, the unit lists and `time` are read only from
   // a `/graph/4` document; on an earlier schema the number is the base unit
   const graph = normalizeGraph({ nodes: obj.nodes as LoopNode[], edges: obj.edges as LoopEdge[] })
+  // #645 (owner's decision, 2026-12-02) — a state connection in a mode this
+  // version does not read (the retired `node`, or anything else) refuses the
+  // document whole, naming the connection and the mode. It used to open inert,
+  // with a Convert control; now nothing reads it as another mode and nothing
+  // saves it over. A missing mode still reads as `trigger` (`normalizeEdge`).
+  for (const e of graph.edges) {
+    const mode = e.data?.kind === 'state' ? (e.data as { mode?: unknown }).mode : undefined
+    if (e.data?.kind === 'state' && !(typeof mode === 'string' && (STATE_MODES as readonly string[]).includes(mode))) {
+      throw new GraphFileError('bad-state-mode', `The connection "${e.id}" has the state mode "${String(mode)}", which is not supported.`, undefined, undefined, { id: e.id, mode: String(mode) })
+    }
+  }
   const time = hasUnits(modelVersion) ? readDocTime(obj.time) : undefined
   // §M5-2 — a bad table refuses the file whole, with the row named: dropping a
   // row would change what the table means. Never read from an earlier schema.

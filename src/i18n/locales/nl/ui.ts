@@ -245,6 +245,7 @@ const ui = {
   'import.error.badTimetable': 'Tijdtabel {table} is geweigerd bij rij {row}. Corrigeer die rij in het bestand en open het opnieuw.',
   'import.error.badTimetableWhole': 'Tijdtabel {table} is geweigerd: een van de velden ontbreekt of is ongeldig.',
   'import.error.badRunRule': 'De loopregel op {node} is geweigerd: een van de velden ontbreekt of is ongeldig.',
+  'import.error.badStateMode': 'De verbinding {edge} heeft modus {mode}, die Loop Studio niet ondersteunt. Dit diagram is daarom niet geopend.',
   'import.error.badNode': 'Een knoop in dit bestand heeft geen id of geen positie.',
   'import.structuralWarning': 'Dit diagram heeft structurele problemen en die verbindingen worden genegeerd:\n{detail}',
   'import.modelLayerUnreadable': 'De inhoud van de modellaag van dit bestand is niet leesbaar ({detail}); de projectgegevens zijn genegeerd.',
