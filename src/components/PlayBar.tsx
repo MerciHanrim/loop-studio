@@ -1,13 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useGraphStore } from '../store/graphStore'
-import { kindFindingEdgeId, kindFindingNodeId } from '../model/kinds'
 import { useMcStore } from '../store/mcStore'
 import { useSimStore } from '../store/simStore'
 import { useUiStore } from '../store/uiStore'
 import { anyUnchecked } from '../model/phases'
 import { useT } from '../i18n'
-import { isolateAuto } from '../i18n/bidiIsolate'
-import { documentPoolAmounts, runNoticeText, runRefusalText, runStreak, timetableNoticeText, timetableRefusalText } from '../ui/runMessages'
+import { useRunDiagnostics, useRunRefusal } from '../ui/runRefusal'
 import { Icon } from '../ui/icons'
 import { topOverlay } from '../ui/overlayStack'
 import { DraftNumberInput } from './DraftNumberInput'
@@ -106,39 +104,12 @@ export function PlayBar({ collapsed, onToggleCollapse }: Props) {
   const seed = useSimStore((s) => s.seed)
   const steadyState = useSimStore((s) => s.steadyState)
   const initError = useSimStore((s) => s.initError)
-  // #471 (Deploy 2, F1) — a refused Converter group: Play / Step do not start;
-  // one line names the shape, Show selects the first group's split
-  const refusals = useSimStore((s) => s.refusals)
-  // loop-model/3 (SEMANTICS-M3.md §M3-4) — a kind finding that refuses the
-  // run, the same line; Show selects the finding's node (or its connection)
-  const kindRefusals = useSimStore((s) => s.kindRefusals)
-  // loop-model/5 (SEMANTICS-M5.md §M5-5) — a table line that refuses the run, the
-  // same line; Show selects the connection
-  const timetableRefusals = useSimStore((s) => s.timetableRefusals)
-  // loop-model/6 (SEMANTICS-M6.md §M6-3) — a rule that refuses the run; Show selects its stage
-  const runRefusals = useSimStore((s) => s.runRefusals)
-  const timetables = useGraphStore((s) => s.timetables)
   // #537 — the run guide's two lines (ui/runGuideText.ts, shared with the phone's run bar)
   const { pauseText, checkedText } = useRunGuideTexts()
-  const refused =refusals.length > 0 || kindRefusals.length > 0 || timetableRefusals.length > 0 || runRefusals.length > 0
-  const showRefused = () => {
-    const g = refusals[0]
-    if (g) return useGraphStore.getState().setSelection(g.split ?? g.members[0], null)
-    const f = kindRefusals[0]
-    if (f) {
-      const nodeId = kindFindingNodeId(f)
-      useGraphStore.getState().setSelection(nodeId, nodeId ? null : kindFindingEdgeId(f))
-      return
-    }
-    const line = timetableRefusals[0]
-    if (line) return useGraphStore.getState().setSelection(null, line.edgeId)
-    const rule = runRefusals[0]
-    if (rule) useGraphStore.getState().setSelection(rule.stage, null)
-  }
-  const cannotRun = initError != null || refused
-  const engineDiagnostics = useSimStore((s) => s.diagnostics)
-  const notices = useSimStore((s) => s.notices)
-  const movesNotShown = useSimStore((s) => s.smallMoves.moves.length)
+  // #627 — what refuses the run (a group that splits and rejoins, a kind finding, a table line, a rule), the
+  // one line naming it, and Show; and the step's notices list (ui/runRefusal.ts, shared with the phone's run bar)
+  const { refused, cannotRun, refusedText, showRefused } = useRunRefusal()
+  const diagnostics = useRunDiagnostics()
   // below 900 px an open side panel lies OVER the canvas column, the run's messages included:
   // they keep to the part beside it (index.css, .pstrip-diag.is-beside-*)
   const panels = useWorkbenchPanels()
@@ -157,38 +128,6 @@ export function PlayBar({ collapsed, onToggleCollapse }: Props) {
   const cancelMc = useMcStore((s) => s.cancel)
   const mcRunning = mcStatus === 'running'
   const t = useT()
-  // the refusal line: a split that rejoins first, else the kind findings (loop-model/3)
-  const refusedText =
-    refusals.length > 0
-      ? t('playbar.refused', { n: refusals.length })
-      : kindRefusals.length > 0
-        ? t('playbar.refused.kinds', { n: kindRefusals.length })
-        : timetableRefusals.length > 0
-          ? timetableRefusalText(timetableRefusals[0], timetables, t)
-          : runRefusals.length > 0
-            ? runRefusalText(runRefusals[0], useGraphStore.getState().nodes, t)
-            : ''
-  // #471 (Deploy 2) — the engine's structured notices, worded here in the
-  // user's language (the node label isolated), ahead of the English engine
-  // diagnostics in the same list
-  const diagnostics = useMemo(
-    () => [
-      ...notices.map((x) =>
-        x.kind === 'runHeld' || x.kind === 'runCapped'
-          ? runNoticeText(x, runStreak(useSimStore.getState().series, x.group), t, documentPoolAmounts())
-          : x.kind === 'timetableEnded' || x.kind === 'timetableUnmet'
-          ? timetableNoticeText(x, t)
-          : t(x.kind === 'multiSupplyHeld' ? 'playbar.diag.multiSupplyHeld' : 'playbar.diag.multiSupplyLoss', {
-              label: isolateAuto(x.label),
-              amount: x.amount,
-            }),
-      ),
-      // SEMANTICS-E.md §E17 — the step moved amounts too small to be shown: how many
-      ...(movesNotShown > 0 ? [t('playbar.diag.movesNotShown', { n: movesNotShown })] : []),
-      ...engineDiagnostics,
-    ],
-    [notices, movesNotShown, engineDiagnostics, t],
-  )
 
   const running = status === 'running'
   const ended = status === 'ended'
