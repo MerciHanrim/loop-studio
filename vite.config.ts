@@ -88,6 +88,12 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: './',
+    // The dev server's watcher skips the local, untracked scratch/ folder, as the
+    // unit tests below do. It held some 69,000 study files, and registering a
+    // watch on each of its directories kept a cold dev server from answering the
+    // page for about 80 s, past the 60 s an e2e run waits for it (2026-12-02,
+    // #645). Nothing the app serves is in it.
+    server: { watch: { ignored: ['**/scratch/**'] } },
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),
       __BUILD_SHA__: JSON.stringify(buildSha()),
