@@ -37,7 +37,13 @@ export function MobileSheet({
   const ref = useRef<HTMLDivElement>(null)
   useDialogFocus(true, ref, onEscape ?? onClose, returnFocusTo, { kind: 'sheet', initialFocus })
   return (
-    <div className="sheet-scrim" onMouseDown={onClose}>
+    // #627 — a press on the scrim closes the sheet, unless it is the second (or later) press of ONE gesture
+    // (`detail >= 2`, the browser's own click count), the rule the desktop's panels follow
+    // (toolbar/useOutsideDismiss.ts). A double tap on a button that opens a sheet (Share's "Create link")
+    // otherwise closed that sheet on its second press, which lands on the new scrim: measured with a mouse
+    // double click and with two finger taps 60 and 200 ms apart, whose second press reaches here as a
+    // `mousedown` with `detail` 2.
+    <div className="sheet-scrim" onMouseDown={(e) => (e.detail >= 2 ? undefined : onClose())}>
       <div
         ref={ref}
         className={`sheet${className ? ` ${className}` : ''}`}

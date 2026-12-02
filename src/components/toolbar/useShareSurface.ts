@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { recommendedRunConfigForExport } from '../../store/mcStore'
-import { type ProtectedShareLinkResult, copyShareLink, prepareProtectedShareLink, prepareShareLink, shareKb } from '../../ui/shareAction'
+import { type ProtectedShareLinkResult, copyShareLink, runPlainShareLink, runProtectedShareLink } from '../../ui/shareAction'
 import { useT } from '../../i18n'
 
 export type ShareSurface =
@@ -35,36 +35,15 @@ export function useShareSurface() {
   const openConfirm = () => setSurface({ phase: 'confirm' })
   const cancel = () => setSurface(null)
 
+  // #627 — the share flow, its refusals and its one-at-a-time ref are the phone's too (ui/shareAction.ts)
+  const guard = { ref: busyRef, setBusy }
+  const doc = () => exportJSON(recommendedRunConfigForExport())
+
   const confirm = async () => {
     setSurface(null)
-    if (busyRef.current) return
-    busyRef.current = true
-    setBusy(true)
-    try {
-      const doc = exportJSON(recommendedRunConfigForExport())
-      const result = await prepareShareLink(doc)
-
-      if (result.status === 'too-large') {
-        window.alert(t('share.tooLarge', { size: shareKb(result.bytes), cap: shareKb(result.cap) }))
-        return
-      }
-      if (result.status === 'no-base') {
-        window.alert(t('share.noBase'))
-        return
-      }
-      if (result.status === 'no-compression') {
-        window.alert(t('share.unavailable'))
-        return
-      }
-
-      const url = result.url
-      // Clipboard API missing or denied ⇒ false: the field below is the fallback
-      const copied = await copyShareLink(url)
-      setSurface({ phase: 'panel', url, copied })
-    } finally {
-      busyRef.current = false
-      setBusy(false)
-    }
+    // Clipboard API missing or denied ⇒ `copied` false: the field in the panel is the fallback
+    const made = await runPlainShareLink(doc, guard, t)
+    if (made) setSurface({ phase: 'panel', url: made.url, copied: made.copied })
   }
 
   /** Issue #300 — the protected link. The dialog stays open while the key is
@@ -72,19 +51,9 @@ export function useShareSurface() {
    *  address, no Web Crypto), so nothing is alerted from here. On `ok` the
    *  LINK is copied - never the password - and the panel opens. */
   const confirmProtected = async (password: string): Promise<ProtectedShareLinkResult> => {
-    if (busyRef.current) return { status: 'unavailable' }
-    busyRef.current = true
-    setBusy(true)
-    try {
-      const result = await prepareProtectedShareLink(exportJSON(recommendedRunConfigForExport()), password)
-      if (result.status !== 'ok') return result
-      const copied = await copyShareLink(result.url)
-      setSurface({ phase: 'panel', url: result.url, copied, protected: true })
-      return result
-    } finally {
-      busyRef.current = false
-      setBusy(false)
-    }
+    const { result, copied } = await runProtectedShareLink(doc, password, guard)
+    if (result.status === 'ok') setSurface({ phase: 'panel', url: result.url, copied, protected: true })
+    return result
   }
 
   const retryCopy = async (): Promise<boolean> => {

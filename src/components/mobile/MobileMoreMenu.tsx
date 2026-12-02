@@ -15,7 +15,7 @@ import type { Viewport } from '../../store/workspaceIO'
 import { downloadText } from '../../ui/download'
 import { planWorkspaceDownload, WORKSPACE_FILE_NAME } from '../../ui/workspaceExportAction'
 import { exportProjectRevision, makeProposal } from '../../ui/revisionActions'
-import { type ProtectedShareLinkResult, copyShareLink, prepareProtectedShareLink, prepareShareLink, shareKb } from '../../ui/shareAction'
+import { type ProtectedShareLinkResult, copyShareLink, runPlainShareLink, runProtectedShareLink } from '../../ui/shareAction'
 import { useTourStore } from '../../store/tourStore'
 import { useHintStore, useTier3Ready, useLargeGraphInteractionGate } from '../../store/hintStore'
 import { type MessageKey, useT } from '../../i18n'
@@ -146,7 +146,7 @@ export function MobileMoreMenu({
   const [sharePanel, setSharePanel] = useState<{ url: string; copied: boolean; copies: number; protected?: boolean } | null>(null)
   const shareUrlRef = useRef<HTMLInputElement>(null)
   const [shareConfirm, setShareConfirm] = useState(false)
-  const [shareBusy, setShareBusy] = useState(false)
+  const shareBusyRef = useRef(false)
   const [authorOpen, setAuthorOpen] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
   // issue #297 — the Storage and privacy area, and whether this is a temporary session
@@ -161,51 +161,28 @@ export function MobileMoreMenu({
 
   // docs/localization.md Slice 2b — the §U4 disclosure is an in-app ConfirmDialog
   // now. `runShare` (export + link build + clipboard) starts only from Confirm.
+  // #627 — the desktop's share flow (ui/shareAction.ts): its refusals, and one link at a time by a ref (this
+  // copy's guard was React state; the dialog's own ref already kept a second tap out). review P2 — the same
+  // document text as the desktop's: the Monte Carlo settings, the Timeline's series choice and the canvas lock.
+  const shareGuard = { ref: shareBusyRef }
   const runShare = async () => {
     setShareConfirm(false)
-    if (shareBusy) return
-    setShareBusy(true)
-    try {
-      // review P2 — the same document text as the desktop's: the Monte Carlo
-      // settings, the Timeline's series choice and the canvas lock
-      const result = await prepareShareLink(exportableDocument())
-      if (result.status === 'too-large') {
-        window.alert(t('share.tooLarge', { size: shareKb(result.bytes), cap: shareKb(result.cap) }))
-        return
-      }
-      if (result.status === 'no-base') {
-        window.alert(t('share.noBase'))
-        return
-      }
-      if (result.status === 'no-compression') {
-        window.alert(t('share.unavailable'))
-        return
-      }
-      const copied = await copyShareLink(result.url)
-      setSharePanel({ url: result.url, copied, copies: copied ? 1 : 0 })
-      openOverlay('share')
-    } finally {
-      setShareBusy(false)
-    }
+    const made = await runPlainShareLink(exportableDocument, shareGuard, t)
+    if (!made) return
+    setSharePanel({ url: made.url, copied: made.copied, copies: made.copied ? 1 : 0 })
+    openOverlay('share')
   }
 
   // issue #300 — the protected link, through the same dialog and the same
   // shared action as desktop. Anything but `ok` is shown inside the dialog; on
   // `ok` the LINK is copied (never the password) and the result sheet opens.
   const runProtectedShare = async (password: string): Promise<ProtectedShareLinkResult> => {
-    if (shareBusy) return { status: 'unavailable' }
-    setShareBusy(true)
-    try {
-      const result = await prepareProtectedShareLink(exportableDocument(), password)
-      if (result.status !== 'ok') return result
-      const copied = await copyShareLink(result.url)
-      setShareConfirm(false)
-      setSharePanel({ url: result.url, copied, copies: copied ? 1 : 0, protected: true })
-      openOverlay('share')
-      return result
-    } finally {
-      setShareBusy(false)
-    }
+    const { result, copied } = await runProtectedShareLink(exportableDocument, password, shareGuard)
+    if (result.status !== 'ok') return result
+    setShareConfirm(false)
+    setSharePanel({ url: result.url, copied, copies: copied ? 1 : 0, protected: true })
+    openOverlay('share')
+    return result
   }
 
   // issue #300 — the result sheet's Copy button. The automatic copy above

@@ -2570,6 +2570,127 @@ test('a tap on a stored line whose id starts as a read connection’s does selec
   expect(node).toBeNull()
 })
 
+// #627 — a fast double tap on the phone's Share "Create link" makes ONE link (one clipboard write), for a plain
+// and a protected link, and leaves the result sheet open. Measured on main before any change: every way of
+// tapping twice made one link, because the share dialog's own button and form hold a ref (`ShareCreateDialog`),
+// so the phone's busy guard (React state then, a ref now) never saw a second tap; but a double click and two
+// finger taps closed the result sheet on their second press. That is the fix these pin.
+test.describe('phone Share — a fast double tap makes one link (#627)', () => {
+  const PASSWORD = 'phone e2e password 7' // never a real one
+  const writes = (page: Page) => page.evaluate(() => (window as unknown as { __clipWrites: string[] }).__clipWrites)
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      ;(window as unknown as { __clipWrites: string[] }).__clipWrites = []
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (t: string) => void (window as unknown as { __clipWrites: string[] }).__clipWrites.push(t) },
+      })
+    })
+    await loadDiagram(page)
+    await page.getByRole('button', { name: 'More' }).click()
+    await page.locator('.sheet[aria-label="More"] .sheet__row', { hasText: 'Share link' }).click()
+    await expect(page.locator('.mcdlg--share[data-share-create]')).toBeVisible()
+  })
+
+  // the result sheet that opens under the second press stays: before the fix it closed (the press reached
+  // the new sheet's scrim as a `mousedown` with `detail` 2), and the person never saw the link
+  test('plain: a double click on Create link makes one link and leaves its sheet open', async ({ page }) => {
+    await page.locator('.mcdlg--share').getByRole('button', { name: 'Create link' }).dblclick()
+    await expect(page.locator('.sheet .share-pop__url')).toHaveValue(/#g1=/)
+    await page.waitForTimeout(400)
+    await expect(page.locator('.sheet .share-pop__url')).toBeVisible()
+    expect(await writes(page)).toHaveLength(1)
+  })
+
+  test('plain: two finger taps 200 ms apart on Create link make one link and leave its sheet open', async ({ page }) => {
+    const box = (await page.locator('.mcdlg--share').getByRole('button', { name: 'Create link' }).boundingBox())!
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    await page.waitForTimeout(200)
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(page.locator('.sheet .share-pop__url')).toHaveValue(/#g1=/)
+    await page.waitForTimeout(400)
+    await expect(page.locator('.sheet .share-pop__url')).toBeVisible()
+    expect(await writes(page)).toHaveLength(1)
+  })
+
+  test('plain: two clicks on Create link in the same task', async ({ page }) => {
+    await page.locator('.mcdlg--share').getByRole('button', { name: 'Create link' }).evaluate((b) => {
+      ;(b as HTMLButtonElement).click()
+      ;(b as HTMLButtonElement).click()
+    })
+    await expect(page.locator('.sheet .share-pop__url')).toHaveValue(/#g1=/)
+    await page.waitForTimeout(400)
+    expect(await writes(page)).toHaveLength(1)
+  })
+
+  test('protected: two submits in the same task', async ({ page }) => {
+    const dlg = page.locator('.mcdlg--share[data-share-create]')
+    await dlg.locator('[data-share-protect="option"]').check()
+    await dlg.locator('[data-share-protect="password"]').fill(PASSWORD)
+    await dlg.locator('[data-share-protect="confirm"]').fill(PASSWORD)
+    await dlg.locator('form.share-protect').evaluate((f) => {
+      ;(f as HTMLFormElement).requestSubmit()
+      ;(f as HTMLFormElement).requestSubmit()
+    })
+    await expect(page.locator('.sheet .share-pop__url')).toHaveValue(/#p1=/)
+    await page.waitForTimeout(400)
+    expect(await writes(page)).toHaveLength(1)
+  })
+})
+
+// #627 — the phone's Share refusals for a plain link, through More ▸ Share link: the same alerts as the
+// desktop's (`share-protected.spec.ts` for no compression; the cap through `window.__shareMaxBytes`). The third,
+// "no public address", comes from a build constant no browser test can change; `shareAction.test.ts` pins its
+// message for both surfaces.
+test.describe('phone Share — a plain link the browser cannot make is said, and nothing is copied (#627)', () => {
+  const stubClipboard = (page: Page) =>
+    page.addInitScript(() => {
+      ;(window as unknown as { __clipWrites: string[] }).__clipWrites = []
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (t: string) => void (window as unknown as { __clipWrites: string[] }).__clipWrites.push(t) },
+      })
+    })
+  const createPlain = async (page: Page) => {
+    await page.getByRole('button', { name: 'More' }).click()
+    await page.locator('.sheet[aria-label="More"] .sheet__row', { hasText: 'Share link' }).click()
+    await page.locator('.mcdlg--share').getByRole('button', { name: 'Create link' }).click()
+  }
+  const alertsOf = (page: Page) => {
+    const alerts: string[] = []
+    page.on('dialog', (d) => {
+      alerts.push(d.message())
+      void d.accept()
+    })
+    return alerts
+  }
+
+  test('over the size cap: the limit is alerted, nothing is copied, no result sheet opens', async ({ page }) => {
+    await stubClipboard(page)
+    await loadDiagram(page)
+    await page.evaluate(() => ((window as unknown as { __shareMaxBytes: number }).__shareMaxBytes = 100))
+    const alerts = alertsOf(page)
+    await createPlain(page)
+    await expect.poll(() => alerts.length).toBe(1)
+    expect(alerts[0]).toMatch(/^This diagram is too large for a share link \(.+; the limit is 0\.1 KB\)/)
+    await expect(page.locator('.sheet .share-pop__url')).toHaveCount(0)
+    expect(await page.evaluate(() => (window as unknown as { __clipWrites: string[] }).__clipWrites)).toEqual([])
+  })
+
+  test('no compression in this browser: the sentence is alerted, nothing is copied, no result sheet opens', async ({ page }) => {
+    await stubClipboard(page)
+    await page.addInitScript(() => {
+      delete (window as unknown as { CompressionStream?: unknown }).CompressionStream
+    })
+    await loadDiagram(page)
+    const alerts = alertsOf(page)
+    await createPlain(page)
+    await expect.poll(() => alerts).toEqual(['This browser cannot create or open share links. Try again in a current browser.'])
+    await expect(page.locator('.sheet .share-pop__url')).toHaveCount(0)
+    expect(await page.evaluate(() => (window as unknown as { __clipWrites: string[] }).__clipWrites)).toEqual([])
+  })
+})
+
 // #627 — the phone's Workspace export over the size limit (§W4). The desktop's two cases are in
 // workspace.spec.ts ('§W4 size prompts (dev cap)'); these run the phone's own menu (More ▸ Export ▸ Workspace
 // JSON), with the dev build's lowered cap.
