@@ -253,3 +253,78 @@ test.describe('a Shift+click to another node or edge: the draft typed for the ol
     expect(await delays()).toEqual({ ...before, t_id_delayed: 1 })
   })
 })
+
+// #631 step 3a — the activator's Offset (the `+ n` after `@parameter`) is a live number field on the shared
+// rule now. Its text rule is its own and unchanged: only `-?digits` is stored, so `1e2` and `1.0` store
+// nothing, as before. Before this step the field was hand-rolled: an invalid draft had no mark, and the
+// section was not keyed, so a Shift+click to another activator kept the draft and the next key stored it
+// there (measured on main: another activator's expression became `>= @hard_pity - 2`).
+test.describe('the activator Offset: its own text rule, the invalid mark, and no draft carried to the next activator (#631)', () => {
+  const ACT = JSON.stringify({
+    schema: 'loop-studio/graph',
+    version: 1,
+    nodes: [
+      { id: 'pity', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'Pity', activation: 'passive', initial: 2, capacity: null, mode: 'pullAny' } },
+      { id: 'forced', type: 'gate', position: { x: 360, y: 0 }, data: { kind: 'gate', label: 'Forced', activation: 'automatic', distribution: 'deterministic' } },
+      { id: 'other', type: 'pool', position: { x: 0, y: 300 }, data: { kind: 'pool', label: 'Other', activation: 'passive', initial: 0, capacity: null, mode: 'pullAny' } },
+      { id: 'forced2', type: 'gate', position: { x: 360, y: 300 }, data: { kind: 'gate', label: 'Forced 2', activation: 'automatic', distribution: 'deterministic' } },
+      { id: 'hard_pity', type: 'parameter', position: { x: 0, y: 520 }, data: { kind: 'parameter', label: 'Hard pity', value: 3 } },
+    ],
+    edges: [
+      { id: 'act1', source: 'pity', target: 'forced', sourceHandle: 'state-source', targetHandle: 'state-target', type: 'loop', data: { kind: 'state', mode: 'activator', expr: '>= 5' } },
+      { id: 'act2', source: 'other', target: 'forced2', sourceHandle: 'state-source', targetHandle: 'state-target', type: 'loop', data: { kind: 'state', mode: 'activator', expr: '>= 6' } },
+    ],
+  })
+  const offset = (page: Page) => page.locator('.activatorfield__offset')
+  const exprs = (page: Page) =>
+    page.evaluate(() => Object.fromEntries((window as unknown as { __loop: AnyLoop }).__loop.graph.getState().edges.map((e: { id: string; data: { expr?: string } }) => [e.id, e.data.expr])))
+  const selectEdge = (page: Page, id: string) =>
+    page.evaluate((e) => (window as unknown as { __loop: AnyLoop }).__loop.graph.getState().setSelection(null, e), id)
+  /** act1 = `>= @hard_pity + 1`, act2 = `>= @hard_pity + 4`, made through the picker as a user makes them; act1 selected */
+  async function activators(page: Page) {
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, ACT)
+    for (const [id, n] of [['act2', '4'], ['act1', '1']] as const) {
+      await selectEdge(page, id)
+      await page.locator('.activatorfield__param').selectOption('hard_pity')
+      await offset(page).fill(n)
+      await offset(page).blur()
+    }
+    expect(await exprs(page)).toEqual({ act1: '>= @hard_pity + 1', act2: '>= @hard_pity + 4' })
+  }
+  async function typeOver(page: Page, keys: string[]) {
+    await offset(page).click()
+    await offset(page).press('Control+a')
+    for (const k of keys) await offset(page).press(k)
+  }
+
+  test('`-`, `1e2`, `1.0` and a blank store nothing and mark the field; leaving shows the stored offset; `-3` is stored as typed', async ({ page }) => {
+    await activators(page)
+    for (const [label, keys] of [['-', ['Minus']], ['1e2', ['1', 'e', '2']], ['1.0', ['1', 'Period', '0']], ['blank', ['Backspace']]] as const) {
+      await typeOver(page, [...keys])
+      // `1e2` and `1.0` pass through `1`, a whole number stored as typed (a live field), which is the offset
+      // already stored; what follows it stores nothing
+      expect.soft((await exprs(page)).act1, `${label}: stored`).toBe('>= @hard_pity + 1')
+      await expect.soft(offset(page), `${label}: marked`).toHaveAttribute('aria-invalid', 'true')
+      await offset(page).press('Tab')
+      await expect.soft(offset(page), `${label}: on leaving, the stored offset`).toHaveValue('1')
+      await expect.soft(offset(page), `${label}: on leaving, no mark`).not.toHaveAttribute('aria-invalid', 'true')
+    }
+    await typeOver(page, ['Minus', '3'])
+    await expect.poll(async () => (await exprs(page)).act1).toBe('>= @hard_pity - 3')
+    await expect(offset(page)).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
+  test('`-` on act1, Shift+click act2, then 2 — act2 keeps `+ 4` and act1 keeps `+ 1`', async ({ page }) => {
+    await activators(page)
+    await typeOver(page, ['Minus'])
+    await page.locator('.react-flow__edge[data-id="act2"] .react-flow__edge-interaction').click({ modifiers: ['Shift'], force: true })
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __loop: AnyLoop }).__loop.graph.getState().selectedEdgeId)).toBe('act2')
+    // soft: a failure here still goes on to show what the next key stores, and where
+    await expect.soft(offset(page)).toHaveValue('4')
+    await expect.soft(offset(page)).not.toHaveAttribute('aria-invalid', 'true')
+    await page.keyboard.press('2')
+    expect(await exprs(page)).toEqual({ act1: '>= @hard_pity + 1', act2: '>= @hard_pity + 4' })
+  })
+})

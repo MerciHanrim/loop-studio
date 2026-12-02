@@ -355,7 +355,8 @@ export function Inspector({ editLocked = false }: { editLocked?: boolean } = {})
             // keyed per connection: a draft Delay never carries over to the next edge (#631)
             <TriggerFields key={`trigger:${edge.id}`} ed={ed} setData={setData} />
           ) : ed.mode === 'activator' ? (
-            <ActivatorField ed={ed} setData={setData} params={paramOptions} />
+            // keyed per connection: a draft Offset never carries over to the next activator (#631)
+            <ActivatorField key={`activator:${edge.id}`} ed={ed} setData={setData} params={paramOptions} />
           ) : (
             <ExprField ed={ed} setData={setData} labelClass={classifyLabelTiming(ed.timing, ed.when)} />
           )}
@@ -952,13 +953,6 @@ function ActivatorField({
   const readOnly = isMobile || lockedDesktop
   const modelVersion = useGraphStore((s) => s.modelVersion)
   const uid = useId()
-  // Register live-edit trap fix precedent (this session) — a controlled
-  // number input that round-trips through `Number(...)` on every keystroke
-  // corrupts a still-being-typed negative number (typing "-" alone would
-  // instantly snap to "0"). Keep a local draft string while focused; commit
-  // only once it parses as a whole number, and drop the draft on blur so the
-  // field snaps back to whatever is actually stored.
-  const [offsetDraft, setOffsetDraft] = useState<string | null>(null)
 
   const raw = ed.expr ?? ''
   const res = parseActivatorExpr(raw, modelVersion)
@@ -1027,7 +1021,6 @@ function ActivatorField({
     setData({ ...ed, expr: `${currentOp} @${currentParamId}${suffix}` })
   }
   const pickParam = (id: string) => {
-    setOffsetDraft(null)
     if (id === '') {
       setData({ ...ed, expr: `${currentOp} 0` }) // no sensible literal to guess — a plain 0 to edit from
       return
@@ -1062,29 +1055,31 @@ function ActivatorField({
         // §L9.3 — an expression
         dir="ltr"
         aria-invalid={!hintOk}
-        onChange={(e) => {
-          setOffsetDraft(null)
-          setData({ ...ed, expr: e.target.value })
-        }}
+        onChange={(e) => setData({ ...ed, expr: e.target.value })}
       />
       {isParamForm && (
         <>
           <span className="inspector__subfield-label" id={`activatorOffsetLabel-${uid}`}>
             {t('inspector.activator.offsetLabel')}
           </span>
-          <input dir="ltr"
+          {/* #631 — a live number field on the shared draft rule (docs/draft-fields.md):
+              a `-` typed alone, or anything not a whole number, is a draft that stores
+              nothing and is marked; leaving the field shows the stored offset. Its text
+              rule is its own, unchanged: only `-?digits` is stored (`1e2` and `1.0`,
+              numbers to the browser, are not). The picker and the expression field
+              need the focus, so the field is left, and its draft dropped, before
+              either changes the expression. */}
+          <DraftNumberInput
             id={`activatorOffset-${uid}`}
             className="activatorfield__offset"
             aria-labelledby={`activatorOffsetLabel-${uid}`}
-            type="number"
             step={1}
-            value={offsetDraft ?? String(currentOffset)}
-            onChange={(e) => {
-              const text = e.target.value
-              setOffsetDraft(text)
-              if (/^-?\d+$/.test(text)) writeOffset(Number(text))
+            value={currentOffset}
+            allowEmpty={false}
+            acceptsText={(text) => /^-?\d+$/.test(text)}
+            onCommit={(n) => {
+              if (n !== null) writeOffset(n)
             }}
-            onBlur={() => setOffsetDraft(null)}
           />
         </>
       )}
