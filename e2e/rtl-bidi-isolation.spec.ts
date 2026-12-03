@@ -1214,7 +1214,7 @@ test.describe('§L9.4 the shapes C3.5 added', () => {
     expect(m.controls).toEqual(['FSI', 'PDI', 'FSI', 'PDI', 'FSI', 'PDI', 'FSI', 'PDI'])
     // the words are BETWEEN a pair's values and the comma between pairs — outside.
     // The Arabic `inspector.resourceType.pair` is `{edge} على الاتصال و{node} على
-    // العقدة`; the pairs are joined with `, ` in Inspector.tsx.
+    // العقدة`; the pairs are joined with `, ` in inspector/FindingNotes.tsx.
     expect(m.between[0], 'the connective belongs to the sentence').toBe(' على الاتصال و')
     expect(m.between[1], 'the tail and the comma belong to the sentence').toBe(' على العقدة, ')
     expect(m.between[2]).toBe(' على الاتصال و')

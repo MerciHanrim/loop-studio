@@ -2,7 +2,7 @@
 // in the last step, a Pool's moves too small to show, and a resource-type mismatch. Findings, not settings:
 // they stay in view (#632: moved from Inspector.tsx unchanged).
 import { useMemo } from 'react'
-import { kindFindings, kindFindingEdgeId, kindFindingNodeId } from '../../model/kinds'
+import { kindFindingEdgeId, kindFindingNodeId } from '../../model/kinds'
 import { recordAmountText } from '../../model/units'
 import type { ResourceMismatchFinding } from '../../model/model'
 import { hasKindsTable } from '../../model/modelVersion'
@@ -18,6 +18,7 @@ import { KindFindingText } from '../ModelPanels'
 import { GATE_STATE_KEY, gateWhyKey } from '../nodes/gateStatusKeys'
 import { usePoolAmount } from '../usePoolAmount'
 import { RESOURCE_TYPE_INPUT_ID } from './ResourceTypeField'
+import { inspectorKindFindings } from './graphFindings'
 
 /** issue #471 (Deploy 2, F1) — the selected Gate or Converter is a member of
  *  a Converter group the engine refuses to run (a split that rejoins:
@@ -51,15 +52,18 @@ export function KindFindingNote({ nodeId }: { nodeId: string }) {
   const kinds = useGraphStore((s) => s.kinds)
   const time = useGraphStore((s) => s.time)
   const modelVersion = useGraphStore((s) => s.modelVersion)
+  // the whole graph's findings, worked out again only when what they read
+  // changes (graphFindings.ts): a drag reuses them, and this filter with them
+  const all = inspectorKindFindings(nodes, edges, kinds, modelVersion, time)
   const findings = useMemo(
     () =>
-      kindFindings(nodes, edges, kinds, modelVersion, time).filter((f) => {
+      all.filter((f) => {
         if (kindFindingNodeId(f) === nodeId) return true
         const edgeId = kindFindingEdgeId(f)
         const e = edgeId ? edges.find((x) => x.id === edgeId) : undefined
         return f.cls === 'conflict' && f.conflict.kind === 'poolEnds' && (e?.source === nodeId || e?.target === nodeId)
       }),
-    [nodes, edges, kinds, modelVersion, time, nodeId],
+    [all, edges, nodeId],
   )
   if (findings.length === 0) return null
   return (
