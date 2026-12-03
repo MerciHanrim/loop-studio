@@ -44,7 +44,7 @@ const NON_TEXTUAL = new Set(['checkbox', 'radio', 'range', 'file', 'color', 'hid
  *  text-carrying control, which must declare `dir="ltr"`. An entry that matches
  *  none (or more than one) is a failure, never a skip. */
 const EXPRESSION_FIELDS = new Set([
-  'src/components/Inspector.tsx:EdgeFlowField:flow', // a connection's flow
+  'src/components/inspector/FlowField.tsx:EdgeFlowField:flow', // a connection's flow
   'src/components/inspector/StateLineFields.tsx:ActivatorField:raw', // an activator's condition
   'src/components/inspector/StateLineFields.tsx:ExprField:raw', // a label (state change) expression
   'src/components/RegisterExprField.tsx:RegisterExprField:draft', // a Register expression

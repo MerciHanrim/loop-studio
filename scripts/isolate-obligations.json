@@ -287,7 +287,7 @@
       "rows": [
         "decisions-inspector.json sites[6]"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/FlowField.tsx",
       "enclosing": "EdgeFlowField",
       "carries": "a NODE ID — a technical token whose direction is known in advance",
       "why": "`LRI` and not `FSI`: an id starting with a digit or a symbol has no strong character of its own, so a first-strong isolate would hand it the surrounding paragraph’s direction.",
@@ -1743,7 +1743,7 @@
       "rows": [
         "issue-471 Inspector timetable note"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/FlowField.tsx",
       "enclosing": "TimetableNote",
       "carries": "the table's id, and the user's own table name and source text (SEMANTICS-M5.md §M5-2)",
       "why": "The id is a technical token, as a Parameter reference is. The name and the source are free text of unknown direction.",
@@ -2413,7 +2413,7 @@
       "rows": [
         "issue-519 what the Inspector says of an available table's last step"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/FlowField.tsx",
       "enclosing": "TimetableNote",
       "carries": "what a line could move and what it moved in the last step, and the base unit of its kind (SEMANTICS-M7.md §M7-3)",
       "why": "An amount printed as text is a known-LTR token and takes LRI; a unit is free user text and takes FSI.",
