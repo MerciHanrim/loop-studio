@@ -397,6 +397,59 @@ test.describe('frame properties popover (§FC10)', () => {
     await expect(swatch(page, 'gold')).toHaveAttribute('aria-pressed', 'true')
   })
 
+  // #631 — the frame name keeps its own implementation (docs/draft-fields.md DF3):
+  // its blank, pinned as it is. A blank (spaces only too, the name is trimmed) is
+  // committed as no name, and the title reads its locale default; Escape still
+  // cancels a blank as it cancels any other draft.
+  test.describe('a blank name (#631)', () => {
+    const storedLabel = (page: Page) =>
+      page.evaluate(() => (window as unknown as { __loop: Loop }).__loop.frame.getState().frames[0]?.label as string)
+
+    test('Enter on a blank stores no name: the title reads the default, and reopening shows it', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await loadOneFrame(page)
+      await setViewport(page, { x: 200, y: 200, zoom: 1 })
+      await titleOf(page, 'Zone').click()
+      await expect(nameField(page)).toBeFocused()
+      await nameField(page).fill('')
+      await nameField(page).press('Enter')
+      await expect(popover(page)).toHaveCount(0)
+      expect(await storedLabel(page)).toBe('')
+      await expect(titleOf(page, 'Group 1')).toHaveCount(1)
+      await titleOf(page, 'Group 1').click()
+      await expect(nameField(page)).toHaveValue('Group 1')
+    })
+
+    test('spaces only, then a press outside: the same as a blank', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await loadOneFrame(page)
+      await setViewport(page, { x: 200, y: 200, zoom: 1 })
+      await titleOf(page, 'Zone').click()
+      await expect(nameField(page)).toBeFocused()
+      await nameField(page).fill('   ')
+      const pane = await panePoint(page)
+      await page.mouse.click(pane.x, pane.y)
+      await expect(popover(page)).toHaveCount(0)
+      expect(await storedLabel(page)).toBe('')
+      await expect(titleOf(page, 'Group 1')).toHaveCount(1)
+    })
+
+    test('Escape on a blank keeps the name', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await loadOneFrame(page)
+      await setViewport(page, { x: 200, y: 200, zoom: 1 })
+      await titleOf(page, 'Zone').click()
+      await expect(nameField(page)).toBeFocused()
+      await nameField(page).fill('')
+      await page.keyboard.press('Escape')
+      await expect(popover(page)).toHaveCount(0)
+      await expect(titleOf(page, 'Zone')).toBeFocused()
+      expect(await storedLabel(page)).toBe('Zone')
+      await titleOf(page, 'Zone').click()
+      await expect(nameField(page)).toHaveValue('Zone')
+    })
+  })
+
   test('while the popover is open the canvas neither pans nor zooms', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await loadPickup(page)
