@@ -61,7 +61,7 @@ beforeEach(() => {
   g().newGraph()
 })
 const open = (v: ModelSemanticsVersion) => {
-  g().loadJSON(serialize(NODES, EDGES, undefined, undefined, undefined, v))
+  g().loadJSON(serialize({ nodes: NODES, edges: EDGES, modelVersion: v }))
   expect(g().modelVersion).toBe(v)
 }
 

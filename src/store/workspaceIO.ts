@@ -65,8 +65,8 @@ export function collectWorkspacePayload(canvas: Viewport): WorkspacePayload {
 /** The full file string for a Workspace Export (graph + optional workspace).
  *  `planWorkspaceExport` writes both of its texts through it (#643). */
 export function serializeWorkspaceFile(payload: WorkspacePayload): string {
-  const d = liveDocument() // #628 — the whole live document
-  return serialize(d.nodes, d.edges, recommendedRunConfigForExport(), payload, undefined, d.modelVersion, d.frames, d.dataImports, d.kinds, d.time, d.timetables, d.phases)
+  // #628 — the whole live document
+  return serialize(liveDocument(), { recommendedRunConfig: recommendedRunConfigForExport(), workspace: payload })
 }
 
 // ── §W4 size handling ───────────────────────────────────────────────────

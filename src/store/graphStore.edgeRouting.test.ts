@@ -76,9 +76,9 @@ describe('setEdgeRouting', () => {
     S().setAccent([], [e], '#638EA5')
     S().setEdgeRouting(e, { route: 'orthogonal', waypoints: WP })
     expect(Object.keys(dataOf(e)).slice(-3)).toEqual(['route', 'waypoints', 'accent'])
-    const file = serialize(S().nodes, S().edges)
+    const file = serialize({ nodes: S().nodes, edges: S().edges })
     const back = deserialize(file)
-    expect(serialize(back.nodes, back.edges)).toBe(file)
+    expect(serialize({ nodes: back.nodes, edges: back.edges })).toBe(file)
   })
 
   it('is refused while the canvas is locked, and so is the silent gesture form', () => {

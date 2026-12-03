@@ -49,7 +49,7 @@ const EVERY = {
 }
 
 const accentOf = (data: unknown) => (data as { accent?: unknown } | undefined)?.accent
-const roundTrip = (g: { nodes: LoopNode[]; edges: LoopEdge[] }) => deserialize(serialize(g.nodes, g.edges, undefined, undefined, undefined, 2))
+const roundTrip = (g: { nodes: LoopNode[]; edges: LoopEdge[] }) => deserialize(serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 2 }))
 
 describe('the file — FC-2.1 / FC-2.3', () => {
   it('serialize → deserialize keeps the colour on all eight node kinds and both edge kinds', () => {
@@ -62,7 +62,7 @@ describe('the file — FC-2.1 / FC-2.3', () => {
   it('a file without colours gains no `accent` key anywhere', () => {
     const back = roundTrip(graph())
     for (const el of [...back.nodes, ...back.edges]) expect(el.data ? 'accent' in el.data : false).toBe(false)
-    expect(serialize(graph().nodes, graph().edges)).not.toContain('accent')
+    expect(serialize({ nodes: graph().nodes, edges: graph().edges })).not.toContain('accent')
   })
 
   it('reading upper-cases a lower-case value, and drops an invalid one while keeping the element', () => {
@@ -99,7 +99,7 @@ describe('the file — FC-2.1 / FC-2.3', () => {
     const g = graph(EVERY)
     g.nodes[0]!.selected = true
     g.edges[0]!.selected = true
-    const text = serialize(g.nodes, g.edges)
+    const text = serialize({ nodes: g.nodes, edges: g.edges })
     expect(text).not.toContain('"selected"')
   })
 })

@@ -748,7 +748,7 @@ describe('buildRefreshCommit -- an undecided missing row keeps only the columns 
   it('saved and read back: the file holds the row as stored, and reopened it is the same', () => {
     const { result, stored } = refresh({ header: 'weight', id: 'col_weight' })
     const nodes = host().nodes.map((n) => result.updatedNodes.find((u) => u.id === n.id) ?? n)
-    const text = serialize(nodes, [], undefined, undefined, undefined, 2, [], stored)
+    const text = serialize({ nodes, edges: [], modelVersion: 2, frames: [], dataImports: stored })
     const fileRow = (JSON.parse(text).dataImports as ImportSourceTable[])[1].rows.find((r) => r.sourceKey === 'itm_a')
     expect.soft(fileRow?.number).toEqual({ col_cost: 4 })
     const doc = deserialize(text)

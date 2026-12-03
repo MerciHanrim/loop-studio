@@ -85,7 +85,7 @@ describe('undo / redo and the selection', () => {
     const [p, f] = [S().past.length, S().future.length]
     S().undo()
     expect([S().past.length, S().future.length]).toEqual([p - 1, f + 1])
-    expect(serialize(S().nodes, S().edges)).toBe(serialize(entry.nodes, entry.edges))
+    expect(serialize({ nodes: S().nodes, edges: S().edges })).toBe(serialize({ nodes: entry.nodes, edges: entry.edges }))
     expect(S().nodes.find((n) => n.id === b), 'not selected: the same object as in the entry').toBe(entry.nodes.find((n) => n.id === b))
     expect(S().edges.find((x) => x.id === e)).toEqual({ ...entry.edges.find((x) => x.id === e)!, selected: false })
   })

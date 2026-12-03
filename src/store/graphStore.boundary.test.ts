@@ -34,8 +34,8 @@ function edited() {
   expect(g().canRedo).toBe(true)
 }
 
-const lockedFile = serialize([pool('a')], [], { canvasLocked: true })
-const plainFile = serialize([pool('a')], [])
+const lockedFile = serialize({ nodes: [pool('a')], edges: [] }, { recommendedRunConfig: { canvasLocked: true } })
+const plainFile = serialize({ nodes: [pool('a')], edges: [] })
 
 const boundaries: [string, (locked: boolean) => void][] = [
   ['File → New', () => g().newGraph()],

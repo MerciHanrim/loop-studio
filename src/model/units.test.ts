@@ -342,7 +342,7 @@ describe('the graph/4 boundary (§M4-1, D5)', () => {
   const time: DocTime = { step: { value: 1, unit: 'h' }, display: 'd' }
 
   it('writes and reads units, unit lists and the step length on a /graph/4 document', () => {
-    const text = serialize(nodes, edges, undefined, undefined, undefined, 4, undefined, undefined, WATER, time)
+    const text = serialize({ nodes, edges, modelVersion: 4, kinds: WATER, time })
     const doc = deserialize(text)
     expect(JSON.parse(text).schema).toBe('loop-studio/graph/4')
     expect(doc.modelVersion).toBe(4)
@@ -353,13 +353,13 @@ describe('the graph/4 boundary (§M4-1, D5)', () => {
   })
 
   it('refuses to write any of them below version 4', () => {
-    expect(() => serialize(nodes, edges, undefined, undefined, undefined, 3, undefined, undefined, [{ name: 'water', conserved: true }])).toThrow(/version 4/)
-    expect(() => serialize([pool('a')], [], undefined, undefined, undefined, 3, undefined, undefined, undefined, time)).toThrow(/version 4/)
-    expect(() => serialize([pool('a')], [], undefined, undefined, undefined, 3, undefined, undefined, WATER)).toThrow(/version 4/)
+    expect(() => serialize({ nodes, edges, modelVersion: 3, kinds: [{ name: 'water', conserved: true }] })).toThrow(/version 4/)
+    expect(() => serialize({ nodes: [pool('a')], edges: [], modelVersion: 3, time })).toThrow(/version 4/)
+    expect(() => serialize({ nodes: [pool('a')], edges: [], modelVersion: 3, kinds: WATER })).toThrow(/version 4/)
   })
 
   it('reads none of them from an earlier schema: the numbers are the base unit', () => {
-    const raw = JSON.parse(serialize(nodes, edges, undefined, undefined, undefined, 4, undefined, undefined, WATER, time))
+    const raw = JSON.parse(serialize({ nodes, edges, modelVersion: 4, kinds: WATER, time }))
     raw.schema = 'loop-studio/graph/3'
     const doc = deserialize(JSON.stringify(raw))
     expect(doc.modelVersion).toBe(3)

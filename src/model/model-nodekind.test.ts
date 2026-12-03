@@ -69,12 +69,12 @@ describe('normalizeNode — model nodes fold the defensive read into a new objec
 describe('v1 GraphDoc invariance (the editor-wiring must not disturb it)', () => {
   it('serialize → deserialize → serialize is byte-stable', () => {
     const a = risky()
-    const s1 = serialize(
-      deserialize(serialize(a.nodes, a.edges)).nodes,
-      deserialize(serialize(a.nodes, a.edges)).edges,
-    )
+    const s1 = serialize({
+      nodes: deserialize(serialize({ nodes: a.nodes, edges: a.edges })).nodes,
+      edges: deserialize(serialize({ nodes: a.nodes, edges: a.edges })).edges,
+    })
     const rd = deserialize(s1)
-    expect(serialize(rd.nodes, rd.edges)).toBe(s1)
+    expect(serialize({ nodes: rd.nodes, edges: rd.edges })).toBe(s1)
   })
 
   it('is loop-revision/1 content and its v1 / v2 digests agree (R2-INV-2)', () => {

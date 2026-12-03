@@ -244,7 +244,7 @@ const coloured = withTemplateFlowColours(positioned, routedEdges, GACHA_BANNER_Z
 // docs/diagram-layout.md §DL5 — placed for the grid: the measured boxes keep
 // every language clear of every port, the frames travel with their nodes
 const placed = placeTemplate('gacha-banner-zones', { ...coloured, frames: frames.map((f) => ({ ...f, rect: { ...f.rect } })) })
-const text = serialize(placed.nodes, placed.edges, recommendedRunConfig, undefined, undefined, 2, placed.frames)
+const text = serialize({ nodes: placed.nodes, edges: placed.edges, modelVersion: 2, frames: placed.frames }, { recommendedRunConfig })
 const outPath = fileURLToPath(new URL('../examples/gacha-banner-zones.json', import.meta.url))
 writeFileSync(outPath, text + '\n')
 console.log(`wrote ${outPath} (${positioned.length} nodes, ${edges.length} edges)`)

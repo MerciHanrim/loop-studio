@@ -43,7 +43,7 @@ describe('risky-factory example', () => {
       const fs = await import('node:' + 'fs')
       fs.writeFileSync(
         new URL('../../examples/risky-factory.json', import.meta.url),
-        serialize(built.nodes, built.edges, RECOMMENDED) + '\n',
+        serialize({ nodes: built.nodes, edges: built.edges }, { recommendedRunConfig: RECOMMENDED }) + '\n',
       )
     })
     return
@@ -53,7 +53,7 @@ describe('risky-factory example', () => {
   const id = (label: string) => nodes.find((n) => n.data.label === label)!.id
 
   it('the committed file matches buildRiskyFactory() through the serializer', () => {
-    expect(fixtureDoc).toEqual(JSON.parse(serialize(built.nodes, built.edges, RECOMMENDED)))
+    expect(fixtureDoc).toEqual(JSON.parse(serialize({ nodes: built.nodes, edges: built.edges }, { recommendedRunConfig: RECOMMENDED })))
   })
 
   it('carries recommendedRunConfig matching the verified Monte-Carlo run', () => {

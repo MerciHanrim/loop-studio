@@ -66,7 +66,7 @@ describe('coffee-roastery example', () => {
       const fs = await import('node:' + 'fs')
       fs.writeFileSync(
         new URL('../../examples/coffee-roastery.json', import.meta.url),
-        serialize(built.nodes, built.edges, RECOMMENDED, undefined, undefined, 2, COFFEE_ROASTERY_FRAMES) + '\n',
+        serialize({ nodes: built.nodes, edges: built.edges, modelVersion: 2, frames: COFFEE_ROASTERY_FRAMES }, { recommendedRunConfig: RECOMMENDED }) + '\n',
       )
     })
     return
@@ -81,7 +81,7 @@ describe('coffee-roastery example', () => {
     expect((fixtureDoc as { schema: string }).schema).toBe('loop-studio/graph/2')
     expect((fixtureDoc as { version: number }).version).toBe(1)
     expect(fixtureDoc).toEqual(
-      JSON.parse(serialize(built.nodes, built.edges, RECOMMENDED, undefined, undefined, 2, COFFEE_ROASTERY_FRAMES)),
+      JSON.parse(serialize({ nodes: built.nodes, edges: built.edges, modelVersion: 2, frames: COFFEE_ROASTERY_FRAMES }, { recommendedRunConfig: RECOMMENDED })),
     )
   })
 

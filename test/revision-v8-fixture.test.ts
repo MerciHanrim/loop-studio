@@ -114,7 +114,7 @@ const DG1_DIGEST = '43f1c9fd9e603c3868d0dea0e0c549750bd909bfffff07598be1e6f52af8
 
 describe('loop-revision/8 golden vector (SEMANTICS-R8.md)', () => {
   it('DG0 — no provenance: not v8, no dataImports key; digest === pinned', () => {
-    const dg0 = readOrWrite('DG0.json', () => JSON.parse(serialize(DG0_GRAPH.nodes, DG0_GRAPH.edges))) as {
+    const dg0 = readOrWrite('DG0.json', () => JSON.parse(serialize({ nodes: DG0_GRAPH.nodes, edges: DG0_GRAPH.edges }))) as {
       nodes: LoopNode[]
       edges: LoopEdge[]
     }
@@ -129,7 +129,7 @@ describe('loop-revision/8 golden vector (SEMANTICS-R8.md)', () => {
   })
 
   it('DG1 — full valid triple: infers v8; digest differs (=== pinned); does not throw (the R2-INV-2-style regression)', () => {
-    const dg1 = readOrWrite('DG1.json', () => JSON.parse(serialize(DG1_GRAPH.nodes, DG1_GRAPH.edges))) as {
+    const dg1 = readOrWrite('DG1.json', () => JSON.parse(serialize({ nodes: DG1_GRAPH.nodes, edges: DG1_GRAPH.edges }))) as {
       nodes: LoopNode[]
       edges: LoopEdge[]
     }
@@ -209,7 +209,7 @@ describe('loop-revision/8 golden vector (SEMANTICS-R8.md)', () => {
     expect(canonicalJson(c1)).toBe(canonicalJson(c2))
     expect(digestOfCanonical(c1)).toBe(digestOfCanonical(c2))
 
-    const file = serialize(DG4_GRAPH.nodes, DG4_GRAPH.edges, undefined, undefined, undefined, 1, undefined, DG4_GRAPH.dataImports)
+    const file = serialize({ nodes: DG4_GRAPH.nodes, edges: DG4_GRAPH.edges, modelVersion: 1, dataImports: DG4_GRAPH.dataImports })
     const a = deserialize(file)
     const b = deserialize(file)
     expect(a.dataImports).toEqual(b.dataImports)
@@ -365,7 +365,7 @@ describe('loop-revision/8 golden vector (SEMANTICS-R8.md)', () => {
   })
 
   it('round trip through Import -> Export preserves the triple + labelAutoComposed byte-for-byte', () => {
-    const file = serialize(DG1_GRAPH.nodes, DG1_GRAPH.edges)
+    const file = serialize({ nodes: DG1_GRAPH.nodes, edges: DG1_GRAPH.edges })
     const back = deserialize(file)
     const p = back.nodes.find((n) => n.id === 'p')!
     expect((p.data as { sourceTableId?: unknown }).sourceTableId).toBe('srctable_1')

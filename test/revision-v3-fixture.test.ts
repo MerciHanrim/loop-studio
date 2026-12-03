@@ -413,7 +413,7 @@ describe('loop-revision/3 golden vector — §R3-4', () => {
         series: [{ step: 0, values: initialPoolValues(n.nodes) }, { step: st.step, values: st.values }],
       },
     })
-    const file = JSON.parse(serialize(n.nodes, n.edges, undefined, payload)) as {
+    const file = JSON.parse(serialize({ nodes: n.nodes, edges: n.edges }, { workspace: payload })) as {
       workspace: { simulation: Record<string, unknown> }
       edges: LoopEdge[]
     }

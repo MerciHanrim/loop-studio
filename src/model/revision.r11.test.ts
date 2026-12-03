@@ -61,8 +61,8 @@ describe('R11-1.1 — the canonical stored form', () => {
   })
   it('the normaliser applies it: an explicit default face normalises away, so two documents that draw alike store alike', () => {
     const explicit = { ...plain, data: { ...plain.data, ports: { source: 'right', target: 'left' } } } as LoopEdge
-    const a = serialize(nodes, [plain])
-    const b = serialize(normalizeGraph(graph(explicit)).nodes, normalizeGraph(graph(explicit)).edges)
+    const a = serialize({ nodes, edges: [plain] })
+    const b = serialize({ nodes: normalizeGraph(graph(explicit)).nodes, edges: normalizeGraph(graph(explicit)).edges })
     expect(b).toBe(a)
     expect(b).not.toContain('ports')
     const st = normalizeGraph(graph({ ...stateEdge, data: { ...stateEdge.data, ports: { source: 'bottom', target: 'right' } } } as LoopEdge))

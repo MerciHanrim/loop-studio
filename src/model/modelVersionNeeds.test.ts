@@ -28,7 +28,7 @@ const kinds = [{ name: 'water', conserved: false }]
 
 type Content = Parameters<typeof minimumModelVersion>[0]
 const write = (c: Content, v: ModelSemanticsVersion) =>
-  serialize([...c.nodes], [...c.edges], undefined, undefined, undefined, v, undefined, undefined, c.kinds, c.time, c.timetables)
+  serialize({ nodes: [...c.nodes], edges: [...c.edges], modelVersion: v, kinds: c.kinds, time: c.time, timetables: c.timetables })
 
 const CASES: { name: string; content: Content; version: ModelSemanticsVersion }[] = [
   { name: 'a plain graph', content: { nodes, edges: plainEdges }, version: 1 },

@@ -230,7 +230,7 @@ describe('save and reopen', () => {
   it('a moved end and side survive serialize → deserialize', () => {
     const { e, c } = graph()
     S().moveEdgeEnds(e, { target: { node: c, face: 'bottom' } })
-    const back = deserialize(serialize(S().nodes, S().edges)).edges.find((x) => x.id === e)!
+    const back = deserialize(serialize({ nodes: S().nodes, edges: S().edges })).edges.find((x) => x.id === e)!
     expect(back.target).toBe(c)
     expect(back.data).toEqual(edge(e).data)
   })

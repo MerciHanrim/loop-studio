@@ -352,13 +352,13 @@ test.describe('node structure — the small graph under the new node', () => {
       const revA = rev.canonicalJson(rev.canonicalContent(withFaces))
       const revB = rev.canonicalJson(rev.canonicalContent(noFaces))
       // the serialized document, read back through the normaliser, serialized again
-      const text = ser.serialize(g.nodes, g.edges)
+      const text = ser.serialize({ nodes: g.nodes, edges: g.edges })
       const parsed = JSON.parse(text)
       const back = ser.normalizeGraph({ nodes: parsed.nodes, edges: parsed.edges })
-      const text2 = ser.serialize(back.nodes, back.edges)
+      const text2 = ser.serialize({ nodes: back.nodes, edges: back.edges })
       const leave = parsed.edges.find((e: any) => e.id === 'e_leave')
       // a document whose edges never had a face: its bytes do not mention ports
-      const textNoFaces = ser.serialize(g.nodes, strip(g.edges))
+      const textNoFaces = ser.serialize({ nodes: g.nodes, edges: strip(g.edges) })
       return { engineSame: engineA === engineB, revSame: revA === revB, revHasPorts: revA.includes('"ports"'), roundTripSame: text === text2, leavePorts: leave?.data?.ports ?? null, leaveHandles: [leave?.sourceHandle, leave?.targetHandle], noFacesMentionsPorts: textNoFaces.includes('"ports"') }
     })
     expect(r.engineSame, 'engine digest input identical with and without faces').toBe(true)

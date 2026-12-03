@@ -78,20 +78,15 @@ describe('graphStore.modelVersion', () => {
 
   it('loadJSON of a v2 document sets the store to v2; a v1 document sets it to v1', () => {
     const v2 = serialize(
-      [
+      { nodes: [
         { id: 'a', type: 'source', position: { x: 0, y: 0 }, data: { kind: 'source', label: 'a' } } as never,
         { id: 'b', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'b' } } as never,
-      ],
-      [
+      ], edges: [
         {
           id: 'e', source: 'a', target: 'b', type: 'loop',
           data: { kind: 'resource', flow: '@p' },
         } as never,
-      ],
-      undefined,
-      undefined,
-      undefined,
-      2,
+      ], modelVersion: 2 },
     )
     g().loadJSON(v2)
     expect(mv()).toBe(2)
@@ -145,15 +140,10 @@ describe('graphStore.modelVersion', () => {
 
     it('a v2-document load is a document boundary (#334); an in-place v2 Apply undoes back to v1', () => {
       const v2 = serialize(
-        [
+        { nodes: [
           { id: 'a', type: 'source', position: { x: 0, y: 0 }, data: { kind: 'source', label: 'a' } } as never,
           { id: 'b', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'b' } } as never,
-        ],
-        [{ id: 'e', source: 'a', target: 'b', type: 'loop', data: { kind: 'resource', flow: '@p' } } as never],
-        undefined,
-        undefined,
-        undefined,
-        2,
+        ], edges: [{ id: 'e', source: 'a', target: 'b', type: 'loop', data: { kind: 'resource', flow: '@p' } } as never], modelVersion: 2 },
       )
       g().newGraph()
       g().addNodeAt('pool', { x: 0, y: 0 })
@@ -225,17 +215,16 @@ describe('graphStore.modelVersion', () => {
 
     it('opening a v1 file that already contains a param-term-shaped expr does NOT promote it on load', () => {
       const v1 = serialize(
-        [
+        { nodes: [
           { id: 'a', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'a' } } as never,
           { id: 'b', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'b' } } as never,
-        ],
-        [
+        ], edges: [
           {
             id: 'e', source: 'a', target: 'b', type: 'loop',
             sourceHandle: 'state-source', targetHandle: 'state-target',
             data: { kind: 'state', mode: 'activator', expr: '>= @hard_pity - 1' },
           } as never,
-        ],
+        ] },
       )
       g().loadJSON(v1)
       expect(mv()).toBe(1)
@@ -247,11 +236,10 @@ describe('graphStore.modelVersion', () => {
 
   it('a v1 document whose flow ALREADY contains "@foo" is not promoted by loading it', () => {
     const v1 = serialize(
-      [
+      { nodes: [
         { id: 'a', type: 'source', position: { x: 0, y: 0 }, data: { kind: 'source', label: 'a' } } as never,
         { id: 'b', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'b' } } as never,
-      ],
-      [{ id: 'e', source: 'a', target: 'b', type: 'loop', data: { kind: 'resource', flow: '@foo' } } as never],
+      ], edges: [{ id: 'e', source: 'a', target: 'b', type: 'loop', data: { kind: 'resource', flow: '@foo' } } as never] },
     )
     g().loadJSON(v1)
     expect(mv()).toBe(1)

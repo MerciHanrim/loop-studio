@@ -142,7 +142,7 @@ describe('the meaning survives a file (#519)', () => {
   const write = (means: 'plan' | 'available' | undefined, version: 5 | 6 | 7) => {
     const d = outageDoc(means)
     const tables = version >= 7 ? d.timetables : d.timetables.map((t) => (t.id === OUTAGE.id ? t : { ...t, means: undefined }))
-    return serialize(d.nodes, d.edges, d.recommendedRunConfig, undefined, d.project, version, d.frames, d.dataImports, d.kinds, d.time, tables)
+    return serialize({ nodes: d.nodes, edges: d.edges, modelVersion: version, frames: d.frames, dataImports: d.dataImports, kinds: d.kinds, time: d.time, timetables: tables }, { recommendedRunConfig: d.recommendedRunConfig, project: d.project })
   }
 
   it('an available table is written on `loop-studio/graph/7` and reads back as available', () => {

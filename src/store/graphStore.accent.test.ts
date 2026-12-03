@@ -136,7 +136,7 @@ describe('accentTargets — condition 1: the selection model is unchanged', () =
     three()
     const nodes = S().nodes.map((n) => ({ ...n, selected: true }))
     const edges = S().edges.map((e) => ({ ...e, selected: true }))
-    expect(serialize(nodes, edges)).not.toContain('selected')
+    expect(serialize({ nodes, edges })).not.toContain('selected')
   })
 })
 

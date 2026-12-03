@@ -86,7 +86,7 @@ describe('edge routing — malformed payload quarantine through real import path
       },
     })
     // hand-break the routing on the embedded edge, then round-trip the file
-    const broken = JSON.parse(serialize(n.nodes, n.edges, undefined, payload)) as Record<string, unknown>
+    const broken = JSON.parse(serialize({ nodes: n.nodes, edges: n.edges }, { workspace: payload })) as Record<string, unknown>
     ;(broken.edges as LoopEdge[])[0].data = { kind: 'resource', flow: '2', route: 'orthogonal', waypoints: 'nope' as unknown as [] }
     const g = deserialize(JSON.stringify(broken))
     expect((g.edges[0].data as { route?: unknown }).route).toBeUndefined()
@@ -156,14 +156,14 @@ const wpOf = (edges: LoopEdge[]) => (edges.find((e) => e.id === 'e_gd')!.data as
 
 describe('edge routing — valid waypoints round-trip losslessly (§R3-7 / §R3-INV-9)', () => {
   it('Graph JSON: full precision, order, duplicate + collinear points all preserved', () => {
-    const back = deserialize(serialize(ROUTED.nodes, ROUTED.edges))
+    const back = deserialize(serialize({ nodes: ROUTED.nodes, edges: ROUTED.edges }))
     expect(wpOf(back.edges)).toEqual(WP)
     // canonical bytes are stable across a second trip
-    expect(serialize(back.nodes, back.edges)).toBe(serialize(ROUTED.nodes, ROUTED.edges))
+    expect(serialize({ nodes: back.nodes, edges: back.edges })).toBe(serialize({ nodes: ROUTED.nodes, edges: ROUTED.edges }))
   })
 
   it('Share link: encode → decode preserves the routing intent', async () => {
-    const text = serialize(ROUTED.nodes, ROUTED.edges)
+    const text = serialize({ nodes: ROUTED.nodes, edges: ROUTED.edges })
     const { payload } = await encodeShareText(text)
     const back = deserialize(await decodeShareText(payload))
     expect(wpOf(back.edges)).toEqual(WP)
@@ -181,7 +181,7 @@ describe('edge routing — valid waypoints round-trip losslessly (§R3-7 / §R3-
         series: [{ step: 0, values: initialPoolValues(ROUTED.nodes) }],
       },
     })
-    const back = deserialize(serialize(ROUTED.nodes, ROUTED.edges, undefined, payload))
+    const back = deserialize(serialize({ nodes: ROUTED.nodes, edges: ROUTED.edges }, { workspace: payload }))
     expect(wpOf(back.edges)).toEqual(WP)
     expect(JSON.stringify(back.workspace)).not.toMatch(/"route"|"waypoints"/)
   })

@@ -113,7 +113,7 @@ describe('a temporary session with an unreadable browser record', () => {
     const { encodeShareText } = await import('../model/share')
     const { consumeShareLink } = await import('../store/shareLink')
     const nodes = [{ id: 'shared', type: 'source', position: { x: 0, y: 0 }, data: { kind: 'source', label: 'From link' } }] as unknown as LoopNode[]
-    const { payload } = await encodeShareText(ser.serialize(nodes, [] as LoopEdge[]))
+    const { payload } = await encodeShareText(ser.serialize({ nodes, edges: [] as LoopEdge[] }))
     const out = await consumeShareLink({ hash: `#g1=${payload}`, confirm: () => true, stripFragment: () => {} })
     expect(out).toEqual({ kind: 'loaded' })
     expect(g.useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['shared'])

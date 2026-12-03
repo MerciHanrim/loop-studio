@@ -83,17 +83,17 @@ describe('phaseAt', () => {
 })
 
 describe('a document with phases', () => {
-  const without = serialize([pool], [])
+  const without = serialize({ nodes: [pool], edges: [] })
 
   it('is written as before when it has none', () => {
-    expect(serialize([pool], [], undefined, undefined, undefined, 1, undefined, undefined, undefined, undefined, undefined, [])).toBe(without)
-    expect(serialize([pool], [], undefined, undefined, undefined, 1, undefined, undefined, undefined, undefined, undefined, undefined)).toBe(without)
+    expect(serialize({ nodes: [pool], edges: [], modelVersion: 1, phases: [] })).toBe(without)
+    expect(serialize({ nodes: [pool], edges: [], modelVersion: 1 })).toBe(without)
     expect('phases' in JSON.parse(without)).toBe(false)
     expect(deserialize(without).phases).toEqual([])
   })
 
   it('writes the key after the model keys, at any schema, and reads it back', () => {
-    const text = serialize([pool], [], { steps: 30 }, { any: 1 }, undefined, 1, undefined, undefined, undefined, undefined, undefined, THREE)
+    const text = serialize({ nodes: [pool], edges: [], modelVersion: 1, phases: THREE }, { recommendedRunConfig: { steps: 30 }, workspace: { any: 1 } })
     const doc = JSON.parse(text)
     expect(doc.schema).toBe('loop-studio/graph')
     expect(doc.phases).toEqual(THREE)
@@ -103,7 +103,7 @@ describe('a document with phases', () => {
     const back = deserialize(text)
     expect(back.phases).toEqual(THREE)
     // a save of what was read, read and saved again, is the same bytes
-    const resave = (d: ReturnType<typeof deserialize>) => serialize(d.nodes, d.edges, d.recommendedRunConfig, d.workspace, undefined, d.modelVersion, d.frames, d.dataImports, d.kinds, d.time, d.timetables, d.phases)
+    const resave = (d: ReturnType<typeof deserialize>) => serialize({ nodes: d.nodes, edges: d.edges, modelVersion: d.modelVersion, frames: d.frames, dataImports: d.dataImports, kinds: d.kinds, time: d.time, timetables: d.timetables, phases: d.phases }, { recommendedRunConfig: d.recommendedRunConfig, workspace: d.workspace })
     const saved = resave(back)
     expect(JSON.parse(saved).phases).toEqual(THREE)
     expect(resave(deserialize(saved))).toBe(saved)
@@ -111,7 +111,7 @@ describe('a document with phases', () => {
 
   it('writes each phase in the wire key order, whatever the object held', () => {
     const loose = [{ to: 2, label: 'A', id: 'a', from: 1, n: 9 }] as never
-    const text = serialize([pool], [], undefined, undefined, undefined, 1, undefined, undefined, undefined, undefined, undefined, loose)
+    const text = serialize({ nodes: [pool], edges: [], modelVersion: 1, phases: loose })
     expect(JSON.stringify(JSON.parse(text).phases)).toBe('[{"id":"a","label":"A","from":1,"to":2}]')
     expect(canonicalPhase(loose[0])).toEqual(P('a', 'A', 1, 2))
   })

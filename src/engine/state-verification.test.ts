@@ -69,7 +69,7 @@ async function deriveExpected(nodes: LoopNode[], edges: LoopEdge[]) {
   const frames = trace(nodes, edges)
 
   // import → export → import keeps every value
-  const round = deserialize(serialize(nodes, edges))
+  const round = deserialize(serialize({ nodes, edges }))
   const roundTripFrames = trace(round.nodes, round.edges)
 
   // node / edge array order must not change any result (I8-S)

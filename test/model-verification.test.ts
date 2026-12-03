@@ -112,7 +112,7 @@ function workspaceRoundTrip(nodes: LoopNode[], edges: LoopEdge[]) {
       ],
     },
   })
-  const file = JSON.parse(serialize(nodes, edges, undefined, payload)) as { workspace: any }
+  const file = JSON.parse(serialize({ nodes, edges }, { workspace: payload })) as { workspace: any }
   const { restored } = readWorkspace(file.workspace, { nodes, edges }, 'x')
   const restoredSim = restored!.simulation!
   const afterImport = regRowFrom(nodes, restoredSim.values)
@@ -258,7 +258,7 @@ describe('model-language verification fixture', () => {
     it('regenerates examples/model-verification.{json,expected.json}', () => {
       mkdirSync(DIR, { recursive: true })
       const built = buildModelVerification()
-      writeFileSync(resolve(DIR, 'model-verification.json'), serialize(built.nodes, built.edges) + '\n')
+      writeFileSync(resolve(DIR, 'model-verification.json'), serialize({ nodes: built.nodes, edges: built.edges }) + '\n')
       writeFileSync(resolve(DIR, 'model-verification.expected.json'), JSON.stringify(derived, null, 2) + '\n')
     })
     return
@@ -272,7 +272,7 @@ describe('model-language verification fixture', () => {
   it('the committed graph file round-trips through the serializer unchanged', () => {
     const fixtureDoc = JSON.parse(readFileSync(resolve(DIR, 'model-verification.json'), 'utf8'))
     const built = buildModelVerification()
-    expect(fixtureDoc).toEqual(JSON.parse(serialize(built.nodes, built.edges)))
+    expect(fixtureDoc).toEqual(JSON.parse(serialize({ nodes: built.nodes, edges: built.edges })))
   })
 
   it('canonical expression forms are the loop-expr/1 §X8 AST text', () => {

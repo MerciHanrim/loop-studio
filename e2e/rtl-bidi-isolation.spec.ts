@@ -1121,7 +1121,7 @@ test.describe('§L9.4 display only — the stored document and its digest do not
         const B = await import('/src/i18n/bidiControls.ts')
         const l = (window as unknown as Bridge).__loop
         const g = l.graph.getState()
-        const json = S.serialize(g.nodes, g.edges, undefined, undefined, undefined, g.modelVersion, l.frame.getState().frames)
+        const json = S.serialize({ nodes: g.nodes, edges: g.edges, modelVersion: g.modelVersion, frames: l.frame.getState().frames })
         return {
           json,
           digest: R.digestOfCanonical(R.canonicalContent({ nodes: g.nodes, edges: g.edges }, { modelVersion: g.modelVersion })),

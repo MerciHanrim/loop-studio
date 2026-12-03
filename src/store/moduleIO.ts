@@ -61,7 +61,7 @@ export function planSelectionAsModule(ids: string[] = selectedNodeIds()): Extrac
   try {
     // loop-model/3 — the kinds the selection names ride along (a `/graph/3` module);
     // loop-model/4 — and the step length when the selection carries units
-    text = serialize(r.nodes, r.edges, undefined, undefined, undefined, r.modelVersion, undefined, undefined, r.kinds, r.time, r.timetables)
+    text = serialize({ nodes: r.nodes, edges: r.edges, modelVersion: r.modelVersion, kinds: r.kinds, time: r.time, timetables: r.timetables })
   } catch (e) {
     return { ok: false, reason: `This selection could not be saved as a structure: ${e instanceof Error ? e.message : String(e)}.` }
   }

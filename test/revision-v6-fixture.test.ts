@@ -93,7 +93,7 @@ const CG1_DIGEST = 'dacf0ef5138bf3bf24c3173d9572c6ea72fe4dccc6360d233e04fd810112
 
 describe('loop-revision/6 golden vector (SEMANTICS-R6.md §R6-4)', () => {
   it('CG0 — no CSU content: digest_v6 === digest_v1 === pinned; not v6', () => {
-    const cg0 = readOrWrite('CG0.json', () => JSON.parse(serialize(CG0_GRAPH.nodes, CG0_GRAPH.edges))) as {
+    const cg0 = readOrWrite('CG0.json', () => JSON.parse(serialize({ nodes: CG0_GRAPH.nodes, edges: CG0_GRAPH.edges }))) as {
       nodes: LoopNode[]
       edges: LoopEdge[]
     }
@@ -106,7 +106,7 @@ describe('loop-revision/6 golden vector (SEMANTICS-R6.md §R6-4)', () => {
   })
 
   it('CG1 — valid afterPull: infers v6; digest differs; node/edge bytes otherwise unchanged; does NOT throw (the R2-INV-2 regression)', () => {
-    const cg1 = readOrWrite('CG1.json', () => JSON.parse(serialize(CG1_GRAPH.nodes, CG1_GRAPH.edges))) as {
+    const cg1 = readOrWrite('CG1.json', () => JSON.parse(serialize({ nodes: CG1_GRAPH.nodes, edges: CG1_GRAPH.edges }))) as {
       nodes: LoopNode[]
       edges: LoopEdge[]
     }
@@ -241,7 +241,7 @@ describe('loop-revision/6 golden vector (SEMANTICS-R6.md §R6-4)', () => {
   })
 
   it('CG6 — round trip through Import -> Export preserves timing/when byte-for-byte', () => {
-    const file = serialize(CG1_GRAPH.nodes, CG1_GRAPH.edges)
+    const file = serialize({ nodes: CG1_GRAPH.nodes, edges: CG1_GRAPH.edges })
     const back = deserialize(file)
     const edge = back.edges.find((e) => e.id === 'm')!
     expect((edge.data as { timing?: unknown }).timing).toBe('afterPull')

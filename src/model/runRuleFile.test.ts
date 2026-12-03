@@ -40,7 +40,7 @@ describe('the version boundary', () => {
 
   it('writing a rule below version 6 is refused, never a silent drop', () => {
     const d = deserialize(file(SCHEMA_V6))
-    expect(() => serialize(d.nodes, d.edges, undefined, undefined, undefined, 5)).toThrow(/run rule/)
+    expect(() => serialize({ nodes: d.nodes, edges: d.edges, modelVersion: 5 })).toThrow(/run rule/)
   })
 })
 
@@ -48,7 +48,7 @@ describe('the file', () => {
   it('round-trips a rule in its canonical form', () => {
     const d = deserialize(file(SCHEMA_V6))
     expect(runOf(d.nodes)).toEqual(RULE)
-    const again = deserialize(serialize(d.nodes, d.edges, undefined, undefined, undefined, 6))
+    const again = deserialize(serialize({ nodes: d.nodes, edges: d.edges, modelVersion: 6 }))
     expect(runOf(again.nodes)).toEqual(RULE)
     expect(again.modelVersion).toBe(6)
   })
@@ -65,7 +65,7 @@ describe('the file', () => {
 
   it('a document with no rule writes no `run` key', () => {
     const d = deserialize(file(SCHEMA_V6, null))
-    expect(serialize(d.nodes, d.edges, undefined, undefined, undefined, 6)).not.toContain('"run"')
+    expect(serialize({ nodes: d.nodes, edges: d.edges, modelVersion: 6 })).not.toContain('"run"')
   })
 })
 
