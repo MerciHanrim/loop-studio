@@ -382,8 +382,8 @@ Lifecycle:
   again. Monte-Carlo carry-forward (`SEMANTICS-B2.md`) repeats the last
   committed `values` and is **not** affected by any residual queue.
 - **Monte-Carlo isolation (I9-S):** `fired` and `triggerQueue` live in
-  `SimState`, which `fillOneRun` (`SEMANTICS-B2.md`) creates fresh per run via
-  `initSim`. There is **no module-level state**. Run *i*'s pending triggers can
+  `SimState`, which `simulateRun` (`SEMANTICS-B2.md`; every Monte Carlo path
+  runs each run through it) creates fresh per run via `initSim`. There is **no module-level state**. Run *i*'s pending triggers can
   never leak into run *j*.
 
 ---
