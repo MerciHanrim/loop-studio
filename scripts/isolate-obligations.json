@@ -1383,7 +1383,7 @@
         "issue-471 unit change confirm: the unit names (the target unit, the base unit)",
         "issue-471 unit change confirm: the authored, exact, rounded and deviation numbers under R≈"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/UnitFields.tsx",
       "enclosing": "unitChangeBody",
       "carries": "the user's own UNIT NAMES (a kind's declared unit, its base unit) and four numbers printed as decimal text under R≈ (SEMANTICS-M4.md §M4-4; issue #471 U1 stage 2)",
       "why": "a unit name is free user text (`m³`, `لتر`) and takes `FSI`; a number printed as text, possibly led by `≈` or `-`, is a known-LTR token and takes `LRI`.",
@@ -1436,7 +1436,7 @@
       "rows": [
         "issue-471 unit change confirm: the Converters whose balance verdict would change"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/UnitFields.tsx",
       "enclosing": "EdgeUnitField>change",
       "carries": "the user's own Converter LABELS, comma-joined, whose balance verdict the change would move (SEMANTICS-M4.md §M4-4)",
       "why": "one argument of several user labels joined by a comma, isolated as one run (`auto`), as the Gate's kinds list is.",
@@ -1544,7 +1544,7 @@
       "rows": [
         "issue-471 Inspector field hint: the value in the reading in force"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/UnitFields.tsx",
       "enclosing": "FieldUnitHint",
       "carries": "a number printed as text with the user's own UNIT NAME, alone or inside the localized `<amount> per step`",
       "why": "free user text of unknown direction inside a localized phrase.",
