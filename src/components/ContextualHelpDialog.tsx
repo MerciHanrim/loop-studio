@@ -22,7 +22,7 @@ import { Icon } from '../ui/icons'
 // reads "Will show" (a status), with a `title` hint
 // spelling out that it reappears on its own next appropriate occasion.
 
-// docs/localization.md §L7 precedent (REG_CODE_KEY in Inspector.tsx) — a
+// docs/localization.md §L7 precedent (EXPR_CODE_KEY in RegisterExprField.tsx) — a
 // `Record`-typed map of literal `MessageKey`s, so `check-i18n.mjs`'s call-site
 // scan sees each key as referenced even though the actual `t()` call below is
 // dynamic.

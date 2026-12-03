@@ -1,6 +1,6 @@
 // Shared parse / validation for state-edge expressions — the ONE source of
 // truth for `activator` comparisons, `label` modifiers, and `trigger` `delay`.
-// `step.ts` (the engine) and `Inspector.tsx` (the editor) both import from here
+// `step.ts` (the engine) and `StateLineFields.tsx` (the editor) both import from here
 // so the editor can never accept — or auto-normalise — something the engine
 // would treat as inert. Frozen grammar: SEMANTICS-S.md §S6 (activator, label),
 // SEMANTICS-S2.md is unrelated (it only touches the label *report* shape).

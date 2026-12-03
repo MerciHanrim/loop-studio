@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { classifyLabelTiming } from '../engine'
-import { readParameterData, readRegisterData, resourceTypeMismatches } from '../model/model'
+import { readParameterData, readRegisterData } from '../model/model'
 import { useGraphStore } from '../store/graphStore'
 import { useRouteEditStore } from '../store/routeEditStore'
 import { useUiStore } from '../store/uiStore'
@@ -22,6 +22,7 @@ import { ActivatorField, ExprField, LabelTimingField, TriggerFields } from './in
 import { Field, type Patch } from './inspector/fields'
 import { GateStateNote, KindFindingNote, PoolSmallMovesNote, RefusedGroupNote, ResourceMismatchNote } from './inspector/FindingNotes'
 import { ResourceTypeField } from './inspector/ResourceTypeField'
+import { inspectorResourceMismatches } from './inspector/graphFindings'
 
 const ACTIVATIONS = ['passive', 'automatic', 'onStart', 'interactive'] as const
 
@@ -68,20 +69,9 @@ export function Inspector({ editLocked = false }: { editLocked?: boolean } = {})
   const edge = edges.find((e) => e.id === selectedEdgeId) ?? null
 
   // loop-model/1 §M4.3 — advisory mismatch findings for the whole graph, then
-  // filtered to whatever is selected. Deterministic, computation-neutral.
-  const mismatches = resourceTypeMismatches({
-    resourceEdges: edges
-      .filter((e) => (e.data as { kind?: string } | undefined)?.kind !== 'state')
-      .map((e) => ({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        resourceType: (e.data as { resourceType?: unknown } | undefined)?.resourceType,
-      })),
-    nodeKind: (id) => (nodes.find((n) => n.id === id)?.data as { kind?: string } | undefined)?.kind,
-    nodeResourceType: (id) =>
-      (nodes.find((n) => n.id === id)?.data as { resourceType?: unknown } | undefined)?.resourceType,
-  })
+  // filtered to whatever is selected; worked out again only when a node's
+  // `data`, the node order or the connections change (inspector/graphFindings.ts)
+  const mismatches = inspectorResourceMismatches(nodes, edges)
 
   if (node) {
     const d = node.data
