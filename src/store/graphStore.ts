@@ -744,28 +744,54 @@ const liveDataImports = (): readonly ImportSourceTable[] | undefined => {
   return Array.isArray(d) && d.length > 0 ? (d as ImportSourceTable[]) : undefined
 }
 
-/** THE autosave write: the live graph + project header + Timeline series +
- *  saved frames + data-import records, one `localStorage` record. Cancels any
+/** #628 — the whole live document, as one value: what the autosave record, an
+ *  Export, a Workspace file and a revision's or a proposal's content are made
+ *  of. The graph's own fields, plus the saved frames and data-import records
+ *  through their sidecars (`undefined` when there are none, or before their
+ *  store registers; every writer reads that as no key). Code that needs only the
+ *  model (the engine, a module, the Apply diagnostics) reads those fields
+ *  itself: it must not be handed frames, data imports or phases. */
+export type LiveDocument = Pick<GraphStore, 'nodes' | 'edges' | 'modelVersion' | 'kinds' | 'time' | 'timetables' | 'phases'> & {
+  frames: readonly SavedFrame[] | undefined
+  dataImports: readonly ImportSourceTable[] | undefined
+}
+export function liveDocument(): LiveDocument {
+  const g = useGraphStore.getState()
+  return {
+    nodes: g.nodes,
+    edges: g.edges,
+    modelVersion: g.modelVersion,
+    frames: liveFrames(),
+    dataImports: liveDataImports(),
+    kinds: g.kinds,
+    time: g.time,
+    timetables: g.timetables,
+    phases: g.phases,
+  }
+}
+
+/** THE autosave write: the live document + project header + Timeline series,
+ *  one `localStorage` record. Cancels any
  *  pending debounced write (it would only rewrite the same state) and reports
  *  the outcome to `autosaveStore` — a refused write (storage quota, storage
  *  blocked) is a visible, persistent state, never a silent skip (audit ①-4). */
 function writeAutosaveNow(): void {
   clearTimeout(saveTimer)
   saveTimer = undefined
-  const s = useGraphStore.getState()
+  const d = liveDocument()
   useAutosaveStore.getState().report(
     saveToStorage(
-      s.nodes,
-      s.edges,
-      withLabelLayout(autosaveProjectHeader, s.recordLabels),
+      d.nodes,
+      d.edges,
+      withLabelLayout(autosaveProjectHeader, useGraphStore.getState().recordLabels),
       autosaveTimelineSeries,
-      s.modelVersion,
-      liveFrames(),
-      liveDataImports(),
-      s.kinds,
-      s.time,
-      s.timetables,
-      s.phases,
+      d.modelVersion,
+      d.frames,
+      d.dataImports,
+      d.kinds,
+      d.time,
+      d.timetables,
+      d.phases,
     ),
   )
 }
@@ -1874,21 +1900,10 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       return { ok: true }
     },
 
-    exportJSON: (recommendedRunConfig) =>
-      serialize(
-        get().nodes,
-        get().edges,
-        recommendedRunConfig,
-        undefined,
-        undefined,
-        get().modelVersion,
-        liveFrames(),
-        liveDataImports(),
-        get().kinds,
-        get().time,
-        get().timetables,
-        get().phases,
-      ),
+    exportJSON: (recommendedRunConfig) => {
+      const d = liveDocument()
+      return serialize(d.nodes, d.edges, recommendedRunConfig, undefined, undefined, d.modelVersion, d.frames, d.dataImports, d.kinds, d.time, d.timetables, d.phases)
+    },
 
     setKinds: (next) => {
       if (editGuard()) return // #334 — refused while the edit lock is on

@@ -17,9 +17,11 @@ import {
   utf8ByteLength,
   type WorkspacePayload,
 } from '../model/workspace'
-import { fileOpenOptions, useGraphStore, type FileOpenOptions } from './graphStore'
-import { useDataImportStore } from './dataImportStore'
-import { useFrameStore } from './frameStore'
+import { fileOpenOptions, liveDocument, useGraphStore, type FileOpenOptions } from './graphStore'
+// #628 — loaded for their sidecars: `liveDocument()` reads the saved frames and
+// data-import records through them, so a Workspace file always carries both
+import './dataImportStore'
+import './frameStore'
 import { recommendedRunConfigForExport, useMcStore } from './mcStore'
 import { useSimStore } from './simStore'
 
@@ -63,8 +65,8 @@ export function collectWorkspacePayload(canvas: Viewport): WorkspacePayload {
 /** The full file string for a Workspace Export (graph + optional workspace).
  *  `planWorkspaceExport` writes both of its texts through it (#643). */
 export function serializeWorkspaceFile(payload: WorkspacePayload): string {
-  const g = useGraphStore.getState()
-  return serialize(g.nodes, g.edges, recommendedRunConfigForExport(), payload, undefined, g.modelVersion, useFrameStore.getState().snapshot(), useDataImportStore.getState().snapshot(), g.kinds, g.time, g.timetables, g.phases)
+  const d = liveDocument() // #628 — the whole live document
+  return serialize(d.nodes, d.edges, recommendedRunConfigForExport(), payload, undefined, d.modelVersion, d.frames, d.dataImports, d.kinds, d.time, d.timetables, d.phases)
 }
 
 // ── §W4 size handling ───────────────────────────────────────────────────
