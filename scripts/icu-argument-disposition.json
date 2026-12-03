@@ -640,7 +640,7 @@
       "evidence": "The same catalog sentence as `review.diag.refused` {reason}."
     },
     {
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/FindingNotes.tsx",
       "enclosing": "GateStateNote",
       "key": "node.gate.moved",
       "arg": "moved",
@@ -650,7 +650,7 @@
       "evidence": "A number of the step report in plain digits, formatted by `plainDecimal()`: digits, a point and a minus sign only."
     },
     {
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/FindingNotes.tsx",
       "enclosing": "GateStateNote",
       "key": "node.gate.moved",
       "arg": "demand",
@@ -660,7 +660,7 @@
       "evidence": "A number of the step report in plain digits, formatted by `plainDecimal()`: digits, a point and a minus sign only."
     },
     {
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/FindingNotes.tsx",
       "enclosing": "GateStateNote",
       "key": "node.gate.moved",
       "arg": "available",

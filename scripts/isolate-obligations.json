@@ -38,7 +38,7 @@
       "rows": [
         "issue-471 Inspector RefusedGroupNote split/join"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/FindingNotes.tsx",
       "enclosing": "RefusedGroupNote",
       "carries": "the user's own NODE LABELS of the split and the join of a refused Converter group (issue #471, Deploy 2 — a split that rejoins)",
       "sites": [
@@ -624,7 +624,7 @@
       "rows": [
         "c3.5-sweep Inspector.tsx inspector.resourceType.normalised {value}"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/ResourceTypeField.tsx",
       "enclosing": "ResourceTypeField",
       "carries": "a user-typed RESOURCE TYPE name, after normalisation",
       "sites": [
@@ -647,7 +647,7 @@
         "issue-298 Inspector.tsx inspector.resourceType.pair {node}",
         "review-m2 Inspector.tsx inspector.resourceType.mismatchRead {pairs}"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/FindingNotes.tsx",
       "enclosing": "ResourceMismatchNote",
       "carries": "several INDEPENDENT user RESOURCE TYPE names, joined into one argument",
       "why": "The same shape as `canvas-import-hint-tables`. EACH type is isolated, not each pair and not the join: the `↔` between a pair and the `, ` between pairs are the sentence’s, so one isolate around the whole list would give every name the direction of whichever one came first.",
@@ -2923,7 +2923,7 @@
         "issue-572 Inspector.tsx inspector.pool.smallMoves.in {label}",
         "issue-572 Inspector.tsx inspector.pool.smallMoves.out {label}"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/FindingNotes.tsx",
       "enclosing": "PoolSmallMovesNote",
       "carries": "the user's own NODE LABEL of the node at the other end of a move that reached the selected Pool and is not shown (SEMANTICS-E.md §E17)",
       "why": "Free text of unknown direction in a sentence in the reader’s direction.",
@@ -2955,7 +2955,7 @@
         "issue-572 Inspector.tsx inspector.pool.smallMoves.out {amount}",
         "issue-572 Inspector.tsx inspector.pool.smallMoves.net {amount}"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/FindingNotes.tsx",
       "enclosing": "PoolSmallMovesNote",
       "carries": "an AMOUNT as the Pool’s panel prints it: digits, where it is not exact a leading `≈`, where the Pool has a unit the user’s own unit name after it, and for the net change a sign before it (SEMANTICS-E.md §E17)",
       "why": "`LRI` and not `FSI`: the text begins with a sign, `≈` or a digit, none of them a strong character, so a first-strong isolate would take the paragraph’s direction and, in a right-to-left sentence, put the sign and the unit on the wrong sides of the number.",

@@ -1,9 +1,8 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
-import { convertersWhoseVerdictChanges, kindFindings, kindFindingEdgeId, kindFindingNodeId, resolveKinds, type ResourceKindDecl } from '../model/kinds'
-import { fieldUnitOptions, fieldUnitText, poolKindName, previewUnitChange, recordAmountText, resolveFieldUnit, type FieldUnit } from '../model/units'
+import { convertersWhoseVerdictChanges, kindFindings, resolveKinds, type ResourceKindDecl } from '../model/kinds'
+import { fieldUnitOptions, fieldUnitText, poolKindName, previewUnitChange, resolveFieldUnit, type FieldUnit } from '../model/units'
 import { fieldHint, outflowReading, type FieldHint } from '../model/viewUnits'
 import { useViewUnitsStore } from '../store/viewUnitsStore'
-import { KindFindingText } from './ModelPanels'
 import { unitOptionLabel } from './modelPanelHelpers'
 import { ConfirmDialog } from './ConfirmDialog'
 import {
@@ -19,16 +18,7 @@ import {
   type LabelPresetReasonB,
   type LabelTimingClass,
 } from '../engine'
-import {
-  BUILTIN_RESOURCE_TYPES,
-  isBuiltinResourceType,
-  normalizeResourceType,
-  RESOURCE_TYPE_MAX_BYTES,
-  type ResourceMismatchFinding,
-  readParameterData,
-  readRegisterData,
-  resourceTypeMismatches,
-} from '../model/model'
+import { readParameterData, readRegisterData, resourceTypeMismatches } from '../model/model'
 import { useGraphStore } from '../store/graphStore'
 import { useRegisterOutcome } from '../store/registers'
 import { useRouteEditStore } from '../store/routeEditStore'
@@ -48,11 +38,9 @@ import { CONNECT_LABEL } from './connectKindWords'
 import { usePoolAmount } from './usePoolAmount'
 import { CONNECT_KINDS, connectKindOf, type ConnectKind } from '../model/connectKind'
 import { useT, type MessageKey } from '../i18n'
-import { GATE_STATE_KEY, gateWhyKey } from './nodes/gateStatusKeys'
 import { isolateAuto, isolateLtr } from '../i18n/bidiIsolate'
-import { hasKindsTable, hasTableMeaning, hasTimetables } from '../model/modelVersion'
-import { plainDecimal, toSignificant15, type Rational } from '../model/rational'
-import { amountOf } from '../store/smallMoves'
+import { hasTableMeaning, hasTimetables } from '../model/modelVersion'
+import { plainDecimal, toSignificant15 } from '../model/rational'
 import { rulesFollowingTank } from '../model/runRule'
 import { firstUncoveredStep, meaningOf, timetableRef } from '../model/timetable'
 import type {
@@ -68,6 +56,9 @@ import type {
   SourceData,
   StateEdgeData,
 } from '../model/types'
+import { Field, FieldDiv } from './inspector/fields'
+import { GateStateNote, KindFindingNote, PoolSmallMovesNote, RefusedGroupNote, ResourceMismatchNote } from './inspector/FindingNotes'
+import { ResourceTypeField } from './inspector/ResourceTypeField'
 
 const ACTIVATIONS = ['passive', 'automatic', 'onStart', 'interactive'] as const
 
@@ -95,27 +86,6 @@ const LABEL_HINT_KEY = {
 } satisfies Record<string, MessageKey>
 
 type Patch = (patch: Record<string, unknown>) => void
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="field">
-      <span className="field__label">{label}</span>
-      {children}
-    </label>
-  )
-}
-
-/** Same shape/classes as `Field`, but a `<div>` — for a field whose content
- *  already contains its own `<label>` elements (e.g. a radiogroup): a
- *  `<label>` cannot validly contain another `<label>`. */
-function FieldDiv({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="field">
-      <span className="field__label">{label}</span>
-      {children}
-    </div>
-  )
-}
 
 /** The editing part of the panel under the desktop edit lock: a
  *  `<fieldset disabled>` makes every control inside it inert while the values
@@ -1284,215 +1254,6 @@ function LabelTimingField({
 }
 
 // ── node field groups (unchanged) ────────────────────────────────────────
-
-// ── loop-model/1 §M4 — advisory resource-type tag ────────────────────────
-
-/** the one resource-type input on the panel at a time — the mismatch note's
- *  way to it (ResourceMismatchNote) */
-const RESOURCE_TYPE_INPUT_ID = 'inspector-resource-type'
-
-function ResourceTypeField({ value, onChange }: { value: string | undefined; onChange: (v: string | undefined) => void }) {
-  const t = useT()
-  const norm = normalizeResourceType(value)
-  const raw = value ?? ''
-  // review M2 — from loop-model/3 the engine reads a Pool's and a resource
-  // connection's kind (SEMANTICS-M3.md §M3-2): the label stops calling it advisory
-  const read = hasKindsTable(useGraphStore((s) => s.modelVersion))
-  return (
-    <>
-      <Field label={read ? t('inspector.field.resourceTypeRead') : t('inspector.field.resourceType')}>
-        <input
-          id={RESOURCE_TYPE_INPUT_ID}
-          value={raw}
-          list="resource-type-builtins"
-          placeholder={t('inspector.resourceType.placeholder')}
-          // §L9.3 — a resource NAME the user writes, so it follows the text
-          // they type. It renders fine untouched today only because the
-          // placeholder starts with `Gold`; an Arabic resource name would not.
-          dir="auto"
-          onChange={(e) => onChange(e.target.value || undefined)}
-        />
-      </Field>
-      <datalist id="resource-type-builtins">
-        {BUILTIN_RESOURCE_TYPES.map((rt) => (
-          <option key={rt} value={rt} />
-        ))}
-      </datalist>
-      {norm.value === null && raw.trim() !== '' && (
-        <p className="inspector__note inspector__note--warn">
-          {t('inspector.resourceType.tooLong', { max: RESOURCE_TYPE_MAX_BYTES })}
-        </p>
-      )}
-      {norm.value !== null && norm.value !== raw && (
-        <p className="inspector__note">
-          {t('inspector.resourceType.normalised', { value: isolateAuto(norm.value) })}
-        </p>
-      )}
-      {norm.value !== null && !isBuiltinResourceType(norm.value) && (
-        <p className="inspector__note">{t('inspector.resourceType.custom')}</p>
-      )}
-    </>
-  )
-}
-
-/** issue #471 (Deploy 2, F1) — the selected Gate or Converter is a member of
- *  a Converter group the engine refuses to run (a split that rejoins:
- *  SEMANTICS.md §6 erratum, part 2). The note names the split and the join
- *  and says what to change; the run bar shows the count and selects the
- *  split. A finding, not a setting: it stays in view. */
-function RefusedGroupNote({ nodeId }: { nodeId: string }) {
-  const t = useT()
-  const group = useSimStore((s) => s.refusals.find((g) => g.members.includes(nodeId)) ?? null)
-  const nodes = useGraphStore((s) => s.nodes)
-  if (!group) return null
-  const label = (id: string | null) => nodes.find((n) => n.id === id)?.data.label ?? id ?? ''
-  return (
-    <div className="wb-panel__finding">
-      <p className="inspector__note inspector__note--warn" role="status">
-        {t('inspector.refused.splitRejoin', { split: isolateAuto(label(group.split)), join: isolateAuto(label(group.join)) })}
-      </p>
-    </div>
-  )
-}
-
-/** loop-model/3 (SEMANTICS-M3.md §M3-4) — the kind findings about the
- *  selected node: a Converter's balance, a Gate's mixed kinds, a Pool end of
- *  a conflicting connection. Worded by `KindFindingText`, the Kinds panel's
- *  own sentence; the one that stops the run says so. A finding, not a
- *  setting: it stays in view. Nothing without a finding. */
-function KindFindingNote({ nodeId }: { nodeId: string }) {
-  const t = useT()
-  const nodes = useGraphStore((s) => s.nodes)
-  const edges = useGraphStore((s) => s.edges)
-  const kinds = useGraphStore((s) => s.kinds)
-  const time = useGraphStore((s) => s.time)
-  const modelVersion = useGraphStore((s) => s.modelVersion)
-  const findings = useMemo(
-    () =>
-      kindFindings(nodes, edges, kinds, modelVersion, time).filter((f) => {
-        if (kindFindingNodeId(f) === nodeId) return true
-        const edgeId = kindFindingEdgeId(f)
-        const e = edgeId ? edges.find((x) => x.id === edgeId) : undefined
-        return f.cls === 'conflict' && f.conflict.kind === 'poolEnds' && (e?.source === nodeId || e?.target === nodeId)
-      }),
-    [nodes, edges, kinds, modelVersion, time, nodeId],
-  )
-  if (findings.length === 0) return null
-  return (
-    <div className="wb-panel__finding">
-      {findings.map((f, i) => (
-        <p key={i} className={`inspector__note${f.refuses ? ' inspector__note--warn' : ''}`} role="status" data-kind-finding={f.cls}>
-          <KindFindingText f={f} nodes={nodes} edges={edges} />
-          {f.refuses && <> {t('panels.kinds.refuses')}</>}
-        </p>
-      ))}
-    </div>
-  )
-}
-
-/** issue #477 — what the selected Gate did with the committed step's supply:
- *  the state the engine decided (`StepReport.gates`, the LED's phrase), why
- *  when it was a part or a hold, and the numbers — moved, of its plan-free
- *  demand, against what its inputs held. A finding, not a setting: it stays
- *  in view. Nothing while there is no entry (no run, or the Gate did not fire
- *  this step). */
-function GateStateNote({ nodeId }: { nodeId: string }) {
-  const t = useT()
-  const g = useSimStore((s) => s.gates.find((x) => x.nodeId === nodeId) ?? null)
-  if (!g) return null
-  const why = gateWhyKey(g)
-  return (
-    <div className="wb-panel__finding">
-      <p className={`inspector__note${g.state === 'held' || g.state === 'fault' ? ' inspector__note--warn' : ''}`} role="status" data-gate-state={g.state}>
-        {t(GATE_STATE_KEY[g.state])}
-        {why ? ` ${t(why)}` : ''}
-        {/* in plain digits: an amount under the display threshold reads 0.0000000005 here as in the
-            Pool's note, never as 5e-10 (SEMANTICS-E.md §E16) */}
-        {g.state === 'fault' ? '' : ` ${t('node.gate.moved', { moved: plainDecimal(g.moved), demand: plainDecimal(g.demand), available: plainDecimal(g.available) })}`}
-      </p>
-    </div>
-  )
-}
-
-/** SEMANTICS-E.md §E17 — the last committed step moved amounts through the selected Pool that
- *  are too small to be shown (at or under the display threshold a move has no event, no line
- *  label and no token, and the Pool's own readout may not change a digit): each such move with
- *  the node at its other end, and the Pool's net change over ALL the step's moves. A finding,
- *  not a setting: it stays in view. Nothing where every move that reached the Pool was shown. */
-function PoolSmallMovesNote({ id, d }: { id: string; d: PoolData }) {
-  const t = useT()
-  const small = useSimStore((s) => s.smallMoves)
-  const nodes = useGraphStore((s) => s.nodes)
-  const { fu, reading, time } = usePoolAmount(id, d)
-  const net = small.netByPool[id]
-  if (!net) return null
-  const view = reading?.kind === 'base' ? undefined : reading
-  const label = (nid: string) => nodes.find((n) => n.id === nid)?.data.label || nid
-  const amount = (r: Rational) => recordAmountText(r, fu, time, view)
-  const n = amountOf(net)
-  // the sign goes on the number, after the `≈` of a text that is not the amount: `≈ −2.0000000005`
-  const signed = (sign: string, text: string) => (text.startsWith('≈ ') ? `≈ ${sign}${text.slice(2)}` : `${sign}${text}`)
-  const netText = n.num < 0n ? signed('−', amount({ num: -n.num, den: n.den })) : n.num > 0n ? signed('+', amount(n)) : amount(n)
-  return (
-    <div className="wb-panel__finding" role="status" data-small-moves>
-      <p className="inspector__note">{t('inspector.pool.smallMoves.title')}</p>
-      {small.moves
-        .filter((m) => m.to === id || m.from === id)
-        .map((m, i) => (
-          <p className="inspector__note" key={`${m.edgeId}:${i}`} data-small-move={m.edgeId}>
-            {m.to === id
-              ? t('inspector.pool.smallMoves.in', { label: isolateAuto(label(m.from)), amount: isolateLtr(amount(amountOf(m))) })
-              : t('inspector.pool.smallMoves.out', { label: isolateAuto(label(m.to)), amount: isolateLtr(amount(amountOf(m))) })}
-          </p>
-        ))}
-      <p className="inspector__note" data-small-moves-net>
-        {t('inspector.pool.smallMoves.net', { amount: isolateLtr(netText) })}
-      </p>
-    </div>
-  )
-}
-
-/** an advisory resource-type mismatch (loop-model/1 §M4), shown outside the
- *  folded settings with a button that unfolds them and puts the caret in the
- *  resource type. Review M2 (Lumi, 2026-11-21) — from loop-model/3 the engine
- *  reads the kinds (`hasKindsTable`, SEMANTICS-M3.md §M3-2), so the note no
- *  longer calls the mismatch advisory: on a connection it states the mismatch
- *  alone, and on a Pool it gives way to the kind finding (`KindFindingNote`),
- *  which names the same conflict and says whether it stops the run. */
-function ResourceMismatchNote({ findings, on }: { findings: ResourceMismatchFinding[]; on: 'pool' | 'edge' }) {
-  const t = useT()
-  const setOpen = useUiStore((s) => s.setPanelDetailsOpen)
-  const read = hasKindsTable(useGraphStore((s) => s.modelVersion))
-  if (findings.length === 0 || (read && on === 'pool')) return null
-  return (
-    <div className="wb-panel__finding">
-      <p className="inspector__note inspector__note--warn">
-        {read
-          ? t('inspector.resourceType.mismatchRead', {
-              pairs: findings
-                .map((f) => t('inspector.resourceType.pair', { edge: isolateAuto(f.edgeType), node: isolateAuto(f.nodeType) }))
-                .join(', '),
-            })
-          : t('inspector.resourceType.mismatch', {
-              pairs: findings
-                .map((f) => t('inspector.resourceType.pair', { edge: isolateAuto(f.edgeType), node: isolateAuto(f.nodeType) }))
-                .join(', '),
-            })}
-      </p>
-      <button
-        type="button"
-        className="btn btn--ghost wb-panel__goto"
-        onClick={() => {
-          setOpen(true)
-          // the fold opens on this commit; the input takes focus after it
-          requestAnimationFrame(() => document.getElementById(RESOURCE_TYPE_INPUT_ID)?.focus())
-        }}
-      >
-        {t('panel.goToResourceType')}
-      </button>
-    </div>
-  )
-}
 
 /**
  * A number field whose stored value must be a finite number ≥ 0 (a Pool's
