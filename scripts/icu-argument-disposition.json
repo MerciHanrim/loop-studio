@@ -140,7 +140,7 @@
       "evidence": "A comparison OPERATOR from the activator parse."
     },
     {
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/FlowField.tsx",
       "enclosing": "EdgeFlowField",
       "key": "inspector.edge.flowParam.resolved",
       "arg": "value",
