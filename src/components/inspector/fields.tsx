@@ -1,6 +1,9 @@
 // The Inspector's field frames: a label above its control (`Field`), or the same frame as a `<div>`
-// for a control that holds its own labels (`FieldDiv`). Shared by every Inspector field file (#632).
+// for a control that holds its own labels (`FieldDiv`); and `Patch`, how a node's fields write their
+// changes. Shared by every Inspector field file (#632).
 import type { ReactNode } from 'react'
+
+export type Patch = (patch: Record<string, unknown>) => void
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
