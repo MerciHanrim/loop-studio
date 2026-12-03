@@ -1,10 +1,12 @@
 import { useId, useRef, useState } from 'react'
 import { useT } from '../../i18n'
 import { buildChangeProposalCsv } from '../../model/dataImportExportCsv'
+import { DI_LABEL_MAX } from '../../model/serialize'
 import { useDataImportStore } from '../../store/dataImportStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useUiStore } from '../../store/uiStore'
 import { downloadCsv } from '../../ui/download'
+import { type DraftRule, escapeCancelsDraft, type FieldRead, useDraftField } from '../../ui/draftField'
 import { useDialogFocus } from '../useDialogFocus'
 import { DataImportRefreshWizard } from './DataImportRefreshWizard'
 import { DialogScrim } from '../DialogScrim'
@@ -12,6 +14,67 @@ import { DialogScrim } from '../DialogScrim'
 // docs/data-import.md §DI16 Phase 2 -- "Manage bindings…": lists every
 // already-bound table with a rename field and a Refresh trigger, plus the
 // change-proposal CSV export (§DI12.2) over ALL bound tables at once.
+
+// #631 — the rename's rule (docs/draft-fields.md): set on Enter or leaving the
+// field; a name the store refuses keeps its draft with the error text, shown once
+// the edit is confirmed and gone when typing starts again (never while typing).
+// The read refuses what `renameDataImportTable` refuses: spaces only, or over
+// `DI_LABEL_MAX` characters.
+const RENAME_RULE: DraftRule = { mode: 'confirm', blank: 'invalid', invalidOnConfirm: 'keep', markInvalid: 'confirmed' }
+const readTableName = (text: string): FieldRead<string> =>
+  text.trim() === '' ? { kind: 'blank' } : text.length > DI_LABEL_MAX ? { kind: 'invalid' } : { kind: 'value', value: text }
+
+/**
+ * One table's name field. Its draft lives here, so it goes with the field: when
+ * the dialog closes (Escape, Cancel, a press outside; #615 item 4) and while the
+ * Refresh wizard replaces the dialog's markup. A valid name is saved before
+ * either by leaving the field, as a press on Refresh does.
+ */
+function TableNameField({ id, label, disabled }: { id: string; label: string; disabled: boolean }) {
+  const t = useT()
+  const errorId = useId()
+  const renameDataImportTable = useGraphStore((s) => s.renameDataImportTable)
+  const { text, invalid, edit, confirm, cancel, focus, blur } = useDraftField<string>({
+    value: label,
+    rule: RENAME_RULE,
+    read: readTableName,
+    // the read refuses what the store refuses; the edit lock disables the field
+    onCommit: (v) => {
+      if (v !== null) renameDataImportTable(id, v)
+    },
+  })
+  const error = invalid && text !== null ? (text.trim() === '' ? 'import.issue.empty-table-name' : 'import.issue.label-too-long') : null
+  return (
+    <>
+      <label>
+        {t('import.refresh.renameLabel')}
+        <input dir="auto"
+          type="text"
+          disabled={disabled}
+          value={text ?? label}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          onChange={(e) => edit(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              confirm()
+            } else if (escapeCancelsDraft(e.nativeEvent)) {
+              cancel()
+            }
+          }}
+          onFocus={focus}
+          onBlur={blur}
+        />
+      </label>
+      {error && (
+        <p className="import__error" id={errorId}>
+          {t(error, { max: DI_LABEL_MAX })}
+        </p>
+      )}
+    </>
+  )
+}
 
 export function DataImportRefreshMenu({
   open,
@@ -30,26 +93,16 @@ export function DataImportRefreshMenu({
 
   const tables = useDataImportStore((s) => s.tables)
   const hostNodes = useGraphStore((s) => s.nodes)
-  const renameDataImportTable = useGraphStore((s) => s.renameDataImportTable)
   // #334 — a rename and a refresh change the document; the CSV export does not
   const editLocked = useUiStore((s) => s.canvasLocked)
 
   const [refreshingId, setRefreshingId] = useState<string | null>(null)
-  const [renameDrafts, setRenameDrafts] = useState<Record<string, string>>({})
-  const [renameError, setRenameError] = useState<Record<string, 'empty-table-name' | 'label-too-long'>>({})
   const [csvBlocked, setCsvBlocked] = useState(false)
-  // #615 item 4 — the dialog stays mounted while closed, so a rename draft (and
-  // its error) left by Escape, Cancel or a press outside used to show again on
-  // the next open, for the next Cancel to save. Closing discards them; leaving
-  // the field is what saves a rename.
-  const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    if (!open) {
-      setRenameDrafts({})
-      setRenameError({})
-    }
-  }
+  // #615 item 4 — the dialog stays mounted while closed; a rename draft (and its
+  // error) left by Escape, Cancel or a press outside used to show again on the
+  // next open, for the next Cancel to save. Since #631 the draft lives in each
+  // name field, which a closed dialog does not render, so closing discards it;
+  // leaving the field (or Enter) is what saves a rename.
 
   // Only ONE modal is ever active at a time: while the refresh wizard is
   // open, THIS dialog's own focus trap / Escape handler must detach --
@@ -70,27 +123,6 @@ export function DataImportRefreshMenu({
     // (`onClose` below) returns here, remounting the manage dialog and its
     // own focus trap fresh.
     return <DataImportRefreshWizard sourceTableId={refreshingId} onClose={() => setRefreshingId(null)} />
-  }
-
-  const commitRename = (id: string, current: string) => {
-    const draft = renameDrafts[id]
-    if (draft === undefined || draft === current) return
-    const r = renameDataImportTable(id, draft)
-    if (!r.ok) {
-      if (r.reason === 'locked') return // #334 — disabled while locked; nothing to show
-      setRenameError((prev) => ({ ...prev, [id]: r.reason }))
-      return
-    }
-    setRenameError((prev) => {
-      const next = { ...prev }
-      delete next[id]
-      return next
-    })
-    setRenameDrafts((prev) => {
-      const next = { ...prev }
-      delete next[id]
-      return next
-    })
   }
 
   const exportCsv = () => {
@@ -116,21 +148,7 @@ export function DataImportRefreshMenu({
             <ul className="import__bindings">
               {tables.map((table) => (
                 <li key={table.sourceTableId} className="import__binding">
-                  <label>
-                    {t('import.refresh.renameLabel')}
-                    <input dir="auto"
-                      type="text"
-                      disabled={editLocked}
-                      value={renameDrafts[table.sourceTableId] ?? table.label}
-                      onChange={(e) => setRenameDrafts((prev) => ({ ...prev, [table.sourceTableId]: e.target.value }))}
-                      onBlur={() => commitRename(table.sourceTableId, table.label)}
-                    />
-                  </label>
-                  {renameError[table.sourceTableId] && (
-                    <p className="import__error">
-                      {t(renameError[table.sourceTableId] === 'empty-table-name' ? 'import.issue.empty-table-name' : 'import.issue.label-too-long', { max: 200 })}
-                    </p>
-                  )}
+                  <TableNameField id={table.sourceTableId} label={table.label} disabled={editLocked} />
                   <span>{t('import.refresh.rowCount', { n: table.rows.length })}</span>
                   <button type="button" className="btn" disabled={editLocked} onClick={() => setRefreshingId(table.sourceTableId)}>
                     {t('import.refresh.refreshButton')}
