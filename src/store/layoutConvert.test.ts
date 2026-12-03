@@ -21,7 +21,7 @@ const flow = (id: string, s: string, t: string) =>
 
 /** a file as written before the grid: no `layoutVersion` */
 const legacyFile = (): string => {
-  const doc = JSON.parse(serialize([pool('a', 3, 7), pool('b', 205, 11), pool('c', 418, 260.4)], [flow('e1', 'a', 'b'), flow('e2', 'b', 'c')]))
+  const doc = JSON.parse(serialize({ nodes: [pool('a', 3, 7), pool('b', 205, 11), pool('c', 418, 260.4)], edges: [flow('e1', 'a', 'b'), flow('e2', 'b', 'c')] }))
   delete doc.layoutVersion
   return JSON.stringify(doc)
 }
@@ -33,9 +33,9 @@ beforeEach(() => {
 
 describe('layoutVersion in the file', () => {
   it('is written on every save, and an older file reads as 0', () => {
-    expect(JSON.parse(serialize([], [])).layoutVersion).toBe(LAYOUT_VERSION)
+    expect(JSON.parse(serialize({ nodes: [], edges: [] })).layoutVersion).toBe(LAYOUT_VERSION)
     expect(deserialize(legacyFile()).layoutVersion).toBe(0)
-    expect(deserialize(serialize([], [])).layoutVersion).toBe(LAYOUT_VERSION)
+    expect(deserialize(serialize({ nodes: [], edges: [] })).layoutVersion).toBe(LAYOUT_VERSION)
   })
 })
 
@@ -56,7 +56,7 @@ describe('a pre-grid document (#645)', () => {
 
   it('is saved with the current layoutVersion and otherwise as it was read (the intended change)', () => {
     g().loadJSON(legacyFile())
-    const saved = JSON.parse(serialize(g().nodes, g().edges)) as { layoutVersion: number; nodes: unknown[]; edges: unknown[] }
+    const saved = JSON.parse(serialize({ nodes: g().nodes, edges: g().edges })) as { layoutVersion: number; nodes: unknown[]; edges: unknown[] }
     expect(saved.layoutVersion).toBe(LAYOUT_VERSION)
     const read = JSON.parse(legacyFile()) as { nodes: unknown[]; edges: unknown[] }
     expect(saved.nodes).toEqual(read.nodes)
@@ -143,18 +143,18 @@ describe('routes', () => {
   const routeOf = (id: string) => (g().edges.find((e) => e.id === id)!.data as { route?: string }).route
 
   it('a CURRENT document keeps an absent route: it is still a curve', () => {
-    g().loadJSON(serialize([pool('a', 0, 4), pool('b', 208, 4)], [flow('e1', 'a', 'b')]))
+    g().loadJSON(serialize({ nodes: [pool('a', 0, 4), pool('b', 208, 4)], edges: [flow('e1', 'a', 'b')] }))
     expect(routeOf('e1')).toBeUndefined()
   })
 
   it('Tidy to grid re-places positions only: it never writes a route', () => {
-    g().loadJSON(serialize([pool('a', 3, 7), pool('b', 205, 11)], [flow('e1', 'a', 'b')]))
+    g().loadJSON(serialize({ nodes: [pool('a', 3, 7), pool('b', 205, 11)], edges: [flow('e1', 'a', 'b')] }))
     g().tidyToGrid()
     expect(routeOf('e1')).toBeUndefined()
   })
 
   it('a new connection is created orthogonal', () => {
-    g().loadJSON(serialize([pool('a', 0, 4), pool('b', 208, 4)], []))
+    g().loadJSON(serialize({ nodes: [pool('a', 0, 4), pool('b', 208, 4)], edges: [] }))
     g().onConnect({ source: 'a', target: 'b', sourceHandle: 'out', targetHandle: 'in' }, 'flow')
     expect((g().edges[0].data as { route?: string }).route).toBe('orthogonal')
   })
@@ -162,7 +162,7 @@ describe('routes', () => {
 
 describe('Tidy to grid', () => {
   it('re-places the current document as ONE undo step', () => {
-    g().loadJSON(serialize([pool('a', 3, 7), pool('b', 205, 11)], []))
+    g().loadJSON(serialize({ nodes: [pool('a', 3, 7), pool('b', 205, 11)], edges: [] }))
     expect(g().canUndo).toBe(false)
     expect(g().tidyToGrid()).toBe(2)
     for (const n of g().nodes) expect(nodeOnGrid(n.position)).toBe(true)
@@ -173,7 +173,7 @@ describe('Tidy to grid', () => {
   })
 
   it('moves frames with it in the same step', () => {
-    g().loadJSON(serialize([pool('a', 3, 7)], [], undefined, undefined, undefined, 1, [{ id: 'f', label: 'F', rect: { x: -9, y: -21, w: 200, h: 120 } }]))
+    g().loadJSON(serialize({ nodes: [pool('a', 3, 7)], edges: [], modelVersion: 1, frames: [{ id: 'f', label: 'F', rect: { x: -9, y: -21, w: 200, h: 120 } }] }))
     g().tidyToGrid()
     const rect = useFrameStore.getState().frames[0].rect
     expect(Math.abs(rect.x % 16)).toBe(0)
@@ -182,13 +182,13 @@ describe('Tidy to grid', () => {
   })
 
   it('makes no entry when nothing would move', () => {
-    g().loadJSON(serialize([pool('a', 32, 4)], []))
+    g().loadJSON(serialize({ nodes: [pool('a', 32, 4)], edges: [] }))
     expect(g().tidyToGrid()).toBe(0)
     expect(g().canUndo).toBe(false)
   })
 
   it('is refused while the canvas is locked', () => {
-    g().loadJSON(serialize([pool('a', 3, 7)], []))
+    g().loadJSON(serialize({ nodes: [pool('a', 3, 7)], edges: [] }))
     useUiStore.getState().setCanvasLocked(true)
     expect(g().tidyToGrid()).toBe(0)
     expect(g().nodes[0].position).toEqual({ x: 3, y: 7 })

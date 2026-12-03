@@ -194,7 +194,7 @@ describe('the view touches nothing stored (§M4-8)', () => {
     const g = useGraphStore.getState()
     const s = useSimStore.getState()
     return {
-      file: serialize(g.nodes, g.edges, undefined, undefined, undefined, g.modelVersion, undefined, undefined, g.kinds, g.time),
+      file: serialize({ nodes: g.nodes, edges: g.edges, modelVersion: g.modelVersion, kinds: g.kinds, time: g.time }),
       past: g.past.length,
       rev: g.simulationRev,
       series: JSON.stringify(s.series),

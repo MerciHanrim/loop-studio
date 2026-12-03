@@ -44,7 +44,7 @@ const flowOnly = (icons: Partial<Record<NodeKind, unknown>> = {}) => {
 }
 
 const iconOf = (n: LoopNode | undefined) => (n?.data as { icon?: unknown } | undefined)?.icon
-const roundTrip = (g: { nodes: LoopNode[]; edges: LoopEdge[] }) => deserialize(serialize(g.nodes, g.edges, undefined, undefined, undefined, 2))
+const roundTrip = (g: { nodes: LoopNode[]; edges: LoopEdge[] }) => deserialize(serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 2 }))
 
 describe('the registry', () => {
   it('lists the twenty-nine ids (the first list and its three follow-ups), each a stable ASCII word', () => {
@@ -74,7 +74,7 @@ describe('the file', () => {
   })
 
   it('a file without icons gains no `icon` key', () => {
-    expect(serialize(graph().nodes, graph().edges)).not.toContain('icon')
+    expect(serialize({ nodes: graph().nodes, edges: graph().edges })).not.toContain('icon')
   })
 
   it('a value that is not a registered id is dropped and the node kept', () => {

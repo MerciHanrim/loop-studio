@@ -778,21 +778,11 @@ export function liveDocument(): LiveDocument {
 function writeAutosaveNow(): void {
   clearTimeout(saveTimer)
   saveTimer = undefined
-  const d = liveDocument()
   useAutosaveStore.getState().report(
-    saveToStorage(
-      d.nodes,
-      d.edges,
-      withLabelLayout(autosaveProjectHeader, useGraphStore.getState().recordLabels),
-      autosaveTimelineSeries,
-      d.modelVersion,
-      d.frames,
-      d.dataImports,
-      d.kinds,
-      d.time,
-      d.timetables,
-      d.phases,
-    ),
+    saveToStorage(liveDocument(), {
+      project: withLabelLayout(autosaveProjectHeader, useGraphStore.getState().recordLabels),
+      timelineSeries: autosaveTimelineSeries,
+    }),
   )
 }
 
@@ -1900,10 +1890,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       return { ok: true }
     },
 
-    exportJSON: (recommendedRunConfig) => {
-      const d = liveDocument()
-      return serialize(d.nodes, d.edges, recommendedRunConfig, undefined, undefined, d.modelVersion, d.frames, d.dataImports, d.kinds, d.time, d.timetables, d.phases)
-    },
+    exportJSON: (recommendedRunConfig) => serialize(liveDocument(), { recommendedRunConfig }),
 
     setKinds: (next) => {
       if (editGuard()) return // #334 — refused while the edit lock is on

@@ -25,7 +25,7 @@ function docString(opts: { label?: string; runs?: number } = {}): string {
   const edges = [
     { id: 'e', source: 's', target: 'p', type: 'loop', data: { kind: 'resource', flow: '2' } },
   ] as unknown as LoopEdge[]
-  return serialize(nodes, edges, opts.runs ? { runs: opts.runs, steps: 9 } : undefined)
+  return serialize({ nodes, edges }, { recommendedRunConfig: opts.runs ? { runs: opts.runs, steps: 9 } : undefined })
 }
 
 async function shareHash(text = docString()): Promise<string> {
@@ -277,7 +277,7 @@ describe('saved frames / data-import records travel with the link, never leak ac
   ]
   const docWith = (frames?: typeof ONE_FRAME, dataImports?: typeof ONE_TABLE) => {
     const nodes = [{ id: 's', type: 'source', position: { x: 0, y: 0 }, data: { kind: 'source', label: 'Shared' } }] as unknown as LoopNode[]
-    return serialize(nodes, [], undefined, undefined, undefined, 1, frames, dataImports)
+    return serialize({ nodes, edges: [], modelVersion: 1, frames, dataImports })
   }
 
   it('a link with NO frames / tables clears the previous document’s frames and tables', async () => {

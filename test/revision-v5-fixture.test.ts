@@ -74,7 +74,7 @@ const SG1_DIGEST = '8986b2617bba8d983381ea6aa4ed1a1b237637ffd380a258188fe04ab093
 describe('loop-revision/5 golden vector (SEMANTICS-R5.md §R5-4)', () => {
   it('SG0 — no frames: digest_v5 === digest_v4 === pinned; not v5', () => {
     const sg0 = readOrWrite('SG0.json', () =>
-      JSON.parse(serialize(SG0_GRAPH.nodes, SG0_GRAPH.edges)),
+      JSON.parse(serialize({ nodes: SG0_GRAPH.nodes, edges: SG0_GRAPH.edges })),
     ) as { nodes: LoopNode[]; edges: LoopEdge[] }
     const c = canonicalContent(sg0)
     expect(c).not.toHaveProperty('frames')
@@ -85,7 +85,7 @@ describe('loop-revision/5 golden vector (SEMANTICS-R5.md §R5-4)', () => {
 
   it('SG1 — frames present: trailing key, file order, §R5-2.1 shape; digest differs; node/edge bytes unchanged', () => {
     const sg1 = readOrWrite('SG1.json', () =>
-      JSON.parse(serialize(SG0_GRAPH.nodes, SG0_GRAPH.edges, undefined, undefined, undefined, 1, FRAMES)),
+      JSON.parse(serialize({ nodes: SG0_GRAPH.nodes, edges: SG0_GRAPH.edges, modelVersion: 1, frames: FRAMES })),
     ) as { nodes: LoopNode[]; edges: LoopEdge[]; frames: unknown }
     const c = canonicalContent(sg1)
     expect(Object.keys(c)[Object.keys(c).length - 1]).toBe('frames')
@@ -260,13 +260,7 @@ describe('loop-revision/5 golden vector (SEMANTICS-R5.md §R5-4)', () => {
 
   it('SG5 — loop-workspace/1 round-trip: no `frames` in workspace.simulation; the graph keeps its frames', () => {
     const file = serialize(
-      SG0_GRAPH.nodes,
-      SG0_GRAPH.edges,
-      undefined,
-      buildWorkspacePayload({ pools: { a: 0 }, step: 0, seed: 1, tracked: [], mc: {} } as never),
-      undefined,
-      1,
-      FRAMES,
+      { nodes: SG0_GRAPH.nodes, edges: SG0_GRAPH.edges, modelVersion: 1, frames: FRAMES }, { workspace: buildWorkspacePayload({ pools: { a: 0 }, step: 0, seed: 1, tracked: [], mc: {} } as never) },
     )
     const parsed = deserialize(file)
     expect(parsed.frames).toHaveLength(2) // graph's frames intact

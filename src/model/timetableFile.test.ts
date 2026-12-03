@@ -29,7 +29,7 @@ const nodes = [
 const edges = [{ id: 'in', source: 'src', target: 'tank', data: { kind: 'resource', flow: '~intake' } }] as unknown as LoopEdge[]
 
 const write = (tables: Timetable[] | undefined, version: 4 | 5 = 5) =>
-  serialize(nodes, edges, undefined, undefined, undefined, version, undefined, undefined, undefined, undefined, tables)
+  serialize({ nodes, edges, modelVersion: version, timetables: tables })
 
 describe('the file', () => {
   it('writes /graph/5 with the table, decimal text kept as typed, and reads it back', () => {
@@ -120,7 +120,7 @@ describe('a module', () => {
     const r = extractModule({ nodes, edges, modelVersion: 7, timetables: [table({ means: 'available' })] }, ['src', 'tank'])
     if (!r.ok) throw new Error(r.reason)
     expect(r.modelVersion).toBe(7)
-    const text = serialize(r.nodes, r.edges, undefined, undefined, undefined, r.modelVersion, undefined, undefined, r.kinds, r.time, r.timetables)
+    const text = serialize({ nodes: r.nodes, edges: r.edges, modelVersion: r.modelVersion, kinds: r.kinds, time: r.time, timetables: r.timetables })
     expect(JSON.parse(text).schema).toBe('loop-studio/graph/7')
     expect(deserialize(text).timetables?.map((t) => t.means)).toEqual(['available'])
   })

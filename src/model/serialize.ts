@@ -761,34 +761,47 @@ export function minimumModelVersion(content: Parameters<typeof modelVersionNeeds
   return modelVersionNeeds(content).reduce<ModelSemanticsVersion>((v, need) => (need.version > v ? need.version : v), atLeast)
 }
 
-export function serialize(
-  nodes: LoopNode[],
-  edges: LoopEdge[],
-  recommendedRunConfig?: RecommendedRunConfig,
-  workspace?: unknown,
-  project?: unknown,
-  modelVersion: ModelSemanticsVersion = 1,
+/** #628 — the document a file is written from: the graph, its model-semantics
+ *  version and the rest of its content, the fields `liveDocument()` returns. */
+export type SerializeDoc = {
+  nodes: LoopNode[]
+  edges: LoopEdge[]
+  /** absent ⇒ 1 */
+  modelVersion?: ModelSemanticsVersion
   /** LGR Slice 5 — the saved MANUAL frames. Absent / empty ⇒ no `frames` key,
    *  byte-identical to a pre-Slice-5 file (`SEMANTICS-R5.md` R5-INV-2). */
-  frames?: readonly SavedFrame[],
+  frames?: readonly SavedFrame[]
   /** `loop-revision/8` — the saved data-import source records. Absent / empty
    *  ⇒ no `dataImports` key, byte-identical to a pre-R8 file (R8-INV-2). */
-  dataImports?: readonly ImportSourceTable[],
+  dataImports?: readonly ImportSourceTable[]
   /** loop-model/3 — the kinds table. Absent / empty ⇒ no `kinds` key; a
    *  non-empty table needs `modelVersion` 3 (M3-INV-1: an older envelope may
    *  not carry one), so writing it with less is refused, never silently dropped. */
-  kinds?: readonly ResourceKindDecl[],
+  kinds?: readonly ResourceKindDecl[]
   /** loop-model/4 — the step length. Absent ⇒ no `time` key; a declaration, a
    *  unit list or a field unit needs `modelVersion` 4 (M4-INV-2), so writing
    *  one with less is refused, never silently dropped. */
-  time?: DocTime,
+  time?: DocTime
   /** loop-model/5 — the timetables. Absent / empty ⇒ no `timetables` key; a
    *  table needs `modelVersion` 5, so writing one with less is refused. */
-  timetables?: readonly Timetable[],
+  timetables?: readonly Timetable[]
   /** docs/run-phases.md — the author's phases. Absent / empty ⇒ no `phases` key,
    *  the same bytes as before the key; written at any model version. */
-  phases?: readonly DocPhase[],
-): string {
+  phases?: readonly DocPhase[]
+}
+
+/** #628 — what a file carries besides the document */
+export type SerializeOptions = {
+  recommendedRunConfig?: RecommendedRunConfig
+  /** a Workspace file's `workspace` payload */
+  workspace?: unknown
+  /** a revision's or a proposal's `project` header */
+  project?: unknown
+}
+
+export function serialize(content: SerializeDoc, opts: SerializeOptions = {}): string {
+  const { nodes, edges, modelVersion = 1, frames, dataImports, kinds, time, timetables, phases } = content
+  const { recommendedRunConfig, workspace, project } = opts
   // what the content needs of the version is one list, shared with the writers
   // that pick their version from the content (`modelVersionNeeds`); a lower
   // version is refused, never written with the fact silently dropped
@@ -1043,26 +1056,17 @@ const isQuotaError = (e: unknown): boolean => {
  *  the caller (`graphStore`) reports it to `autosaveStore` so the UI can say
  *  so, instead of the old silent swallow (audit ①-4). */
 export function saveToStorage(
-  nodes: LoopNode[],
-  edges: LoopEdge[],
-  project?: unknown,
-  timelineSeries?: TimelineSeries | readonly string[],
-  modelVersion: ModelSemanticsVersion = 1,
-  /** LGR Slice 5 — the current saved manual frames, atomically in the same
-   *  write. Absent / empty ⇒ no `frames` key. */
-  frames?: readonly SavedFrame[],
-  /** `loop-revision/8` — the current saved data-import source records,
-   *  atomically in the same write. Absent / empty ⇒ no `dataImports` key. */
-  dataImports?: readonly ImportSourceTable[],
-  /** loop-model/3 — the current kinds table, atomically in the same write. */
-  kinds?: readonly ResourceKindDecl[],
-  /** loop-model/4 — the current step length, atomically in the same write. */
-  time?: DocTime,
-  /** loop-model/5 — the current timetables, atomically in the same write. */
-  timetables?: readonly Timetable[],
-  /** docs/run-phases.md — the current phases, atomically in the same write. */
-  phases?: readonly DocPhase[],
+  /** the whole current document (frames, data-import records, kinds, step
+   *  length, timetables, phases), atomically in the same write */
+  doc: SerializeDoc,
+  opts: {
+    /** the lightweight `project` header, or nothing */
+    project?: unknown
+    /** the current Timeline series selection */
+    timelineSeries?: TimelineSeries | readonly string[]
+  } = {},
 ): SaveToStorageResult {
+  const { project, timelineSeries } = opts
   try {
     // `'all'` is a deliberate choice and is written; `'auto'` (and the legacy
     // "nothing" spellings — undefined / []) write no field at all.
@@ -1086,7 +1090,7 @@ export function saveToStorage(
         return { ok: false, reason: 'held' }
       }
     }
-    const text = serialize(nodes, edges, rrc, undefined, project, modelVersion, frames, dataImports, kinds, time, timetables, phases)
+    const text = serialize(doc, { recommendedRunConfig: rrc, project })
     storagePort.setItem(STORAGE_KEY, text)
     if (personal) lastKnownWorkText = text
     return { ok: true }

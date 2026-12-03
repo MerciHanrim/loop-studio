@@ -324,7 +324,7 @@ const recommendedRunConfig: RecommendedRunConfig = {
   canvasLocked: false,
 }
 
-const text = serialize(nodes, edges, recommendedRunConfig, undefined, undefined, 2, frames)
+const text = serialize({ nodes, edges, modelVersion: 2, frames }, { recommendedRunConfig })
 const outPath = fileURLToPath(new URL('../examples/gacha-pickup.json', import.meta.url))
 writeFileSync(outPath, text + '\n')
 console.log(`wrote ${outPath} (${nodes.length} nodes, ${edges.length} edges, ${frames.length} frames)`)

@@ -60,7 +60,7 @@ describe('loop-workspace/2 fixture', () => {
           fired: [], triggerQueue: [], stateEvents: [], series: [],
         },
       })
-      writeFileSync(FIXTURE, serialize(doc.nodes, doc.edges, undefined, payload, undefined, doc.modelVersion) + '\n')
+      writeFileSync(FIXTURE, serialize({ nodes: doc.nodes, edges: doc.edges, modelVersion: doc.modelVersion }, { workspace: payload }) + '\n')
     })
   }
 

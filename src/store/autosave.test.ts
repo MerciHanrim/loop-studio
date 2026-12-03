@@ -50,19 +50,19 @@ const poolLabelInStorage = () => {
 
 describe('saveToStorage reports its outcome', () => {
   it('ok on success; quota when the browser throws QuotaExceededError; unavailable otherwise', () => {
-    expect(saveToStorage([], [])).toEqual({ ok: true })
+    expect(saveToStorage({ nodes: [], edges: [] })).toEqual({ ok: true })
     mem.limit = 10
-    expect(saveToStorage([], [])).toEqual({ ok: false, reason: 'quota' })
+    expect(saveToStorage({ nodes: [], edges: [] })).toEqual({ ok: false, reason: 'quota' })
     mem.limit = Number.POSITIVE_INFINITY
     mem.blocked = true
-    expect(saveToStorage([], [])).toEqual({ ok: false, reason: 'unavailable' })
+    expect(saveToStorage({ nodes: [], edges: [] })).toEqual({ ok: false, reason: 'unavailable' })
   })
 
   it('a refused write leaves the previous record untouched', () => {
-    saveToStorage([], [])
+    saveToStorage({ nodes: [], edges: [] })
     const before = mem.getItem(STORAGE_KEY)
     mem.limit = 10
-    saveToStorage([], [])
+    saveToStorage({ nodes: [], edges: [] })
     expect(mem.getItem(STORAGE_KEY)).toBe(before)
   })
 })

@@ -21,8 +21,8 @@ const PH = [
   { id: 'a', label: 'Warm up', from: 1, to: 3 },
   { id: 'b', label: 'Hold', from: 4, to: 9 },
 ]
-const withPhases = serialize([pool('a')], [], undefined, undefined, undefined, 1, undefined, undefined, undefined, undefined, undefined, PH)
-const plain = serialize([pool('a')], [])
+const withPhases = serialize({ nodes: [pool('a')], edges: [], modelVersion: 1, phases: PH })
+const plain = serialize({ nodes: [pool('a')], edges: [] })
 const coffee = TEMPLATES.find((t) => t.id === 'coffee-roasting-batch')!
 const activate = (code: string, catalog: MessageCatalog) => useI18n.setState({ activeLocale: code, activeCatalog: catalog, requestedLocale: code })
 

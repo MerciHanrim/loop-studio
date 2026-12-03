@@ -85,7 +85,7 @@ describe('a percent flow on a Converter connection is refused (#396)', () => {
   it('the percent text is not rewritten by a save: the document keeps "50%" through serialize / deserialize', () => {
     const nodes = [pool('A', 8), converter('C'), pool('B', 0)]
     const edges = [edge('e1', 'A', 'C', '50%'), edge('e2', 'C', 'B', '1')]
-    const back = deserialize(serialize(nodes, edges))
+    const back = deserialize(serialize({ nodes, edges }))
     expect((back.edges.find((e) => e.id === 'e1')!.data as { flow?: string }).flow).toBe('50%')
   })
 

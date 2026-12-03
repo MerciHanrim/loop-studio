@@ -134,7 +134,7 @@ describe('resource handle ids', () => {
         ] as unknown as Partial<LoopEdge>[],
       ),
     )
-    const round = deserialize(serialize(first.nodes, first.edges))
+    const round = deserialize(serialize({ nodes: first.nodes, edges: first.edges }))
     expect(round.edges.map((e) => [e.id, e.sourceHandle, e.targetHandle])).toEqual([
       ['r1', 'out', 'in'],
       ['x1', 'state-source', 'state-target'],
@@ -151,7 +151,7 @@ describe('resource handle ids', () => {
         ] as unknown as Partial<LoopEdge>[],
       ),
     )
-    const round = deserialize(serialize(first.nodes, first.edges))
+    const round = deserialize(serialize({ nodes: first.nodes, edges: first.edges }))
     expect(round.edges.find((e) => e.id === 'td')?.data).toEqual({ kind: 'state', mode: 'trigger', expr: '', delay: 2 })
     expect(round.edges.find((e) => e.id === 'ac')?.data).toEqual({ kind: 'state', mode: 'activator', expr: '>= 5' })
   })
@@ -173,7 +173,7 @@ describe('resource handle ids', () => {
         ] as unknown as Partial<LoopEdge>[],
       ),
     )
-    const round = deserialize(serialize(first.nodes, first.edges))
+    const round = deserialize(serialize({ nodes: first.nodes, edges: first.edges }))
     expect(round.edges.find((e) => e.id === 'ap')?.data).toEqual({
       kind: 'state', mode: 'label', expr: '+1', timing: 'afterPull', when: 'source-fired',
     })
@@ -197,12 +197,12 @@ describe('recommendedRunConfig round-trip', () => {
   const g = () => ({ nodes: [n('p', 'pool') as LoopNode], edges: [] as LoopEdge[] })
 
   it('serialize omits the key when no config is passed', () => {
-    expect(JSON.parse(serialize(g().nodes, g().edges))).not.toHaveProperty('recommendedRunConfig')
+    expect(JSON.parse(serialize({ nodes: g().nodes, edges: g().edges }))).not.toHaveProperty('recommendedRunConfig')
   })
 
   it('serialize writes it, deserialize reads it back unchanged', () => {
     const rrc = { baseSeed: 7, runs: 500, steps: 40, tracked: ['p'] }
-    const back = deserialize(serialize(g().nodes, g().edges, rrc))
+    const back = deserialize(serialize({ nodes: g().nodes, edges: g().edges }, { recommendedRunConfig: rrc }))
     expect(back.recommendedRunConfig).toEqual(rrc)
   })
 
@@ -217,8 +217,8 @@ describe('recommendedRunConfig round-trip', () => {
 
   it('Import → Export → Import preserves the metadata', () => {
     const rrc = { baseSeed: 1, runs: 500, steps: 40, tracked: ['p'] }
-    const once = deserialize(serialize(g().nodes, g().edges, rrc))
-    const twice = deserialize(serialize(once.nodes, once.edges, once.recommendedRunConfig))
+    const once = deserialize(serialize({ nodes: g().nodes, edges: g().edges }, { recommendedRunConfig: rrc }))
+    const twice = deserialize(serialize({ nodes: once.nodes, edges: once.edges }, { recommendedRunConfig: once.recommendedRunConfig }))
     expect(twice.recommendedRunConfig).toEqual(rrc)
   })
 
@@ -230,24 +230,24 @@ describe('recommendedRunConfig round-trip', () => {
       tracked: ['p'],
       timelineSeries: ['p', 'reg_net', 'reg_share'],
     }
-    const once = deserialize(serialize(g().nodes, g().edges, rrc))
+    const once = deserialize(serialize({ nodes: g().nodes, edges: g().edges }, { recommendedRunConfig: rrc }))
     expect(once.recommendedRunConfig).toEqual(rrc)
-    const twice = deserialize(serialize(once.nodes, once.edges, once.recommendedRunConfig))
+    const twice = deserialize(serialize({ nodes: once.nodes, edges: once.edges }, { recommendedRunConfig: once.recommendedRunConfig }))
     expect(twice.recommendedRunConfig).toEqual(rrc)
   })
 
   it('a file with no timelineSeries deserializes without it (older-file behaviour)', () => {
-    const back = deserialize(serialize(g().nodes, g().edges, { baseSeed: 2, runs: 3, steps: 3 }))
+    const back = deserialize(serialize({ nodes: g().nodes, edges: g().edges }, { recommendedRunConfig: { baseSeed: 2, runs: 3, steps: 3 } }))
     expect(back.recommendedRunConfig).not.toHaveProperty('timelineSeries')
   })
 
   it('canvasLocked round-trips; a file without it deserialises without it', () => {
     const rrc = { baseSeed: 1, runs: 5, steps: 5, canvasLocked: true }
-    const once = deserialize(serialize(g().nodes, g().edges, rrc))
+    const once = deserialize(serialize({ nodes: g().nodes, edges: g().edges }, { recommendedRunConfig: rrc }))
     expect(once.recommendedRunConfig).toEqual(rrc)
-    const twice = deserialize(serialize(once.nodes, once.edges, once.recommendedRunConfig))
+    const twice = deserialize(serialize({ nodes: once.nodes, edges: once.edges }, { recommendedRunConfig: once.recommendedRunConfig }))
     expect(twice.recommendedRunConfig).toEqual(rrc)
-    const plain = deserialize(serialize(g().nodes, g().edges, { baseSeed: 1, runs: 1, steps: 1 }))
+    const plain = deserialize(serialize({ nodes: g().nodes, edges: g().edges }, { recommendedRunConfig: { baseSeed: 1, runs: 1, steps: 1 } }))
     expect(plain.recommendedRunConfig).not.toHaveProperty('canvasLocked')
   })
 })
@@ -275,37 +275,37 @@ describe('saveToStorage / loadFromStorage — the Timeline display default', () 
   })
 
   it('an explicit timelineSeries list is written and comes back on restore', () => {
-    saveToStorage(nodes, edges, null, ['p', 'reg_a'])
+    saveToStorage({ nodes, edges }, { project: null, timelineSeries: ['p', 'reg_a'] })
     const rec = JSON.parse(localStorage.getItem(STORAGE_KEY)!)
     expect(rec.recommendedRunConfig).toEqual({ timelineSeries: ['p', 'reg_a'] })
     expect(loadFromStorage()?.recommendedRunConfig?.timelineSeries).toEqual(['p', 'reg_a'])
   })
 
   it("'auto' (the automatic default) writes no recommendedRunConfig at all", () => {
-    saveToStorage(nodes, edges, null, 'auto')
+    saveToStorage({ nodes, edges }, { project: null, timelineSeries: 'auto' })
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('recommendedRunConfig')
-    saveToStorage(nodes, edges, null, []) // empty list ⇒ same as 'auto'
+    saveToStorage({ nodes, edges }, { project: null, timelineSeries: [] }) // empty list ⇒ same as 'auto'
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('recommendedRunConfig')
-    saveToStorage(nodes, edges) // omitted ⇒ same
+    saveToStorage({ nodes, edges }) // omitted ⇒ same
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('recommendedRunConfig')
   })
 
   it("'all' is a deliberate choice: it IS written, and comes back as 'all' on restore", () => {
-    saveToStorage(nodes, edges, null, 'all')
+    saveToStorage({ nodes, edges }, { project: null, timelineSeries: 'all' })
     const rec = JSON.parse(localStorage.getItem(STORAGE_KEY)!)
     expect(rec.recommendedRunConfig).toEqual({ timelineSeries: 'all' })
     expect(loadFromStorage()?.recommendedRunConfig?.timelineSeries).toBe('all')
   })
 
   it('the project header and the timelineSeries slice land in ONE record', () => {
-    saveToStorage(nodes, edges, { schema: 'loop-revision/1', revisionId: 'rev_x' }, ['p'])
+    saveToStorage({ nodes, edges }, { project: { schema: 'loop-revision/1', revisionId: 'rev_x' }, timelineSeries: ['p'] })
     const rec = JSON.parse(localStorage.getItem(STORAGE_KEY)!)
     expect(rec.project.revisionId).toBe('rev_x')
     expect(rec.recommendedRunConfig.timelineSeries).toEqual(['p'])
   })
 
   it('the written recommendedRunConfig carries ONLY timelineSeries — no MC fields, no canvasLocked', () => {
-    saveToStorage(nodes, edges, null, ['p', 'reg_a'])
+    saveToStorage({ nodes, edges }, { project: null, timelineSeries: ['p', 'reg_a'] })
     const rec = JSON.parse(localStorage.getItem(STORAGE_KEY)!)
     expect(Object.keys(rec.recommendedRunConfig)).toEqual(['timelineSeries'])
     for (const k of ['baseSeed', 'runs', 'steps', 'tracked', 'canvasLocked']) {
@@ -314,9 +314,9 @@ describe('saveToStorage / loadFromStorage — the Timeline display default', () 
   })
 
   it('the graph bytes in the record are exactly a plain serialize (autosave adds nothing to nodes/edges)', () => {
-    saveToStorage(nodes, edges, null, ['p'])
+    saveToStorage({ nodes, edges }, { project: null, timelineSeries: ['p'] })
     const rec = JSON.parse(localStorage.getItem(STORAGE_KEY)!)
-    const plain = JSON.parse(serialize(nodes, edges))
+    const plain = JSON.parse(serialize({ nodes, edges }))
     expect(rec.nodes).toEqual(plain.nodes)
     expect(rec.edges).toEqual(plain.edges)
     expect({ schema: rec.schema, version: rec.version }).toEqual({ schema: plain.schema, version: plain.version })
@@ -358,7 +358,7 @@ describe('React Flow renderer state never reaches the document', () => {
     }) as unknown as LoopEdge
 
   it('serialize drops measured / selected / dragging and other RF-owned keys', () => {
-    const text = serialize([dirtyNode()], [dirtyEdge()])
+    const text = serialize({ nodes: [dirtyNode()], edges: [dirtyEdge()] })
     for (const key of ['measured', 'selected', 'dragging', 'positionAbsolute', '"width"', '"height"']) {
       expect(text).not.toContain(key)
     }
@@ -376,7 +376,7 @@ describe('React Flow renderer state never reaches the document', () => {
   })
 
   it('keeps the authored `data` payload whole — route / waypoints / resourceType survive', () => {
-    const parsed = JSON.parse(serialize([dirtyNode()], [dirtyEdge()])) as GraphDoc
+    const parsed = JSON.parse(serialize({ nodes: [dirtyNode()], edges: [dirtyEdge()] })) as GraphDoc
     expect(parsed.edges[0].data).toEqual({
       kind: 'resource',
       flow: '1',
@@ -389,13 +389,13 @@ describe('React Flow renderer state never reaches the document', () => {
   it('an export before RF has measured is byte-identical to one after', () => {
     // the flake `e2e/i18n.spec.ts` caught: `en1` was captured pre-measurement,
     // `en2` after RF wrote `measured` onto the same store objects.
-    const clean = serialize([n('p', 'pool') as LoopNode], [])
-    const afterMeasure = serialize([dirtyNode()], [])
+    const clean = serialize({ nodes: [n('p', 'pool') as LoopNode], edges: [] })
+    const afterMeasure = serialize({ nodes: [dirtyNode()], edges: [] })
     expect(afterMeasure).toBe(clean)
   })
 
   it('the document fields (id / type / position / data) are untouched', () => {
-    const parsed = JSON.parse(serialize([dirtyNode()], [])) as GraphDoc
+    const parsed = JSON.parse(serialize({ nodes: [dirtyNode()], edges: [] })) as GraphDoc
     expect(parsed.nodes[0]).toEqual({
       id: 'p',
       type: 'pool',
@@ -414,28 +414,28 @@ describe('loop-model/2 — schema discriminator (SEMANTICS-M2.md §M2-1)', () =>
   const g1 = [n('p', 'pool') as LoopNode]
 
   it('serialize(..., 1) writes schema "loop-studio/graph" (unchanged bytes)', () => {
-    const s = serialize(g1, [])
+    const s = serialize({ nodes: g1, edges: [] })
     expect(JSON.parse(s).schema).toBe('loop-studio/graph')
     expect(JSON.parse(s).version).toBe(1)
-    expect(serialize(g1, [], undefined, undefined, undefined, 1)).toBe(s) // explicit 1 == default
+    expect(serialize({ nodes: g1, edges: [], modelVersion: 1 })).toBe(s) // explicit 1 == default
   })
 
   it('serialize(..., 2) writes schema "loop-studio/graph/2"; version stays 1', () => {
-    const parsed = JSON.parse(serialize(g1, [], undefined, undefined, undefined, 2))
+    const parsed = JSON.parse(serialize({ nodes: g1, edges: [], modelVersion: 2 }))
     expect(parsed.schema).toBe('loop-studio/graph/2')
     expect(parsed.version).toBe(1)
   })
 
   it('deserialize returns the model version from schema; v2 survives a round-trip', () => {
-    expect(deserialize(serialize(g1, [])).modelVersion).toBe(1)
-    const back1 = deserialize(serialize(g1, [], undefined, undefined, undefined, 2))
+    expect(deserialize(serialize({ nodes: g1, edges: [] })).modelVersion).toBe(1)
+    const back1 = deserialize(serialize({ nodes: g1, edges: [], modelVersion: 2 }))
     expect(back1.modelVersion).toBe(2)
     // re-serialise with the version the reader returned ⇒ still the v2 schema, and a fixpoint
-    const reser = serialize(back1.nodes, back1.edges, undefined, undefined, undefined, back1.modelVersion)
+    const reser = serialize({ nodes: back1.nodes, edges: back1.edges, modelVersion: back1.modelVersion })
     expect(JSON.parse(reser).schema).toBe('loop-studio/graph/2')
     const back2 = deserialize(reser)
     expect(back2.modelVersion).toBe(2)
-    expect(serialize(back2.nodes, back2.edges, undefined, undefined, undefined, back2.modelVersion)).toBe(reser)
+    expect(serialize({ nodes: back2.nodes, edges: back2.edges, modelVersion: back2.modelVersion })).toBe(reser)
   })
 
   it('an unknown schema (incl. a newer loop-studio/graph/N) is rejected — fail-closed (§M2-INV-6)', () => {
@@ -503,7 +503,7 @@ describe('loop-model/2 — schema discriminator (SEMANTICS-M2.md §M2-1)', () =>
     ])
     const back = deserialize(src)
     expect(back.modelVersion).toBe(1)
-    const reser = serialize(back.nodes, back.edges, undefined, undefined, undefined, back.modelVersion)
+    const reser = serialize({ nodes: back.nodes, edges: back.edges, modelVersion: back.modelVersion })
     expect(JSON.parse(reser).schema).toBe('loop-studio/graph')
     // the flow string is kept verbatim
     expect((JSON.parse(reser).edges[0].data as { flow: string }).flow).toBe('@foo')
@@ -527,8 +527,8 @@ describe('serialize / deserialize — saved frames (loop-revision/5)', () => {
 
   it('no frames ⇒ NO `frames` key; byte-identical to a pre-Slice-5 write', () => {
     const g = G()
-    const withoutArg = serialize(g.nodes, g.edges)
-    const withEmpty = serialize(g.nodes, g.edges, undefined, undefined, undefined, 1, [])
+    const withoutArg = serialize({ nodes: g.nodes, edges: g.edges })
+    const withEmpty = serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 1, frames: [] })
     expect(JSON.parse(withoutArg)).not.toHaveProperty('frames')
     expect(withEmpty).toBe(withoutArg)
   })
@@ -536,10 +536,10 @@ describe('serialize / deserialize — saved frames (loop-revision/5)', () => {
   it('serialize writes `frames` (canonical key order id/label/rect/color); color omitted when neutral', () => {
     const g = G()
     const out = JSON.parse(
-      serialize(g.nodes, g.edges, undefined, undefined, undefined, 1, [
+      serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 1, frames: [
         F(),
         F({ id: 'f2', label: 'Rewards', color: 'rose' }),
-      ]),
+      ] }),
     )
     expect(out.frames).toEqual([
       { id: 'f1', label: 'Zone', rect: { x: 10, y: 20, w: 300, h: 200 } },
@@ -553,7 +553,7 @@ describe('serialize / deserialize — saved frames (loop-revision/5)', () => {
   it('round-trips label / rect / color; file order preserved; `n` never on the wire', () => {
     const g = G()
     const frames = [F({ id: 'a', label: 'One' }), F({ id: 'b', label: 'Two', color: 'gold' })]
-    const back = deserialize(serialize(g.nodes, g.edges, undefined, undefined, undefined, 1, frames))
+    const back = deserialize(serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 1, frames }))
     expect(back.frames).toEqual(frames)
     expect(back.frames[0]).not.toHaveProperty('n')
   })
@@ -666,9 +666,9 @@ describe('serialize / deserialize — saved frames (loop-revision/5)', () => {
   it('a coloured frame with rect keys out of order still projects x/y/w/h in order', () => {
     const g = G()
     const out = JSON.parse(
-      serialize(g.nodes, g.edges, undefined, undefined, undefined, 1, [
+      serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 1, frames: [
         { id: 'f', label: '', rect: { h: 1, w: 2, y: 3, x: 4 } as never },
-      ]),
+      ] }),
     )
     expect(Object.keys(out.frames[0].rect)).toEqual(['x', 'y', 'w', 'h'])
     expect(out.frames[0].rect).toEqual({ x: 4, y: 3, w: 2, h: 1 })
@@ -689,9 +689,9 @@ describe('serialize / deserialize — saved frames (loop-revision/5)', () => {
 
     it('the current frames ride the autosave write atomically; an empty set writes no key', () => {
       const g = G()
-      saveToStorage(g.nodes, g.edges, undefined, undefined, 1, [F({ color: 'violet' })])
+      saveToStorage({ nodes: g.nodes, edges: g.edges, modelVersion: 1, frames: [F({ color: 'violet' })] })
       expect(loadFromStorage()!.frames).toEqual([F({ color: 'violet' })])
-      saveToStorage(g.nodes, g.edges, undefined, undefined, 1, [])
+      saveToStorage({ nodes: g.nodes, edges: g.edges, modelVersion: 1, frames: [] })
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('frames')
       expect(loadFromStorage()!.frames).toEqual([])
     })
@@ -719,8 +719,8 @@ describe('serialize / deserialize — data-import source records (loop-revision/
 
   it('no data-import records ⇒ NO `dataImports` key; byte-identical to a pre-R8 write', () => {
     const g = G()
-    const withoutArg = serialize(g.nodes, g.edges)
-    const withEmpty = serialize(g.nodes, g.edges, undefined, undefined, undefined, 1, undefined, [])
+    const withoutArg = serialize({ nodes: g.nodes, edges: g.edges })
+    const withEmpty = serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 1, dataImports: [] })
     expect(JSON.parse(withoutArg)).not.toHaveProperty('dataImports')
     expect(withEmpty).toBe(withoutArg)
   })
@@ -728,10 +728,10 @@ describe('serialize / deserialize — data-import source records (loop-revision/
   it('serialize writes `dataImports` (canonical key order); round-trips through deserialize exactly', () => {
     const g = G()
     const table = T()
-    const out = JSON.parse(serialize(g.nodes, g.edges, undefined, undefined, undefined, 1, undefined, [table]))
+    const out = JSON.parse(serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 1, dataImports: [table] }))
     expect(out.dataImports).toEqual([table])
     expect(Object.keys(out.dataImports[0])).toEqual(['sourceTableId', 'label', 'columns', 'rows'])
-    const back = deserialize(serialize(g.nodes, g.edges, undefined, undefined, undefined, 1, undefined, [table]))
+    const back = deserialize(serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 1, dataImports: [table] }))
     expect(back.dataImports).toEqual([table])
   })
 
@@ -842,8 +842,8 @@ describe('serialize / deserialize — data-import source records (loop-revision/
       ...tableA,
       rows: [{ sourceKey: 'r1', number: { aaa: 2, zzz: 1 }, label: {}, foreignKey: {} }], // same values, built in the OTHER order
     }
-    const outA = serialize(g.nodes, g.edges, undefined, undefined, undefined, 1, undefined, [tableA])
-    const outB = serialize(g.nodes, g.edges, undefined, undefined, undefined, 1, undefined, [tableB])
+    const outA = serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 1, dataImports: [tableA] })
+    const outB = serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 1, dataImports: [tableB] })
     expect(outA).toBe(outB) // byte-identical regardless of the live object's insertion order
     expect(Object.keys(JSON.parse(outA).dataImports[0].rows[0].number)).toEqual(['aaa', 'zzz'])
   })
@@ -982,9 +982,9 @@ describe('serialize / deserialize — data-import source records (loop-revision/
     it('the current data-import records ride the autosave write atomically; an empty set writes no key', () => {
       const g = G()
       const table = T()
-      saveToStorage(g.nodes, g.edges, undefined, undefined, 1, undefined, [table])
+      saveToStorage({ nodes: g.nodes, edges: g.edges, modelVersion: 1, dataImports: [table] })
       expect(loadFromStorage()!.dataImports).toEqual([table])
-      saveToStorage(g.nodes, g.edges, undefined, undefined, 1, undefined, [])
+      saveToStorage({ nodes: g.nodes, edges: g.edges, modelVersion: 1, dataImports: [] })
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('dataImports')
       expect(loadFromStorage()!.dataImports).toEqual([])
     })

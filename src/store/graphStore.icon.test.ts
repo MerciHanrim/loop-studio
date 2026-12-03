@@ -86,7 +86,7 @@ describe('setIcon', () => {
   it('the icon goes through the file: saved, and read back on the same node', () => {
     const { a } = nodes()
     S().setIcon([a], 'nuclear-plant')
-    const back = deserialize(serialize(S().nodes, S().edges))
+    const back = deserialize(serialize({ nodes: S().nodes, edges: S().edges }))
     expect((back.nodes.find((n) => n.id === a)!.data as { icon?: unknown }).icon).toBe('nuclear-plant')
   })
 })

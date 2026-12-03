@@ -94,7 +94,7 @@ describe('a simulation-relevant graph change discards the pending queue', () => 
 
   it('Import (loadJSON)', () => {
     armQueue()
-    const doc = serialize(useGraphStore.getState().nodes, useGraphStore.getState().edges)
+    const doc = serialize({ nodes: useGraphStore.getState().nodes, edges: useGraphStore.getState().edges })
     // re-arm on a fresh graph, then import over it
     triggerGraph()
     sim().stepOnce()

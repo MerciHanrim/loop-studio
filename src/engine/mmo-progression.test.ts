@@ -61,7 +61,7 @@ describe('mmo-progression example', () => {
       const fs = await import('node:' + 'fs')
       fs.writeFileSync(
         new URL('../../examples/mmo-progression.json', import.meta.url),
-        serialize(built.nodes, built.edges, RECOMMENDED) + '\n',
+        serialize({ nodes: built.nodes, edges: built.edges }, { recommendedRunConfig: RECOMMENDED }) + '\n',
       )
     })
     return
@@ -73,7 +73,7 @@ describe('mmo-progression example', () => {
   const v = (vals: Record<string, number>, id: string) => vals[id] ?? 0
 
   it('the committed file matches buildMmoProgression() through the serializer', () => {
-    expect(fixtureDoc).toEqual(JSON.parse(serialize(built.nodes, built.edges, RECOMMENDED)))
+    expect(fixtureDoc).toEqual(JSON.parse(serialize({ nodes: built.nodes, edges: built.edges }, { recommendedRunConfig: RECOMMENDED })))
   })
 
   it('carries recommendedRunConfig matching the verified Monte-Carlo run', () => {

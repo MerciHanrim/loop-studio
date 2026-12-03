@@ -37,7 +37,7 @@ const FRAME = { id: 'fr_old', label: 'Old zone', rect: { x: -40, y: -40, w: 420,
 
 /** a loop-studio/graph document with the given raw node entries, at the given layout version */
 function docText(nodes: unknown[], layoutVersion: number, extra: Record<string, unknown> = {}): string {
-  const base = JSON.parse(serialize([] as LoopNode[], [] as LoopEdge[])) as Record<string, unknown>
+  const base = JSON.parse(serialize({ nodes: [] as LoopNode[], edges: [] as LoopEdge[] })) as Record<string, unknown>
   return JSON.stringify({ ...base, nodes, edges: [], layoutVersion, ...extra })
 }
 const plainHash = async (text: string) => `#g1=${(await encodeShareText(text)).payload}`

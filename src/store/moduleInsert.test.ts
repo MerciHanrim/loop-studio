@@ -271,13 +271,7 @@ describe('insertModule — isolation (§MS4a-B2 / B3)', () => {
     const framesBefore = useFrameStore.getState().snapshot()
 
     const file = serialize(
-      [pool('a'), pool('b')],
-      [rEdge('e', 'a', 'b')],
-      { baseSeed: 5, runs: 3, steps: 4, tracked: [] }, // the module file's own run config
-      undefined,
-      undefined,
-      1,
-      [{ id: 'mf1', label: 'Module zone', rect: { x: 10, y: 10, w: 50, h: 50 } }], // and its own frames
+      { nodes: [pool('a'), pool('b')], edges: [rEdge('e', 'a', 'b')], modelVersion: 1, frames: [{ id: 'mf1', label: 'Module zone', rect: { x: 10, y: 10, w: 50, h: 50 } }] }, { recommendedRunConfig: { baseSeed: 5, runs: 3, steps: 4, tracked: [] } }, // and its own frames
     )
     const read = readModuleFile(file)
     expect(read.ok).toBe(true)

@@ -97,10 +97,10 @@ describe('buildImportCommit -- provenance round-trips through serialize (loop-re
     expect(built.ok).toBe(true)
     if (!built.ok) return
 
-    const file = serialize([], [], undefined, undefined, undefined, 1, undefined, undefined)
+    const file = serialize({ nodes: [], edges: [], modelVersion: 1 })
     void file
     const nodes = built.createdNodes
-    const roundTripFile = serialize(nodes, [], undefined, undefined, undefined, 1, undefined, built.tables)
+    const roundTripFile = serialize({ nodes, edges: [], modelVersion: 1, dataImports: built.tables })
     const back = deserialize(roundTripFile)
     expect((back.nodes[0].data as { sourceTableId?: string }).sourceTableId).toBe(d.sourceTableId)
     expect((back.nodes[0].data as { sourceKey?: string }).sourceKey).toBe('itm_a')

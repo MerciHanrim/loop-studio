@@ -32,7 +32,7 @@ function docString(opts: { label?: string; runs?: number } = {}): string {
   const edges = [
     { id: 'e', source: 's', target: 'p', type: 'loop', data: { kind: 'resource', flow: '2' } },
   ] as unknown as LoopEdge[]
-  return serialize(nodes, edges, opts.runs ? { runs: opts.runs, steps: 9 } : undefined)
+  return serialize({ nodes, edges }, { recommendedRunConfig: opts.runs ? { runs: opts.runs, steps: 9 } : undefined })
 }
 const protectedHash = async (text = docString(), password = PASSWORD) => `#p1=${(await sealShareText(text, password)).payload}`
 

@@ -101,7 +101,7 @@ describe('setRunRule', () => {
   it('a rule made here goes through the file and comes back the same', () => {
     S().setRunRule(stage, RULE)
     const { nodes, edges, modelVersion } = S()
-    const text = serialize(nodes, edges, undefined, undefined, undefined, modelVersion)
+    const text = serialize({ nodes, edges, modelVersion })
     expect(JSON.parse(text).schema).toBe('loop-studio/graph/6')
     expect((deserialize(text).nodes.find((n) => n.id === stage)!.data as { run?: unknown }).run).toEqual(RULE)
   })

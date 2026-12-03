@@ -26,10 +26,10 @@ describe('the envelope (§M3-1)', () => {
     expect(modelVersionForSchema(SCHEMA_V3)).toBe(3)
     expect(schemaForModelVersion(3)).toBe(SCHEMA_V3)
     const g = graph()
-    const text = serialize(g.nodes, g.edges, undefined, undefined, undefined, 3, undefined, undefined, [
+    const text = serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 3, kinds: [
       { name: ' water ', conserved: true, baseUnit: 'm³' },
       { name: 'power', conserved: false },
-    ])
+    ] })
     const keys = Object.keys(JSON.parse(text) as object)
     expect(keys.indexOf('kinds')).toBeGreaterThan(keys.indexOf('edges'))
     const back = deserialize(text)
@@ -39,27 +39,27 @@ describe('the envelope (§M3-1)', () => {
 
   it('an empty table writes no key, and a version-2 file is byte-identical with or without the argument', () => {
     const g = graph()
-    const plain = serialize(g.nodes, g.edges, undefined, undefined, undefined, 2)
-    expect(serialize(g.nodes, g.edges, undefined, undefined, undefined, 2, undefined, undefined, [])).toBe(plain)
-    expect(serialize(g.nodes, g.edges, undefined, undefined, undefined, 3, undefined, undefined, [])).not.toContain('"kinds"')
+    const plain = serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 2 })
+    expect(serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 2, kinds: [] })).toBe(plain)
+    expect(serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 3, kinds: [] })).not.toContain('"kinds"')
   })
 
   it('a non-empty table under version 2 is refused, not dropped (M3-INV-1)', () => {
     const g = graph()
-    expect(() => serialize(g.nodes, g.edges, undefined, undefined, undefined, 2, undefined, undefined, KINDS)).toThrow(/version 3/)
+    expect(() => serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 2, kinds: KINDS })).toThrow(/version 3/)
   })
 
   it('a `kinds` key on a /graph/2 file is not read; a /graph/3 file without one has an empty table', () => {
     const g = graph()
-    const v2 = JSON.parse(serialize(g.nodes, g.edges, undefined, undefined, undefined, 2)) as Record<string, unknown>
+    const v2 = JSON.parse(serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 2 })) as Record<string, unknown>
     v2.kinds = KINDS
     const back = deserialize(JSON.stringify(v2))
     expect(back.modelVersion).toBe(2)
     expect(back.kinds).toEqual([])
-    const v3 = deserialize(serialize(g.nodes, g.edges, undefined, undefined, undefined, 3))
+    const v3 = deserialize(serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 3 }))
     expect(v3.modelVersion).toBe(3)
     expect(v3.kinds).toEqual([])
-    expect(JSON.parse(serialize(g.nodes, g.edges, undefined, undefined, undefined, 2)).schema).toBe(SCHEMA_V2)
+    expect(JSON.parse(serialize({ nodes: g.nodes, edges: g.edges, modelVersion: 2 })).schema).toBe(SCHEMA_V2)
   })
 })
 

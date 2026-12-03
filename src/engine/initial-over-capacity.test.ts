@@ -93,7 +93,7 @@ describe('a Pool with initial 20 and capacity 10 is refused at initSim (#406)', 
     })
 
     it('loaded from a file: the pair survives the round trip unchanged and the loaded document is refused with the same message', () => {
-      const text = serialize([pool(20, 10)], [])
+      const text = serialize({ nodes: [pool(20, 10)], edges: [] })
       const back = deserialize(text)
       expect([back.nodes[0].data, normalizeGraph({ nodes: back.nodes, edges: [] }).nodes[0].data]).toMatchObject([
         { initial: 20, capacity: 10 },

@@ -103,11 +103,11 @@ describe('readTimelineSeries — the single reader every path goes through', () 
 // ── path 1: the file format itself ─────────────────────────────────────────
 describe("file serialization — 'all' survives serialize → deserialize verbatim", () => {
   it("writes and reads back 'all'", () => {
-    const back = deserialize(serialize(NODES, EDGES, { runs: 3, steps: 3, timelineSeries: 'all' }))
+    const back = deserialize(serialize({ nodes: NODES, edges: EDGES }, { recommendedRunConfig: { runs: 3, steps: 3, timelineSeries: 'all' } }))
     expect(back.recommendedRunConfig?.timelineSeries).toBe('all')
   })
   it('a file without the field still deserializes without it — absent stays absent', () => {
-    const back = deserialize(serialize(NODES, EDGES, { runs: 3, steps: 3 }))
+    const back = deserialize(serialize({ nodes: NODES, edges: EDGES }, { recommendedRunConfig: { runs: 3, steps: 3 } }))
     expect(back.recommendedRunConfig).not.toHaveProperty('timelineSeries')
   })
 })
@@ -125,9 +125,9 @@ describe('autosave record — saveToStorage / loadFromStorage / the boot read', 
   })
 
   it("saveToStorage('all') directly writes the field; 'auto' writes none", () => {
-    saveToStorage(NODES, EDGES, null, 'all')
+    saveToStorage({ nodes: NODES, edges: EDGES }, { project: null, timelineSeries: 'all' })
     expect(record().recommendedRunConfig).toEqual({ timelineSeries: 'all' })
-    saveToStorage(NODES, EDGES, null, 'auto')
+    saveToStorage({ nodes: NODES, edges: EDGES }, { project: null, timelineSeries: 'auto' })
     expect(record()).not.toHaveProperty('recommendedRunConfig')
   })
 })

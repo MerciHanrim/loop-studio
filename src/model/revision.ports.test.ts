@@ -29,14 +29,14 @@ describe('port faces in the document (17-implementation-rules.md §4.2)', () => 
   })
 
   it('a document without faces serializes to the same bytes as before, and one with faces round-trips them', () => {
-    const t0 = serialize(nodes, [plain])
+    const t0 = serialize({ nodes, edges: [plain] })
     expect(t0).not.toContain('ports')
-    const t1 = serialize(nodes, [faced])
+    const t1 = serialize({ nodes, edges: [faced] })
     const back = normalizeGraph(JSON.parse(t1))
     expect(back.edges[0].data).toMatchObject({ ports: { source: 'bottom', target: 'top' } })
     expect(back.edges[0].sourceHandle).toBe('out')
     expect(back.edges[0].targetHandle).toBe('in')
-    expect(serialize(back.nodes, back.edges)).toBe(t1)
+    expect(serialize({ nodes: back.nodes, edges: back.edges })).toBe(t1)
   })
 
   it('the normaliser keeps only valid faces and drops an empty payload', () => {

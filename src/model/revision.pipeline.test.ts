@@ -102,7 +102,7 @@ describe('§R2-5 pipeline — step order', () => {
 describe('§R2-5 pipeline — G1 through the real integration path, and its current limits', () => {
   it('G1 survives serialize → deserialize (normalizeGraph) and is still v2 content', () => {
     const G1 = g1()
-    const round = deserialize(serialize(G1.nodes, G1.edges, G1.recommendedRunConfig))
+    const round = deserialize(serialize({ nodes: G1.nodes, edges: G1.edges }, { recommendedRunConfig: G1.recommendedRunConfig }))
     // parameter / register nodes and the edge resourceType round-trip intact
     const kinds = round.nodes.map((n) => (n.data as { kind: string }).kind).sort()
     expect(kinds).toContain('parameter')
@@ -115,7 +115,7 @@ describe('§R2-5 pipeline — G1 through the real integration path, and its curr
   it('readRevisionSide(round-tripped G1) reproduces G1’s v2 digest — the full path is exercised', () => {
     const G1 = g1()
     const directDigest = digestOfCanonical(canonicalContent(G1, { modelLayer: true }))
-    const round = deserialize(serialize(G1.nodes, G1.edges, G1.recommendedRunConfig))
+    const round = deserialize(serialize({ nodes: G1.nodes, edges: G1.edges }, { recommendedRunConfig: G1.recommendedRunConfig }))
     const r = readRevisionSide(round)
     expect(r.ok).toBe(true)
     if (r.ok) expect(importDigestVerdict(r.content, directDigest)).toBe('verified')
@@ -126,7 +126,7 @@ describe('§R2-5 pipeline — G1 through the real integration path, and its curr
     // runs the loop-model/1 defensive read and folds its result into a new
     // object — `value` filled to 0, the bad min/max pair dropped.
     const raw = node('pm', { kind: 'parameter', label: 'x', min: 10, max: 1 })
-    const round = deserialize(serialize([raw], []))
+    const round = deserialize(serialize({ nodes: [raw], edges: [] }))
     const d = round.nodes[0].data as Record<string, unknown>
     expect(d.value).toBe(0)
     expect(d.min).toBeUndefined()

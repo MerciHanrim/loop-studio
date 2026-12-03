@@ -43,7 +43,7 @@ const MANUAL = { route: 'orthogonal', waypoints: [{ x: 96, y: 48 }, { x: 96, y: 
 
 const routeOf = (e: LoopEdge | undefined) => (e?.data as { route?: unknown } | undefined)?.route
 const wpOf = (e: LoopEdge | undefined) => (e?.data as { waypoints?: unknown } | undefined)?.waypoints
-const roundTrip = (g: { nodes: LoopNode[]; edges: LoopEdge[] }) => deserialize(serialize(g.nodes, g.edges))
+const roundTrip = (g: { nodes: LoopNode[]; edges: LoopEdge[] }) => deserialize(serialize({ nodes: g.nodes, edges: g.edges }))
 
 describe('the reader — §R10-1.1', () => {
   it('keeps "straight" and drops bend points beside it, with a warning', () => {
@@ -82,7 +82,7 @@ describe('the file', () => {
         expect(wpOf(e)).toEqual((shape as { waypoints?: unknown }).waypoints)
       }
     }
-    expect(serialize(graph().nodes, graph().edges)).not.toContain('"route"')
+    expect(serialize({ nodes: graph().nodes, edges: graph().edges })).not.toContain('"route"')
   })
 
   it('bend points stored beside Straight are dropped on reading, the shape kept', () => {
