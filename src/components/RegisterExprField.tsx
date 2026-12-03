@@ -34,6 +34,7 @@ import { useRegisterOutcomes } from '../store/registers'
 import { useSimStore } from '../store/simStore'
 import { useUiStore } from '../store/uiStore'
 import { useIsMobile } from '../ui/media'
+import { type DraftRule, escapeCancelsDraft, type FieldRead, useDraftField } from '../ui/draftField'
 import { useLocaleDirection, useT, type MessageKey } from '../i18n'
 import { isolateAuto, isolateLtr } from '../i18n/bidiIsolate'
 import { Icon } from '../ui/icons'
@@ -51,6 +52,15 @@ const OP_KEY: Record<OpKind, MessageKey> = {
   '/': 'regExpr.op.div',
   group: 'regExpr.op.group',
 }
+// #631 — the expression's rule (docs/draft-fields.md): stored as it is typed, each
+// text that parses; a blank or a text that does not parse is never stored, and its
+// draft stays, marked, after leaving the field (its warning shows while typing).
+// A blank is invalid: an empty expression cannot be stored, so the Register keeps
+// computing its previous expression while the field reads "The expression is empty."
+const EXPR_RULE: DraftRule = { mode: 'live', blank: 'invalid', invalidOnConfirm: 'keep' }
+const readExprText = (text: string): FieldRead<string> =>
+  text.trim() === '' ? { kind: 'blank' } : parseExpr(text).ok ? { kind: 'value', value: text } : { kind: 'invalid' }
+
 const OPS: ReadonlyArray<{ kind: OpKind; glyph: string; sym: string }> = [
   { kind: '+', glyph: '＋', sym: '+' },
   { kind: '-', glyph: '−', sym: '-' },
@@ -242,10 +252,16 @@ function ReadBackBlock({
   rb,
   onPeek,
   errText,
+  warnId,
+  blankInvalid = false,
 }: {
   rb: ReadBack
   onPeek: (ids: readonly string[]) => void
   errText: (r: Extract<ReadBack, { ok: true }>['result']) => string | null
+  /** #631 — the warning's id, which the input's `aria-describedby` points at */
+  warnId?: string
+  /** #631 — a blank draft over a stored expression: invalid, so its line is a warning */
+  blankInvalid?: boolean
 }) {
   const t = useT()
   // §L9.3 - the read-back's total is the engine's number verbatim, or a verdict
@@ -259,14 +275,20 @@ function ReadBackBlock({
     // keeps the `inspector__note--warn` hook the live-edit-trap regression guard
     // (`model-nodes.spec.ts`, PR #136) asserts on
     return (
-      <p className="regrb regrb--parse inspector__note inspector__note--warn" role="status">
+      <p className="regrb regrb--parse inspector__note inspector__note--warn" role="status" id={warnId}>
         {rb.parse.code} · {t(msgKey, { column: rb.parse.column })}
       </p>
     )
   }
   if (rb.result.kind === 'empty' && rb.meaning.length === 0) {
+    // #631 — a blank is never stored: the text stays the same, shown as a warning
+    // while the Register still computes its previous expression
     return (
-      <p className="regrb regrb--empty" aria-live="polite">
+      <p
+        className={`regrb regrb--empty${blankInvalid ? ' inspector__note inspector__note--warn' : ''}`}
+        aria-live="polite"
+        id={blankInvalid ? warnId : undefined}
+      >
         {t('regExpr.empty')}
       </p>
     )
@@ -388,16 +410,31 @@ export function RegisterExprField({
   const rootRef = useRef<HTMLDivElement>(null)
   const composingRef = useRef(false)
 
-  const [draft, setDraft] = useState(expr)
-  // another node or a new stored expression replaces the draft. #625 item 5:
-  // during render (it was an effect), so the render that brings another
-  // Register already shows its expression; the effect left one frame showing
-  // the new Register's name with the previous one's draft
-  const [draftFor, setDraftFor] = useState({ id, expr })
-  if (draftFor.id !== id || draftFor.expr !== expr) {
-    setDraftFor({ id, expr })
-    setDraft(expr)
-  }
+  // #631 — the draft on the shared rule. Another node (`forKey`) or a stored
+  // expression changed elsewhere (`outsideChangeDrops`) replaces it; the field's own
+  // commits, at every valid keystroke, an operator button or a pick, keep it, so the
+  // caret is never reset under the user. #625 item 5: both drops happen during
+  // render, so the render that brings another Register already shows its
+  // expression (an effect left one frame showing the new name with the old draft).
+  const {
+    text: draftText,
+    invalid,
+    edit,
+    cancel,
+    focus: focusDraft,
+    blur: blurDraft,
+  } = useDraftField<string>({
+    value: expr,
+    rule: EXPR_RULE,
+    read: readExprText,
+    onCommit: (v) => {
+      if (v !== null) onCommit(v)
+    },
+    forKey: id,
+    outsideChangeDrops: true,
+  })
+  const draft = draftText ?? expr
+  const warnId = `${listId}-warn`
 
   // Every programmatic caret move — the operator buttons (§RXA8b), the `@` list
   // pick (§RXA9.3) and the arm-and-click canvas insert (§RXA8) — goes through
@@ -524,13 +561,14 @@ export function RegisterExprField({
     if (m) setActive(0)
   }, [readOnly])
 
+  // every edit (typing, an operator, a pick, a canvas insert): the rule stores it
+  // when it parses
   const commitIfValid = useCallback(
     (v: string) => {
-      setDraft(v)
+      edit(v)
       dismissedStartRef.current = null // a fresh edit re-arms the popover
-      if (parseExpr(v).ok) onCommit(v)
     },
-    [onCommit],
+    [edit],
   )
 
   const pick = useCallback(
@@ -643,8 +681,14 @@ export function RegisterExprField({
     (e: ReactKeyboardEvent<HTMLInputElement>) => {
       if (!at || ranked.length === 0 || composingRef.current) {
         if (e.key === 'Escape' && at) {
+          // the open list takes the Escape, "No matching node" too (#631, Lumi):
+          // one Escape, one step; the next one reaches the draft
+          e.preventDefault()
           dismissedStartRef.current = at.start
           setAt(null)
+        } else if (escapeCancelsDraft(e.nativeEvent)) {
+          // #631 — the unfinished draft goes; what was stored while typing stays
+          cancel()
         }
         return
       }
@@ -668,7 +712,7 @@ export function RegisterExprField({
         setAt(null)
       }
     },
-    [at, ranked, active, pick],
+    [at, ranked, active, pick, cancel],
   )
 
   const peekAllOnFocus = useCallback(() => {
@@ -707,6 +751,8 @@ export function RegisterExprField({
           aria-activedescendant={
             at != null && ranked.length > 0 && active >= 0 ? `${listId}-opt-${active}` : undefined
           }
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={invalid ? warnId : undefined}
           style={{ fontFamily: 'var(--font-mono, monospace)' }}
           onChange={(e) => {
             cancelCaret() // the user is typing: no earlier caret request applies
@@ -724,7 +770,10 @@ export function RegisterExprField({
             composingRef.current = false
             recomputeAt()
           }}
-          onFocus={peekAllOnFocus}
+          onFocus={() => {
+            peekAllOnFocus()
+            focusDraft()
+          }}
           onBlur={(e) => {
             // keep the popover if focus went into it (pointer pick handles its own).
             // NOT disarming the §RXA8 mode here — the next click is on the canvas,
@@ -733,6 +782,9 @@ export function RegisterExprField({
               setAt(null)
               if (!armed) setPeek([])
             }
+            // #631 — leaving the field: a valid draft has been stored already; an
+            // invalid one stays, marked
+            blurDraft()
           }}
         />
         {at != null && (
@@ -793,7 +845,7 @@ export function RegisterExprField({
       <span className="sr-only" role="status" aria-live="polite">
         {srMsg}
       </span>
-      <ReadBackBlock rb={rb} onPeek={setPeek} errText={errText} />
+      <ReadBackBlock rb={rb} onPeek={setPeek} errText={errText} warnId={warnId} blankInvalid={invalid} />
     </div>
   )
 }

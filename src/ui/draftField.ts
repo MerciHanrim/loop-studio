@@ -101,6 +101,12 @@ export function cancelFocusedDraft(): void {
  * keying the field instead would remount it and move the focus to the page.
  * `same`: when a confirm field's text equals the stored value (`===` by default); a
  * field that always writes on a confirm passes one that is never true.
+ *
+ * `outsideChangeDrops`: a stored value that changes to anything but this field's own
+ * last commit drops the draft (the Register expression: a change made elsewhere
+ * replaces its draft). It is not a key on the stored value: a live field changes
+ * that value itself at every valid keystroke, and its own commit must keep the
+ * draft, so the caret stays where the user is typing.
  */
 export function useDraftField<T>({
   value,
@@ -110,6 +116,7 @@ export function useDraftField<T>({
   onInvalidChange,
   forKey = '',
   same,
+  outsideChangeDrops = false,
 }: {
   value: T | null
   rule: DraftRule
@@ -118,12 +125,26 @@ export function useDraftField<T>({
   onInvalidChange?: (invalid: boolean) => void
   forKey?: string
   same?: (a: T, b: T | null) => boolean
+  outsideChangeDrops?: boolean
 }) {
   // `confirmed`: an invalid draft that an Enter or a blur has kept (rule `keep`), so
   // a `confirmed`-marking field shows it now; typing starts a new draft without it
   const [stored, setDraft] = useState<{ text: string; bad: boolean; forKey: string; confirmed: boolean } | null>(null)
   if (stored !== null && stored.forKey !== forKey) setDraft(null)
+  // `outsideChangeDrops`: the stored value last seen, and this field's own last
+  // commit not yet seen as the stored value; a new stored value that is not that
+  // commit came from elsewhere
+  const [seen, setSeen] = useState<{ value: T | null; own: { value: T | null } | null }>({ value, own: null })
+  if (outsideChangeDrops && !Object.is(seen.value, value)) {
+    const mine = seen.own !== null && Object.is(seen.own.value, value)
+    setSeen({ value, own: null })
+    if (!mine && stored !== null) setDraft(null)
+  }
   const draft = stored !== null && stored.forKey === forKey ? stored : null
+  const commit = (v: T | null) => {
+    if (outsideChangeDrops) setSeen((s) => ({ ...s, own: { value: v } }))
+    onCommit(v)
+  }
   // set by `cancel`, so the blur that follows within the same event commits nothing
   const cancelled = useRef(false)
   const invalid = draft !== null && draftIsInvalid(rule, read(draft.text, draft.bad)) && (rule.markInvalid !== 'confirmed' || draft.confirmed)
@@ -133,7 +154,7 @@ export function useDraftField<T>({
     const r = read(text, bad)
     onInvalidChange?.(rule.markInvalid !== 'confirmed' && draftIsInvalid(rule, r))
     const c = noCommit ? null : commitOnEdit(rule, r)
-    if (c) onCommit(c.value)
+    if (c) commit(c.value)
   }
   /** end the edit (Enter in a confirm field, leaving the field) */
   const confirm = () => {
@@ -142,7 +163,7 @@ export function useDraftField<T>({
       return
     }
     const end = draft === null ? null : commitOnConfirm(rule, read(draft.text, draft.bad), value, same)
-    if (end?.commit) onCommit(end.commit.value)
+    if (end?.commit) commit(end.commit.value)
     if (end?.keepDraft) {
       if (draft !== null && !draft.confirmed) setDraft({ ...draft, confirmed: true })
       onInvalidChange?.(true)

@@ -103,7 +103,9 @@ popover anchored to the input, and a read-back block below it.
   being typed, and closes the popover. The input value is still a plain string;
   the commit path is unchanged.
 - Escape closes the popover and leaves the typed text as-is (a raw `@id` the
-  user knows is still allowed — RXA-INV-5).
+  user knows is still allowed — RXA-INV-5). It takes that Escape alone, the
+  "No matching node" list too: the next Escape cancels the unfinished draft
+  (#631, `docs/draft-fields.md`), keeping what was stored while typing.
 
 ### RXA3.3 The name read-back **and** the value breakdown — shown together
 
@@ -134,7 +136,10 @@ Wallet 3 + Savings 34 = 37
 - Both lines wrap; on a very long expression line 2 is capped with a "…" and the
   full breakdown is in the title.
 - While the draft does not parse, line 1/2 are replaced by the existing
-  parse-error note (`EXPR_… · <message at column N>`).
+  parse-error note (`EXPR_… · <message at column N>`). The input then carries
+  `aria-invalid` and an `aria-describedby` that names the note (#631); the same
+  goes for a blank draft and its "expression is empty" note, a warning while a
+  stored expression is still the one computed.
 
 ### RXA3.4 Reference chips + canvas peek
 
@@ -160,7 +165,7 @@ Wallet 3 + Savings 34 = 37
 | **divide by zero** | expression as normal | `Wallet 3 / Savings target 0 → cannot divide by 0` |
 | **cycle** (loaded file already cyclic) | expression as normal | `— cycle: Net worth → … → Net worth` |
 | **non-finite / negative param** | expression as normal | the reference shows `—`; trailing `→ not a finite number` |
-| **empty expr** | (nothing) | the existing "expression is empty" note |
+| **empty expr** | (nothing) | the existing "expression is empty" note; a blank draft is never stored, so the note is a warning and the Register keeps its previous expression (#631) |
 
 `REF_UNKNOWN` / `REF_WRONG_KIND` / `REF_INVALID_ID` / `REF_NOT_FINITE` /
 `EVAL_DIV_ZERO` / `EVAL_NOT_FINITE` / `M_REG_CYCLE` map 1:1 to these rows; the

@@ -161,3 +161,188 @@ test.describe('the Register expression draft gives way to another Register or a 
     await expect(input(page)).toHaveValue('@x * 2')
   })
 })
+
+// #631 — the Register expression on the shared draft rule (docs/draft-fields.md): live, a blank is invalid, an
+// invalid draft is kept. Lumi: Escape cancels the unfinished draft only (the valid prefix already stored stays)
+// and an overlay Inspector still closes; with the `@` list open, "No matching node" too, the first Escape closes
+// the list only; the parse warning still shows while typing, now with `aria-invalid` and `aria-describedby`; a
+// blank is never stored and keeps its draft, marked, while the Register still computes its previous expression;
+// a change of the stored expression from outside still replaces the draft, told apart from the field's own
+// commits (plain typing, an operator button, an `@` pick: the draft and the caret are never reset by them).
+test.describe('the Register expression on the shared draft rule (#631)', () => {
+  const R = JSON.stringify({
+    schema: 'loop-studio/graph',
+    version: 1,
+    nodes: [
+      { id: 'x', type: 'parameter', position: { x: 0, y: 0 }, data: { kind: 'parameter', label: 'X', value: 5 } },
+      { id: 'reg1', type: 'register', position: { x: 320, y: 0 }, data: { kind: 'register', label: 'R1', expr: '@x + 1' } },
+    ],
+    edges: [],
+  })
+  const warning = (page: Page) => page.locator('.regexpr .regrb').first()
+  const caret = (page: Page) => input(page).evaluate((el) => (el as HTMLInputElement).selectionStart)
+  const focused = (page: Page) => input(page).evaluate((el) => el === document.activeElement)
+  async function open(page: Page, width = 1280) {
+    await page.setViewportSize({ width, height: 800 })
+    await openApp(page)
+    await resetAll(page)
+    await importGraph(page, R)
+    await node(page, 'reg1').click()
+    if (!(await input(page).isVisible())) await page.locator('#wb-toggle-right').click()
+    await expect(input(page)).toHaveValue('@x + 1')
+  }
+  /** the invalid `@x * ` over its stored valid prefix `@x ` */
+  async function invalidDraft(page: Page) {
+    await input(page).fill('')
+    await input(page).pressSequentially(DRAFT, { delay: 20 })
+    await expect(input(page)).toHaveValue(DRAFT)
+    await expect.poll(() => stored(page, 'reg1')).toBe('@x ')
+  }
+  async function marked(page: Page) {
+    await expect(input(page)).toHaveAttribute('aria-invalid', 'true')
+    const describedBy = await input(page).getAttribute('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    await expect(page.locator(`[id="${describedBy}"]`)).toHaveClass(/inspector__note--warn/)
+  }
+  async function notMarked(page: Page) {
+    await expect(input(page)).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(page.locator('.regexpr .inspector__note--warn')).toHaveCount(0)
+  }
+
+  test('as before: an invalid draft and its warning stay after leaving the field, and the valid prefix stays stored', async ({ page }) => {
+    await open(page)
+    await invalidDraft(page)
+    await expect(page.locator('.regexpr .regrb--parse')).toBeVisible()
+    await input(page).press('Tab')
+    await expect(input(page)).toHaveValue(DRAFT)
+    await expect(page.locator('.regexpr .regrb--parse')).toBeVisible()
+    expect(await stored(page, 'reg1')).toBe('@x ')
+  })
+
+  test('the warning marks the field while typing: aria-invalid, and aria-describedby pointing at the warning', async ({ page }) => {
+    await open(page)
+    await invalidDraft(page)
+    await marked(page)
+    await input(page).pressSequentially('2', { delay: 20 })
+    await expect.poll(() => stored(page, 'reg1')).toBe('@x * 2')
+    await notMarked(page)
+  })
+
+  test('Escape cancels the unfinished draft: the stored valid prefix shows, unmarked, the focus stays, and nothing more is stored', async ({ page }) => {
+    await open(page)
+    await invalidDraft(page)
+    await input(page).press('Escape')
+    await expect(input(page)).toHaveValue('@x ')
+    await notMarked(page)
+    expect(await focused(page)).toBe(true)
+    await input(page).press('Tab')
+    expect(await stored(page, 'reg1')).toBe('@x ')
+  })
+
+  test('with the @ list open the first Escape closes the list only; the next one cancels the draft', async ({ page }) => {
+    await open(page)
+    await input(page).fill('')
+    await input(page).pressSequentially('1 + @', { delay: 20 })
+    await expect(page.locator('.regref')).toBeVisible()
+    await input(page).press('Escape')
+    await expect(page.locator('.regref')).toHaveCount(0)
+    await expect(input(page)).toHaveValue('1 + @')
+    await input(page).press('Escape')
+    // the last valid prefix typed on the way, `1 ` (a trailing space parses)
+    await expect(input(page)).toHaveValue('1 ')
+    expect(await stored(page, 'reg1')).toBe('1 ')
+  })
+
+  test('at 860 px, the "No matching node" list takes the first Escape too: the overlay Inspector stays open; the next Escape closes it', async ({ page }) => {
+    await open(page, 860)
+    await input(page).fill('')
+    await input(page).pressSequentially('1 + @zzzz', { delay: 20 })
+    await expect(page.locator('.regref')).toContainText('No matching node')
+    await input(page).press('Escape')
+    await expect(page.locator('.regref')).toHaveCount(0)
+    await expect(page.locator('#wb-panel-right')).toBeVisible()
+    await input(page).press('Escape')
+    await expect(page.locator('#wb-panel-right')).toBeHidden()
+  })
+
+  test('at 860 px, Escape cancels an invalid draft and closes the overlay Inspector; reopened, it shows the stored prefix', async ({ page }) => {
+    await open(page, 860)
+    await invalidDraft(page)
+    await input(page).press('Escape')
+    await expect(page.locator('#wb-panel-right')).toBeHidden()
+    await page.locator('#wb-toggle-right').click()
+    await expect(input(page)).toHaveValue('@x ')
+    await notMarked(page)
+    expect(await stored(page, 'reg1')).toBe('@x ')
+  })
+
+  test('a blank is never stored: it stays, marked, its text unchanged, while the Register still computes its previous expression', async ({ page }) => {
+    await open(page)
+    await expect(node(page, 'reg1')).toContainText('6')
+    await input(page).fill('')
+    await expect(warning(page)).toHaveText('The expression is empty.')
+    await marked(page)
+    await input(page).press('Tab')
+    await expect(input(page)).toHaveValue('')
+    await marked(page)
+    expect(await stored(page, 'reg1')).toBe('@x + 1')
+    await expect(node(page, 'reg1')).toContainText('6')
+  })
+
+  test('as before: a stored expression changed from outside replaces an invalid draft', async ({ page }) => {
+    await open(page)
+    await invalidDraft(page)
+    await updateNodeData(page, 'reg1', { expr: '42' })
+    await expect(input(page)).toHaveValue('42')
+    await notMarked(page)
+  })
+
+  test("the field's own commits never reset the draft or the caret: typing in the middle", async ({ page }) => {
+    await open(page)
+    await input(page).click()
+    await input(page).press('Home')
+    await input(page).press('ArrowRight')
+    await input(page).press('ArrowRight')
+    expect(await caret(page)).toBe(2)
+    // `@x  + 1` stores, `@x * + 1` and `@x *  + 1` do not, `@x * 2 + 1` stores
+    await input(page).pressSequentially(' * 2', { delay: 20 })
+    await expect(input(page)).toHaveValue('@x * 2 + 1')
+    expect(await caret(page)).toBe(6)
+    await expect.poll(() => stored(page, 'reg1')).toBe('@x * 2 + 1')
+  })
+
+  test("the field's own commits never reset the draft or the caret: an operator button, then typing", async ({ page }) => {
+    await open(page)
+    await input(page).click()
+    // at the end, after `1` (a caret right after `@x` opens the `@` list, which covers the buttons), so
+    // `× 2` there makes a valid expression
+    await input(page).press('End')
+    await expect(page.locator('.regref')).toHaveCount(0)
+    await page.locator('.regexpr__op[aria-label="Multiply"]').click()
+    await expect(input(page)).toBeFocused()
+    const v = await input(page).inputValue()
+    const c = (await caret(page)) ?? 0
+    expect(v).not.toBe('@x + 1')
+    await input(page).pressSequentially('2', { delay: 20 })
+    await expect(input(page)).toHaveValue(v.slice(0, c) + '2' + v.slice(c))
+    expect(await caret(page)).toBe(c + 1)
+    await expect.poll(() => stored(page, 'reg1')).toBe(v.slice(0, c) + '2' + v.slice(c))
+  })
+
+  test("the field's own commits never reset the draft or the caret: an @ pick, then typing", async ({ page }) => {
+    await open(page)
+    await input(page).fill('')
+    await input(page).pressSequentially('1 + @', { delay: 20 })
+    await expect(page.locator('.regref')).toBeVisible()
+    await input(page).press('Enter')
+    // the caret now sits right after the picked `@x`, so the list may show again (today too); a space closes it
+    await expect(input(page)).toHaveValue(/@x/)
+    const v = await input(page).inputValue()
+    const c = (await caret(page)) ?? 0
+    expect(v).toContain('@x')
+    await input(page).pressSequentially(' * 2', { delay: 20 })
+    await expect(input(page)).toHaveValue(v.slice(0, c) + ' * 2' + v.slice(c))
+    expect(await caret(page)).toBe(c + 4)
+    await expect.poll(() => stored(page, 'reg1')).toBe(v.slice(0, c) + ' * 2' + v.slice(c))
+  })
+})
