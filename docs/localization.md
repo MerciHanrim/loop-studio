@@ -3079,7 +3079,7 @@ slices:
 
 - **Toolbar** (`Toolbar.tsx`) — node-add buttons, Export menu (`ExportMenu.tsx`),
   Share (`ShareButton.tsx`), Import, theme + language controls, the build stamp.
-- **Inspector** (`Inspector.tsx`) — every field label, unit label, activation /
+- **Inspector** (`Inspector.tsx`, `inspector/`) — every field label, unit label, activation /
   mode option, validation hint, state-edge mode copy, the `resourceType`
   mismatch note.
 - **Timeline** (`TimelineChart.tsx`) — "track all", per-pool legend controls, the
