@@ -19,9 +19,11 @@ import {
 import { deserialize, type DocPhase, type DocTime, type ImportSourceTable, type ModelSemanticsVersion, type ResourceKindDecl, type SavedFrame, type Timetable } from '../model/serialize'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { t } from '../i18n'
-import { useDataImportStore } from './dataImportStore'
-import { useFrameStore } from './frameStore'
-import { useGraphStore } from './graphStore'
+// #628 — loaded for their sidecars: `liveDocument()` reads the saved frames and
+// data-import records through them, so the live target always carries both
+import './dataImportStore'
+import './frameStore'
+import { liveDocument, useGraphStore } from './graphStore'
 import { classifyProposalOn, useProjectStore, type ApplyResult } from './projectStore'
 import type { ReviewTarget } from './reviewTarget'
 import { importFile, type ImportOutcome, type Viewport } from './workspaceIO'
@@ -232,20 +234,10 @@ export function threeWayForPending(p: PendingProposal, live: CanonicalContent = 
 
 /** the open document as revision content: what a proposal is compared with and applied onto */
 function liveTargetContent(): CanonicalContent {
-  const g = useGraphStore.getState()
-  return canonicalContent(
-    {
-      nodes: g.nodes,
-      edges: g.edges,
-      frames: useFrameStore.getState().snapshot(),
-      dataImports: useDataImportStore.getState().snapshot(),
-      kinds: g.kinds, // loop-model/3 — the live kinds table is content too
-      time: g.time, // loop-model/4 — and the step length
-      timetables: g.timetables, // loop-model/5 — and the timetables
-      phases: g.phases, // loop-revision/13 — and the phases
-    },
-    { modelVersion: g.modelVersion },
-  )
+  // #628 — the whole live document: frames, data imports, kinds, step length,
+  // timetables and phases are content too
+  const d = liveDocument()
+  return canonicalContent(d, { modelVersion: d.modelVersion })
 }
 
 /** SEMANTICS-R13.md §R13-6 — for the Review UI: would the Apply about to be made leave

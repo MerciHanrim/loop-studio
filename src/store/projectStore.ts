@@ -35,7 +35,7 @@ import {
 } from '../model/revision'
 import type { LoopEdge, LoopNode } from '../model/types'
 import type { DocPhase, DocTime, ImportSourceTable, ModelSemanticsVersion, ResourceKindDecl, SavedFrame, Timetable } from '../model/serialize'
-import { bootProjectHeader, isEditBlocked, rebaseHistoryOnProjectHeader, setAutosaveProjectHeader, setDocumentBoundarySink, setHistorySidecar, useGraphStore } from './graphStore'
+import { bootProjectHeader, isEditBlocked, liveDocument, rebaseHistoryOnProjectHeader, setAutosaveProjectHeader, setDocumentBoundarySink, setHistorySidecar, useGraphStore } from './graphStore'
 import { useDataImportStore } from './dataImportStore'
 import { useFrameStore } from './frameStore'
 import type { ReviewTarget } from './reviewTarget'
@@ -277,26 +277,15 @@ function parseHeader(raw: unknown): OpenProject | null {
   }
 }
 
-/** the live graph's canonical content — nodes + edges + the on-screen saved
- *  `frames` (SEMANTICS-R5.md §R5-6: a frame edit is full revision content, it
- *  flips `dirty` and moves this digest exactly like a `label` rename). Computed
- *  fresh every call (§R2, no reliance on the debounced flag). */
+/** the live graph's canonical content — the whole live document (#628
+ *  `liveDocument`): the on-screen saved `frames` (SEMANTICS-R5.md §R5-6: a frame
+ *  edit is full revision content, it flips `dirty` and moves this digest exactly
+ *  like a `label` rename), the data-import records (§R8-6), the kinds table, the
+ *  step length, the timetables and the phases. Computed fresh every call (§R2,
+ *  no reliance on the debounced flag). */
 function liveContent() {
-  const g = useGraphStore.getState()
-  return canonicalContent(
-    {
-      nodes: g.nodes,
-      edges: g.edges,
-      frames: useFrameStore.getState().snapshot(),
-      // `SEMANTICS-R8.md` §R8-6 — the on-screen saved data-import records are
-      // full revision content too, same posture as `frames` above.
-      dataImports: useDataImportStore.getState().snapshot(), kinds: useGraphStore.getState().kinds, // loop-model/3 — the table is content too
-      time: useGraphStore.getState().time, // loop-model/4 — and the step length
-      timetables: useGraphStore.getState().timetables, // loop-model/5 — and the timetables
-      phases: useGraphStore.getState().phases, // loop-revision/13 — and the phases
-    },
-    { modelVersion: g.modelVersion },
-  )
+  const d = liveDocument()
+  return canonicalContent(d, { modelVersion: d.modelVersion })
 }
 /** the live graph's canonical digest — see {@link liveContent}. Kept identical
  *  to `revisionIO.currentTargetDigest()`, the value Apply checks it against. */
@@ -485,15 +474,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         baseRevisionId = null
         baseBaselineDigest = null
         pr = planRevisionExport({
-          doc: {
-            nodes: g.nodes,
-            edges: g.edges,
-            frames: useFrameStore.getState().snapshot(),
-            dataImports: useDataImportStore.getState().snapshot(), kinds: useGraphStore.getState().kinds, // loop-model/3 — the table is content too
-            time: useGraphStore.getState().time, // loop-model/4 — and the step length
-            timetables: useGraphStore.getState().timetables, // loop-model/5 — and the timetables
-            phases: useGraphStore.getState().phases, // loop-revision/13 — and the phases
-          },
+          doc: liveDocument(), // #628 — the whole live document
           modelVersion: g.modelVersion,
           project: { projectId, revisionId: mkId('rev'), parentId: null, lineage: [] },
           dirty: false,
@@ -507,15 +488,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         baseRevisionId = o.revisionId
         baseBaselineDigest = o.baselineDigest
         pr = planRevisionExport({
-          doc: {
-            nodes: g.nodes,
-            edges: g.edges,
-            frames: useFrameStore.getState().snapshot(),
-            dataImports: useDataImportStore.getState().snapshot(), kinds: useGraphStore.getState().kinds, // loop-model/3 — the table is content too
-            time: useGraphStore.getState().time, // loop-model/4 — and the step length
-            timetables: useGraphStore.getState().timetables, // loop-model/5 — and the timetables
-            phases: useGraphStore.getState().phases, // loop-revision/13 — and the phases
-          },
+          doc: liveDocument(), // #628 — the whole live document
           modelVersion: g.modelVersion,
           project: { projectId: o.projectId, revisionId: o.revisionId, parentId: o.parentId, lineage: o.lineage },
           dirty: isDirty,
@@ -600,15 +573,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
       return planProposalExport({
         modelVersion: g.modelVersion,
-        doc: {
-          nodes: g.nodes,
-          edges: g.edges,
-          frames: useFrameStore.getState().snapshot(),
-          dataImports: useDataImportStore.getState().snapshot(), kinds: useGraphStore.getState().kinds, // loop-model/3 — the table is content too
-          time: useGraphStore.getState().time, // loop-model/4 — and the step length
-          timetables: useGraphStore.getState().timetables, // loop-model/5 — and the timetables
-          phases: useGraphStore.getState().phases, // loop-revision/13 — and the phases
-        },
+        doc: liveDocument(), // #628 — the whole live document
         project: { projectId: o.projectId, revisionId: o.revisionId, lineage: o.lineage },
         dirty: isDirty,
         // §R6 — re-exporting an edited proposal keeps the ORIGINAL pinned base,
