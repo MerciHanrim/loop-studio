@@ -14,11 +14,9 @@ import {
   abortError,
   aggregateRuns,
   checkRunOptions,
-  projectMemory,
-  resolveTracked,
+  prepareRun,
   runMonteCarloCooperative,
   runSeed,
-  CELL_LIMIT,
   type MonteCarloResult,
   type RunConfig,
   type RunOptions,
@@ -72,26 +70,16 @@ export async function runMonteCarloParallel(
   }
 
   const { runs, steps } = config
-  if (!Number.isInteger(runs) || runs < 1) throw new Error(`runs must be an integer ≥ 1 (got ${runs})`)
-  if (!Number.isInteger(steps) || steps < 1) throw new Error(`steps must be an integer ≥ 1 (got ${steps})`)
-
-  const { pools, dropped } = resolveTracked(nodes, config.tracked)
-  const poolCount = pools.length
-  const span = steps + 1
+  // the job size only sizes the projected footprint until `prepareRun` has
+  // checked `runs`; an invalid `runs` is refused there first, as before
   const jobSize = Math.max(
     1,
     Math.floor(options.jobSize ?? (Math.ceil(runs / (workers * 4)) || 1)),
   )
-
-  const proj = projectMemory(runs, steps, poolCount, workers, jobSize)
-  if (proj.overLimit) {
-    throw new Error(
-      `Monte-Carlo config exceeds the ${CELL_LIMIT.toLocaleString()}-cell limit: ` +
-        `runs ${runs} × (steps ${steps} + 1) × ${poolCount} tracked Pool(s) = ` +
-        `${proj.seriesCells.toLocaleString()} cells (~${Math.round(proj.projectedBytes / 1e6)} MB projected). ` +
-        `Reduce runs, steps, or the tracked Pool list.`,
-    )
-  }
+  // #630 — the same checks as the local paths, in the same order; the worker
+  // buffers make the over-limit text's projected footprint this path's own
+  const { pools, dropped, span } = prepareRun(nodes, config, { workers, batchSize: jobSize })
+  const poolCount = pools.length
   if (options.signal?.aborted) throw abortError(0)
 
   // lazy so importing this module never evaluates the worker chunk (vitest, SSR)

@@ -366,7 +366,8 @@ by construction.
 ### GZ3.5 One global `End`, gated by all three zones having actually completed
 
 Checked directly, `src/engine/step.ts` (`if (k === 'end') ended = true`) and
-`src/engine/montecarlo.ts`'s `runRange` (`if (!ended) { st = step(...); if
+`src/engine/montecarlo.ts`'s `simulateRun`, the per-run loop `runRange` and
+the local paths share since #630 (`if (!ended) { st = step(...); if
 (st.ended) ended = true }`, then no further `step()` calls that run):
 **`SimState.ended` is one global boolean for the entire graph**, not
 per-node. The instant ANY `End` node anywhere receives inflow, the WHOLE

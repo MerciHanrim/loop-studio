@@ -12,6 +12,7 @@ import type { LoopEdge, LoopNode } from '../model/types'
 import { mix32 } from './rng'
 import { initSim, step } from './step'
 import type { ModelVersion } from './flow'
+import type { SimValues } from './types'
 import type { ResourceKindDecl } from '../model/kinds'
 import type { DocTime } from '../model/units'
 import type { Timetable } from '../model/timetable'
@@ -227,11 +228,45 @@ export function abortError(completedRuns: number): Error {
 export { resolveTracked }
 
 /**
+ * #630 — run `run`, the one per-run loop every path uses: the run's seed
+ * (§MC2), a fresh `initSim` (I9-S), step 0, then `step()` until the run ends,
+ * its last values carried forward to `steps` after that. `write(t, values)` is
+ * called once for each t = 0…steps with that step's values; each caller writes
+ * them in its own layout (`runRange` the Worker envelope, `fillOneRun` the
+ * per-Pool store). Returns the run's seed and the step it ended on, or `-1`.
+ */
+export function simulateRun(
+  nodes: LoopNode[],
+  edges: LoopEdge[],
+  config: RunConfig,
+  run: number,
+  write: (t: number, values: SimValues) => void,
+): { seed: number; endedAt: number } {
+  const seed = runSeed(config.baseSeed, run)
+  let st = initSim(nodes, { kinds: config.kinds, time: config.time })
+  write(0, st.values)
+  let ended = false
+  let endedAt = -1
+  for (let t = 1; t <= config.steps; t++) {
+    if (!ended) {
+      st = step(nodes, edges, st, seed, config.modelVersion ?? 1, { kinds: config.kinds, time: config.time, timetables: config.timetables }).state
+      if (st.ended) {
+        ended = true
+        endedAt = st.step // a `stop` table ends the run before step `t`
+      }
+    }
+    write(t, st.values)
+  }
+  return { seed, endedAt }
+}
+
+/**
  * Execute run indices `[startRun, endRun)` and return their raw trajectories in
  * the run-major envelope layout (SEMANTICS-B2.md §MC7.1):
  *   values[ ((localRun * (steps+1) + step) * poolCount) + poolIndex ]
  * `endedAt[localRun]` is the step the run ended on, or `-1`. This is what a
  * Worker computes and posts back; the main thread de-interleaves and aggregates.
+ * Each run is `simulateRun`; this only lays its values out.
  */
 export function runRange(
   nodes: LoopNode[],
@@ -249,36 +284,32 @@ export function runRange(
 
   for (let r = startRun; r < endRun; r++) {
     const lr = r - startRun
-    const seed = runSeed(config.baseSeed, r)
-    let st = initSim(nodes, { kinds: config.kinds, time: config.time })
-    for (let p = 0; p < poolCount; p++) values[(lr * span + 0) * poolCount + p] = st.values[poolIds[p]] ?? 0
-    let ended = false
-    for (let t = 1; t <= config.steps; t++) {
-      if (!ended) {
-        st = step(nodes, edges, st, seed, config.modelVersion ?? 1, { kinds: config.kinds, time: config.time, timetables: config.timetables }).state
-        if (st.ended) {
-          ended = true
-          endedAt[lr] = st.step // a `stop` table ends the run before step `t`
-        }
-      }
-      for (let p = 0; p < poolCount; p++)
-        values[(lr * span + t) * poolCount + p] = st.values[poolIds[p]] ?? 0
-    }
+    endedAt[lr] = simulateRun(nodes, edges, config, r, (t, v) => {
+      for (let p = 0; p < poolCount; p++) values[(lr * span + t) * poolCount + p] = v[poolIds[p]] ?? 0
+    }).endedAt
   }
   return { values, endedAt }
 }
 
-// ── shared run machinery (one implementation for sync + cooperative) ──────
+// ── shared run machinery (one implementation for every path) ──────────────
 type Prepared = { pools: { id: string; label: string }[]; dropped: string[]; span: number }
 
-/** Validate the config, resolve tracked Pools, and enforce CELL_LIMIT.
- *  Cheap — no large allocations. Throws on an invalid or over-limit config. */
-function prepareRun(nodes: LoopNode[], config: RunConfig): Prepared {
+/** Validate the config, resolve tracked Pools, and enforce CELL_LIMIT — for
+ *  every path (#630). Cheap — no large allocations. Throws on an invalid or
+ *  over-limit config. `buffers` only sizes the projected footprint the
+ *  over-limit text reports: the local paths keep the defaults (1 × 64), the
+ *  parallel driver passes its worker count and job size, so the same config
+ *  reports ~80 MB on one and ~90 MB on the other, as before. */
+export function prepareRun(
+  nodes: LoopNode[],
+  config: RunConfig,
+  buffers: { workers: number; batchSize: number } = { workers: 1, batchSize: 64 },
+): Prepared {
   const { runs, steps } = config
   if (!Number.isInteger(runs) || runs < 1) throw new Error(`runs must be an integer ≥ 1 (got ${runs})`)
   if (!Number.isInteger(steps) || steps < 1) throw new Error(`steps must be an integer ≥ 1 (got ${steps})`)
   const { pools, dropped } = resolveTracked(nodes, config.tracked)
-  const proj = projectMemory(runs, steps, pools.length)
+  const proj = projectMemory(runs, steps, pools.length, buffers.workers, buffers.batchSize)
   if (proj.overLimit) {
     throw new Error(
       `Monte-Carlo config exceeds the ${CELL_LIMIT.toLocaleString()}-cell limit: ` +
@@ -303,26 +334,17 @@ type RunFill = {
 
 /** Compute run `i` and write it into the run-major per-Pool `store`. The local
  *  paths run every run here — sync and cooperative both call it in ascending
- *  index order, so their `store` / `endedAt` are identical. A Worker runs its
- *  runs in `runRange` (above) instead; one per-run loop for both is #630. */
+ *  index order, so their `store` / `endedAt` are identical. The run itself is
+ *  `simulateRun`, the same loop a Worker runs through `runRange` (#630); this
+ *  only lays its values out. */
 function fillOneRun(f: RunFill, i: number): void {
   const { nodes, edges, config, pools, span, store, endedAt, runSeeds } = f
   const poolCount = pools.length
-  const seed = runSeed(config.baseSeed, i)
-  runSeeds[i] = seed
-  let st = initSim(nodes, { kinds: config.kinds, time: config.time })
-  for (let p = 0; p < poolCount; p++) store[p][i * span] = st.values[pools[p].id] ?? 0
-  let ended = false
-  for (let t = 1; t <= config.steps; t++) {
-    if (!ended) {
-      st = step(nodes, edges, st, seed, config.modelVersion ?? 1, { kinds: config.kinds, time: config.time, timetables: config.timetables }).state
-      if (st.ended) {
-        ended = true
-        endedAt[i] = st.step
-      }
-    }
-    for (let p = 0; p < poolCount; p++) store[p][i * span + t] = st.values[pools[p].id] ?? 0
-  }
+  const r = simulateRun(nodes, edges, config, i, (t, v) => {
+    for (let p = 0; p < poolCount; p++) store[p][i * span + t] = v[pools[p].id] ?? 0
+  })
+  runSeeds[i] = r.seed
+  endedAt[i] = r.endedAt
 }
 
 // ── the synchronous reference ────────────────────────────────────────────
