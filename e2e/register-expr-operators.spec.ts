@@ -46,8 +46,10 @@ async function setInput(page: Page, value: string, selStart: number, selEnd = se
     [value, selStart, selEnd] as const,
   )
   // a value whose caret sits in an `@…` token opens the autocomplete popover,
-  // which overlays the operator row; dismiss it so button clicks land.
-  await expr(page).press('Escape')
+  // which overlays the operator row; dismiss it so button clicks land. Only
+  // then: with no list open, Escape cancels an unfinished draft (#631), so
+  // `1 2` or `1 + ` would go back to the stored expression.
+  if ((await expr(page).getAttribute('aria-expanded')) === 'true') await expr(page).press('Escape')
 }
 
 test.beforeEach(async ({ page }) => {
