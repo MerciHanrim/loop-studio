@@ -17,7 +17,7 @@ dialog-survival (§TR5), start-up theme and menu keyboard sections still hold.
 | Menu bar | 32px tall | `Toolbar.tsx` |
 | Tool row | 42px tall | `Toolbar.tsx`, `workbench/toolRowFit.ts` |
 | Left list | 272px wide | `workbench/LeftPanel.tsx` |
-| Right panel | 344px wide | `Inspector.tsx`, `workbench/Relations.tsx` |
+| Right panel | 344px wide | `Inspector.tsx`, `inspector/`, `workbench/Relations.tsx` |
 | Analysis area | its least height by default (the chart at 140px), resizable | `TimelineChart.tsx` |
 | Status bar | 26px tall | `workbench/StatusBar.tsx` |
 
