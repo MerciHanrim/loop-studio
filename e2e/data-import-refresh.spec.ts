@@ -199,6 +199,96 @@ test.describe('closing Manage bindings discards a rename draft (#615 item 4)', (
   })
 })
 
+// #631 — the rename on the shared draft rule (docs/draft-fields.md): Enter confirms
+// and keeps the focus; a name the store refuses keeps its draft, and its error text
+// shows with `aria-invalid` once the edit is confirmed, never while typing, and goes
+// when typing starts again. Before: Enter did nothing; the error showed only after
+// leaving the field, without `aria-invalid`, and stayed while a new name was typed
+// (an "empty" error over `L`); a refused draft and its error came back after the
+// Refresh wizard. Lumi: that draft is dropped there, as a field that goes away drops
+// its draft; a valid name is still saved by the blur before the wizard opens.
+test.describe('the table rename on the shared draft rule (#631)', () => {
+  const nameField = (page: Page) => manageDialog(page).getByLabel('Table name')
+  const error = (page: Page) => manageDialog(page).locator('.import__error')
+  const state = async (page: Page) => ({ label: (await dataImportTables(page))[0].label, undo: (await gs(page)).past.length })
+  const focused = (page: Page) => nameField(page).evaluate((el) => el === document.activeElement)
+
+  test.beforeEach(async ({ page }) => {
+    await importItemsTable(page)
+    await openManage(page)
+  })
+
+  test('Enter renames the table and keeps the focus in the field; leaving it then stores nothing more', async ({ page }) => {
+    const before = await state(page)
+    await nameField(page).fill('Loot Items')
+    await nameField(page).press('Enter')
+    await expect.poll(async () => (await state(page)).label).toBe('Loot Items')
+    expect(await state(page)).toEqual({ label: 'Loot Items', undo: before.undo + 1 })
+    expect(await focused(page)).toBe(true)
+    await nameField(page).press('Tab')
+    expect(await state(page)).toEqual({ label: 'Loot Items', undo: before.undo + 1 })
+  })
+
+  test('a blank name: no error while typing; Enter shows it with aria-invalid and keeps the draft and the focus; typing again clears both', async ({ page }) => {
+    const before = await state(page)
+    await nameField(page).fill('')
+    await expect(error(page)).toHaveCount(0)
+    await expect(nameField(page)).not.toHaveAttribute('aria-invalid', 'true')
+    await nameField(page).press('Enter')
+    await expect(error(page)).toHaveText('The table name is empty.')
+    await expect(nameField(page)).toHaveAttribute('aria-invalid', 'true')
+    await expect(nameField(page)).toHaveValue('')
+    expect(await focused(page)).toBe(true)
+    expect(await state(page)).toEqual(before)
+    await nameField(page).press('L')
+    await expect(error(page)).toHaveCount(0)
+    await expect(nameField(page)).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(nameField(page)).toHaveValue('L')
+    expect(await state(page)).toEqual(before)
+  })
+
+  test('leaving the field with a refused name shows its error with aria-invalid; spaces only count as blank, and over 200 characters is too long', async ({ page }) => {
+    const before = await state(page)
+    await nameField(page).fill('   ')
+    await nameField(page).press('Tab')
+    await expect(error(page)).toHaveText('The table name is empty.')
+    await expect(nameField(page)).toHaveAttribute('aria-invalid', 'true')
+    await expect(nameField(page)).toHaveValue('   ')
+    await nameField(page).fill('x'.repeat(201))
+    await nameField(page).press('Enter')
+    await expect(error(page)).toHaveText('The table name is too long (maximum 200 characters).')
+    await expect(nameField(page)).toHaveAttribute('aria-invalid', 'true')
+    expect(await state(page)).toEqual(before)
+  })
+
+  test('a refused draft is dropped by the Refresh wizard: back in the dialog, the stored name shows with no error', async ({ page }) => {
+    const before = await state(page)
+    await nameField(page).fill('')
+    await nameField(page).press('Tab')
+    await expect(error(page)).toHaveText('The table name is empty.')
+    await manageDialog(page).getByRole('button', { name: 'Refresh…' }).click()
+    await expect(refreshDialog(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(refreshDialog(page)).toBeHidden()
+    await expect(manageDialog(page)).toBeVisible()
+    await expect(nameField(page)).toHaveValue('Items')
+    await expect(error(page)).toHaveCount(0)
+    await expect(nameField(page)).not.toHaveAttribute('aria-invalid', 'true')
+    expect(await state(page)).toEqual(before)
+  })
+
+  test('as before: a valid draft is saved by the press on Refresh, before the wizard opens', async ({ page }) => {
+    const before = await state(page)
+    await nameField(page).fill('Loot Items')
+    await manageDialog(page).getByRole('button', { name: 'Refresh…' }).click()
+    await expect(refreshDialog(page)).toBeVisible()
+    expect(await state(page)).toEqual({ label: 'Loot Items', undo: before.undo + 1 })
+    await page.keyboard.press('Escape')
+    await expect(manageDialog(page)).toBeVisible()
+    await expect(nameField(page)).toHaveValue('Loot Items')
+  })
+})
+
 test('refresh: an added row, a missing row, and an auto-applied value change commit as ONE atomic entry; Undo reverts nodes and the table together', async ({
   page,
 }) => {
