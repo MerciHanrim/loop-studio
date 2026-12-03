@@ -100,7 +100,7 @@
       "evidence": "MiB, formatted by `MiB()`."
     },
     {
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/StateLineFields.tsx",
       "enclosing": "ActivatorField",
       "key": "<computed> key",
       "arg": "kind",
@@ -110,7 +110,7 @@
       "evidence": "The resolved node's KIND from the model vocabulary (`pool`, `source`, …); the `as { kind?: string }` cast is what widened the type, not the values."
     },
     {
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/StateLineFields.tsx",
       "enclosing": "describeActivator",
       "key": "inspector.activator.describe",
       "arg": "op",
@@ -120,7 +120,7 @@
       "evidence": "A comparison OPERATOR from the activator parse."
     },
     {
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/StateLineFields.tsx",
       "enclosing": "ActivatorField",
       "key": "inspector.activator.preview.resolved",
       "arg": "offsetText",
@@ -130,7 +130,7 @@
       "evidence": "'' or ` + 3` / ` − 3` — a sign and digits, built two lines above."
     },
     {
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/StateLineFields.tsx",
       "enclosing": "ActivatorField",
       "key": "inspector.activator.preview.resolved",
       "arg": "op",
@@ -150,7 +150,7 @@
       "evidence": "`String(v)` for a finite number, otherwise the literal '0' — digits only."
     },
     {
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/StateLineFields.tsx",
       "enclosing": "describeLabel",
       "key": "inspector.label.describe.add",
       "arg": "amount",
@@ -160,7 +160,7 @@
       "evidence": "Either `t('inspector.label.amountSource')` or `String(p.n)`."
     },
     {
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/StateLineFields.tsx",
       "enclosing": "describeLabel",
       "key": "inspector.label.describe.set",
       "arg": "amount",
@@ -170,7 +170,7 @@
       "evidence": "Either `t('inspector.label.amountSource')` or `String(p.n)` — a catalog string or digits."
     },
     {
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/StateLineFields.tsx",
       "enclosing": "describeLabel",
       "key": "inspector.label.describe.subtract",
       "arg": "amount",

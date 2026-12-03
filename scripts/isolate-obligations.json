@@ -318,7 +318,7 @@
         "decisions-inspector.json sites[11]",
         "decisions-inspector.json sites[12]"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/StateLineFields.tsx",
       "enclosing": "LabelTimingField",
       "carries": "RAW document values via `rawOrDash`",
       "note": "TWO recorded rows, ONE producer: `groupLine` is one catalog call rendered at two JSX sites (the editable path and the read-only path). TWO arguments, both isolated.",
@@ -579,7 +579,7 @@
       "rows": [
         "c3.5-sweep Inspector.tsx inspector.activator.preview.resolved {paramLabel}"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/StateLineFields.tsx",
       "enclosing": "ActivatorField",
       "carries": "a user PARAMETER label, falling back to a node id",
       "why": "`auto` and not `ltr` because the PRIMARY value is free text whose direction is not known in advance; the id fallback is the exception, not the rule.",
@@ -600,7 +600,7 @@
       "rows": [
         "c3.5-sweep Inspector.tsx inspector.activator.preview.{unknown,notParam,nonFinite,overflow} {id}"
       ],
-      "file": "src/components/Inspector.tsx",
+      "file": "src/components/inspector/StateLineFields.tsx",
       "enclosing": "ActivatorField",
       "carries": "a NODE ID, in the four unresolved-activator sentences",
       "note": "The key is a local `const key` whose initializer is a three-deep conditional of four literals. `resolveKeys` resolves it to that closed set; before C3.5 the checker could only resolve a literal or a named map.",
