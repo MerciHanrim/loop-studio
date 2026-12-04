@@ -13,8 +13,9 @@ import { resolve } from 'node:path'
  * has no `nodes`; both callers then skip the Template. That is today's
  * behaviour, moved here unchanged. It does not report the broken file itself:
  * in check-template-labels, `canonicalIds` reports an example it cannot read
- * for every Template that has a dictionary. Whether these readers should fail
- * closed is a separate issue.
+ * for every Template that has a dictionary. gen-known-labels, in write mode,
+ * then writes a shorter file without a warning; whether these readers should
+ * fail closed is issue #798.
  */
 export function canonicalLabels(root, tplId) {
   try {
