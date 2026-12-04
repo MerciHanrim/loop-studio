@@ -9,7 +9,8 @@ import { STORAGE_KEY } from '../model/serialize'
 // project header, Timeline series), no record, an unreadable record (held), a
 // storage read the browser refuses, a temporary session, and a proposal header
 // (dropped, with its notice). The record itself must be what it was after the
-// boot (the proposal drop rewrites it without the header, at once).
+// boot (the proposal drop rewrites it without the header, at once). The one
+// change #637 made here: the stores read the record once, not once each.
 
 class MemStorage {
   m = new Map<string, string>()
@@ -126,7 +127,8 @@ describe('#637 — what the stores boot from the autosave record', () => {
     expect(now).toEqual(live)
     expect(b.port.storageSession.isWorkHeld()).toBe(false)
     expect(mem.getItem(STORAGE_KEY)).toBe(text)
-    expect(b.reads, 'reads of the record while the stores start').toBe(4)
+    // #637 — once for the four stores (4 on main: one per store)
+    expect(b.reads, 'reads of the record while the stores start').toBe(1)
   })
 
   it('no record: the sample, no frames, no tables, no header; nothing written', async () => {
@@ -137,7 +139,7 @@ describe('#637 — what the stores boot from the autosave record', () => {
     expect(now).toMatchObject({ frames: [], tables: [], open: null, dirty: false, bootNotice: null, timelineSeries: 'auto' })
     expect(b.port.storageSession.isWorkHeld()).toBe(false)
     expect(mem.getItem(STORAGE_KEY)).toBeNull()
-    expect(b.reads).toBe(4)
+    expect(b.reads).toBe(1)
   })
 
   it('an unreadable record: held, the sample, no frames, no tables, no header; the record byte-identical', async () => {
@@ -147,7 +149,7 @@ describe('#637 — what the stores boot from the autosave record', () => {
     expect(b.g.useGraphStore.getState().pristineSample).toBe(true)
     expect(held(b)).toMatchObject({ frames: [], tables: [], open: null, bootNotice: null, timelineSeries: 'auto' })
     expect(mem.getItem(STORAGE_KEY)).toBe(text)
-    expect(b.reads).toBe(4)
+    expect(b.reads).toBe(1)
   })
 
   it('a storage read the browser refuses: the sample, not held, nothing thrown', async () => {

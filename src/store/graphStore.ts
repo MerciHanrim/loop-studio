@@ -8,6 +8,7 @@ import {
 } from '@xyflow/react'
 import { create } from 'zustand'
 import { useAutosaveStore } from './autosaveStore'
+import { bootRecord } from './bootRecord'
 import { useI18n } from '../i18n/store'
 import { defaultNodeLabel } from '../i18n/nodeDefaults'
 import { relabelFramesForLocale, relabelNodesForLocale, relabelPhasesForLocale, relabelTablesForLocale } from '../i18n/templateLabels/relabel'
@@ -61,7 +62,6 @@ import { anyUnchecked, canonicalPhase, clearUnchecked, type DocPhase } from '../
 import { parseActivatorExpr } from '../engine'
 import {
   deserialize,
-  loadFromStorage,
   DI_LABEL_MAX,
   minimumModelVersion,
   type ModelSemanticsVersion,
@@ -575,9 +575,9 @@ export function seedAutosaveTimelineSeries(ts: TimelineSeries): void {
 }
 
 /** The raw project header from the last autosave record — read once by
- *  `projectStore` on boot. */
+ *  `projectStore` on boot, from the record the stores share (#637). */
 export function bootProjectHeader(): unknown {
-  return loadFromStorage()?.project ?? null
+  return bootRecord()?.project ?? null
 }
 
 /** The Timeline visible-series selection from the last autosave record — read
@@ -1014,7 +1014,7 @@ export const selectSelectedNodeCount = (s: { nodes: { selected?: boolean }[] }):
   s.nodes.reduce((n, x) => n + (x.selected ? 1 : 0), 0)
 
 export const useGraphStore = create<GraphStore>((set, get) => {
-  const stored = loadFromStorage()
+  const stored = bootRecord() // #637 — the record the four boot readers share
   const boot = normalizeGraph(stored ?? makeSample())
   const bootModelVersion: ModelSemanticsVersion = stored?.modelVersion ?? 1
   autosaveProjectHeader = stored?.project ?? null
