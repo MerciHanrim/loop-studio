@@ -16,44 +16,36 @@ import { loadFromStorage, type ImportSourceTable } from '../model/serialize'
 // new set through the sidecar below, so a batch and its records always move
 // together (#423: this header used to say no UI wrote them yet).
 
+// #634 — the tables are SHARED, never copied: `loadTables` keeps the array it is
+// given and `snapshot` returns the store's own, so the store, every undo-history
+// entry, the autosave and an Export read the same objects. That holds because
+// nothing writes a table in place: every writer (an import, a refresh, a rename)
+// builds new tables and a new array, and a reader only reads. Copying them was a
+// guard against an in-place edit path that never came, and it cost a full copy of
+// every row per history entry (100 entries held about 1.2 GB at 2 × 20,000 rows).
+// `dataImportShared.test.ts` runs every writer, Undo and Redo over deep-frozen
+// tables, so a write into one fails there.
+
 type DataImportStore = {
-  tables: ImportSourceTable[]
+  tables: readonly ImportSourceTable[]
 
   /** document load / undo sidecar (NO history of their own) — replace the
-   *  whole set from a document's saved records (or `[]`). Mirrors
-   *  `frameStore.loadFrames`. */
+   *  whole set with a document's saved records (or `[]`), kept as given (not
+   *  copied; never written in place). Mirrors `frameStore.loadFrames`. */
   loadTables: (saved: readonly ImportSourceTable[] | null) => void
-  /** the wire-shaped snapshot for `serialize` / autosave / the undo sidecar. */
-  snapshot: () => ImportSourceTable[]
+  /** the records for `serialize` / autosave / the undo sidecar: the store's own
+   *  array, not a copy (read only). */
+  snapshot: () => readonly ImportSourceTable[]
 }
-
-/** Deep-clone one table — columns AND rows, including each row's three value
- *  maps (`number` / `label` / `foreignKey`). A shallow `{...t, columns:
- *  [...t.columns], rows: [...t.rows]}` still shares the column / row / map
- *  OBJECTS themselves: a later in-place mutation of one (Phase 1B's own
- *  future edit path) would silently change every past `snapshot()` already
- *  captured into an undo-history entry, corrupting Undo. */
-const cloneTable = (t: ImportSourceTable): ImportSourceTable => ({
-  sourceTableId: t.sourceTableId,
-  label: t.label,
-  columns: t.columns.map((c) => ({ ...c })),
-  rows: t.rows.map((r) => ({
-    sourceKey: r.sourceKey,
-    number: { ...r.number },
-    label: { ...r.label },
-    foreignKey: { ...r.foreignKey },
-  })),
-})
 
 export const useDataImportStore = create<DataImportStore>((set, get) => ({
   tables: [],
 
   loadTables: (saved) => {
-    const list = Array.isArray(saved) ? saved : []
-    set({ tables: list.map(cloneTable) })
+    set({ tables: Array.isArray(saved) ? saved : [] })
   },
 
-  snapshot: () => get().tables.map(cloneTable),
+  snapshot: () => get().tables,
 }))
 
 // Register the saved-records undo sidecar: `graphStore` captures `snapshot()`

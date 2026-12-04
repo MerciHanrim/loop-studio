@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { ImportSourceTable } from '../model/serialize'
 import { useDataImportStore } from './dataImportStore'
+import { useGraphStore } from './graphStore'
 
 // docs/data-import.md (`loop-revision/8`) — the storage-foundation sidecar
-// store. Phase 1A ships no interactive mutation UI, so the only surface to
-// test is load / snapshot and the undo-sidecar's deep-copy guarantee.
+// store: load / snapshot, and (#634) the sharing of the tables with the
+// undo sidecar.
 
-const reset = () => useDataImportStore.getState().loadTables([])
+const reset = () => {
+  useGraphStore.getState().newGraph()
+  useDataImportStore.getState().loadTables([])
+}
 
 const table = (): ImportSourceTable => ({
   sourceTableId: 'srctable_items',
@@ -31,60 +35,53 @@ describe('dataImportStore', () => {
     expect(useDataImportStore.getState().tables).toEqual([])
   })
 
-  // The regression this guards: a shallow `{...t, columns: [...t.columns],
-  // rows: [...t.rows]}` still shares the COLUMN / ROW / value-map objects
-  // themselves across every snapshot taken before a later in-place mutation
-  // (Phase 1B's own future edit path) — corrupting every past undo-history
-  // entry that captured one. `snapshot()` / `loadTables()` must deep-clone
-  // down to each row's `number` / `label` / `foreignKey` map.
-  describe('snapshot() / loadTables() are deep clones — mutating the source never moves a snapshot', () => {
-    it('mutating the LIVE store after taking a snapshot does not change the snapshot', () => {
-      useDataImportStore.getState().loadTables([table()])
-      const snap = useDataImportStore.getState().snapshot()
-
-      // mutate the live store's underlying objects in place (simulating a
-      // future Phase 1B edit that writes through an existing reference)
-      const live = useDataImportStore.getState().tables[0]
-      live.rows[0].number.srccol_w = 999
-      live.columns[0].header = 'CHANGED'
-
-      expect(snap[0].rows[0].number.srccol_w).toBe(10)
-      expect(snap[0].columns[0].header).toBe('weight')
-    })
-
-    it('mutating a snapshot after loadTables() does not change the live store', () => {
-      const t = table()
-      useDataImportStore.getState().loadTables([t])
-
-      const snap = useDataImportStore.getState().snapshot()
-      snap[0].rows[0].number.srccol_w = 999
-      snap[0].columns[0].header = 'CHANGED'
-      snap[0].rows[0].label.extra = 'x'
-
-      expect(useDataImportStore.getState().tables[0].rows[0].number.srccol_w).toBe(10)
-      expect(useDataImportStore.getState().tables[0].columns[0].header).toBe('weight')
-      expect(useDataImportStore.getState().tables[0].rows[0].label).toEqual({})
-    })
-
-    it('mutating the ORIGINAL object passed to loadTables() after the call does not change the live store', () => {
-      const t = table()
-      useDataImportStore.getState().loadTables([t])
-      t.rows[0].number.srccol_w = 999
-      t.columns[0].header = 'CHANGED'
-
-      expect(useDataImportStore.getState().tables[0].rows[0].number.srccol_w).toBe(10)
-      expect(useDataImportStore.getState().tables[0].columns[0].header).toBe('weight')
-    })
-
-    it('two snapshots taken back-to-back share no mutable object references', () => {
+  // #634 — the tables are shared, not copied (they used to be deep-cloned on
+  // every snapshot and load). That is safe only because nothing writes a table
+  // in place: `dataImportShared.test.ts` runs every writer, Undo and Redo over
+  // deep-frozen tables. These pin the sharing itself.
+  describe('snapshot() / loadTables() share the tables (#634)', () => {
+    it('snapshot() returns the store’s own array, the same one each time', () => {
       useDataImportStore.getState().loadTables([table()])
       const a = useDataImportStore.getState().snapshot()
       const b = useDataImportStore.getState().snapshot()
-      expect(a).toEqual(b)
-      expect(a[0]).not.toBe(b[0])
-      expect(a[0].columns[0]).not.toBe(b[0].columns[0])
-      expect(a[0].rows[0]).not.toBe(b[0].rows[0])
-      expect(a[0].rows[0].number).not.toBe(b[0].rows[0].number)
+      expect(a).toBe(useDataImportStore.getState().tables)
+      expect(b).toBe(a)
+    })
+
+    it('loadTables() keeps the array and the tables it was given', () => {
+      const list = [table(), { ...table(), sourceTableId: 'srctable_more', label: 'More' }]
+      useDataImportStore.getState().loadTables(list)
+      expect(useDataImportStore.getState().tables).toBe(list)
+      expect(useDataImportStore.getState().tables[1]).toBe(list[1])
+    })
+
+    it('history entries hold the store’s tables; Undo puts that same array back', () => {
+      const list = [table()]
+      useDataImportStore.getState().loadTables(list)
+      useGraphStore.getState().commitHistory('')
+      useGraphStore.getState().commitHistory('')
+      const past = useGraphStore.getState().past as { sidecar?: { d?: unknown } }[]
+      expect(past.at(-1)!.sidecar!.d).toBe(list)
+      expect(past.at(-2)!.sidecar!.d).toBe(list)
+      useDataImportStore.getState().loadTables([])
+      useGraphStore.getState().undo()
+      expect(useDataImportStore.getState().tables).toBe(list)
+    })
+
+    it('a rename makes a new array and a new table, keeps the other table as it is, and leaves the old array untouched', () => {
+      const items = table()
+      const more: ImportSourceTable = { ...table(), sourceTableId: 'srctable_more', label: 'More' }
+      const list = [items, more]
+      useDataImportStore.getState().loadTables(list)
+      expect(useGraphStore.getState().renameDataImportTable('srctable_items', 'Things')).toEqual({ ok: true })
+      const now = useDataImportStore.getState().tables
+      expect(now).not.toBe(list)
+      expect(now[0]).not.toBe(items)
+      expect(now[0].label).toBe('Things')
+      expect(now[0].rows).toBe(items.rows) // the rows are shared too: a rename does not touch them
+      expect(now[1]).toBe(more)
+      expect(list[0]).toBe(items)
+      expect(items.label).toBe('Items')
     })
   })
 })
