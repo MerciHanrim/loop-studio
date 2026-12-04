@@ -222,6 +222,7 @@ const ui = {
   'bootNotice.dismiss': 'Ausblenden',
   'autosave.failed.quota':
     'Das automatische Speichern hat aufgehört: Der Speicher dieses Browsers ist voll, Ihre letzten Änderungen werden auf diesem Gerät also nicht gesichert. Exportieren Sie eine Datei, um sie zu behalten.',
+  'autosave.earlierUnsaved': 'Ihre letzten Änderungen in diesem Tab wurden nicht gesichert: Das automatische Speichern hatte aufgehört, als die Seite neu geladen oder verlassen wurde. Dies ist das zuletzt in diesem Browser gespeicherte Diagramm. Wenn Sie eine Datei exportiert haben, öffnen Sie sie, um diese Änderungen zurückzuholen.',
   'autosave.failed.held': 'Das automatische Speichern ist angehalten: Ein in diesem Browser gespeichertes Diagramm ließ sich nicht öffnen und bleibt unverändert erhalten. Laden Sie die Seite neu, um es herunterzuladen oder zu verwerfen, und exportieren Sie eine Datei, um Ihre aktuelle Arbeit zu behalten.',
   'recovery.title': 'Das gespeicherte Diagramm ließ sich nicht öffnen',
   'recovery.body': 'Loop Studio hat ein in diesem Browser gespeichertes Diagramm gefunden, konnte es aber nicht lesen. Nichts wurde geändert, und nichts wird gespeichert, bis Sie entscheiden, was damit geschehen soll.',

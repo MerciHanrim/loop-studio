@@ -220,6 +220,7 @@ const ui = {
   'pwa.running.confirm': 'Aplicar e recarregar',
   'bootNotice.dismiss': 'Dispensar',
   'autosave.failed.quota': 'O gravação automático parou: o armazenamento deste navegador está cheio, por isso as suas últimas alterações não estão a ser guardadas neste dispositivo. Exporte um ficheiro para as manter.',
+  'autosave.earlierUnsaved': 'As suas últimas alterações neste separador não foram guardadas: a gravação automática tinha parado quando a página foi recarregada ou abandonada. Este é o último diagrama guardado neste navegador. Se exportou um ficheiro, abra-o para recuperar essas alterações.',
   'autosave.failed.held': 'A gravação automática está em pausa: um diagrama guardado neste navegador não pôde ser aberto e está a ser mantido tal como está. Recarregue a página para o transferir ou descartar, e exporte um ficheiro para manter o seu trabalho atual.',
   'recovery.title': 'Não foi possível abrir o diagrama guardado',
   'recovery.body': 'O Loop Studio encontrou um diagrama guardado neste navegador, mas não o conseguiu ler. Nada foi alterado, e nada será guardado até escolher o que fazer com ele.',

@@ -90,6 +90,27 @@ export type StorageKey = keyof typeof STORAGE_KEYS
  */
 export const RETIRED_STORAGE_KEYS = ['loop-studio/whats-new/announced/1', 'loop-studio/whats-new/opened/1', 'loop-studio:minimap-collapsed'] as const
 
+/**
+ * #795 — what Loop Studio keeps for ONE TAB only, in `sessionStorage`: gone when
+ * the tab closes, never seen by another tab, never the person's work or a
+ * preference. Its own registry and its own door (`tabPort`), apart from
+ * `STORAGE_KEYS`.
+ *
+ *   loop-studio:unsaved-at-unload  the page was left (a reload, a close, a
+ *               navigation) while the autosave was being refused, so the next
+ *               load of THIS tab can say that the last changes were not saved.
+ *               `sessionStorage` has its own room: with `localStorage` full to
+ *               the last unit this note is still written and still read after
+ *               a reload of the same tab, where a new `localStorage` key is
+ *               refused (measured 2026-12-05 in Chromium 151, Chrome 158 and
+ *               Edge 158).
+ */
+export const TAB_STORAGE_KEYS = {
+  'loop-studio:unsaved-at-unload': 'note',
+} as const
+export type TabStorageKey = keyof typeof TAB_STORAGE_KEYS
+export const UNSAVED_NOTE_KEY = 'loop-studio:unsaved-at-unload' satisfies TabStorageKey
+
 /** the one key that may be read before the gate and written by a temporary session */
 export const STORAGE_MODE_KEY = 'loop-studio:storage-mode' satisfies StorageKey
 /** the document record: the one key "Delete work data" removes */
@@ -183,6 +204,30 @@ export const storagePort = {
       case 'closed':
         return
     }
+  },
+}
+
+/**
+ * #795 — the door to this tab's own notes (`TAB_STORAGE_KEYS`), behind the same
+ * session as `storagePort`: shut before the gate (every call throws), a
+ * straight pass-through to `sessionStorage` in a personal browser. A temporary
+ * session reads nothing and writes nothing here (it leaves nothing behind, and
+ * its writes never fail, so it has nothing to note), but it may take back a
+ * note the personal session before it wrote in this tab; after a reset the
+ * door is shut like the other. Throws what the browser throws.
+ */
+export const tabPort = {
+  getItem(key: TabStorageKey): string | null {
+    if (state === 'gate') throw new StorageGateError('read', key)
+    return state === 'browser' ? sessionStorage.getItem(key) : null
+  },
+  setItem(key: TabStorageKey, value: string): void {
+    if (state === 'gate') throw new StorageGateError('write', key)
+    if (state === 'browser') sessionStorage.setItem(key, value)
+  },
+  removeItem(key: TabStorageKey): void {
+    if (state === 'gate') throw new StorageGateError('remove', key)
+    if (state === 'browser' || state === 'memory') sessionStorage.removeItem(key)
   },
 }
 
@@ -312,7 +357,7 @@ export const storageSession = {
   /**
    * "Reset all Loop Studio data": every registered key, and every retired one,
    * is removed from the browser's storage (the mode key included, so the gate
-   * is shown again), the
+   * is shown again), this tab's notes are removed from `sessionStorage`, the
    * temporary store is emptied, and the port closes until the page reloads, so
    * that no flush on the way out can store anything again. Returns the keys
    * that were present. Throws what the browser throws, before anything closes.
@@ -322,6 +367,14 @@ export const storageSession = {
     for (const key of [...Object.keys(STORAGE_KEYS), ...RETIRED_STORAGE_KEYS]) {
       if (localStorage.getItem(key) !== null) removed.push(key)
       localStorage.removeItem(key)
+    }
+    // #795 — and this tab's notes: nothing of Loop Studio's is left in the tab
+    // either. Best effort: where the tab's storage cannot be reached, no note
+    // was ever written there, and the reset goes on.
+    try {
+      for (const key of Object.keys(TAB_STORAGE_KEYS)) sessionStorage.removeItem(key)
+    } catch {
+      /* no tab storage: nothing to remove */
     }
     memory = new Map()
     state = 'closed'

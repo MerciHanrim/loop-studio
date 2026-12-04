@@ -203,6 +203,7 @@ const ui = {
   'pwa.running.confirm': 'Toepassen en herladen',
   'bootNotice.dismiss': 'Sluiten',
   'autosave.failed.quota': 'Automatisch opslaan is gestopt: de opslag van deze browser is vol, dus je laatste wijzigingen worden op dit apparaat niet bewaard. Exporteer een bestand om ze te behouden.',
+  'autosave.earlierUnsaved': 'Je laatste wijzigingen in dit tabblad zijn niet bewaard: automatisch opslaan stond stil toen de pagina werd herladen of verlaten. Dit is het laatste diagram dat in deze browser is opgeslagen. Heb je een bestand geëxporteerd, open het dan om die wijzigingen terug te halen.',
   'autosave.failed.held': 'Automatisch opslaan is gepauzeerd: een diagram dat in deze browser is opgeslagen kon niet worden geopend en blijft zoals het is. Herlaad de pagina om het te downloaden of te verwijderen, en exporteer een bestand om je huidige werk te bewaren.',
   'recovery.title': 'Het opgeslagen diagram kon niet worden geopend',
   'recovery.body': 'Loop Studio heeft een diagram gevonden dat in deze browser is opgeslagen, maar kon het niet lezen. Er is niets gewijzigd, en er wordt niets opgeslagen tot je kiest wat ermee moet gebeuren.',

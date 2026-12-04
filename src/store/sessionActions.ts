@@ -1,6 +1,7 @@
 import { classifyStoredText } from '../model/serialize'
-import { WORK_KEY, storagePort, storageSession } from '../storage/storagePort'
-import { persistNow, useGraphStore } from './graphStore'
+import { UNSAVED_NOTE_KEY, WORK_KEY, storagePort, storageSession, tabPort } from '../storage/storagePort'
+import { useAutosaveStore } from './autosaveStore'
+import { flushAutosave, persistNow, useGraphStore } from './graphStore'
 import { recommendedRunConfigForExport } from './mcStore'
 import { useSessionStore } from './sessionStore'
 
@@ -106,19 +107,89 @@ export function resetAllData(reload = true): string[] {
 }
 
 /**
- * The loss warning of a temporary session: a reload or a close would lose the
- * work, and the browser's own "leave this page?" dialog is the only thing that
- * can still stop it at that point. `beforeunload` is not fired by every
- * browser (iOS Safari does not), so this is a warning, never a guarantee; the
- * chip and the Storage area offer the export before it comes to this.
+ * #795 — is the autosave being refused in a personal browser right now? The
+ * pending debounced write is tried first, so an edit made just before (an Undo
+ * that makes the document fit again, or one that no longer fits) is counted.
+ */
+function personalAutosaveRefused(): boolean {
+  if (storageSession.state() !== 'browser') return false
+  flushAutosave()
+  return useAutosaveStore.getState().failed
+}
+
+/**
+ * The loss warning: a reload or a close would lose work, and the browser's own
+ * "leave this page?" dialog is the only thing that can still stop it at that
+ * point. Two cases: a temporary session with work (issue #297), and a personal
+ * browser whose autosave is being refused, so the record it holds is older
+ * than the diagram on screen (issue #795: a full storage). `beforeunload` is
+ * not fired by every browser (iOS Safari does not), so this is a warning,
+ * never a guarantee; the chip, the Storage area and the autosave notice offer
+ * the export before it comes to this.
  */
 export function installLossWarning(target: Window = window): () => void {
   const onBeforeUnload = (e: BeforeUnloadEvent) => {
-    if (useSessionStore.getState().mode !== 'temporary' || !sessionHasWork()) return
+    const mode = useSessionStore.getState().mode
+    const losing = mode === 'temporary' ? sessionHasWork() : mode === 'personal' && personalAutosaveRefused() && sessionHasWork()
+    if (!losing) return
     e.preventDefault()
     // the legacy spelling some browsers still require to show the dialog
     e.returnValue = ''
   }
   target.addEventListener('beforeunload', onBeforeUnload)
   return () => target.removeEventListener('beforeunload', onBeforeUnload)
+}
+
+/**
+ * #795 — the note this tab leaves for its own next load. When the page is left
+ * (`pagehide`: a reload, a close, a navigation) or hidden (a phone or tablet
+ * may discard a hidden tab and load it again later) while the autosave of a
+ * personal browser is being refused, the tab notes it in `sessionStorage`
+ * through `tabPort`; the next start-up of the same tab finds it
+ * (`takeUnsavedNote`) and says that the last changes were not saved. When the
+ * autosave writes again before the page is left, a note this page wrote is
+ * taken back. `sessionStorage` has its own room, so the note is written with
+ * `localStorage` full; where it cannot be written (storage blocked), there is
+ * nothing more to do and nothing is thrown.
+ */
+export function installUnsavedNote(target: Window = window, doc: Document = document): () => void {
+  let noted = false
+  const check = () => {
+    const refused = personalAutosaveRefused()
+    if (refused === noted) return
+    try {
+      if (refused) tabPort.setItem(UNSAVED_NOTE_KEY, useAutosaveStore.getState().reason ?? '')
+      else tabPort.removeItem(UNSAVED_NOTE_KEY)
+      noted = refused
+    } catch {
+      /* this tab's storage is unavailable too: nothing can be noted */
+    }
+  }
+  const onHidden = () => {
+    if (doc.visibilityState === 'hidden') check()
+  }
+  target.addEventListener('pagehide', check)
+  doc.addEventListener('visibilitychange', onHidden)
+  return () => {
+    target.removeEventListener('pagehide', check)
+    doc.removeEventListener('visibilitychange', onHidden)
+  }
+}
+
+/**
+ * #795 — at start-up, behind the gate: was this tab last left while the
+ * autosave was being refused? The note is read once and removed, so it is said
+ * once; the answer goes to `autosaveStore.earlierUnsaved`, which the notice
+ * reads. A temporary session reads nothing (`tabPort` finds nothing there).
+ */
+export function takeUnsavedNote(): boolean {
+  let found = false
+  try {
+    found = tabPort.getItem(UNSAVED_NOTE_KEY) !== null
+    if (found) tabPort.removeItem(UNSAVED_NOTE_KEY)
+  } catch {
+    /* this tab's storage is unavailable: there is no note to find */
+  }
+  if (found) useAutosaveStore.setState({ earlierUnsaved: true })
+  return found
 }

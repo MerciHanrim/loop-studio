@@ -1,5 +1,5 @@
 import { ReactFlowProvider } from '@xyflow/react'
-import { AutosaveNotice } from './components/AutosaveNotice'
+import { AutosaveNotice, EarlierUnsavedNotice } from './components/AutosaveNotice'
 import { BootNotice } from './components/BootNotice'
 import { Canvas } from './components/Canvas'
 import { DesktopInspector } from './components/DesktopInspector'
@@ -27,13 +27,15 @@ export default function App() {
       <ShareLoader />
       <Shortcuts />
       <PwaUpdateBar />
-      {/* issue #614 item 5 — the three notices share one fixed place at the top and stack
+      {/* issue #614 item 5 — the notices share one fixed place at the top and stack
           there, in this order, each whole and each pressable; one alone stands where each
-          stood before (index.css `.boot-notices`) */}
+          stood before (index.css `.boot-notices`). Issue #795 added the fourth: the
+          changes this tab could not save before its last reload. */}
       <div className="boot-notices">
         <BootNotice />
         <LocaleLoadNotice />
         <AutosaveNotice />
+        <EarlierUnsavedNotice />
       </div>
       <div className="app">
         <Toolbar />

@@ -1,10 +1,15 @@
 import type { Page } from '@playwright/test'
 import { promises as fs } from 'node:fs'
-import { expect, openApp, resetAll, test, waitForAppReady } from './support/loop'
+import { expect, openApp, resetAll, seedPersonalBrowser, test, waitForAppReady } from './support/loop'
 
 // Issue #795 — a personal browser whose storage is full. The autosave write is
 // refused and the notice offers an Export; what the person keeps after a
-// reload, a close or another tab is pinned here.
+// reload, a close or another tab is pinned here. Pinned first as main
+// `bbb7861e` had it (no dialog before a reload or a close, nothing said after
+// the reload); the lines marked "was" say what changed: the browser now asks
+// before the page is left, and the reloaded tab says the edit was not saved,
+// from a note the tab keeps in `sessionStorage` (written and read with
+// `localStorage` full to the last unit).
 //
 // The storage is filled from the test, not by a big import: filler keys up to
 // the browser's own limit, then the last one extended until not one more
@@ -76,10 +81,17 @@ const isFull = (page: Page) =>
     return false
   }, FILL)
 
+/** this tab's note for its next load, read from the outside (sessionStorage; never localStorage) */
+const tabNote = (page: Page) =>
+  page.evaluate(() => ({ session: sessionStorage.getItem('loop-studio:unsaved-at-unload'), local: localStorage.getItem('loop-studio:unsaved-at-unload') }))
+
 /** a saved diagram of one node, the storage filled, then an edit the autosave cannot write */
 async function refusedEdit(page: Page): Promise<void> {
   await openApp(page)
   await resetAll(page)
+  // a person's click on the canvas: the browser shows a "leave this page?"
+  // dialog only on a page the person has interacted with
+  await page.locator('.react-flow__pane').click({ position: { x: 20, y: 20 } })
   await addNode(page, 'pool', 40)
   await expect.poll(() => storedWorkNodes(page), { message: 'the one-node record landed' }).toBe(1)
   expect(await fillToTheLimit(page)).toBe(true)
@@ -102,37 +114,96 @@ test('a write the full storage refuses: the notice, and its Export holds what th
   expect(await storedWorkNodes(page)).toBe(1)
 })
 
-test('a reload after the refused write, the storage still full: the earlier record comes back and nothing says the edit was lost', async ({ page }) => {
-  await refusedEdit(page)
-  // top the storage up again: whatever the refused writes left, not one unit fits now
-  expect(await fillToTheLimit(page)).toBe(true)
-  let dialogs = 0
-  page.on('dialog', (d) => {
-    dialogs++
+/** reload, accepting the browser's "leave this page?" dialog; returns the dialogs seen */
+async function reloadAccepting(page: Page): Promise<string[]> {
+  const dialogs: string[] = []
+  const onDialog = (d: import('@playwright/test').Dialog) => {
+    dialogs.push(d.type())
     void d.accept()
-  })
+  }
+  page.on('dialog', onDialog)
   await page.reload()
   await waitForAppReady(page)
   await page.waitForFunction(() => Boolean((window as unknown as { __loop?: unknown }).__loop))
+  page.off('dialog', onDialog)
+  return dialogs
+}
+
+test('a reload after the refused write, the storage still full: the browser asks first, and the reloaded tab says the edit was not saved', async ({ page }) => {
+  await refusedEdit(page)
+  // top the storage up again: whatever the refused writes left, not one unit fits now
+  expect(await fillToTheLimit(page)).toBe(true)
+  // was (main `bbb7861e`): no dialog, and no notice of any kind after the reload
+  expect(await reloadAccepting(page)).toEqual(['beforeunload'])
   expect(await nodeCount(page)).toBe(1)
   expect(await storedWorkNodes(page)).toBe(1)
-  expect(await isFull(page)).toBe(true)
-  expect(dialogs).toBe(0)
-  // TODAY (main `bbb7861e`): no notice of any kind after the reload
+  expect(await isFull(page)).toBe(true) // the note was written and read with the storage full
+  const earlier = page.locator('.boot-notice--earlier-unsaved')
+  await expect(earlier).toBeVisible()
+  await expect(earlier).toHaveAttribute('role', 'status')
+  await expect(earlier).toContainText('Your last changes in this tab were not saved')
+  await expect(autosaveNotice(page)).toHaveCount(0) // the reloaded record fits: the autosave works again
+  expect(await tabNote(page)).toEqual({ session: null, local: null }) // read once, removed
+  // said once: dismissed, and not said again by the next reload
+  await earlier.getByRole('button').click()
+  await expect(earlier).toHaveCount(0)
+  expect(await reloadAccepting(page)).toEqual([])
   await expect(notice(page)).toHaveCount(0)
 })
 
-test('closing the tab while the autosave is refused: a personal browser does not ask', async ({ page }) => {
+test('closing the tab while the autosave is refused: a personal browser asks, and the dialog dismissed keeps the page', async ({ page }) => {
   await refusedEdit(page)
-  let dialogs = 0
+  const dialogs: string[] = []
   page.on('dialog', (d) => {
-    dialogs++
+    dialogs.push(d.type())
     void d.dismiss()
   })
   await page.close({ runBeforeUnload: true })
-  // TODAY (main `bbb7861e`): the page closes without a dialog
-  await expect.poll(() => page.isClosed()).toBe(true)
-  expect(dialogs).toBe(0)
+  // was (main `bbb7861e`): the page closed without a dialog
+  await expect.poll(() => dialogs).toEqual(['beforeunload'])
+  expect(page.isClosed()).toBe(false)
+  await expect(autosaveNotice(page)).toBeVisible()
+})
+
+test('a reload once a write lands again (Undo): no dialog, and no notice', async ({ page }) => {
+  await refusedEdit(page)
+  await page.evaluate(() => (window as unknown as { __loop: { graph: { getState: () => { undo: () => void } } } }).__loop.graph.getState().undo())
+  await expect(autosaveNotice(page)).toHaveCount(0)
+  expect(await reloadAccepting(page)).toEqual([])
+  expect(await nodeCount(page)).toBe(1)
+  await expect(notice(page)).toHaveCount(0)
+  expect(await tabNote(page)).toEqual({ session: null, local: null })
+})
+
+/** open a Graph JSON file the way a person does on the desktop: the toolbar's Import (its file input) */
+const openFile = (page: Page, file: string) => page.setInputFiles('.toolbar__actions input[type=file]', file)
+
+test('the Export of the refused write opens again: in this tab after the reload, and in a new browser profile', async ({ page, browser }) => {
+  await refusedEdit(page)
+  const dl = page.waitForEvent('download')
+  await autosaveNotice(page).getByRole('button').click()
+  const file = (await (await dl).path())!
+  expect(await reloadAccepting(page)).toEqual(['beforeunload'])
+  expect(await nodeCount(page)).toBe(1)
+
+  // this tab, the storage still full: the file opens, every node is back on screen; the
+  // browser still cannot keep it, and the autosave notice says so again
+  await openFile(page, file)
+  await expect.poll(() => nodeCount(page)).toBe(2)
+  await expect(autosaveNotice(page)).toBeVisible()
+  await expect(autosaveNotice(page)).toHaveAttribute('data-reason', 'quota')
+  expect(await storedWorkNodes(page)).toBe(1)
+
+  // a new browser profile with room: the file opens and is saved
+  const ctx = await browser.newContext()
+  await seedPersonalBrowser(ctx)
+  const other = await ctx.newPage()
+  await openApp(other)
+  await openFile(other, file)
+  await expect.poll(() => nodeCount(other)).toBe(2)
+  await expect.poll(() => storedWorkNodes(other)).toBe(2)
+  await expect(notice(other)).toHaveCount(0)
+  await ctx.close()
 })
 
 test('another tab after the refused write: the earlier record, and no notice', async ({ page, context }) => {
