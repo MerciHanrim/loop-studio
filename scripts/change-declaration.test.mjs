@@ -75,6 +75,7 @@ describe('what is built or shipped', () => {
       'scripts/registry-source.mjs',
       'scripts/template-source.mjs', // #635
       'scripts/ts-source.mjs', // #635
+      'scripts/file-walk.mjs', // #635
       'scripts/arrow-units.json',
       'docs/pwa.md',
       'README.md',
