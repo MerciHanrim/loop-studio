@@ -20,6 +20,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 import { checkRoot, listFiles } from './file-walk.mjs'
+import { parseErrors, parseSource } from './ts-source.mjs'
 
 // LOOP_CHECK_ROOT: tests only (scripts/check-walks.test.mjs) — a copy of the tree
 const ROOT = checkRoot()
@@ -36,8 +37,8 @@ const rows = []
 
 const parse = (rel) => {
   const abs = path.join(ROOT, rel)
-  const sf = ts.createSourceFile(rel, fs.readFileSync(abs, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-  if (sf.parseDiagnostics?.length) problems.push(`${rel}: did not parse cleanly - refusing to report it as clean`)
+  const sf = parseSource(rel, fs.readFileSync(abs, 'utf8'), ts.ScriptKind.TSX)
+  if (parseErrors(sf).length) problems.push(`${rel}: did not parse cleanly - refusing to report it as clean`)
   return sf
 }
 

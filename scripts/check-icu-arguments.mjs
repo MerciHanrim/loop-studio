@@ -58,7 +58,7 @@ import { readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { listFiles } from './file-walk.mjs'
-import { enclosingOf } from './ts-source.mjs' // #635: shared with check-isolate-arguments
+import { BY_NAME, enclosingOf, parseErrors, parseSource } from './ts-source.mjs' // #635: shared with check-isolate-arguments
 
 const root = resolve(import.meta.dirname, '..')
 const emitMissing = process.argv.includes('--missing')
@@ -100,7 +100,8 @@ const host = ts.createCompilerHost(compilerOptions)
 const hostGetSourceFile = host.getSourceFile
 host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) => {
   const rel = relative(root, fileName).replace(/\\/g, '/')
-  if (OVERRIDES[rel]) return ts.createSourceFile(fileName, readRel(rel), languageVersion, true)
+  // the host's own languageVersion, and no check here: an override is checked with every program file below
+  if (OVERRIDES[rel]) return parseSource(fileName, readRel(rel), BY_NAME, languageVersion)
   return hostGetSourceFile(fileName, languageVersion, onError, shouldCreate)
 }
 const program = ts.createProgram(walk(join(root, 'src')), compilerOptions, host)
@@ -265,7 +266,7 @@ for (const sf of program.getSourceFiles()) {
   if (sf.isDeclarationFile) continue
   const rel = relative(root, sf.fileName).replace(/\\/g, '/')
   if (!rel.startsWith('src/') || /\.test\.tsx?$/.test(rel)) continue
-  if ((sf.parseDiagnostics ?? []).length) {
+  if (parseErrors(sf).length) {
     console.error(`  FAIL  ${rel}: does not parse`)
     process.exit(1)
   }

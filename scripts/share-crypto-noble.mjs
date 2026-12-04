@@ -22,6 +22,7 @@
 //     Crypto) and imports nothing from `@noble/`; and the module never names
 //     one of their hash functions.
 import ts from 'typescript'
+import { parseErrors, parseSource } from './ts-source.mjs'
 
 export const NOBLE = '@noble/hashes'
 export const NOBLE_VERSION = '2.4.0'
@@ -73,8 +74,8 @@ export function checkLock(lock) {
 /** every module specifier in a source text, with what it imports */
 export function moduleReferences(rel, text) {
   const ext = rel.split('.').pop()
-  const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, KIND[ext] ?? ts.ScriptKind.TS)
-  if (sf.parseDiagnostics?.length) return { parsed: false, refs: [], identifiers: [] }
+  const sf = parseSource(rel, text, KIND[ext] ?? ts.ScriptKind.TS)
+  if (parseErrors(sf).length) return { parsed: false, refs: [], identifiers: [] }
   const refs = []
   const identifiers = []
   const line = (n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1

@@ -53,6 +53,7 @@ import { pathToFileURL } from 'node:url'
 import { catalogSlices } from './catalog-slices.mjs'
 import { checkRoot, listFiles } from './file-walk.mjs'
 import { localeEntries, RegistryParseError } from './registry-source.mjs'
+import { parseErrors, parseSource } from './ts-source.mjs'
 
 // LOOP_CHECK_ROOT: tests only (scripts/check-scripts-scope.test.mjs) — a copy of the tree
 const ROOT = checkRoot()
@@ -76,8 +77,8 @@ if (!cssAbs.some((a) => path.relative(ROOT, a).split(path.sep).join('/') === 'sr
 }
 
 const parse = (abs, rel) => {
-  const sf = ts.createSourceFile(rel, fs.readFileSync(abs, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-  if (sf.parseDiagnostics?.length) problems.push(`${rel}: did not parse cleanly - refusing to report it as clean`)
+  const sf = parseSource(rel, fs.readFileSync(abs, 'utf8'), ts.ScriptKind.TSX)
+  if (parseErrors(sf).length) problems.push(`${rel}: did not parse cleanly - refusing to report it as clean`)
   return sf
 }
 

@@ -49,6 +49,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { checkRoot, listFiles } from './file-walk.mjs'
+import { parseErrors, parseSource } from './ts-source.mjs'
 
 // LOOP_CHECK_ROOT: tests only (scripts/check-scripts-scope.test.mjs) — a copy of the tree
 const ROOT = checkRoot()
@@ -98,8 +99,8 @@ const walk = (dir, test) => listFiles(dir, { links: 'dirent', keepFile: (name) =
 const rel = (abs) => path.relative(ROOT, abs).split(path.sep).join('/')
 
 function parse(abs, kind) {
-  const sf = ts.createSourceFile(rel(abs), fs.readFileSync(abs, 'utf8'), ts.ScriptTarget.Latest, true, kind)
-  if (sf.parseDiagnostics?.length) problems.push(`${rel(abs)}: did not parse cleanly - refusing to report it as clean`)
+  const sf = parseSource(rel(abs), fs.readFileSync(abs, 'utf8'), kind)
+  if (parseErrors(sf).length) problems.push(`${rel(abs)}: did not parse cleanly - refusing to report it as clean`)
   return sf
 }
 

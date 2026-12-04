@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -252,5 +252,36 @@ describe('#635 — each walk reaches a file in a new nested folder', () => {
     const r = run('check-storage-port.mjs', tree)
     expect(r.status, r.out).not.toBe(0)
     expect(r.out).toContain('src/planted635/deep/keep.ts:1  localStorage')
+  })
+})
+
+// #635 part 3b — check-content-direction has no walk: it reads the files its
+// manifest names. Its two planted cases come with 3b, which moves its parsing
+// and gives it checkRoot().
+describe('#635 — check-content-direction on a copy of the tree', () => {
+  const ABOUT = 'src/components/AboutDialog.tsx'
+  const VERSION_P = '<p className="about__version" dir="ltr">'
+  /** a copy of the tree with `ABOUT` changed by `edit` */
+  function treeWith(edit) {
+    const tree = copyOf(['src', 'scripts/content-direction.json'])
+    expect(run('check-content-direction.mjs', tree).status).toBe(0)
+    const text = readFileSync(join(tree, ABOUT), 'utf8')
+    expect(text.split(VERSION_P).length, 'the listed element is in the file once').toBe(2)
+    writeFileSync(join(tree, ABOUT), edit(text))
+    return tree
+  }
+
+  it('a listed element that lost its dir fails', { timeout: TIMEOUT }, () => {
+    const tree = treeWith((text) => text.replace(VERSION_P, '<p className="about__version">'))
+    const r = run('check-content-direction.mjs', tree)
+    expect(r.status, r.out).not.toBe(0)
+    expect(r.out).toContain('src/components/AboutDialog.tsx <p> ["about__version"]: declares no `dir`')
+  })
+
+  it('a listed file that does not parse fails, never reads as clean', { timeout: TIMEOUT }, () => {
+    const tree = treeWith((text) => `${text}\nexport const broken635 = (\n`)
+    const r = run('check-content-direction.mjs', tree)
+    expect(r.status, r.out).not.toBe(0)
+    expect(r.out).toContain('src/components/AboutDialog.tsx: did not parse cleanly - refusing to report it as clean')
   })
 })
