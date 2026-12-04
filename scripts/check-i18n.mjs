@@ -26,6 +26,7 @@ import { resolve } from 'node:path'
 import { validateCatalog } from '../src/i18n/validate.ts'
 import { sliceKeys } from './catalog-source.mjs'
 import { catalogSlices } from './catalog-slices.mjs'
+import { listFiles } from './file-walk.mjs'
 import { baseLocale, RegistryParseError, shippedCodes } from './registry-source.mjs'
 
 const root = resolve(import.meta.dirname, '..')
@@ -205,14 +206,8 @@ for (const { code, dir } of entries) {
 }
 
 // ── call-site checks (§L12 #2) ─────────────────────────────────────────
-function walk(dir, out = []) {
-  for (const name of readdirSync(dir)) {
-    const p = resolve(dir, name)
-    if (statSync(p).isDirectory()) walk(p, out)
-    else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(p)
-  }
-  return out
-}
+// #635: the shared walk, in the style this script had (`stat`)
+const walk = (dir) => listFiles(dir, { links: 'stat', keepFile: (name) => /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) })
 
 const srcFiles = walk(callSiteDir).filter((p) => !/[\\/]i18n[\\/]locales[\\/]/.test(p) && !p.startsWith(localesDir))
 const blob = srcFiles.map((p) => readFileSync(p, 'utf8')).join('\n')

@@ -7,12 +7,13 @@
 // src/ui/media.ts (used by useIsMobile) MUST be the exact same query string.
 // CSS cannot import the constant, so this guards the two from drifting.
 
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, resolve, sep } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { relative, resolve, sep } from 'node:path'
 import { MOBILE_MEDIA_QUERY } from '../src/ui/media.ts'
+import { checkRoot, listFiles } from './file-walk.mjs'
 
 // LOOP_CHECK_ROOT: tests only (scripts/check-scripts-scope.test.mjs) — a copy of the tree
-const root = process.env.LOOP_CHECK_ROOT ?? resolve(import.meta.dirname, '..')
+const root = checkRoot()
 let failed = false
 const fail = (m) => {
   console.error(`  FAIL  ${m}`)
@@ -31,15 +32,10 @@ if (css.includes(needle)) {
 
 // issue #621 item 6 — every stylesheet under src/, not src/index.css alone:
 // `workbench.css` and `nodeStructure.css` carry @media blocks of their own.
-const stylesheets = []
-const walk = (dir) => {
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = join(dir, e.name)
-    if (e.isDirectory()) walk(p)
-    else if (/\.css$/.test(e.name)) stylesheets.push(relative(root, p).split(sep).join('/'))
-  }
-}
-walk(resolve(root, 'src'))
+// #635: the shared walk, in the style this script had (`dirent`)
+const stylesheets = listFiles(resolve(root, 'src'), { links: 'dirent', keepFile: (name) => /\.css$/.test(name) }).map((p) =>
+  relative(root, p).split(sep).join('/'),
+)
 if (!stylesheets.includes('src/index.css')) fail('src/index.css was not found by the stylesheet walk - the reader is broken')
 
 // Every width-driven @media block must be the shared query — nothing else may

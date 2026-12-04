@@ -53,12 +53,15 @@
 // What it does prove is the shape that actually broke ten times: a large literal
 // list of locale codes that someone forgot to extend.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { relative, resolve } from 'node:path'
 import ts from 'typescript'
+import { checkRoot, listFiles } from './file-walk.mjs'
 import { localeEntries, RegistryParseError } from './registry-source.mjs'
 
-const root = resolve(import.meta.dirname, '..')
+// LOOP_CHECK_ROOT: tests only (scripts/check-walks.test.mjs) — a copy of the
+// tree; the registry reader follows the same variable
+const root = checkRoot()
 let failed = false
 const fail = (m) => {
   console.error(`  FAIL  ${m}`)
@@ -100,16 +103,14 @@ if (shipped.length < THRESHOLD) {
   process.exit(0)
 }
 
-function walk(dir, out = []) {
-  for (const e of readdirSync(dir)) {
-    const p = join(dir, e)
-    if (statSync(p).isDirectory()) {
-      if (e === 'node_modules' || e.startsWith('.')) continue
-      walk(p, out)
-    } else if (/\.(ts|tsx|mjs)$/.test(e)) out.push(p)
-  }
-  return out
-}
+// #635: the shared walk, in the style this script had (`stat`); node_modules
+// and dot folders are not entered, at any depth, as before
+const walk = (dir) =>
+  listFiles(dir, {
+    links: 'stat',
+    keepFile: (name) => /\.(ts|tsx|mjs)$/.test(name),
+    enterDir: (name) => name !== 'node_modules' && !name.startsWith('.'),
+  })
 
 /** The shipped codes named anywhere inside a node — as a string literal, or as a
  *  property name (`ar:` is an identifier, `'zh-Hans':` is a string). */

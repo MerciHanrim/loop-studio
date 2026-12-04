@@ -16,11 +16,14 @@
 //   4. playwright.config.ts uses SNAPSHOT_FALLBACK_RATIO, which is never looser
 //      than the loosest policy (desktop-full-page).
 
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { resolve, join, relative } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { SNAPSHOT_POLICY, SNAPSHOTS, SNAPSHOT_FALLBACK_RATIO, parseBaselineName } from '../e2e/support/snapshot-policy.ts'
+import { checkRoot, listFiles } from './file-walk.mjs'
 
-const root = resolve(import.meta.dirname, '..')
+// LOOP_CHECK_ROOT: tests only (scripts/check-walks.test.mjs) — a copy of the
+// tree; the snapshot policy itself is imported from this checkout
+const root = checkRoot()
 let failed = false
 const fail = (m) => {
   console.error(`  FAIL  ${m}`)
@@ -88,15 +91,14 @@ if (!failed) {
 }
 
 // ── 3. every toHaveScreenshot goes through snap(); no hand-written ratios ───
-function walk(dir, out = []) {
-  for (const f of readdirSync(dir)) {
-    const p = join(dir, f)
-    if (statSync(p).isDirectory()) {
-      if (!f.endsWith('-snapshots')) walk(p, out)
-    } else if (/\.(ts|mts|mjs|js)$/.test(f)) out.push(p)
-  }
-  return out
-}
+// #635: the shared walk, in the style this script had (`stat`); a
+// `*-snapshots` folder is not entered, at any depth, as before
+const walk = (dir) =>
+  listFiles(dir, {
+    links: 'stat',
+    keepFile: (name) => /\.(ts|mts|mjs|js)$/.test(name),
+    enterDir: (name) => !name.endsWith('-snapshots'),
+  })
 let calls = 0
 for (const file of walk(e2eDir)) {
   const rel = relative(root, file).replace(/\\/g, '/')

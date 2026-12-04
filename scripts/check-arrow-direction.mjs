@@ -49,12 +49,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
 import { catalogSlices } from './catalog-slices.mjs'
+import { checkRoot, listFiles } from './file-walk.mjs'
 import { localeEntries, RegistryParseError } from './registry-source.mjs'
 
 // LOOP_CHECK_ROOT: tests only (scripts/check-scripts-scope.test.mjs) — a copy of the tree
-const ROOT = process.env.LOOP_CHECK_ROOT ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = checkRoot()
 const M = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/arrow-units.json'), 'utf8'))
 const EMIT = process.argv.includes('--emit')
 
@@ -64,15 +65,12 @@ const squash = (s) => s.replace(/\s+/g, '')
 const tsxFiles = []
 // issue #621 item 6 — every stylesheet under src/, not src/index.css alone
 const cssAbs = []
-const walk = (dir) => {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name)
-    if (e.isDirectory()) walk(p)
-    else if (/\.tsx$/.test(e.name) && !/\.test\.tsx$/.test(e.name)) tsxFiles.push(p)
-    else if (/\.css$/.test(e.name)) cssAbs.push(p)
-  }
+// #635: the shared walk, in the style this script had (`dirent`); one walk, two lists
+const isTsx = (name) => /\.tsx$/.test(name) && !/\.test\.tsx$/.test(name)
+for (const p of listFiles(path.join(ROOT, 'src'), { links: 'dirent', keepFile: (name) => isTsx(name) || /\.css$/.test(name) })) {
+  if (isTsx(path.basename(p))) tsxFiles.push(p)
+  else cssAbs.push(p)
 }
-walk(path.join(ROOT, 'src'))
 if (!cssAbs.some((a) => path.relative(ROOT, a).split(path.sep).join('/') === 'src/index.css')) {
   problems.push('src/index.css was not found by the stylesheet walk - the reader is broken, not the source')
 }

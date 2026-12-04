@@ -54,9 +54,10 @@
 // to a file that stands in for it (a source file or a manifest), used by
 // `scripts/check-argument-variables.test.mjs`.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import ts from 'typescript'
+import { listFiles } from './file-walk.mjs'
 import { enclosingOf } from './ts-source.mjs' // #635: shared with check-isolate-arguments
 
 const root = resolve(import.meta.dirname, '..')
@@ -81,14 +82,8 @@ const MANIFEST_CLASSES = new Set(['auto', 'ltr', 'per-fragment', 'closed-value',
  *  matches what the row says, in both directions */
 const NEEDS_ISOLATE = new Set(['auto', 'ltr', 'per-fragment'])
 
-function walk(dir, out = []) {
-  for (const e of readdirSync(dir)) {
-    const p = join(dir, e)
-    if (statSync(p).isDirectory()) walk(p, out)
-    else if (/\.tsx?$/.test(e) && !/\.test\.tsx?$/.test(e)) out.push(p)
-  }
-  return out
-}
+// #635: the shared walk, in the style this script had (`stat`)
+const walk = (dir) => listFiles(dir, { links: 'stat', keepFile: (name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) })
 
 const compilerOptions = {
   target: ts.ScriptTarget.ESNext,

@@ -19,9 +19,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
-import { fileURLToPath } from 'node:url'
+import { checkRoot, listFiles } from './file-walk.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+// LOOP_CHECK_ROOT: tests only (scripts/check-walks.test.mjs) — a copy of the tree
+const ROOT = checkRoot()
 
 /** component -> the direction props it must require */
 const CONTRACTS = [
@@ -106,28 +107,27 @@ for (const c of CONTRACTS) {
   // EVERY CALLER, across the whole tree, resolved by tag name within the file
   // that declares it and the files that import it
   const callers = []
-  const walk = (dir) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, e.name)
-      if (e.isDirectory()) walk(p)
-      else if (/\.tsx$/.test(e.name) && !/\.test\.tsx$/.test(e.name)) {
-        const rel = path.relative(ROOT, p).split(path.sep).join('/')
-        const sf2 = rel === c.file ? sf : parse(rel)
-        const visit = (n) => {
-          const open = ts.isJsxSelfClosingElement(n) ? n : ts.isJsxElement(n) ? n.openingElement : null
-          if (open && open.tagName.getText(sf2) === c.component) {
-            const names = open.attributes.properties
-              .filter((a) => ts.isJsxAttribute(a))
-              .map((a) => a.name.getText(sf2))
-            callers.push({ rel, line: sf2.getLineAndCharacterOfPosition(n.getStart(sf2)).line + 1, names })
-          }
-          ts.forEachChild(n, visit)
-        }
-        visit(sf2)
+  // #635: the shared walk, in the style this script had (`dirent`); the files
+  // in the order the inline walk met them
+  const tsx = listFiles(path.join(ROOT, 'src'), {
+    links: 'dirent',
+    keepFile: (name) => /\.tsx$/.test(name) && !/\.test\.tsx$/.test(name),
+  })
+  for (const p of tsx) {
+    const rel = path.relative(ROOT, p).split(path.sep).join('/')
+    const sf2 = rel === c.file ? sf : parse(rel)
+    const visit = (n) => {
+      const open = ts.isJsxSelfClosingElement(n) ? n : ts.isJsxElement(n) ? n.openingElement : null
+      if (open && open.tagName.getText(sf2) === c.component) {
+        const names = open.attributes.properties
+          .filter((a) => ts.isJsxAttribute(a))
+          .map((a) => a.name.getText(sf2))
+        callers.push({ rel, line: sf2.getLineAndCharacterOfPosition(n.getStart(sf2)).line + 1, names })
       }
+      ts.forEachChild(n, visit)
     }
+    visit(sf2)
   }
-  walk(path.join(ROOT, 'src'))
 
   if (callers.length === 0) problems.push(`${c.file}: ${c.component} has no call sites at all - the reader is broken, not the source`)
   for (const call of callers) {

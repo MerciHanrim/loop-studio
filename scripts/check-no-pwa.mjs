@@ -6,10 +6,12 @@
 //
 // (The precache-reference-closure check for the *PWA* build lands with Slice 2.)
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
+import { checkRoot, listFiles } from './file-walk.mjs'
 
-const root = resolve(import.meta.dirname, '..')
+// LOOP_CHECK_ROOT: tests only (scripts/check-walks.test.mjs) — a copy of the tree
+const root = checkRoot()
 let failed = false
 const fail = (m) => {
   console.error(`  FAIL  ${m}`)
@@ -17,15 +19,9 @@ const fail = (m) => {
 }
 const ok = (m) => console.log(`  ok    ${m}`)
 
-const walk = (dir) => {
-  const out = []
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = resolve(dir, e.name)
-    if (e.isDirectory()) out.push(...walk(p))
-    else out.push(p)
-  }
-  return out
-}
+// #635: the shared walk, in the style this script had (`dirent`); every
+// non-folder entry is kept, a link included, as before
+const walk = (dir) => listFiles(dir, { links: 'dirent', keepFile: () => true })
 
 const SW_NAME = /(?:^|[\\/])(sw|workbox-[\w-]+)\.js$/
 const REG_CODE = /serviceWorker\.register|registerSW|virtual:pwa-register|workbox/i
