@@ -22,6 +22,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { baseLocale, nonBaseCodes } from './registry-source.mjs'
+// #635: the canonical `id -> English label` map of a Template (an empty Map on an
+// unreadable example; `canonicalIds` below reports that); shared with gen-known-labels
+import { canonicalLabels } from './template-source.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 let failed = false
@@ -116,17 +119,6 @@ function canonicalIds(tplId) {
     return null
   }
   return (doc.nodes ?? []).map((n) => n.id)
-}
-
-// canonical `id -> English label` map for a template
-function canonicalLabels(tplId) {
-  const p = resolve(root, `examples/${tplId}.json`)
-  try {
-    const doc = JSON.parse(readFileSync(p, 'utf8'))
-    return new Map((doc.nodes ?? []).map((n) => [n.id, n?.data?.label]))
-  } catch {
-    return new Map()
-  }
 }
 
 // ── §TLO12 — group-frame TITLE overlay checks ─────────────────────────────
@@ -365,7 +357,7 @@ function checkSharedIdTargets() {
     }
   }
   for (const tplId of TEMPLATE_IDS) {
-    const canon = canonicalLabels(tplId)
+    const canon = canonicalLabels(root, tplId)
     if (canon.size === 0) continue
     for (const [id, enLabel] of canon) record(BASE_LOCALE, id, enLabel, tplId)
     for (const locale of NON_BASE) {

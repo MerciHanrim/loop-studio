@@ -24,6 +24,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { baseLocale, nonBaseCodes, RegistryParseError } from './registry-source.mjs'
+// #635: the canonical `id -> English label` map of a Template, from
+// examples/<id>.json (an empty Map on an unreadable example); shared with check-template-labels
+import { canonicalLabels } from './template-source.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const read = (p) => readFileSync(resolve(root, p), 'utf8')
@@ -65,16 +68,6 @@ const loaderBlock = /DICT_LOADERS[^{]*\{([\s\S]*?)\n\}/.exec(dictsSrc)?.[1] ?? '
 const DICT_LOCALES = [...loaderBlock.matchAll(/^\s*'?([a-zA-Z][\w-]*)'?\s*:\s*\(\)/gm)].map(
   (m) => m[1],
 )
-
-// canonical `id -> English label` for a template, from examples/<id>.json
-function canonicalLabels(tplId) {
-  try {
-    const doc = JSON.parse(read(`examples/${tplId}.json`))
-    return new Map((doc.nodes ?? []).map((n) => [n.id, n?.data?.label]))
-  } catch {
-    return new Map()
-  }
-}
 
 // `id -> localized label` for (template, locale) from the dict source
 function localizedLabels(tplId, locale) {
@@ -223,7 +216,7 @@ const setTarget = (locale, id, label) => {
 }
 
 for (const tplId of TEMPLATE_IDS) {
-  const canon = canonicalLabels(tplId)
+  const canon = canonicalLabels(root, tplId)
   if (canon.size === 0) continue
   for (const [id, enLabel] of canon) {
     addKnown(id, enLabel)

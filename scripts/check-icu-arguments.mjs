@@ -57,6 +57,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import ts from 'typescript'
+import { enclosingOf } from './ts-source.mjs' // #635: shared with check-isolate-arguments
 
 const root = resolve(import.meta.dirname, '..')
 const emitMissing = process.argv.includes('--missing')
@@ -178,22 +179,6 @@ function traceVariable(arg, call) {
   }
   visit(fn)
   return other ? null : { lit, assigns }
-}
-
-function enclosingOf(node, sf) {
-  const names = []
-  for (let p = node.parent; p; p = p.parent) {
-    if (ts.isFunctionDeclaration(p) && p.name) names.push(p.name.text)
-    else if (ts.isMethodDeclaration(p) && p.name) names.push(p.name.getText(sf))
-    else if (
-      (ts.isArrowFunction(p) || ts.isFunctionExpression(p)) &&
-      ts.isVariableDeclaration(p.parent) &&
-      p.parent.name
-    ) {
-      names.push(p.parent.name.getText(sf))
-    }
-  }
-  return names.length ? names.reverse().join('>') : '<module>'
 }
 
 /** An HTML attribute on an intrinsic element — markup cannot reach it, which is

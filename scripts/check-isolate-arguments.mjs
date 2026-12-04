@@ -42,6 +42,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import ts from 'typescript'
+// #635: the enclosing function chain of a node, as `Outer>inner`; shared with check-icu-arguments
+import { enclosingOf } from './ts-source.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const OVERRIDES = JSON.parse(process.env.LOOP_CHECK_SOURCE_OVERRIDES || '{}')
@@ -68,23 +70,6 @@ function parse(rel) {
     )
   }
   return sf
-}
-
-/** The enclosing function chain of a node, as `Outer>inner`. */
-function enclosingOf(node, sf) {
-  const names = []
-  for (let p = node.parent; p; p = p.parent) {
-    if (ts.isFunctionDeclaration(p) && p.name) names.push(p.name.text)
-    else if (ts.isMethodDeclaration(p) && p.name) names.push(p.name.getText(sf))
-    else if (
-      (ts.isArrowFunction(p) || ts.isFunctionExpression(p)) &&
-      ts.isVariableDeclaration(p.parent) &&
-      p.parent.name
-    ) {
-      names.push(p.parent.name.getText(sf))
-    }
-  }
-  return names.length ? names.reverse().join('>') : '<module>'
 }
 
 /** Every string-literal value of a module-level `const NAME = { … }` map. */
