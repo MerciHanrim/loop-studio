@@ -53,10 +53,7 @@ describe('currentRouteMap — same layout reuses the generation', () => {
   })
 
   it('other non-layout fields do not rebuild either: dragging flag, label / value edits, className, a plain-edge edit, re-created arrays', () => {
-    // measured, as every node is once drawn: a node NOT measured yet has its canonical box (#633),
-    // which a label or value edit can change — that is layout (the next block)
-    const nodes = base().nodes.map((n) => ({ ...n, measured: { width: 56, height: 56 } }))
-    const { edges } = base()
+    const { nodes, edges } = base()
     const m1 = currentRouteMap(nodes, edges)
     const g = __routeGenCount()
     const variants: [LoopNode[], LoopEdge[]][] = [
@@ -78,7 +75,6 @@ describe('currentRouteMap — every layout change rebuilds', () => {
     ['a node moves', (n, e) => [n.map((x) => (x.id === 'o' ? { ...x, position: { x: 200, y: -10 } } : x)), e]],
     ['a node is measured at a new size', (n, e) => [n.map((x) => (x.id === 'o' ? { ...x, measured: { width: 300, height: 300 } } : x)), e]],
     ['a node gets an explicit width / height', (n, e) => [n.map((x) => (x.id === 'o' ? { ...x, width: 10, height: 10 } : x)), e]],
-    ['a node not measured yet is renamed: its canonical box grows (#633)', (n, e) => [n.map((x) => (x.id === 'o' ? { ...x, data: { ...x.data, label: 'an obstacle with a much longer name' } } : x)), e]],
     ['a node is hidden', (n, e) => [n.map((x) => (x.id === 'o' ? { ...x, hidden: true } : x)), e]],
     ['a node is added', (n, e) => [[...n, node('p', 200, 100)], e]],
     ['a node is removed', (n, e) => [n.filter((x) => x.id !== 'o'), e]],

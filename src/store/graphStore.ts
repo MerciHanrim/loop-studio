@@ -1261,7 +1261,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       // correction (§DL3.6: port row, centre / edges, grid; Alt = free), an
       // arrow-key move on the grid; the guides show where it went
       if (dragging || settled) {
-        const s = snapDrag(changes, get().nodes)
+        const s = snapDrag(changes, get().nodes, nodeSize)
         changes = s.changes
         if (s.guides) {
           if (dragSnap.active) useGuideStore.getState().show(s.guides, s.faint)

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { useMcStore } from './mcStore'
 import { storagePort, type StorageKey } from '../storage/storagePort'
 import type { ConnectKind, ConnectVerdict } from '../model/connectKind'
+import { readNodeStructureFrom } from '../components/nodes/nodeBox'
 
 // docs/mobile.md §MV5 / §MV-D11 / §MV-D14 — the one open overlay in the mobile
 // View/Run layout. Exactly one of these is visible at a time; opening any of
@@ -436,6 +437,10 @@ export const useUiStore = create<UiState>((set, get) => ({
   panelDetailsOpen: false,
   setPanelDetailsOpen: (v) => set((s) => (s.panelDetailsOpen === v ? s : { panelDetailsOpen: v })),
 }))
+
+// #633 — the node box sizes a node not measured yet by the structure it will be drawn in, read
+// live from here (nodeBox.ts cannot import this store)
+readNodeStructureFrom(() => useUiStore.getState().nodeStructure)
 
 /** The node structure the canvas opens with. The NEW node — a compact body
  *  with the name outside — is the DEFAULT (Lumi / Hanrim, 2026-10-12: the

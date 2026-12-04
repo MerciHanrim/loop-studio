@@ -11,13 +11,17 @@
 // releasing it mid-drag snaps again). Outside a pointer drag (an arrow-key
 // move) the correction is the grid's, and the guides are only shown. No React,
 // no store: plain module state the canvas writes and `graphStore.onNodesChange`
-// reads.
+// reads. A node's size comes from the caller (`NodeSizeOf`): the canvas and the
+// store pass the shared node box's (`nodeSize` in components/nodes/nodeBox.ts,
+// #633), so this model module reads no component code.
 
 import type { NodeChange } from '@xyflow/react'
 import type { LoopNode } from '../types'
 import { snapNodePosition } from './grid'
-import { nodeSize } from '../../components/nodes/nodeBox'
 import { ALIGN_TOL_PX, BoxIndex, type GBox, type Guide, settledGuides, smartSnap } from './smartGuides'
+
+/** a node's size (flow px), as the caller's node box gives it */
+export type NodeSizeOf = (n: LoopNode) => { w: number; h: number }
 
 let anchorId: string | null = null
 let free = false
@@ -28,29 +32,28 @@ let tol = ALIGN_TOL_PX
 
 /** the nodes with no resource port row */
 const NO_PORT = new Set(['parameter', 'register'])
-/** a node's box for the guides: the shared node box's size (`nodeSize`, #633) — its rendered
- *  size, its canonical box before React Flow measures it */
-export function guideBox(n: LoopNode, at = n.position): GBox {
+/** a node's box for the guides: its size from `sizeOf` (the caller's node box) */
+export function guideBox(n: LoopNode, sizeOf: NodeSizeOf, at = n.position): GBox {
   return {
     id: n.id,
     x: at.x,
     y: at.y,
-    ...nodeSize(n),
+    ...sizeOf(n),
     port: !NO_PORT.has(String(n.type)),
   }
 }
 
 export const dragSnap = {
   /** a pointer drag starts: the grabbed node (null = the first moved one),
-   *  the ids that move, every node of the graph, the zoom and Alt. The other
-   *  nodes are indexed once, here. */
-  begin(id: string | null, alt: boolean, moving?: readonly string[], nodes?: readonly LoopNode[], zoom = 1): void {
+   *  the node size, the ids that move, every node of the graph, the zoom and
+   *  Alt. The other nodes are indexed once, here. */
+  begin(id: string | null, alt: boolean, sizeOf: NodeSizeOf, moving?: readonly string[], nodes?: readonly LoopNode[], zoom = 1): void {
     anchorId = id
     free = alt
     active = true
     tol = ALIGN_TOL_PX / (zoom > 0 ? zoom : 1)
     const ids = new Set(moving ?? (id ? [id] : []))
-    index = nodes ? new BoxIndex(nodes.filter((n) => !ids.has(n.id) && !n.hidden).map((n) => guideBox(n))) : null
+    index = nodes ? new BoxIndex(nodes.filter((n) => !ids.has(n.id) && !n.hidden).map((n) => guideBox(n, sizeOf))) : null
   },
   /** every pointer move reports Alt again */
   update(alt: boolean): void {
@@ -72,10 +75,10 @@ export const dragSnap = {
 
 /** §DL3.6 — after an arrow-key move (the canvas moves the nodes itself): the
  *  row and column the moved nodes now sit on, and every node aligned with them */
-export function keyMoveGuides(nodes: readonly LoopNode[], movedIds: readonly string[], anchorId: string | null): Guide[] {
+export function keyMoveGuides(nodes: readonly LoopNode[], movedIds: readonly string[], anchorId: string | null, sizeOf: NodeSizeOf): Guide[] {
   const ids = new Set(movedIds)
-  const moving = nodes.filter((n) => ids.has(n.id)).map((n) => guideBox(n))
-  const idx = new BoxIndex(nodes.filter((n) => !ids.has(n.id) && !n.hidden).map((n) => guideBox(n)))
+  const moving = nodes.filter((n) => ids.has(n.id)).map((n) => guideBox(n, sizeOf))
+  const idx = new BoxIndex(nodes.filter((n) => !ids.has(n.id) && !n.hidden).map((n) => guideBox(n, sizeOf)))
   return settledGuides(moving, anchorId, idx)
 }
 
@@ -89,9 +92,9 @@ export type SnappedDrag = {
 }
 
 /** the drag's position changes moved by the one correction; `nodes` are the
- *  graph's current nodes (their sizes). An arrow-key move (no pointer drag)
+ *  graph's current nodes, sized by `sizeOf`. An arrow-key move (no pointer drag)
  *  lands on the grid and reports the row and column it now sits on. */
-export function snapDrag(changes: NodeChange<LoopNode>[], nodes: readonly LoopNode[]): SnappedDrag {
+export function snapDrag(changes: NodeChange<LoopNode>[], nodes: readonly LoopNode[], sizeOf: NodeSizeOf): SnappedDrag {
   const moves = changes.filter((c): c is PositionChange => c.type === 'position' && c.position != null)
   if (moves.length === 0) return { changes, guides: null, faint: false }
   const byId = new Map(nodes.map((n) => [n.id, n]))
@@ -101,7 +104,7 @@ export function snapDrag(changes: NodeChange<LoopNode>[], nodes: readonly LoopNo
       : changes.map((c) => (c.type === 'position' && c.position != null ? { ...c, position: { x: c.position.x + dx, y: c.position.y + dy } } : c))
   const boxes = moves.flatMap((c) => {
     const n = byId.get(c.id)
-    return n ? [guideBox(n, c.position!)] : []
+    return n ? [guideBox(n, sizeOf, c.position!)] : []
   })
 
   if (active && index) {
@@ -117,7 +120,7 @@ export function snapDrag(changes: NodeChange<LoopNode>[], nodes: readonly LoopNo
   const out = shift(s.x - p.x, s.y - p.y)
   const ids = new Set(moves.map((c) => c.id))
   const settled = boxes.map((b) => ({ ...b, x: b.x + s.x - p.x, y: b.y + s.y - p.y }))
-  const idx = new BoxIndex(nodes.filter((n) => !ids.has(n.id) && !n.hidden).map((n) => guideBox(n)))
+  const idx = new BoxIndex(nodes.filter((n) => !ids.has(n.id) && !n.hidden).map((n) => guideBox(n, sizeOf)))
   return { changes: out, guides: settledGuides(settled, anchor.id, idx), faint: false }
 }
 
