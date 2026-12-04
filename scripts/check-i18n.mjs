@@ -26,6 +26,7 @@ import { resolve } from 'node:path'
 import { validateCatalog } from '../src/i18n/validate.ts'
 import { sliceKeys } from './catalog-source.mjs'
 import { catalogSlices } from './catalog-slices.mjs'
+import { baseLocale, RegistryParseError, shippedCodes } from './registry-source.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 // issue #414 — the two trees the check reads, overridable so a test can point
@@ -46,10 +47,16 @@ const ok = (m) => console.log(`  ok    ${m}`)
 //    dev-only `en-XA`) has no file and needs no separate check. Registry-driven
 //    in spirit (§L12) — the loop is over the file set, never named against
 //    `ko`. `BASE_LOCALE` is read from the registry source. ──
-const registrySrc = readFileSync(resolve(root, 'src/i18n/registry.ts'), 'utf8')
-const BASE_LOCALE = /\bBASE_LOCALE\s*=\s*'([a-zA-Z][\w-]*)'/.exec(registrySrc)?.[1]
-if (!BASE_LOCALE) {
-  fail('could not read BASE_LOCALE from src/i18n/registry.ts')
+// #635 — through the shared fail-closed reader (it was a regex over the text):
+// `BASE_LOCALE` as declared, and it must be among the shipped codes, so a
+// registry whose locale list is empty or unreadable is refused here too.
+let BASE_LOCALE
+try {
+  BASE_LOCALE = baseLocale()
+  shippedCodes() // refuses an empty, duplicated or unreadable SHIPPED_LOCALES, or one without the base
+} catch (e) {
+  if (!(e instanceof RegistryParseError)) throw e
+  fail(`could not read the registry: ${e.message}`)
   process.exit(1)
 }
 

@@ -56,6 +56,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import ts from 'typescript'
+import { localeEntries, RegistryParseError } from './registry-source.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 let failed = false
@@ -70,26 +71,20 @@ const ok = (m) => console.log(`  ok    ${m}`)
  *  three a spec names as examples. */
 const THRESHOLD = 10
 
-/** every non-pseudo registry code, read from the SOURCE */
+/** every non-pseudo registry code, read from the SOURCE through the shared
+ *  fail-closed reader (#635; this used to walk the file for any `{ code,
+ *  direction }` literal without `pseudo: true`) */
 const shipped = (() => {
-  const src = readFileSync(resolve(root, 'src/i18n/registry.ts'), 'utf8')
-  const sf = ts.createSourceFile('registry.ts', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-  if ((sf.parseDiagnostics ?? []).length) throw new Error('registry.ts does not parse')
-  const out = []
-  const visit = (n) => {
-    if (ts.isObjectLiteralExpression(n)) {
-      const get = (name) => {
-        const p = n.properties.find((x) => ts.isPropertyAssignment(x) && x.name.getText(sf) === name)
-        return p && ts.isPropertyAssignment(p) ? p.initializer.getText(sf).replace(/^['"]|['"]$/g, '') : null
-      }
-      const code = get('code')
-      if (code && get('direction') && get('pseudo') !== 'true') out.push(code)
-    }
-    ts.forEachChild(n, visit)
+  try {
+    return localeEntries()
+      .filter((e) => !e.pseudo)
+      .map((e) => e.code)
+  } catch (e) {
+    if (!(e instanceof RegistryParseError)) throw e
+    fail(`${e.message} - the reader refuses it, so no locale list is checked`)
+    console.log('\ncheck-locale-lists: FAILED')
+    process.exit(1)
   }
-  visit(sf)
-  if (out.length === 0) throw new Error('no locale codes parsed out of registry.ts')
-  return out
 })()
 const SHIPPED = new Set(shipped)
 
