@@ -12,7 +12,7 @@ describe('the Templates, read by deserialize', () => {
     vi.resetModules()
   })
 
-  it('are the Templates templates.schema.test.ts checks before this module is loaded, each with the model version of its file, the three model 1 files included', () => {
+  it('are the Templates templates.schema.test.ts checks without loading this module, each with the model version of its file, the three model 1 files included', () => {
     // the same list as templates.schema.test.ts
     expect(TEMPLATES.map((t) => [t.id, t.modelVersion])).toEqual([
       ['equilibrium', 1],

@@ -111,7 +111,7 @@ export type Template = {
  *  stops this module from loading, with the Template's id: a bundled file is
  *  checked by its tests, and one that does not read must not ship. Before, an
  *  unknown schema read as model 1 without a word. `templates.schema.test.ts`
- *  checks every file's schema by name before this module is loaded. `id` is the
+ *  checks every file's schema by name without loading this module. `id` is the
  *  entry's own id: the scripts that list the Templates read the `id:` lines. */
 function templateFile(id: string, doc: unknown): Pick<Template, 'graph' | 'recommendedRunConfig' | 'modelVersion' | 'kinds' | 'time' | 'timetables' | 'phases'> {
   let d: ReturnType<typeof deserialize>
