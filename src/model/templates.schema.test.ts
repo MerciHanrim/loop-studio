@@ -1,27 +1,42 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+// `?raw` and a raw glob rather than `node:fs`: nothing under `src/` reads the
+// filesystem (see readmeLocales.test.ts), and the text is what is checked here
+import source from './templates.ts?raw'
 import { modelVersionForSchema } from './modelVersion'
-import { REPO_ROOT, TEMPLATE_FILES } from './templateFiles.fixture'
 
 // #636 — every bundled Template's file is read by `deserialize` when
 // src/model/templates.ts loads, and a file that does not read stops that module
-// from loading. This test does NOT import that module: it reads each file
-// itself, so a schema this version does not know fails here by the Template's
-// id, before any test that loads the module.
+// from loading. This test does NOT import that module: it lists the Templates
+// from its source and reads each file itself, so a schema this version does not
+// know fails here by the Template's id, before any test that loads the module.
+// templates.read.test.ts checks the loaded TEMPLATES against the same list.
+
+/** every example file's text, by its path from the repo root */
+const texts = Object.fromEntries(
+  Object.entries(import.meta.glob<string>('../../examples/*.json', { eager: true, query: '?raw', import: 'default' })).map(
+    ([path, text]) => [path.replace('../../', ''), text],
+  ),
+)
+
+/** the example files templates.ts imports: variable name → path from the repo root */
+const imported = new Map(
+  [...source.matchAll(/^import (\w+) from '\.\.\/\.\.\/(examples\/[\w-]+\.json)'$/gm)].map((m) => [m[1], m[2]] as const),
+)
+/** each entry's `templateFile('<id>', <variable>)` call, in source order */
+const files = [...source.matchAll(/templateFile\('([\w-]+)', (\w+)\)/g)].map((m) => ({ id: m[1], path: imported.get(m[2]) }))
 
 describe('the Template files, read before src/model/templates.ts is loaded', () => {
   it('lists ten Templates, each from its own example file', () => {
-    expect(TEMPLATE_FILES.map((t) => [t.id, t.path])).toEqual(TEMPLATE_FILES.map((t) => [t.id, `examples/${t.id}.json`]))
-    expect(TEMPLATE_FILES).toHaveLength(10)
-    expect(new Set(TEMPLATE_FILES.map((t) => t.id)).size).toBe(10)
+    expect(files.map((t) => [t.id, t.path])).toEqual(files.map((t) => [t.id, `examples/${t.id}.json`]))
+    expect(files).toHaveLength(10)
   })
 
   it('has a schema this version knows in every file', () => {
-    const versions = TEMPLATE_FILES.map(({ id, path }) => {
-      const schema = (JSON.parse(readFileSync(resolve(REPO_ROOT, path ?? ''), 'utf8')) as { schema?: unknown }).schema
+    const versions = files.map(({ id, path }) => {
+      const schema = (JSON.parse(texts[path ?? ''] ?? '{}') as { schema?: unknown }).schema
       return [id, modelVersionForSchema(schema) ?? `unknown schema ${JSON.stringify(schema)}`]
     })
+    // the same list as templates.read.test.ts
     expect(versions).toEqual([
       ['equilibrium', 1],
       ['deadlock', 1],
