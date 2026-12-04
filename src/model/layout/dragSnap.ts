@@ -16,6 +16,7 @@
 import type { NodeChange } from '@xyflow/react'
 import type { LoopNode } from '../types'
 import { snapNodePosition } from './grid'
+import { nodeSize } from '../../components/nodes/nodeBox'
 import { ALIGN_TOL_PX, BoxIndex, type GBox, type Guide, settledGuides, smartSnap } from './smartGuides'
 
 let anchorId: string | null = null
@@ -27,15 +28,14 @@ let tol = ALIGN_TOL_PX
 
 /** the nodes with no resource port row */
 const NO_PORT = new Set(['parameter', 'register'])
-/** a node's box for the guides: its rendered size (the default before React
- *  Flow measures it) */
+/** a node's box for the guides: the shared node box's size (`nodeSize`, #633) — its rendered
+ *  size, its canonical box before React Flow measures it */
 export function guideBox(n: LoopNode, at = n.position): GBox {
   return {
     id: n.id,
     x: at.x,
     y: at.y,
-    w: n.measured?.width ?? n.width ?? 130,
-    h: n.measured?.height ?? n.height ?? 56,
+    ...nodeSize(n),
     port: !NO_PORT.has(String(n.type)),
   }
 }

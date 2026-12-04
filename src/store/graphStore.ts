@@ -17,11 +17,7 @@ import { useGuideStore } from './guideStore'
 import { convertLayout } from './layoutConvert'
 import { GRID, snapNodePosition } from '../model/layout/grid'
 import { boxesOverlap, nearestFree } from '../model/layout/place'
-import { BASE_NODE_H } from '../components/nodes/silhouette'
-
-/** a not-yet-measured node's width for the palette's free-spot search (the
- *  router's own default, `routeMap.ts`) */
-const NEW_NODE_W = 130
+import { nodeBox, nodeSize } from '../components/nodes/nodeBox'
 
 // #629 — how an edit raises the document's model version. Each setter keeps its
 // own trigger (the field it changes); what version that change needs comes from
@@ -1357,15 +1353,6 @@ export const useGraphStore = create<GraphStore>((set, get) => {
 
     addNodeAt: (kind, position, opts) => {
       if (editGuard()) return // #334 — refused while the edit lock is on
-      if (!opts?.free) {
-        const want = snapNodePosition(position)
-        if (opts?.findFree) {
-          const boxes = get().nodes.map((n) => ({ x: n.position.x, y: n.position.y, w: n.measured?.width ?? NEW_NODE_W, h: n.measured?.height ?? BASE_NODE_H }))
-          const w = kind === 'gate' ? 134 : NEW_NODE_W
-          position = nearestFree(want, (p) => !boxes.some((b) => boxesOverlap({ x: p.x, y: p.y, w, h: BASE_NODE_H }, b, GRID))) ?? want
-        } else position = want
-      }
-      commit('')
       // docs/localization.md §L3.4a — the name is resolved for the CURRENT UI
       // language at placement, then de-duplicated against the graph's display
       // names. This is the only node-creation path that localizes a name;
@@ -1375,6 +1362,17 @@ export const useGraphStore = create<GraphStore>((set, get) => {
         base,
         get().nodes.map((n) => n.data.label),
       )
+      if (!opts?.free) {
+        const want = snapNodePosition(position)
+        if (opts?.findFree) {
+          // #633 — every box is the shared node box, the new node's too: it is not drawn yet, so
+          // its size is the canonical box of the data it is about to be made with
+          const boxes = get().nodes.map((n) => nodeBox(n))
+          const { w, h } = nodeSize({ type: kind, data: { ...defaultData(kind), label } })
+          position = nearestFree(want, (p) => !boxes.some((b) => boxesOverlap({ x: p.x, y: p.y, w, h }, b, GRID))) ?? want
+        } else position = want
+      }
+      commit('')
       const node = createNode(kind, position, label)
       // the new node is THE selection, as the Inspector shows it: React Flow's
       // marks move to it (as an inserted module's do, §MS3.3), so a drag that

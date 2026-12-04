@@ -43,7 +43,7 @@ export function moveTargets(
   const nodeSet = new Set<string>()
   for (const n of nodes) {
     if (nodeSet.has(n.id)) continue
-    if (rectContains(rect, nodeRect(n as never))) nodeSet.add(n.id)
+    if (rectContains(rect, nodeRect(n))) nodeSet.add(n.id)
   }
   const frameSet = new Set<string>()
   for (const f of frames) {

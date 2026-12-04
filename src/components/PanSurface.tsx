@@ -4,6 +4,7 @@ import { useGraphStore } from '../store/graphStore'
 import { nameFootprintsOf } from '../store/routeMap'
 import { graphReadEdges } from '../model/readEdges'
 import type { LoopEdge, LoopNode } from '../model/types'
+import { nodeBox } from './nodes/nodeBox'
 
 // docs/dense-graph-pan.md — a transparent pan-capture layer over the canvas.
 // Live on mobile (always — view / run only) and on desktop while Pan mode is
@@ -59,8 +60,6 @@ import type { LoopEdge, LoopNode } from '../model/types'
 // `<ReactFlow>`'s subtree silently no-ops, the same issue `ModelPanels` hit).
 
 const PAN_SLOP = 8
-const DEFAULT_W = 60
-const DEFAULT_H = 40
 /** how close (screen px) a tap must land to an edge path to select it */
 const EDGE_TAP_TOL = 14
 /** below this pointer separation (px) a distance RATIO is too noisy to trust —
@@ -139,9 +138,8 @@ export function PanSurface({
       let hitZ = -Infinity
       for (const n of nodes) {
         if (n.hidden) continue
-        const w = n.measured?.width ?? DEFAULT_W
-        const h = n.measured?.height ?? DEFAULT_H
-        if (!inside(n.position.x, n.position.y, w, h) && !named.has(n.id)) continue
+        const b = nodeBox(n)
+        if (!inside(b.x, b.y, b.w, b.h) && !named.has(n.id)) continue
         // later in the order paints over earlier at the same z-index
         const z = zOf(n.id)
         if (z >= hitZ) {
@@ -194,12 +192,7 @@ export function PanSurface({
       const nbox = new Map<string, { x: number; y: number; w: number; h: number }>()
       for (const n of g.nodes as LoopNode[]) {
         if (n.hidden) continue
-        nbox.set(n.id, {
-          x: n.position.x,
-          y: n.position.y,
-          w: n.measured?.width ?? DEFAULT_W,
-          h: n.measured?.height ?? DEFAULT_H,
-        })
+        nbox.set(n.id, nodeBox(n))
       }
       const candidates = new Set<string>()
       for (const e of g.edges) {

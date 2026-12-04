@@ -45,7 +45,8 @@ import {
   SOFT_PADS,
   type Pt,
 } from '../components/edges/orthogonalRoute'
-import { BASE_NODE_H, portInsetFraction } from '../components/nodes/silhouette'
+import { portInsetFraction } from '../components/nodes/silhouette'
+import { nodeSize } from '../components/nodes/nodeBox'
 import { freeLinePoints, pointAlong } from '../components/edges/freeLine'
 import { edgePortKind, faceOf, type PortEnd } from '../model/ports'
 import { repeatedChangeGroups } from '../model/endMove'
@@ -53,11 +54,6 @@ import type { PortFace } from '../model/types'
 import { symbolAnchor, symbolAnchorAt, symbolBox } from '../components/nodes/symbol'
 import { isReadEdge, withReadEdges } from '../model/readEdges'
 import { useUiStore } from './uiStore'
-
-// the size of a node React Flow has not measured yet; the height is the node's
-// own floor, so a one-line node routes the same before and after it is measured
-const DEFAULT_W = 130
-const DEFAULT_H = BASE_NODE_H
 
 /** the route map's own version: part of the cache key, so a router change
  *  never reuses a generation computed by the previous rules */
@@ -201,10 +197,8 @@ const endPos = (e: LoopEdge, end: PortEnd): Position => posOfFace(faceOf(e, end)
 const endPort = (e: LoopEdge, end: PortEnd): 'in' | 'out' | 'state' =>
   edgePortKind(e) === 'state' ? 'state' : end === 'source' ? 'out' : 'in'
 
-const sizeOf = (n: LoopNode): { w: number; h: number } => ({
-  w: n.measured?.width ?? n.width ?? DEFAULT_W,
-  h: n.measured?.height ?? n.height ?? DEFAULT_H,
-})
+/** a node's size: the shared node box's (`nodeSize`, #633) */
+const sizeOf = nodeSize
 
 /** centre of a node's port in flow coords — the ONE anchor function (NS4.2
  *  P4) `nodes.tsx` draws the ports with and every route, free line, label and
