@@ -40,6 +40,7 @@
 // so `npm run build` cannot report success while shipping a QA locale.
 import fs from 'node:fs'
 import path from 'node:path'
+import { listFiles } from './file-walk.mjs'
 import { pseudoMarkers, shippedCodes } from './registry-source.mjs'
 
 const RED = process.stdout.isTTY ? '\u001b[31m' : ''
@@ -57,15 +58,9 @@ const ARTEFACTS = {
   'dist-portable': { label: 'portable single file', exts: ['.html'], minFiles: 1, expectSingleFile: true },
 }
 
-const walk = (dir) => {
-  const out = []
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name)
-    if (e.isDirectory()) out.push(...walk(p))
-    else if (e.isFile()) out.push(p)
-  }
-  return out
-}
+// #635: the shared walk, in the style this script had (`dirent`); `isFile()`
+// keeps a link out, as before. The folder is relative to the working folder.
+const walk = (dir) => listFiles(dir, { links: 'dirent', keepFile: (_name, _p, entry) => entry.isFile() })
 
 const targets = process.argv.slice(2)
 const dirs = targets.includes('--all') ? Object.keys(ARTEFACTS) : targets

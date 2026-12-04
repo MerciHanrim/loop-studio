@@ -9,10 +9,12 @@
 // attribute value starting with an ASCII letter) and carries a small allowlist
 // of format tokens and wire values that are shown verbatim by design (§L3.4).
 
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { checkRoot, listFiles } from './file-walk.mjs'
 
-const root = resolve(import.meta.dirname, '..')
+// LOOP_CHECK_ROOT: tests only (scripts/check-walks.test.mjs) — a copy of the tree
+const root = checkRoot()
 const COMPONENTS = resolve(root, 'src/components')
 
 // shown verbatim on purpose — format tokens, wire enum values, symbols, ids
@@ -35,14 +37,8 @@ const ALLOW = new Set([
 // with `className=…`), so this list stays deliberately small.
 const SKIP_LINE = /xmlns=|viewBox=|\bd="M|https?:\/\/|aria-hidden|^\s*(?:\/\/|\*|import\b)|\/\* /
 
-function walk(dir, out = []) {
-  for (const name of readdirSync(dir)) {
-    const p = resolve(dir, name)
-    if (statSync(p).isDirectory()) walk(p, out)
-    else if (/\.tsx$/.test(name) && !/\.test\.tsx$/.test(name)) out.push(p)
-  }
-  return out
-}
+// #635: the shared walk, in the style this script had (`stat`)
+const walk = (dir) => listFiles(dir, { links: 'stat', keepFile: (name) => /\.tsx$/.test(name) && !/\.test\.tsx$/.test(name) })
 
 const hits = []
 // 3) a string LITERAL handed straight to window.alert / confirm, or assigned
@@ -50,15 +46,14 @@ const hits = []
 //    is not a test / engine / model file — the stores and ui helpers escaped
 //    the component-only scan (audit ①-5: revisionActions, shareLink, mcStore).
 const SRC = resolve(root, 'src')
-function walkTs(dir, out = []) {
-  for (const name of readdirSync(dir)) {
-    const p = resolve(dir, name)
-    if (statSync(p).isDirectory()) {
-      if (!/^(engine|model|i18n)$/.test(name)) walkTs(p, out)
-    } else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(p)
-  }
-  return out
-}
+// #635: the shared walk, in the style this script had (`stat`); a folder named
+// engine, model or i18n is not entered, at any depth, as before
+const walkTs = (dir) =>
+  listFiles(dir, {
+    links: 'stat',
+    keepFile: (name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name),
+    enterDir: (name) => !/^(engine|model|i18n)$/.test(name),
+  })
 for (const file of walkTs(SRC)) {
   const rel = file.slice(root.length + 1).replace(/\\/g, '/')
   const src = readFileSync(file, 'utf8')

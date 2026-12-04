@@ -22,10 +22,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
-import { fileURLToPath } from 'node:url'
+import { checkRoot, listFiles } from './file-walk.mjs'
 
 // LOOP_CHECK_ROOT: tests only (scripts/check-scripts-scope.test.mjs) — a copy of the tree
-const ROOT = process.env.LOOP_CHECK_ROOT ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = checkRoot()
 const SRC = path.join(ROOT, 'src')
 
 /** controls that carry text and therefore need a direction */
@@ -63,15 +63,8 @@ const componentOf = (node, sf) => {
 }
 const expressionMatches = new Map([...EXPRESSION_FIELDS].map((k) => [k, 0]))
 
-const files = []
-const walk = (dir) => {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name)
-    if (e.isDirectory()) walk(p)
-    else if (/\.tsx$/.test(e.name) && !/\.test\.tsx$/.test(e.name)) files.push(p)
-  }
-}
-walk(SRC)
+// #635: the shared walk, in the style this script had (`dirent`)
+const files = listFiles(SRC, { links: 'dirent', keepFile: (name) => /\.tsx$/.test(name) && !/\.test\.tsx$/.test(name) })
 
 const problems = []
 const rows = []

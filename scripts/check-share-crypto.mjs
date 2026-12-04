@@ -46,10 +46,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
-import { fileURLToPath } from 'node:url'
+import { checkRoot, listFiles } from './file-walk.mjs'
 import { checkLock, checkNobleUse, checkPackage } from './share-crypto-noble.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+// LOOP_CHECK_ROOT: tests only (scripts/check-walks.test.mjs) — a copy of the tree
+const ROOT = checkRoot()
 const SRC = path.join(ROOT, 'src')
 const MODULE = 'src/model/shareProtected.ts'
 const DIGEST_ONLY = 'src/model/workspace.ts'
@@ -63,15 +64,11 @@ const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/
 const TEST = /\.test\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/
 const KIND = { ts: ts.ScriptKind.TS, mts: ts.ScriptKind.TS, cts: ts.ScriptKind.TS, tsx: ts.ScriptKind.TSX, js: ts.ScriptKind.JS, mjs: ts.ScriptKind.JS, cjs: ts.ScriptKind.JS, jsx: ts.ScriptKind.JSX }
 
-const files = []
-const walk = (dir) => {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const abs = path.join(dir, e.name)
-    if (e.isDirectory()) walk(abs)
-    else if (CODE.test(e.name) && !TEST.test(e.name) && !/\.d\.(ts|mts|cts)$/.test(e.name)) files.push(abs)
-  }
-}
-walk(SRC)
+// #635: the shared walk, in the style this script had (`dirent`)
+const files = listFiles(SRC, {
+  links: 'dirent',
+  keepFile: (name) => CODE.test(name) && !TEST.test(name) && !/\.d\.(ts|mts|cts)$/.test(name),
+})
 
 const problems = []
 const violations = []
@@ -162,12 +159,11 @@ const deps = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDe
 // specs and scripts.
 const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'))
 const everySource = []
+// #635: the shared walk, in the style this script had (`dirent`)
 const walkAll = (dir) => {
   if (!fs.existsSync(dir)) return
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const abs = path.join(dir, e.name)
-    if (e.isDirectory()) walkAll(abs)
-    else if (CODE.test(e.name) && !/\.d\.(ts|mts|cts)$/.test(e.name)) everySource.push({ rel: path.relative(ROOT, abs).split(path.sep).join('/'), text: fs.readFileSync(abs, 'utf8') })
+  for (const abs of listFiles(dir, { links: 'dirent', keepFile: (name) => CODE.test(name) && !/\.d\.(ts|mts|cts)$/.test(name) })) {
+    everySource.push({ rel: path.relative(ROOT, abs).split(path.sep).join('/'), text: fs.readFileSync(abs, 'utf8') })
   }
 }
 for (const d of ['src', 'e2e', 'scripts']) walkAll(path.join(ROOT, d))

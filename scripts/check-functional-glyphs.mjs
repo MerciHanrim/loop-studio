@@ -48,9 +48,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { checkRoot, listFiles } from './file-walk.mjs'
 
 // LOOP_CHECK_ROOT: tests only (scripts/check-scripts-scope.test.mjs) — a copy of the tree
-const ROOT = process.env.LOOP_CHECK_ROOT ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = checkRoot()
 
 /** the glyphs issue #298 replaced, by what they stood for */
 export const REPLACED = {
@@ -92,14 +93,8 @@ const NAME_ATTRS = new Set(['aria-label', 'title', 'placeholder', 'aria-descript
 
 const problems = []
 
-function walk(dir, test, out = []) {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name)
-    if (e.isDirectory()) walk(p, test, out)
-    else if (test(e.name)) out.push(p)
-  }
-  return out
-}
+// #635: the shared walk, in the style this script had (`dirent`)
+const walk = (dir, test) => listFiles(dir, { links: 'dirent', keepFile: (name) => test(name) })
 const rel = (abs) => path.relative(ROOT, abs).split(path.sep).join('/')
 
 function parse(abs, kind) {

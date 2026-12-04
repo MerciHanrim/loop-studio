@@ -29,22 +29,17 @@
 //
 // Source-text driven, same idiom as the other check-*.mjs guards.
 
-import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { checkRoot, listFiles } from './file-walk.mjs'
 
-const root = resolve(import.meta.dirname, '..')
+// LOOP_CHECK_ROOT: tests only (scripts/check-walks.test.mjs) — a copy of the tree
+const root = checkRoot()
 const SRC = join(root, 'src')
 const BOUNDARY = 'ui/download.ts'
 
-function sourceFiles(dir) {
-  const out = []
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name)
-    if (statSync(p).isDirectory()) out.push(...sourceFiles(p))
-    else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(p)
-  }
-  return out
-}
+// #635: the shared walk, in the style this script had (`stat`)
+const sourceFiles = (dir) => listFiles(dir, { links: 'stat', keepFile: (name) => /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) })
 
 const rel = (f) => f.replace(/\\/g, '/').slice(SRC.replace(/\\/g, '/').length + 1)
 
