@@ -297,6 +297,24 @@ describe('#795 — a personal browser whose autosave is refused', () => {
     off()
   })
 
+  it('asks for a refused write of a document with no node or connection too: a step length set on an empty canvas', () => {
+    let handler: ((e: { preventDefault: () => void; returnValue: string }) => void) | null = null
+    const off = installLossWarning({ addEventListener: (_: string, h: typeof handler) => void (handler = h), removeEventListener: () => void (handler = null) } as unknown as Window)
+    const fire = () => {
+      let prevented = false
+      handler?.({ preventDefault: () => void (prevented = true), returnValue: 'x' })
+      return prevented
+    }
+    expect(graph().nodes).toHaveLength(0)
+    local.full = true
+    graph().setTime({ step: { value: 2, unit: 'h' } })
+    vi.runAllTimers()
+    expect(useAutosaveStore.getState()).toMatchObject({ failed: true, reason: 'quota' })
+    expect(sessionHasWork()).toBe(false) // nothing on the canvas…
+    expect(fire()).toBe(true) // …and the question is asked all the same
+    off()
+  })
+
   it('the tab notes a refused write when the page is left or hidden, and takes the note back once a write lands', () => {
     const win = fakeTarget()
     const doc = fakeTarget()

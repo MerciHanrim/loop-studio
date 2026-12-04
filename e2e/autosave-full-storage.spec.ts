@@ -175,6 +175,51 @@ test('a reload once a write lands again (Undo): no dialog, and no notice', async
   expect(await tabNote(page)).toEqual({ session: null, local: null })
 })
 
+// Lumi's review of the first head: a document with no node can be refused too. A lookup table
+// (a key and a label column, no number) is imported without a single Parameter, onto an empty
+// canvas; its write is refused like any other, and leaving the page loses it the same way.
+// On the first head (`9f24accc`) the question was skipped: it also asked for a node or a connection.
+test('a lookup table with no number column, on an empty canvas: the refused write asks before a close and a reload too', async ({ page }) => {
+  await openApp(page)
+  await resetAll(page)
+  await page.locator('.react-flow__pane').click({ position: { x: 20, y: 20 } })
+  await expect.poll(() => storedWorkNodes(page), { message: 'the empty record landed' }).toBe(0)
+  expect(await fillToTheLimit(page)).toBe(true)
+
+  // the real Import, a lookup table: no Parameter is made
+  await page.getByRole('button', { name: 'Data' }).click()
+  await page.getByRole('menuitem').first().click()
+  const wizard = page.locator('.mcdlg--dataimport')
+  await wizard.getByLabel('Table name').fill('Names')
+  await wizard.getByPlaceholder('Paste CSV or TSV text here').fill('item_key,name\nitm_a,Sword\nitm_b,Shield')
+  const header = wizard.locator('.import__preview thead tr').first()
+  await header.locator('select').nth(0).selectOption('key')
+  await header.locator('select').nth(1).selectOption('label')
+  const importButton = wizard.getByRole('button', { name: 'Import' })
+  for (let i = 0; i < 3 && (await importButton.count()) === 0; i++) await wizard.getByRole('button', { name: 'Next' }).click()
+  await importButton.click()
+  await expect(wizard).toBeHidden()
+  const tables = () => page.evaluate(() => (window as unknown as { __loop: { dataImport: { getState: () => { tables: unknown[] } } } }).__loop.dataImport.getState().tables.length)
+  expect(await tables()).toBe(1)
+  expect(await nodeCount(page)).toBe(0)
+  await expect(autosaveNotice(page)).toBeVisible()
+  await expect(autosaveNotice(page)).toHaveAttribute('data-reason', 'quota')
+
+  // a close asks, and the dialog dismissed keeps the page
+  const closing: string[] = []
+  page.once('dialog', (d) => {
+    closing.push(d.type())
+    void d.dismiss()
+  })
+  await page.close({ runBeforeUnload: true })
+  await expect.poll(() => closing).toEqual(['beforeunload'])
+  expect(page.isClosed()).toBe(false)
+  // a reload asks, the table is gone, and the tab says so
+  expect(await reloadAccepting(page)).toEqual(['beforeunload'])
+  expect(await tables()).toBe(0)
+  await expect(page.locator('.boot-notice--earlier-unsaved')).toBeVisible()
+})
+
 /** open a Graph JSON file the way a person does on the desktop: the toolbar's Import (its file input) */
 const openFile = (page: Page, file: string) => page.setInputFiles('.toolbar__actions input[type=file]', file)
 

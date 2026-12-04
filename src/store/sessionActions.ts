@@ -130,7 +130,11 @@ function personalAutosaveRefused(): boolean {
 export function installLossWarning(target: Window = window): () => void {
   const onBeforeUnload = (e: BeforeUnloadEvent) => {
     const mode = useSessionStore.getState().mode
-    const losing = mode === 'temporary' ? sessionHasWork() : mode === 'personal' && personalAutosaveRefused() && sessionHasWork()
+    // a refused write in a personal browser asks whatever the document holds:
+    // the record is older than the document, and a document with no node or
+    // connection (a lookup table, kinds or a step length on an empty canvas)
+    // is lost the same way (Lumi's review of #795)
+    const losing = mode === 'temporary' ? sessionHasWork() : mode === 'personal' && personalAutosaveRefused()
     if (!losing) return
     e.preventDefault()
     // the legacy spelling some browsers still require to show the dialog

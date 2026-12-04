@@ -97,7 +97,7 @@ A share link always carries the whole document and always names the public addre
 | The boot script reads the mode key once, the theme once, and the theme only under `personal` | `scripts/check-storage-port.mjs`, `e2e/storage-port-runtime.spec.ts` |
 | The port's four states, the mode key, reset | `src/storage/storagePort.test.ts` |
 | The tab's note: its own registry, `sessionStorage` only, shut before the gate, nothing in a temporary session, removed by reset | `src/storage/storagePort.test.ts`; every start-up's one read of it through the port, in `e2e/storage-port-runtime.spec.ts` |
-| A personal browser whose storage is full: the notice and its Export, the question before a reload or a close, the notice after the reload, Undo ending both, the Export opening again, another tab untouched; in Chromium, Chrome and Edge | `src/store/sessionActions.test.ts`, `e2e/autosave-full-storage.spec.ts` |
+| A personal browser whose storage is full: the notice and its Export, the question before a reload or a close (also for a document with no node, such as a lookup table on an empty canvas), the notice after the reload, Undo ending both, the Export opening again, another tab untouched; in Chromium, Chrome and Edge | `src/store/sessionActions.test.ts`, `e2e/autosave-full-storage.spec.ts` |
 | Switches, the two deletions, the loss warning | `src/store/sessionActions.test.ts`, `e2e/storage-sessions.spec.ts` |
 | The area, the chip, the share dialog's facts, the phone's row | `e2e/storage-sessions.spec.ts` |
 | The keyboard focus into each step and back to the button that opened it | `e2e/storage-sessions.spec.ts` |
