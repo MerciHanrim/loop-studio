@@ -1,5 +1,6 @@
 import type { LoopNode } from '../../model/types'
 import type { FrameRect } from '../../store/frameStore'
+import { nodeBox } from '../nodes/nodeBox'
 
 // docs/large-graph-readability.md §LGR6 — pure geometry + validation helpers for
 // the transient group-frame layer. No store access, no React.
@@ -18,18 +19,11 @@ export function normaliseRect(a: { x: number; y: number }, b: { x: number; y: nu
   }
 }
 
-/** a node's flow-space bounding box, using React Flow's measured size when it is
- *  available (it always is once the node has rendered) and a small default
- *  otherwise. Position is the node's flow position (top-left). */
-export function nodeRect(n: {
-  position: { x: number; y: number }
-  measured?: { width?: number | null; height?: number | null } | null
-  width?: number | null
-  height?: number | null
-}): FrameRect {
-  const w = n.measured?.width ?? n.width ?? 150
-  const h = n.measured?.height ?? n.height ?? 40
-  return { x: n.position.x, y: n.position.y, w, h }
+/** a node's flow-space bounding box: the shared node box (`nodeBox`, #633) — React Flow's measured
+ *  size once the node has rendered, its canonical box before that. Position is the node's flow
+ *  position (top-left). */
+export function nodeRect(n: LoopNode): FrameRect {
+  return nodeBox(n)
 }
 
 /** is the inner rect fully inside the outer rect? */
@@ -57,7 +51,7 @@ export function frameIsCreatable(
   if (flowRect.w * zoom < FRAME_MIN_SCREEN_PX || flowRect.h * zoom < FRAME_MIN_SCREEN_PX) {
     return false
   }
-  return nodes.some((n) => rectContains(flowRect, nodeRect(n as never)))
+  return nodes.some((n) => rectContains(flowRect, nodeRect(n)))
 }
 
 // ── activity overlay (§LGR6-cues / LGR-D7) ────────────────────────────────

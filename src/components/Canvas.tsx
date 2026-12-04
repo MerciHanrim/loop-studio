@@ -24,6 +24,7 @@ import { useIsMobile } from '../ui/media'
 import { blocksCanvasKey } from '../ui/keyboardTarget'
 import { createKeyGesture } from '../ui/keyGestureLifetime'
 import { dragSnap, keyMoveGuides } from '../model/layout/dragSnap'
+import { nodeSize } from './nodes/nodeBox'
 import { beginLiveLayout, bendAtClick, bendInsertIndex, bendRejection, currentRouteMap, diagramBounds, endLiveLayout, keyboardBend, useRouteInputs } from '../store/routeMap'
 import { MIN_ZOOM as SAVED_VIEW_MIN_ZOOM } from '../model/workspace'
 import { useRouteEditStore } from '../store/routeEditStore'
@@ -1139,7 +1140,7 @@ export function Canvas() {
       }
       g.applyGesturePositions(moved, {})
       // §DL3.6 — the row and column it now sits on, briefly
-      useGuideStore.getState().flash(keyMoveGuides(useGraphStore.getState().nodes, Object.keys(moved), anchor.id))
+      useGuideStore.getState().flash(keyMoveGuides(useGraphStore.getState().nodes, Object.keys(moved), anchor.id, nodeSize))
       // the announcement React Flow would have made for its own move
       const st = rfStore.getState() as unknown as { ariaLiveMessage?: string }
       if ('ariaLiveMessage' in st) {
@@ -1233,10 +1234,10 @@ export function Canvas() {
         // start freezes the pre-drag graph, `endNodeDrag` at the stop pushes
         // one entry if a position changed (the store ignores a second begin or
         // stop for the same gesture, and the lock)
-        onNodeDragStart={(e, node, dragged) => { setNodeDragging(true); useGraphStore.getState().beginNodeDrag(); dragSnap.begin(node.id, e.altKey, dragged.map((n) => n.id), useGraphStore.getState().nodes, getViewport().zoom); beginLiveLayout() }}
+        onNodeDragStart={(e, node, dragged) => { setNodeDragging(true); useGraphStore.getState().beginNodeDrag(); dragSnap.begin(node.id, e.altKey, nodeSize, dragged.map((n) => n.id), useGraphStore.getState().nodes, getViewport().zoom); beginLiveLayout() }}
         onNodeDrag={(e) => dragSnap.update(e.altKey)}
         onNodeDragStop={(e) => { setNodeDragging(false); dragSnap.update(e.altKey); dragSnap.end(); useGuideStore.getState().clear(); endLiveLayout(); useGraphStore.getState().endNodeDrag() }}
-        onSelectionDragStart={(e, dragged) => { setNodeDragging(true); useGraphStore.getState().beginNodeDrag(); dragSnap.begin(dragged[0]?.id ?? null, e.altKey, dragged.map((n) => n.id), useGraphStore.getState().nodes, getViewport().zoom); beginLiveLayout() }}
+        onSelectionDragStart={(e, dragged) => { setNodeDragging(true); useGraphStore.getState().beginNodeDrag(); dragSnap.begin(dragged[0]?.id ?? null, e.altKey, nodeSize, dragged.map((n) => n.id), useGraphStore.getState().nodes, getViewport().zoom); beginLiveLayout() }}
         onSelectionDrag={(e) => dragSnap.update(e.altKey)}
         onSelectionDragStop={(e) => { setNodeDragging(false); dragSnap.update(e.altKey); dragSnap.end(); useGuideStore.getState().clear(); endLiveLayout(); useGraphStore.getState().endNodeDrag() }}
         onEdgesChange={onEdgesChange}

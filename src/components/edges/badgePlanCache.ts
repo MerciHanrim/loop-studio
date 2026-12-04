@@ -12,6 +12,7 @@ import { layoutSignatureOnce, nameFootprintsOf, portPoint, type RoutedEdge } fro
 import { planBadgePlaces, type PlanEdge, type PlanMark } from './badgePlan'
 import { badgeWidth, type BadgePlace, type Box } from './playbackBadge'
 import { samplePath } from './pathSample'
+import { nodeBox } from '../nodes/nodeBox'
 
 /** route sampling step, flow px */
 const STEP = 2
@@ -21,10 +22,11 @@ const PLAN_TEXT = '+12'
 const posOf = (f: PortFace): Position =>
   f === 'top' ? Position.Top : f === 'right' ? Position.Right : f === 'bottom' ? Position.Bottom : Position.Left
 
-export const nodeBodyBox = (n: LoopNode): Box | null => {
-  const w = n.measured?.width ?? n.width
-  const h = n.measured?.height ?? n.height
-  return w && h ? { x0: n.position.x, y0: n.position.y, x1: n.position.x + w, y1: n.position.y + h } : null
+/** a node's body as the plan's box: the shared node box (`nodeBox`, #633), so a node not measured
+ *  yet is planned around with its canonical box, never left out */
+export const nodeBodyBox = (n: LoopNode): Box => {
+  const b = nodeBox(n)
+  return { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h }
 }
 
 let sampler: SVGPathElement | null = null
@@ -73,19 +75,16 @@ let cache: { sig: string; map: ReadonlyMap<string, RoutedEdge>; width: number; p
 function planInputs(nodes: LoopNode[], edges: LoopEdge[], map: ReadonlyMap<string, RoutedEdge>): { marks: PlanMark[]; plan: (PlanEdge & { d: string })[] } {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const marks: PlanMark[] = []
-  for (const n of nodes) {
-    const b = nodeBodyBox(n)
-    if (b && !n.hidden) marks.push({ ...b, node: n.id, kind: 'body' })
-  }
+  for (const n of nodes) if (!n.hidden) marks.push({ ...nodeBodyBox(n), node: n.id, kind: 'body' })
   for (const f of nameFootprintsOf(nodes)) marks.push({ x0: f.name.x, y0: f.name.y, x1: f.name.x + f.name.w, y1: f.name.y + f.name.h, node: f.id, kind: 'name' })
   const plan: (PlanEdge & { d: string })[] = []
   for (const e of edges) {
     if (edgePortKind(e) !== 'resource') continue
     const s = byId.get(e.source)
     const t = byId.get(e.target)
-    const sb = s && nodeBodyBox(s)
-    const tb = t && nodeBodyBox(t)
-    if (!s || !t || !sb || !tb) continue
+    if (!s || !t) continue
+    const sb = nodeBodyBox(s)
+    const tb = nodeBodyBox(t)
     const d = pathOf(e, s, t, map)
     const pts = d ? sample(d) : []
     if (!d || pts.length < 2) continue

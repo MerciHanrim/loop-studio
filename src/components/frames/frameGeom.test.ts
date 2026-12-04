@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LoopNode } from '../../model/types'
+import { useUiStore } from '../../store/uiStore'
+import { canonicalBox } from '../nodes/canonicalBox'
 import {
   ACTIVITY_MAX_OPACITY,
   ACTIVITY_WINDOW,
@@ -32,8 +34,15 @@ describe('rectContains / nodeRect', () => {
     expect(rectContains(frame, nodeRect(node('a', 10, 10, 50, 30)))).toBe(true)
     expect(rectContains(frame, nodeRect(node('b', 180, 10, 50, 30)))).toBe(false) // right edge crosses
   })
-  it('nodeRect falls back to a default size with no measurement', () => {
-    expect(nodeRect({ position: { x: 5, y: 5 } })).toEqual({ x: 5, y: 5, w: 150, h: 40 })
+  it('nodeRect with no measurement: the symbol cell, or the canonical box in the inside structure (#633)', () => {
+    const n = { id: 'u', type: 'pool', position: { x: 5, y: 5 }, data: { kind: 'pool', label: 'Unmeasured', initial: 0, capacity: null } } as unknown as LoopNode
+    expect(nodeRect(n)).toEqual({ x: 5, y: 5, w: 56, h: 56 })
+    useUiStore.setState({ nodeStructure: 'inside' })
+    try {
+      expect(nodeRect(n)).toEqual({ x: 5, y: 5, ...canonicalBox(n) })
+    } finally {
+      useUiStore.setState({ nodeStructure: 'outside' })
+    }
   })
 })
 
