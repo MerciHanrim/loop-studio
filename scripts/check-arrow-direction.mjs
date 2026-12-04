@@ -51,6 +51,7 @@ import path from 'node:path'
 import ts from 'typescript'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { catalogSlices } from './catalog-slices.mjs'
+import { localeEntries, RegistryParseError } from './registry-source.mjs'
 
 // LOOP_CHECK_ROOT: tests only (scripts/check-scripts-scope.test.mjs) — a copy of the tree
 const ROOT = process.env.LOOP_CHECK_ROOT ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -298,27 +299,17 @@ for (const rel of [...cssFiles, ...tsxFiles.map((a) => path.relative(ROOT, a).sp
 }
 
 // ── clause 4: the catalogue contract ───────────────────────────────────────
-const registrySrc = fs.readFileSync(path.join(ROOT, 'src/i18n/registry.ts'), 'utf8')
 /** every registry entry's code, direction and pseudo flag, read from the SOURCE so a
- *  new locale is covered the day it is registered */
-const entries = []
-{
-  const sf = ts.createSourceFile('registry.ts', registrySrc, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-  const visit = (n) => {
-    if (ts.isObjectLiteralExpression(n)) {
-      const get = (name) => {
-        const p = n.properties.find((x) => ts.isPropertyAssignment(x) && x.name.getText(sf) === name)
-        return p && ts.isPropertyAssignment(p) ? p.initializer.getText(sf).replace(/^['"]|['"]$/g, '') : null
-      }
-      const code = get('code')
-      const direction = get('direction')
-      if (code && direction) entries.push({ code, direction, pseudo: get('pseudo') === 'true' })
-    }
-    ts.forEachChild(n, visit)
-  }
-  visit(sf)
+ *  new locale is covered the day it is registered — through the shared fail-closed
+ *  reader (#635), which refuses a registry it cannot read soundly; this used to walk
+ *  the file for any `{ code, direction }` literal */
+let entries = []
+try {
+  entries = localeEntries()
+} catch (e) {
+  if (!(e instanceof RegistryParseError)) throw e
+  problems.push(`${e.message} - the reader refuses it, so nothing about the locales is checked`)
 }
-if (entries.length === 0) problems.push('no locale entries parsed out of registry.ts - the reader is broken, not the source')
 
 // Node's raw ESM loader strips TS types but will not follow the EXTENSIONLESS
 // relative imports a folder locale's index.ts uses for its slices. So a folder

@@ -58,7 +58,10 @@ function text() {
     try {
       // LOOP_REGISTRY_FILE: a fixture registry, for a test that runs a checker
       // as a process (scripts/gen-known-labels.test.mjs)
-      cachedText = readFileSync(process.env.LOOP_REGISTRY_FILE ?? resolve(ROOT, REGISTRY), 'utf8')
+      // LOOP_CHECK_ROOT: a copied tree, for a test that runs a checker on it
+      // (scripts/check-scripts-scope.test.mjs) — the checker and this reader
+      // then read the same registry (#635)
+      cachedText = readFileSync(process.env.LOOP_REGISTRY_FILE ?? resolve(process.env.LOOP_CHECK_ROOT ?? ROOT, REGISTRY), 'utf8')
     } catch (e) {
       die(`could not be read (${e.code ?? e.message})`)
     }
@@ -388,6 +391,40 @@ export function pseudoMarkers() {
   return markers
 }
 
+/**
+ * Every locale entry with its writing direction: the shipped ones in
+ * `SHIPPED_LOCALES` order, then the DEV-only pseudo-locales in
+ * `devPseudoLocales()` order. `pseudo` is which of the two lists the entry is
+ * in (not its `pseudo:` property).
+ *
+ * #635 — `check-arrow-direction` and `check-locale-lists` each walked the whole
+ * file for any object literal with a `code` and a `direction`. That read a
+ * duplicate code, a second `direction` in one entry, an empty
+ * `SHIPPED_LOCALES` (the pseudo entries kept the list non-empty) and a stray
+ * `{ code, direction }` literal elsewhere in the file as if they were the
+ * registry. This reads only the two declared lists, with every refusal of
+ * `shippedCodes()` / `pseudoCodes()`, and a direction must be `'ltr'` or
+ * `'rtl'`.
+ */
+export function localeEntries() {
+  const shipped = shippedCodes()
+  const pseudo = pseudoCodes()
+  const directions = (node, label, codes) => {
+    const dirs = stringsFromEntryArray(node, label, 'direction').map((v) => v.value)
+    if (dirs.length !== codes.length) die(`\`${label}\` has ${codes.length} codes and ${dirs.length} directions`)
+    dirs.forEach((d, i) => {
+      if (d !== 'ltr' && d !== 'rtl') die(`\`${label}[${i}].direction\` is ${JSON.stringify(d)}, not 'ltr' or 'rtl'`)
+    })
+    return dirs
+  }
+  const shippedDirs = directions(unwrap(theDeclaration('SHIPPED_LOCALES').initializer), 'SHIPPED_LOCALES', shipped)
+  const pseudoDirs = directions(pseudoEntriesNode(), 'devPseudoLocales()', pseudo)
+  return [
+    ...shipped.map((code, i) => ({ code, direction: shippedDirs[i], pseudo: false })),
+    ...pseudo.map((code, i) => ({ code, direction: pseudoDirs[i], pseudo: true })),
+  ]
+}
+
 /** For tests: forget the cached source. */
 export function __reset() {
   cachedText = null
@@ -420,6 +457,20 @@ export function parseRegistryText(src) {
   cachedAst = null
   try {
     return { baseLocale: baseLocale(), shipped: shippedCodes(), nonBase: nonBaseCodes() }
+  } finally {
+    cachedText = prevText
+    cachedAst = prevAst
+  }
+}
+
+/** `localeEntries()` over TEXT (#635), as `parseRegistryText` does for the codes. */
+export function parseEntriesText(src) {
+  const prevText = cachedText
+  const prevAst = cachedAst
+  cachedText = src
+  cachedAst = null
+  try {
+    return localeEntries()
   } finally {
     cachedText = prevText
     cachedAst = prevAst
