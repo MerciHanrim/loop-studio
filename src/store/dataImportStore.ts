@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { setDataImportHistorySidecar } from './graphStore'
-import { loadFromStorage, type ImportSourceTable } from '../model/serialize'
+import { type ImportSourceTable } from '../model/serialize'
+import { bootRecord } from './bootRecord'
 
 // docs/data-import.md (`loop-revision/8`, `SEMANTICS-R8.md`) — the CURRENT
 // saved data-import source records. It mirrors `frameStore`'s undo-sidecar
@@ -62,7 +63,7 @@ setDataImportHistorySidecar({
 // the same record here so a plain reload restores them, mirroring
 // `frameStore`'s own boot seeding.
 try {
-  const booted = loadFromStorage()
+  const booted = bootRecord() // #637 — the record graphStore already read
   if (booted?.dataImports?.length) useDataImportStore.getState().loadTables(booted.dataImports)
 } catch {
   /* no storage / bad record — start with no data-import records */

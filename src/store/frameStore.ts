@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { isEditBlocked, setFrameHistorySidecar, useGraphStore } from './graphStore'
-import { loadFromStorage, type SavedFrame } from '../model/serialize'
+import { type SavedFrame } from '../model/serialize'
+import { bootRecord } from './bootRecord'
 
 // docs/large-graph-readability.md §LGR6 — group frames.
 // A frame is a labelled rectangle drawn BEHIND the nodes:
@@ -274,7 +275,7 @@ setFrameHistorySidecar({
 // this module registers the sidecar; seed the saved frames from the same
 // record here so a plain reload restores them (§SF5 / §SF6).
 try {
-  const booted = loadFromStorage()
+  const booted = bootRecord() // #637 — the record graphStore already read
   if (booted?.frames?.length) useFrameStore.getState().loadFrames(booted.frames)
 } catch {
   /* no storage / bad record — start with no frames */
