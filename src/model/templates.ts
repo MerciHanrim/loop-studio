@@ -9,19 +9,17 @@ import gachaStandardDoc from '../../examples/gacha-standard.json'
 import gachaPickupDoc from '../../examples/gacha-pickup.json'
 import mmoProgressionDoc from '../../examples/mmo-progression.json'
 import {
-  modelVersionForSchema,
-  normalizeGraph,
-  readSavedFrames,
+  deserialize,
+  GraphFileError,
   type ModelSemanticsVersion,
   type RecommendedRunConfig,
   type SavedFrame,
 } from './serialize'
 import type { LoopEdge, LoopNode } from './types'
-import { readKindsAt, type ResourceKindDecl } from './kinds'
-import { hasKindsTable, hasTableMeaning, hasTimetables, hasUnits } from './modelVersion'
-import { readTimetables, type Timetable } from './timetable'
-import { readPhases, type DocPhase } from './phases'
-import { readDocTime, type DocTime } from './units'
+import type { ResourceKindDecl } from './kinds'
+import type { Timetable } from './timetable'
+import type { DocPhase } from './phases'
+import type { DocTime } from './units'
 
 /** docs/mmo-multilingual-layout.md §MML3 — a fixed graph-coordinate rectangle
  *  the camera frames when this Template is opened FROM THE MENU, instead of
@@ -48,8 +46,8 @@ export type Template = {
   name: string
   blurb: string
   /** `frames` (docs/large-graph-readability-saved-frames.md) — a Template MAY
-   *  ship group frames (§SF2 addendum). Read once here through the same
-   *  `readSavedFrames` normalisation the Import path uses, so a malformed
+   *  ship group frames (§SF2 addendum). Read once here by `deserialize`, as the
+   *  Import path reads them, so a malformed
    *  canonical entry is dropped/repaired identically. Absent ⇒ no frames, the
    *  pre-#4A behaviour. Titles are localised by the label overlay
    *  (docs/template-label-overlay.md §TLO12). */
@@ -59,7 +57,8 @@ export type Template = {
   /** §MML3 — a menu-open camera framing (else the camera fits the whole graph) */
   initialView?: InitialView
   /** loop-model/2 — the model-semantics version this Template is authored in
-   *  (from its file's `schema`). Absent ⇒ v1. A bundled v2 Template loads as v2
+   *  (from its file's `schema`). Every bundled Template carries it (#636);
+   *  absent still reads as v1. A bundled v2 Template loads as v2
    *  as authored — not the explicit-user-promotion path (§CR2.1a). */
   modelVersion?: ModelSemanticsVersion
   /** loop-model/3 and /4 — the Template's kinds table (with its unit lists) and
@@ -100,33 +99,38 @@ export type Template = {
 //     Processing(2→1) ─1→ Finished goods(cap3)   └─w1→ Scrap
 //   "Balanced production line" adds: Finished goods ─1→ Shipment
 
-/** Build a Template `graph` from a canonical example doc: `normalizeGraph` for
- *  nodes/edges (unchanged), plus `frames` run through the same `readSavedFrames`
- *  §R5-1.1 normalisation the Import path uses. `frames` is attached only when the
- *  doc ships a non-empty, valid set — a frame-less doc yields `{ nodes, edges }`
- *  exactly as before (#4A). Titles are EN canonical here; the label overlay
- *  localises them at menu open (§TLO12). */
-function tplGraph(doc: unknown): Template['graph'] {
-  const d = doc as { nodes: LoopNode[]; edges: LoopEdge[]; frames?: unknown }
-  const base = normalizeGraph({ nodes: d.nodes, edges: d.edges })
-  const frames = readSavedFrames(d.frames)
-  return frames.length > 0 ? { ...base, frames } : base
-}
-
-/** loop-model/3 and /4 — a Template's model version, kinds table and step
- *  length, read from its file as an Import reads them: the unit lists, the
- *  step length and the field units only at version 4 (§M4-1) */
-function tplModel(doc: unknown): Pick<Template, 'modelVersion' | 'kinds' | 'time' | 'timetables' | 'phases'> {
-  const d = doc as { schema?: unknown; kinds?: unknown; time?: unknown; timetables?: unknown; phases?: unknown }
-  const modelVersion = modelVersionForSchema(d.schema) ?? 1
-  const kinds = hasKindsTable(modelVersion) ? readKindsAt(d.kinds, modelVersion) : []
-  const time = hasUnits(modelVersion) ? readDocTime(d.time) : undefined
-  const read = hasTimetables(modelVersion) ? readTimetables(d.timetables, hasTableMeaning(modelVersion)) : null
-  // a bundled file is checked by its tests: one that does not read must not ship
-  if (read && !read.ok) throw new Error(`a Template's timetables do not read: ${read.problem.code}`)
-  const timetables = read?.ok ? read.tables : []
-  const phases = readPhases(d.phases)
-  return { modelVersion, ...(kinds.length > 0 ? { kinds } : {}), ...(time ? { time } : {}), ...(timetables.length > 0 ? { timetables } : {}), ...(phases.length > 0 ? { phases } : {}) }
+/** #636 — what a Template reads from its canonical example file,
+ *  read as a file is read: `deserialize`, so the same normalisation, the same
+ *  refusals and the same model version as an Import. A Template keeps the
+ *  fields it carried before, each only when the file has it: `frames`, `kinds`,
+ *  `timetables` and `phases` only when non-empty, `time` and
+ *  `recommendedRunConfig` only when set. Frame titles are EN canonical here; the
+ *  label overlay localises them at menu open (§TLO12).
+ *
+ *  A file that does not read, a schema this version does not know included,
+ *  stops this module from loading, with the Template's id: a bundled file is
+ *  checked by its tests, and one that does not read must not ship. Before, an
+ *  unknown schema read as model 1 without a word. `templates.schema.test.ts`
+ *  checks every file's schema by name before this module is loaded. `id` is the
+ *  entry's own id: the scripts that list the Templates read the `id:` lines. */
+function templateFile(id: string, doc: unknown): Pick<Template, 'graph' | 'recommendedRunConfig' | 'modelVersion' | 'kinds' | 'time' | 'timetables' | 'phases'> {
+  let d: ReturnType<typeof deserialize>
+  try {
+    d = deserialize(JSON.stringify(doc))
+  } catch (e) {
+    const why = e instanceof GraphFileError ? `${e.code}: ${e.message}` : String(e)
+    throw new Error(`The Template "${id}" does not read (${why})`)
+  }
+  const graph: Template['graph'] = { nodes: d.nodes, edges: d.edges }
+  return {
+    graph: d.frames.length > 0 ? { ...graph, frames: d.frames } : graph,
+    ...(d.recommendedRunConfig ? { recommendedRunConfig: d.recommendedRunConfig } : {}),
+    modelVersion: d.modelVersion,
+    ...(d.kinds.length > 0 ? { kinds: d.kinds } : {}),
+    ...(d.time ? { time: d.time } : {}),
+    ...(d.timetables.length > 0 ? { timetables: d.timetables } : {}),
+    ...(d.phases.length > 0 ? { phases: d.phases } : {}),
+  }
 }
 
 export const TEMPLATES: Template[] = [
@@ -135,7 +139,7 @@ export const TEMPLATES: Template[] = [
     name: 'Balanced production line',
     blurb:
       'Raw material flows in, production is split between processing and scrap, and finished goods ship out. Raw and finished inventory settle within a few steps and hold flat.',
-    graph: tplGraph(equilibriumDoc),
+    ...templateFile('equilibrium', equilibriumDoc),
     menu: false,
   },
   {
@@ -143,7 +147,7 @@ export const TEMPLATES: Template[] = [
     name: 'Capacity deadlock',
     blurb:
       'The same line with no shipment step, so finished goods have nowhere to go. Finished inventory fills to capacity, raw inventory backs up to its ceiling, supply is throttled to zero, and the whole line stops.',
-    graph: tplGraph(deadlockDoc),
+    ...templateFile('deadlock', deadlockDoc),
     menu: false,
   },
   // #471 — "Seawater desalination process": a facility process flow from intake
@@ -167,9 +171,7 @@ export const TEMPLATES: Template[] = [
     name: 'Seawater desalination process',
     blurb:
       'A seawater reverse-osmosis plant drawn as a process flow, from intake to the city and the sea. It opens on an overview map. Numbers are example assumptions; salinity, pressure and water quality are not computed.',
-    graph: tplGraph(desalinationDoc),
-    ...tplModel(desalinationDoc),
-    recommendedRunConfig: (desalinationDoc as { recommendedRunConfig?: RecommendedRunConfig }).recommendedRunConfig,
+    ...templateFile('desalination', desalinationDoc),
     initialView: { rect: { x: 10, y: 25, width: 2040, height: 1105 }, minZoom: 0.2 },
   },
   // "Coffee roasting batch": one batch of beans from the hopper through the drum and the
@@ -191,9 +193,7 @@ export const TEMPLATES: Template[] = [
     name: 'Coffee roasting batch',
     blurb:
       'One 54 kg batch from the hopper through the drum and the cooling tray to roasted beans, one minute per step. Only bean mass is computed: the gas and heat of the burner, afterburner and stack are not. Every number is an example assumption.',
-    graph: tplGraph(coffeeRoastingBatchDoc),
-    ...tplModel(coffeeRoastingBatchDoc),
-    recommendedRunConfig: (coffeeRoastingBatchDoc as { recommendedRunConfig?: RecommendedRunConfig }).recommendedRunConfig,
+    ...templateFile('coffee-roasting-batch', coffeeRoastingBatchDoc),
     // the four frames with their titles, so the whole batch is on the first screen; the
     // floor keeps the names readable in a small window, where the cooling end is one pan
     // to the right
@@ -218,10 +218,7 @@ export const TEMPLATES: Template[] = [
     name: 'Coffee roastery operations flow',
     blurb:
       'An operating-flow simulation for looking at how roasting, sales and stock relate, simplified: green beans arrive, some are sold on, the rest are roasted and sold through cafe / online / retail. Change five daily operating values and the stock trajectories and projected results move. A simplified simulation example — not an ERP or real-time monitoring system.',
-    graph: tplGraph(coffeeRoasteryDoc),
-    recommendedRunConfig: (coffeeRoasteryDoc as { recommendedRunConfig?: RecommendedRunConfig })
-      .recommendedRunConfig,
-    modelVersion: modelVersionForSchema((coffeeRoasteryDoc as { schema?: unknown }).schema) ?? 1,
+    ...templateFile('coffee-roastery', coffeeRoasteryDoc),
     // issue #344 step 5 (docs/diagram-layout.md §DL5.5), re-placed for the node
     // structure (2026-10-12, share 23-coffee-replace.md): the START SCREEN is
     // the work flow — the four bean levers, the Supply and the Roasting & sales
@@ -247,9 +244,7 @@ export const TEMPLATES: Template[] = [
     name: 'Early MMO progression (levels 1–15)',
     blurb:
       'A connected play economy: three zone lanes, probabilistic combat, categorised loot, a gold economy with repair and resupply costs, and a rising XP-per-level curve.',
-    graph: tplGraph(mmoProgressionDoc),
-    recommendedRunConfig: (mmoProgressionDoc as { recommendedRunConfig?: RecommendedRunConfig })
-      .recommendedRunConfig,
+    ...templateFile('mmo-progression', mmoProgressionDoc),
     // §MML3 — this graph is ~3500 px wide; fit-all opens it as an unreadable
     // map. Frame just the FIRST steps instead — Character creation → Active
     // character → the Starter zone's landmark + encounter / first-combat
@@ -287,9 +282,7 @@ export const TEMPLATES: Template[] = [
     name: 'General gacha',
     blurb:
       'One banner with no pity. For each ticket the roll picks SSR, SR or R by weight (chance = weight ÷ the sum of the weights), and the result counts and the pulls made add up. The SSR hit rate is computed with the target pulls as its denominator. It differs from the ratio over the pulls actually made during a run, and equals the observed hit rate once the target is reached. The completion signal is a pool holding 1; the step after the pulls made reach the target, the end takes that 1 and the run stops.',
-    graph: tplGraph(gachaGeneralDoc),
-    recommendedRunConfig: (gachaGeneralDoc as { recommendedRunConfig?: RecommendedRunConfig }).recommendedRunConfig,
-    modelVersion: modelVersionForSchema((gachaGeneralDoc as { schema?: unknown }).schema) ?? 1,
+    ...templateFile('gacha-general', gachaGeneralDoc),
   },
   // docs/gacha-standard.md — the standard gacha: ONE banner with a hard pity
   // ceiling, standalone (Lumi, 2026-10-20). The canonical graph is
@@ -306,9 +299,7 @@ export const TEMPLATES: Template[] = [
     name: 'Standard gacha',
     blurb:
       'One banner with a hard pity ceiling. The pity counter goes up by one on an SR or an R and back to 0 on an SSR; once it reaches the ceiling − 1, the next pull is a forced SSR, which goes through the same SSR result as a natural one and is also counted in the ceiling hits. The hit rate and the end are as in the General gacha.',
-    graph: tplGraph(gachaStandardDoc),
-    recommendedRunConfig: (gachaStandardDoc as { recommendedRunConfig?: RecommendedRunConfig }).recommendedRunConfig,
-    modelVersion: modelVersionForSchema((gachaStandardDoc as { schema?: unknown }).schema) ?? 1,
+    ...templateFile('gacha-standard', gachaStandardDoc),
   },
   // docs/gacha-pickup.md — the pickup gacha: ONE banner with a hard pity
   // ceiling and a pickup guarantee, standalone (Lumi, 2026-10-20). The
@@ -326,9 +317,7 @@ export const TEMPLATES: Template[] = [
     name: 'Pickup gacha',
     blurb:
       'One banner with a hard pity ceiling and a pickup guarantee. Every SSR, natural or forced, goes through one SSR result; while no pickup is owed, the pickup split decides pickup or off-pickup by weight, and an off-pickup SSR makes the next SSR a certain pickup. SR and R pulls keep the guarantee; the pickup SSR uses it. The hit rates and the end are as in the General gacha.',
-    graph: tplGraph(gachaPickupDoc),
-    recommendedRunConfig: (gachaPickupDoc as { recommendedRunConfig?: RecommendedRunConfig }).recommendedRunConfig,
-    modelVersion: modelVersionForSchema((gachaPickupDoc as { schema?: unknown }).schema) ?? 1,
+    ...templateFile('gacha-pickup', gachaPickupDoc),
   },
   // docs/gacha-banner-zones.md (GZ) — the 3-zone gacha banner comparison. The
   // canonical graph is examples/gacha-banner-zones.json, built by
@@ -342,10 +331,7 @@ export const TEMPLATES: Template[] = [
     name: '3-zone gacha banner comparison',
     blurb:
       'Compare three banner rule sets under the same 200-pull budget: a free zone with no pity, a Premium Standard zone with a tunable hard-pity ceiling, and a Premium Pickup zone that adds a pickup-guarantee on top. Run it or Monte-Carlo it to see how pity and the guarantee reshape the outcome distribution.',
-    graph: tplGraph(gachaBannerZonesDoc),
-    recommendedRunConfig: (gachaBannerZonesDoc as { recommendedRunConfig?: RecommendedRunConfig })
-      .recommendedRunConfig,
-    modelVersion: modelVersionForSchema((gachaBannerZonesDoc as { schema?: unknown }).schema) ?? 1,
+    ...templateFile('gacha-banner-zones', gachaBannerZonesDoc),
     // §MML3 (Hanrim, 2026-09-13, live-preview review) — the 3 zones sit side
     // by side across ~3980 graph units (docs/gacha-banner-zones.md's layout
     // round 2); at a 1280-wide pane, fitting all three at once caps out
