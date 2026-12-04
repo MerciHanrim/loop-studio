@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
 import { canonicalLabels } from './template-source.mjs'
-import { enclosingOf } from './ts-source.mjs'
+import { BY_NAME, enclosingOf, parseErrors, parseSource } from './ts-source.mjs'
 
 // #635 part 2 — `enclosingOf` (check-icu-arguments, check-isolate-arguments)
 // and `canonicalLabels` (check-template-labels, gen-known-labels) were copied
@@ -50,6 +50,53 @@ describe('#635 — enclosingOf: the enclosing function chain', () => {
   })
   it('joins a nested declaration inside a named arrow', () => {
     expect(chains.get('h')).toBe('Named>deep')
+  })
+})
+
+// #635 part 3b — the 17 parse sites go through `parseSource`; the 16 places
+// that read the parse errors go through `parseErrors`. What each caller does
+// with the errors stays in the caller.
+describe('#635 — parseSource and parseErrors', () => {
+  const JSX = 'export const A = () => <p>x</p>\n'
+  const hasJsx = (sf) => {
+    let found = false
+    const visit = (n) => {
+      if (ts.isJsxElement(n)) found = true
+      ts.forEachChild(n, visit)
+    }
+    visit(sf)
+    return found
+  }
+
+  it('requires a kind: a ts.ScriptKind or BY_NAME, never a missing or made-up one', () => {
+    expect(() => parseSource('a.tsx', JSX)).toThrow('kind must be a ts.ScriptKind or BY_NAME, not undefined')
+    expect(() => parseSource('a.tsx', JSX, 'TSX')).toThrow('not TSX')
+    expect(() => parseSource('a.tsx', JSX, 99)).toThrow('not 99')
+  })
+  it('parses with the kind it is given, whatever the file name', () => {
+    expect(hasJsx(parseSource('a.ts', JSX, ts.ScriptKind.TSX))).toBe(true)
+    expect(parseErrors(parseSource('a.ts', JSX, ts.ScriptKind.TSX))).toEqual([])
+    expect(parseErrors(parseSource('a.tsx', JSX, ts.ScriptKind.TS)).length).toBeGreaterThan(0)
+  })
+  it('BY_NAME: TypeScript chooses the kind from the file name, as with no kind before', () => {
+    expect(hasJsx(parseSource('a.tsx', JSX, BY_NAME))).toBe(true)
+    expect(parseErrors(parseSource('a.tsx', JSX, BY_NAME))).toEqual([])
+    expect(parseErrors(parseSource('a.ts', JSX, BY_NAME)).length).toBeGreaterThan(0)
+    const before = ts.createSourceFile('a.ts', JSX, ts.ScriptTarget.Latest, true)
+    expect(parseErrors(parseSource('a.ts', JSX, BY_NAME)).map((d) => d.messageText)).toEqual(before.parseDiagnostics.map((d) => d.messageText))
+  })
+  it('sets parent pointers; the target is Latest unless the caller hands its own through', () => {
+    const sf = parseSource('a.ts', 'export const x = 1\n', ts.ScriptKind.TS)
+    expect(sf.statements[0].parent).toBe(sf)
+    expect(sf.languageVersion).toBe(ts.ScriptTarget.Latest)
+    expect(parseSource('a.ts', 'export const x = 1\n', ts.ScriptKind.TS, ts.ScriptTarget.ES2015).languageVersion).toBe(ts.ScriptTarget.ES2015)
+  })
+  it('parseErrors: empty for clean text; the recorded errors for text that does not parse', () => {
+    expect(parseErrors(parseSource('a.ts', 'export const x = 1\n', ts.ScriptKind.TS))).toEqual([])
+    const errors = parseErrors(parseSource('a.ts', 'export const broken = (\n', ts.ScriptKind.TS))
+    expect(errors.length).toBeGreaterThan(0)
+    expect(ts.flattenDiagnosticMessageText(errors[0].messageText, ' ')).toBe('Expression expected.')
+    expect(parseErrors({})).toEqual([])
   })
 })
 

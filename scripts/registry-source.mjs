@@ -38,6 +38,8 @@ import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+import { BY_NAME, parseErrors, parseSource } from './ts-source.mjs'
+
 const require = createRequire(import.meta.url)
 const ts = require('typescript')
 
@@ -72,7 +74,7 @@ function text() {
 
 function ast() {
   if (cachedAst != null) return cachedAst
-  const sf = ts.createSourceFile(REGISTRY, text(), ts.ScriptTarget.Latest, true)
+  const sf = parseSource(REGISTRY, text(), BY_NAME)
 
   // `createSourceFile` does NOT throw on a syntax error — it RECOVERS and hands
   // back a tree built from what it could make of the text. MEASURED: a fixture
@@ -81,7 +83,7 @@ function ast() {
   // contract: the same recovery could equally well produce a tree that reads
   // fine and is wrong. `tsc -b` catching it afterwards is a different check at
   // a different time, and does not make THIS reader honest.
-  const diags = sf.parseDiagnostics ?? []
+  const diags = parseErrors(sf)
   if (diags.length > 0) {
     const first = diags[0]
     const where =

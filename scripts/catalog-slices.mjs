@@ -22,6 +22,7 @@
 
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
+import { parseErrors, parseSource } from './ts-source.mjs'
 
 /** Unwrap `x as const` / `x satisfies T` / `(x)` down to the expression. */
 function unwrap(node) {
@@ -57,8 +58,8 @@ export function catalogSlices(path) {
   }
   if (!src.trim()) throw new Error(`${path}: file is empty`)
 
-  const sf = ts.createSourceFile(path, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-  const diags = sf.parseDiagnostics ?? []
+  const sf = parseSource(path, src, ts.ScriptKind.TS)
+  const diags = parseErrors(sf)
   if (diags.length) {
     const first = ts.flattenDiagnosticMessageText(diags[0].messageText, ' ')
     const { line } = sf.getLineAndCharacterOfPosition(diags[0].start ?? 0)

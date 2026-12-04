@@ -57,6 +57,7 @@ import { readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { checkRoot, listFiles } from './file-walk.mjs'
+import { parseErrors, parseSource } from './ts-source.mjs'
 import { localeEntries, RegistryParseError } from './registry-source.mjs'
 
 // LOOP_CHECK_ROOT: tests only (scripts/check-walks.test.mjs) — a copy of the
@@ -158,8 +159,8 @@ for (const abs of files) {
   if (shipped.filter((c) => src.includes(`'${c}'`) || src.includes(`"${c}"`) || new RegExp(`\\b${c.replace('-', '\\-')}\\s*:`).test(src)).length < THRESHOLD) {
     continue
   }
-  const sf = ts.createSourceFile(rel, src, ts.ScriptTarget.Latest, true, /\.tsx$/.test(rel) ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
-  if ((sf.parseDiagnostics ?? []).length) {
+  const sf = parseSource(rel, src, /\.tsx$/.test(rel) ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+  if (parseErrors(sf).length) {
     fail(`${rel}: does not parse`)
     continue
   }

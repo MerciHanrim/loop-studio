@@ -29,9 +29,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
-import { fileURLToPath } from 'node:url'
+import { checkRoot } from './file-walk.mjs'
+import { parseErrors, parseSource } from './ts-source.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+// LOOP_CHECK_ROOT: tests only (scripts/check-walks.test.mjs) — a copy of the tree
+const ROOT = checkRoot()
 const MANIFEST = path.join(ROOT, 'scripts/content-direction.json')
 
 /** `dir` is an HTML attribute and means nothing in the SVG namespace; an SVG
@@ -51,8 +53,8 @@ function parse(rel) {
       problems.push(`${rel}: listed in the manifest and not in the tree`)
       sfCache.set(rel, null)
     } else {
-      const sf = ts.createSourceFile(rel, fs.readFileSync(abs, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-      if (sf.parseDiagnostics?.length) {
+      const sf = parseSource(rel, fs.readFileSync(abs, 'utf8'), ts.ScriptKind.TSX)
+      if (parseErrors(sf).length) {
         problems.push(`${rel}: did not parse cleanly - refusing to report it as clean`)
         sfCache.set(rel, null)
       } else sfCache.set(rel, sf)

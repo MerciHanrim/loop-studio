@@ -43,7 +43,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import ts from 'typescript'
 // #635: the enclosing function chain of a node, as `Outer>inner`; shared with check-icu-arguments
-import { enclosingOf } from './ts-source.mjs'
+import { enclosingOf, parseErrors, parseSource } from './ts-source.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const OVERRIDES = JSON.parse(process.env.LOOP_CHECK_SOURCE_OVERRIDES || '{}')
@@ -62,8 +62,8 @@ const WRAPPER = { auto: 'isolateAuto', ltr: 'isolateLtr' }
 /** Parse a source file, failing closed on anything unrecognised. */
 function parse(rel) {
   const src = readRel(rel)
-  const sf = ts.createSourceFile(rel, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-  const diags = sf.parseDiagnostics ?? []
+  const sf = parseSource(rel, src, ts.ScriptKind.TSX)
+  const diags = parseErrors(sf)
   if (diags.length) {
     throw new Error(
       `${rel}: does not parse — ${ts.flattenDiagnosticMessageText(diags[0].messageText, ' ')}`,

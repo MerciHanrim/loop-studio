@@ -15,6 +15,7 @@
 // oxlint's JSON gives each label's span as a UTF-8 byte offset; the source is read with the TypeScript
 // parser, and anything that cannot be read as above is a problem (fail closed), never a pass.
 import ts from 'typescript'
+import { parseErrors, parseSource } from './ts-source.mjs'
 
 export const RULE = 'react(set-state-in-effect)'
 
@@ -75,8 +76,8 @@ export function describe(d, source) {
   const bytes = Buffer.from(source, 'utf8')
   const pos = bytes.subarray(0, span.offset).toString('utf8').length
   const text = bytes.subarray(span.offset, span.offset + span.length).toString('utf8')
-  const sf = ts.createSourceFile(d.filename, source, ts.ScriptTarget.Latest, true, d.filename.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
-  if (sf.parseDiagnostics.length) return { problem: `${where}: the file does not parse (${ts.flattenDiagnosticMessageText(sf.parseDiagnostics[0].messageText, ' ')})` }
+  const sf = parseSource(d.filename, source, d.filename.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+  if (parseErrors(sf).length) return { problem: `${where}: the file does not parse (${ts.flattenDiagnosticMessageText(parseErrors(sf)[0].messageText, ' ')})` }
   const line = sf.getLineAndCharacterOfPosition(pos).line + 1
   if (line !== span.line) return { problem: `${where}: the span's offset is on line ${line}, the diagnostic says ${span.line}` }
 

@@ -12,6 +12,7 @@
 // and the loader reads the portable template through `.content.textContent`.
 // A file that does not parse cleanly is a problem, never "clean".
 import ts from 'typescript'
+import { parseErrors, parseSource } from './ts-source.mjs'
 
 const HTML_SINKS = new Set(['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'write', 'writeln', 'createContextualFragment', 'setHTMLUnsafe', 'parseHTMLUnsafe'])
 const HTML_CONSTRUCTORS = new Set(['DOMParser'])
@@ -19,8 +20,8 @@ const HTML_CONSTRUCTORS = new Set(['DOMParser'])
 /** the problems in one source file; `name` is used for messages and the parser's JSX mode */
 export function checkLicenceSource(name, text) {
   const kind = name.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  const sf = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, kind)
-  if (sf.parseDiagnostics?.length) return [`${name}: did not parse cleanly - refusing to call it clean`]
+  const sf = parseSource(name, text, kind)
+  if (parseErrors(sf).length) return [`${name}: did not parse cleanly - refusing to call it clean`]
   const problems = []
   const at = (node) => `${name}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`
   const visit = (node) => {
@@ -40,7 +41,8 @@ export function checkLicenceSource(name, text) {
 
 /** does this source read some `<x>.content.textContent` (the portable template's text)? */
 export function readsTemplateContentText(name, text) {
-  const sf = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, name.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+  // no parse check here: the caller runs `checkLicenceSource` on the same text first
+  const sf = parseSource(name, text, name.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
   let found = false
   const visit = (node) => {
     if (ts.isPropertyAccessExpression(node) && node.name.text === 'textContent' && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'content') found = true
