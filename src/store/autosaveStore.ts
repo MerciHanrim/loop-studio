@@ -21,11 +21,19 @@ type AutosaveState = {
   reason: AutosaveFailureReason | null
   /** the latest write's outcome — called by `graphStore` after every write */
   report: (r: SaveToStorageResult) => void
+  /** #795 — this tab was last left (reloaded, closed, navigated away) while the
+   *  autosave was being refused: the changes made then are not in the record
+   *  this page opened. Set once at start-up from the tab's note
+   *  (`takeUnsavedNote`), cleared when the person dismisses the notice. */
+  earlierUnsaved: boolean
+  dismissEarlierUnsaved: () => void
 }
 
 export const useAutosaveStore = create<AutosaveState>((set, get) => ({
   failed: false,
   reason: null,
+  earlierUnsaved: false,
+  dismissEarlierUnsaved: () => set({ earlierUnsaved: false }),
   report: (r) => {
     if (r.ok) {
       if (get().failed) set({ failed: false, reason: null })

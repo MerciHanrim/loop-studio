@@ -46,6 +46,14 @@ The boot script in `<head>` (`src/storage/themeBoot.js`, inlined by `vite.config
 
 The unit tests open the port before each test (`src/test/setup.ts`), because they exercise the stores behind the port, not the gate in front of it.
 
+### When a personal browser cannot save (issue #795)
+
+A personal browser's autosave is refused when the browser's storage is full (measured on 2026-12-05: Chromium, Chrome and Edge keep 5,242,880 UTF-16 units per origin, keys and values together; an import with one number column reaches that at about 7,800 rows) or blocked. The autosave notice says so at once and offers an Export. While the write is refused, the page also asks before a reload or a close, like a temporary session with work does: the record the browser holds is older than the diagram on screen. The pending write is tried first, so an Undo that makes the document fit again ends the question.
+
+When the page is left (`pagehide`) or hidden while the write is refused, the tab leaves itself a note: `loop-studio:unsaved-at-unload`, the one key of `TAB_STORAGE_KEYS`, written to `sessionStorage` through `tabPort`, the port's door for this tab only. The next start-up of the same tab reads it once, removes it, and shows a dismissible notice that the last changes in this tab were not saved. `sessionStorage` has its own room: with `localStorage` full to the last unit, a new `localStorage` key is refused, while the note is written, survives a reload of the same tab, and is absent in another tab (measured in the three browsers). `tabPort` follows the session: it throws before the gate, reads and writes nothing in a temporary session (which may only take back a note left before it), and "Reset all Loop Studio data" removes the note.
+
+The Export the notice offers opens again through Import, in the same tab and in another browser profile. A document larger than the browser's room (for example the 8,663-row import above, a 5.76 MB file) opens in full but cannot be saved by any of the three browsers, even with empty storage: the notice comes back, and the file is what keeps the work.
+
 A preference added later follows these rules by registering its key in the port's table, with nothing else to wire: the recently used flow colours (`loop-studio:recent-accents`, issue #325, `docs/flow-colour-and-compact-nodes.md` FC-2.7) are read and written only through the port, so a temporary session keeps them in its memory store and "Reset all Loop Studio data" removes them. Keys an earlier version wrote and nothing uses any more are listed apart, as `RETIRED_STORAGE_KEYS`: they cannot be stored, and "Reset all Loop Studio data" still removes them (the two What's new keys, since 2026-10).
 
 ## Settings: Storage and privacy
@@ -88,6 +96,8 @@ A share link always carries the whole document and always names the public addre
 | A temporary session with a previous person's theme, language, author and document: the gate and the app are in the browser's language and the system theme, the label appears nowhere, the only write that reaches `localStorage` is the mode key, and the storage is byte for byte what it was, through edits, an import, a share link and a reload | `e2e/storage-port-runtime.spec.ts` |
 | The boot script reads the mode key once, the theme once, and the theme only under `personal` | `scripts/check-storage-port.mjs`, `e2e/storage-port-runtime.spec.ts` |
 | The port's four states, the mode key, reset | `src/storage/storagePort.test.ts` |
+| The tab's note: its own registry, `sessionStorage` only, shut before the gate, nothing in a temporary session, removed by reset | `src/storage/storagePort.test.ts`; every start-up's one read of it through the port, in `e2e/storage-port-runtime.spec.ts` |
+| A personal browser whose storage is full: the notice and its Export, the question before a reload or a close (also for a document with no node, such as a lookup table on an empty canvas), the notice after the reload, Undo ending both, the Export opening again, another tab untouched; in Chromium, Chrome and Edge | `src/store/sessionActions.test.ts`, `e2e/autosave-full-storage.spec.ts` |
 | Switches, the two deletions, the loss warning | `src/store/sessionActions.test.ts`, `e2e/storage-sessions.spec.ts` |
 | The area, the chip, the share dialog's facts, the phone's row | `e2e/storage-sessions.spec.ts` |
 | The keyboard focus into each step and back to the button that opened it | `e2e/storage-sessions.spec.ts` |
@@ -98,6 +108,7 @@ A share link always carries the whole document and always names the public addre
 
 ## Limits, stated
 
-- A `beforeunload` warning is not fired by every browser; on iOS the close goes through without it. The export offers before that point are the real safety.
+- A `beforeunload` warning is not fired by every browser; on iOS the close goes through without it. The export offers before that point are the real safety. Browsers also show it only on a page the person has interacted with.
+- The note after a reload is for the same tab only: a new tab gets no note. Whether a closed tab that the browser reopens keeps it was not measured, nor were Firefox and Safari.
 - The app cannot tell that a different person is now at the keyboard. The gate and the Storage area say so.
 - Browsers other than Chrome were not measured for the portable file's shared storage; the warning names Chrome and promises nothing about others.

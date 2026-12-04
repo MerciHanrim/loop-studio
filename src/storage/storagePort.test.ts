@@ -1,5 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RETIRED_STORAGE_KEYS, STORAGE_KEYS, STORAGE_MODE_KEY, StorageGateError, storagePort, storageSession, type StorageKey } from './storagePort'
+import {
+  RETIRED_STORAGE_KEYS,
+  STORAGE_KEYS,
+  STORAGE_MODE_KEY,
+  StorageGateError,
+  TAB_STORAGE_KEYS,
+  UNSAVED_NOTE_KEY,
+  storagePort,
+  storageSession,
+  tabPort,
+  type StorageKey,
+} from './storagePort'
 
 // Issue #297, step 1 — the port is a straight pass-through. These tests pin the
 // three things a caller relies on and that a later "improvement" would break:
@@ -243,5 +254,68 @@ describe('storageSession — reset all', () => {
     mem.m.set('loop-studio:theme', 'dark')
     storageSession.use('temporary')
     expect(storageSession.resetAll()).toEqual(['loop-studio:theme'])
+  })
+})
+
+// Issue #795 — the door to this tab's own notes, behind the same session.
+describe('tabPort — this tab’s notes, in sessionStorage', () => {
+  let tab: MemStorage
+  beforeEach(() => {
+    tab = new MemStorage()
+    vi.stubGlobal('sessionStorage', tab)
+    storageSession.__resetForTests()
+  })
+
+  it('registers one key, apart from the stored keys', () => {
+    expect(TAB_STORAGE_KEYS).toEqual({ 'loop-studio:unsaved-at-unload': 'note' })
+    expect(UNSAVED_NOTE_KEY).toBe('loop-studio:unsaved-at-unload')
+    expect(Object.keys(STORAGE_KEYS)).not.toContain(UNSAVED_NOTE_KEY)
+  })
+
+  it('is shut before the gate: every call throws and touches no storage', () => {
+    expect(() => tabPort.getItem(UNSAVED_NOTE_KEY)).toThrow(StorageGateError)
+    expect(() => tabPort.setItem(UNSAVED_NOTE_KEY, 'quota')).toThrow(StorageGateError)
+    expect(() => tabPort.removeItem(UNSAVED_NOTE_KEY)).toThrow(StorageGateError)
+    expect(tab.m.size + mem.m.size).toBe(0)
+  })
+
+  it('a personal browser: a pass-through to sessionStorage, never to localStorage', () => {
+    storageSession.use('personal')
+    tabPort.setItem(UNSAVED_NOTE_KEY, 'quota')
+    expect([...tab.m.entries()]).toEqual([[UNSAVED_NOTE_KEY, 'quota']])
+    expect(mem.m.size).toBe(0)
+    expect(tabPort.getItem(UNSAVED_NOTE_KEY)).toBe('quota')
+    tabPort.removeItem(UNSAVED_NOTE_KEY)
+    expect(tab.m.size).toBe(0)
+  })
+
+  it('a temporary session reads and writes nothing, but may take back a note left before it', () => {
+    tab.m.set(UNSAVED_NOTE_KEY, 'quota')
+    storageSession.use('temporary')
+    expect(tabPort.getItem(UNSAVED_NOTE_KEY)).toBeNull()
+    tabPort.setItem(UNSAVED_NOTE_KEY, 'other')
+    expect(tab.m.get(UNSAVED_NOTE_KEY)).toBe('quota')
+    tabPort.removeItem(UNSAVED_NOTE_KEY)
+    expect(tab.m.size).toBe(0)
+  })
+
+  it('after Reset all the note is gone and the door is shut like the other', () => {
+    storageSession.use('personal')
+    tabPort.setItem(UNSAVED_NOTE_KEY, 'quota')
+    storageSession.resetAll()
+    expect(tab.m.size).toBe(0)
+    tabPort.setItem(UNSAVED_NOTE_KEY, 'quota')
+    expect(tab.m.size).toBe(0)
+    expect(tabPort.getItem(UNSAVED_NOTE_KEY)).toBeNull()
+  })
+
+  it('throws what the browser throws, in a personal browser', () => {
+    storageSession.use('personal')
+    vi.stubGlobal('sessionStorage', {
+      setItem: () => {
+        throw Object.assign(new Error('blocked'), { name: 'SecurityError' })
+      },
+    })
+    expect(() => tabPort.setItem(UNSAVED_NOTE_KEY, 'quota')).toThrow(/blocked/)
   })
 })

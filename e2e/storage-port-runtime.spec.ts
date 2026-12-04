@@ -15,7 +15,9 @@ import { waitForAppReady, watchPage } from './support/appReady'
 //     nothing else - no document, no author, no theme, no language;
 //   - in a personal browser: every call on every path (start-up, autosave, a
 //     preference, deleting, restoring after a reload, restoring from a share
-//     link) passes through `src/storage/storagePort.ts` or the boot door;
+//     link) passes through `src/storage/storagePort.ts` or the boot door; the
+//     one use of `sessionStorage` is each start-up's read of the tab's note
+//     (#795), through the port, behind the gate;
 //   - in a temporary session: no call reaches `localStorage` at all, except
 //     the one write of the mode key when the person asked for it, and the
 //     browser's storage is byte for byte what it was before the session.
@@ -33,6 +35,8 @@ const PORT_FILE = '/src/storage/storagePort.ts'
 const MODE = 'loop-studio:storage-mode'
 const THEME = 'loop-studio:theme'
 const GRAPH = 'loop-studio:graph:v1'
+/** #795 — the tab's note, in sessionStorage (`TAB_STORAGE_KEYS`) */
+const NOTE = 'loop-studio:unsaved-at-unload'
 const AUTHOR = 'loop-studio:author'
 const TOUR = 'loop-studio/guided-tour/1'
 const LOCK = 'loop-studio:canvas-locked'
@@ -313,9 +317,16 @@ test.describe('browser storage is reached through the port only, and only behind
     for (const phase of ['gate', 'start-up', 'preference', 'autosave', 'author', 'delete', 'restore', 'share restore'])
       expect(all.filter((c) => c.phase === phase).length, phase).toBeGreaterThan(0)
     expect([...new Set(all.map((c) => c.op))].sort()).toEqual(['getItem', 'removeItem', 'setItem'])
-    // ... it was only ever localStorage, and every call went through the port or the boot door
-    expect([...new Set(all.map((c) => c.api))]).toEqual(['localStorage'])
+    // ... it was localStorage, and every call went through the port or the boot door
+    expect([...new Set(all.map((c) => c.api))]).toEqual(['localStorage', 'sessionStorage'])
     expect(all.filter((c) => !c.viaPort && !c.viaBoot)).toEqual([])
+    // #795 — and the tab's own note: each start-up behind the gate reads it once
+    // through the port, and nothing else of sessionStorage is touched (no
+    // autosave was refused on these paths, so no note was written or removed)
+    const tab = all.filter((c) => c.api === 'sessionStorage')
+    expect([...new Set(tab.map((c) => `${c.op} ${c.key} ${c.viaPort ? 'port' : 'direct'}`))]).toEqual([`getItem ${NOTE} port`])
+    expect(tab.filter((c) => c.phase === 'gate')).toEqual([])
+    for (const phase of ['start-up', 'restore', 'share restore']) expect(tab.filter((c) => c.phase === phase).length, phase).toBe(1)
   })
 
   test('a used profile, temporary session: nothing stored is shown or read, nothing but the mode key is written, and the storage is byte for byte what it was', async ({

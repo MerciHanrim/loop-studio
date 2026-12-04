@@ -24,7 +24,7 @@ import { useSimStore } from './store/simStore'
 import { useTourStore } from './store/tourStore'
 import { useUiStore } from './store/uiStore'
 import * as workspaceIO from './store/workspaceIO'
-import { installLossWarning } from './store/sessionActions'
+import { installLossWarning, installUnsavedNote, takeUnsavedNote } from './store/sessionActions'
 import { storageSession } from './storage/storagePort'
 import { applyStoredTheme } from './theme/theme'
 
@@ -142,12 +142,19 @@ export async function startApp(): Promise<void> {
   // when the gate already ran it: the gate could only use the browser's
   // language, and a personal browser may have a stored one.
   await initI18n()
+  // issue #795 — this tab's note from its last load: the autosave was being
+  // refused when it was left, so the record just opened is older than what was
+  // on screen; the first paint already carries the notice
+  takeUnsavedNote()
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
     </StrictMode>,
   )
   // issue #297 — a temporary session with work warns before a reload or a close
-  // loses it (where the browser fires `beforeunload` at all)
+  // loses it (where the browser fires `beforeunload` at all); issue #795 — so
+  // does a personal browser whose autosave is being refused, and that tab
+  // leaves itself a note for its next load
   installLossWarning()
+  installUnsavedNote()
 }

@@ -209,6 +209,7 @@ const ui = {
   'bootNotice.dismiss': 'Kapat',
   'autosave.failed.quota':
     'Otomatik kaydetme durdu: bu tarayıcının deposu dolu, bu yüzden son değişiklikleriniz bu cihazda kaydedilmiyor. Saklamak için bir dosya dışa aktarın.',
+  'autosave.earlierUnsaved': 'Bu sekmedeki son değişiklikleriniz kaydedilmedi: sayfa yeniden yüklendiğinde ya da bırakıldığında otomatik kaydetme durmuştu. Bu, bu tarayıcıda kaydedilen son diyagram. Bir dosya dışa aktardıysanız, bu değişiklikleri geri almak için onu açın.',
   'autosave.failed.held': 'Otomatik kaydetme duraklatıldı: bu tarayıcıda kayıtlı bir diyagram açılamadı ve olduğu gibi tutuluyor. İndirmek ya da atmak için sayfayı yeniden yükleyin; şu anki çalışmanızı saklamak için bir dosya dışa aktarın.',
   'recovery.title': 'Kayıtlı diyagram açılamadı',
   'recovery.body': 'Loop Studio bu tarayıcıda kayıtlı bir diyagram buldu ama okuyamadı. Hiçbir şey değiştirilmedi ve onunla ne yapılacağını seçene kadar hiçbir şey kaydedilmeyecek.',

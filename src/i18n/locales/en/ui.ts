@@ -210,6 +210,7 @@ const ui = {
   'pwa.running.confirm': 'Apply and reload',
   'bootNotice.dismiss': 'Dismiss',
   'autosave.failed.quota': "Autosave has stopped: this browser's storage is full, so your latest changes are not being saved on this device. Export a file to keep them.",
+  'autosave.earlierUnsaved': 'Your last changes in this tab were not saved: autosave had stopped when the page was reloaded or left. This is the last diagram saved in this browser. If you exported a file, open it to get those changes back.',
   'autosave.failed.held': 'Autosave is paused: a diagram saved in this browser could not be opened and is kept as it is. Reload the page to download or discard it, and export a file to keep your current work.',
   'recovery.title': 'The saved diagram could not be opened',
   'recovery.body': 'Loop Studio found a diagram saved in this browser but could not read it. Nothing has been changed, and nothing will be saved until you choose what to do with it.',

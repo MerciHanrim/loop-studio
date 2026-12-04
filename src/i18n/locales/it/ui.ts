@@ -219,6 +219,7 @@ const ui = {
   'pwa.running.confirm': 'Applica e ricarica',
   'bootNotice.dismiss': 'Ignora',
   'autosave.failed.quota': 'Il salvataggio automatico si è fermato: la memoria di questo browser è piena, quindi le ultime modifiche non vengono salvate su questo dispositivo. Esporta un file per conservarle.',
+  'autosave.earlierUnsaved': 'Le ultime modifiche in questa scheda non sono state salvate: il salvataggio automatico si era fermato quando la pagina è stata ricaricata o chiusa. Questo è l’ultimo diagramma salvato in questo browser. Se hai esportato un file, aprilo per recuperare quelle modifiche.',
   'autosave.failed.held': 'Il salvataggio automatico è in pausa: un diagramma salvato in questo browser non si è potuto aprire e viene conservato così com’è. Ricarica la pagina per scaricarlo o scartarlo, ed esporta un file per conservare il lavoro attuale.',
   'recovery.title': 'Non è stato possibile aprire il diagramma salvato',
   'recovery.body': 'Loop Studio ha trovato un diagramma salvato in questo browser ma non è riuscito a leggerlo. Non è stato cambiato nulla, e nulla verrà salvato finché non scegli cosa farne.',

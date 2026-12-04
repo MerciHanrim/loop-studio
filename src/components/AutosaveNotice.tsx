@@ -32,3 +32,22 @@ export function AutosaveNotice() {
     </div>
   )
 }
+
+// Issue #795 — said once after a reload of this tab: the tab was left while the
+// autosave was being refused, so the changes made then are not in the diagram
+// this page opened. Dismissible (it reports something that already happened);
+// when the autosave is still refused, the notice above stays beside it.
+export function EarlierUnsavedNotice() {
+  const t = useT()
+  const shown = useAutosaveStore((s) => s.earlierUnsaved)
+  const dismiss = useAutosaveStore((s) => s.dismissEarlierUnsaved)
+  if (!shown) return null
+  return (
+    <div className="boot-notice boot-notice--earlier-unsaved" role="status">
+      <span className="boot-notice__text">{t('autosave.earlierUnsaved')}</span>
+      <button type="button" className="btn btn--sm" onClick={dismiss}>
+        {t('bootNotice.dismiss')}
+      </button>
+    </div>
+  )
+}
