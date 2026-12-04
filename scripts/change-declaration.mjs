@@ -87,7 +87,7 @@ const NEVER_SHIPS = [
   /^\.(gitignore|gitattributes|oxlintrc\.json)$/,
   // the checks, their shared readers and their data
   /^scripts\/check-[a-z0-9-]+\.mjs$/,
-  /^scripts\/(change-declaration|catalog-source|registry-source)\.mjs$/,
+  /^scripts\/(change-declaration|catalog-source|registry-source|template-source|ts-source)\.mjs$/,
   /^scripts\/(arrow-units|content-direction|icu-argument-disposition|isolate-obligations)\.json$/,
 ]
 
