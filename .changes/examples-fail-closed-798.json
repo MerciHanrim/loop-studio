@@ -1,0 +1,1 @@
+{"type":"internal","reason":"Build scripts only (#798): gen-known-labels and check-template-labels now stop on a Template example they cannot read, naming the file, instead of writing a shorter known.generated.ts or crashing; the generated file is byte-identical for the current examples, and no product code or shipped file changes."}

@@ -4,6 +4,9 @@
 //
 //   node scripts/gen-known-labels.mjs          # rewrite the generated file
 //
+// An example (`examples/<id>.json`) that does not read stops it with exit 1
+// before anything is written or compared, naming the file and the reason (#798).
+//
 // `relabel.ts` needs, synchronously, at the instant `activeLocale` flips:
 //   • KNOWN_OFFICIAL_LABELS[nodeId] — every string that is an official label
 //     for that node id in SOME shipped locale (EN canonical included), so a
@@ -24,9 +27,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { baseLocale, nonBaseCodes, RegistryParseError } from './registry-source.mjs'
-// #635: the canonical `id -> English label` map of a Template, from
-// examples/<id>.json (an empty Map on an unreadable example); shared with check-template-labels
-import { canonicalLabels } from './template-source.mjs'
+// #635 / #798: the fail-closed reader of examples/<id>.json and the canonical
+// `id -> English label` map, shared with check-template-labels
+import { canonicalLabels, readTemplateExample, TemplateExampleError } from './template-source.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const read = (p) => readFileSync(resolve(root, p), 'utf8')
@@ -62,6 +65,31 @@ if (TEMPLATE_IDS.length === 0) {
   process.exit(1)
 }
 
+// ── #798: every Template's example, read once, before anything is built ──
+// An example that does not read stops the run here, in write mode and in
+// `--check`, naming the file and the reason. Before, the readers returned an
+// empty Map for it: write mode wrote a shorter file with exit 0 and no word
+// about the example, and `--check` could only say STALE.
+const EXAMPLES = new Map()
+const unread = []
+for (const tplId of TEMPLATE_IDS) {
+  try {
+    EXAMPLES.set(tplId, readTemplateExample(root, tplId))
+  } catch (e) {
+    if (!(e instanceof TemplateExampleError)) throw e
+    unread.push(e.message)
+  }
+}
+if (unread.length > 0) {
+  for (const m of unread) console.error(`gen-known-labels: ${m}`)
+  console.error(
+    process.argv.includes('--check')
+      ? `gen-known-labels: ${OUT} was not compared; fix the example, then run \`npm run gen:known-labels\`.`
+      : `gen-known-labels: nothing was written; fix the example and run \`npm run gen:known-labels\` again.`,
+  )
+  process.exit(1)
+}
+
 // ── which non-base locales ship a template-label dictionary module ──
 const dictsSrc = read('src/i18n/templateLabels/dicts.ts')
 const loaderBlock = /DICT_LOADERS[^{]*\{([\s\S]*?)\n\}/.exec(dictsSrc)?.[1] ?? ''
@@ -82,14 +110,9 @@ function localizedLabels(tplId, locale) {
   return out
 }
 
-// canonical `frameId -> English title` for a template, from examples/<id>.json
+// canonical `frameId -> English title` for a template, from its read example
 function canonicalFrames(tplId) {
-  try {
-    const doc = JSON.parse(read(`examples/${tplId}.json`))
-    return new Map((doc.frames ?? []).map((f) => [f.id, f?.label]))
-  } catch {
-    return new Map()
-  }
+  return new Map(EXAMPLES.get(tplId).frames.map((f) => [f.id, f.label]))
 }
 
 // the `export const <identifier>Frames = { … }` slice of a dict source (to EOF
@@ -143,14 +166,9 @@ function localizedFrames(tplId, locale) {
   return out
 }
 
-// canonical `tableId -> label` and `tableId:source -> source` from examples/<id>.json
+// canonical `tableId -> label` and `tableId:source -> source` from its read example
 function canonicalTables(tplId) {
-  try {
-    const doc = JSON.parse(read(`examples/${tplId}.json`))
-    return new Map((doc.timetables ?? []).flatMap((t) => [[t.id, t.label], [`${t.id}:source`, t.source]]))
-  } catch {
-    return new Map()
-  }
+  return new Map(EXAMPLES.get(tplId).timetables.flatMap((t) => [[t.id, t.label], [`${t.id}:source`, t.source]]))
 }
 
 // the same, localized, from the one `<name>Tables` export of a dict source
@@ -169,14 +187,9 @@ function localizedTables(tplId, locale) {
   return out
 }
 
-// canonical `phaseId -> name` from examples/<id>.json (docs/run-phases.md)
+// canonical `phaseId -> name` from its read example (docs/run-phases.md)
 function canonicalPhases(tplId) {
-  try {
-    const doc = JSON.parse(read(`examples/${tplId}.json`))
-    return new Map((doc.phases ?? []).map((p) => [p.id, p.label]))
-  } catch {
-    return new Map()
-  }
+  return new Map(EXAMPLES.get(tplId).phases.map((p) => [p.id, p.label]))
 }
 
 // the same, localized, from the one `<name>Phases` export of a dict source
@@ -216,7 +229,7 @@ const setTarget = (locale, id, label) => {
 }
 
 for (const tplId of TEMPLATE_IDS) {
-  const canon = canonicalLabels(root, tplId)
+  const canon = canonicalLabels(EXAMPLES.get(tplId))
   if (canon.size === 0) continue
   for (const [id, enLabel] of canon) {
     addKnown(id, enLabel)

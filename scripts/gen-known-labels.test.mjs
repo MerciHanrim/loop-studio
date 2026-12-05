@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -12,8 +12,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 // `check-template-labels` stayed green (reproduced on main `b88c63e2`).
 //
 // The generator runs here as a process with a fixture registry
-// (LOOP_REGISTRY_FILE) and a scratch output file (LOOP_KNOWN_LABELS_OUT); the
-// rest is the real tree, and the committed file is never rewritten.
+// (LOOP_REGISTRY_FILE), a fixture copy of examples/ (LOOP_TEMPLATE_EXAMPLES_DIR,
+// #798) and a scratch output file (LOOP_KNOWN_LABELS_OUT); the rest is the real
+// tree, and the committed file is never rewritten.
 
 const root = resolve(import.meta.dirname, '..')
 const script = resolve(root, 'scripts/gen-known-labels.mjs')
@@ -30,11 +31,13 @@ const scratchDir = () => {
   return d
 }
 
-/** run the generator; `registry` stands in for registry.ts, `out` for the output file */
-function run({ registry, out, check = false } = {}) {
+/** run the generator; `registry` stands in for registry.ts, `examples` for examples/, `out` for the output file */
+function run({ registry, examples, out, check = false } = {}) {
   const env = { ...process.env }
   delete env.LOOP_REGISTRY_FILE
   delete env.LOOP_KNOWN_LABELS_OUT
+  delete env.LOOP_TEMPLATE_EXAMPLES_DIR
+  if (examples !== undefined) env.LOOP_TEMPLATE_EXAMPLES_DIR = examples
   if (registry !== undefined) {
     const file = join(scratchDir(), 'registry.ts')
     writeFileSync(file, registry)
@@ -108,5 +111,84 @@ describe('gen-known-labels: no non-base locale is a failure, never a smaller fil
     expect(r.status).toBe(1)
     expect(r.stderr).toContain('no non-base locales')
     expect(written).toBeNull()
+  })
+})
+
+// #798 — an example the generator could not read used to give an empty Map:
+// write mode wrote a shorter file (62 lines for Desalination) with exit 0 and no
+// word about the file, and `--check` could only say STALE.
+describe('#798 — gen-known-labels: an example that does not read stops it before it writes', () => {
+  /** a copy of examples/ with each `<id>.json` of `changes` replaced by its text (removed when undefined) */
+  function examplesWith(changes) {
+    const dir = join(scratchDir(), 'examples')
+    cpSync(resolve(root, 'examples'), dir, { recursive: true })
+    for (const [id, text] of Object.entries(changes)) {
+      if (text === undefined) rmSync(join(dir, `${id}.json`))
+      else writeFileSync(join(dir, `${id}.json`), text)
+    }
+    return dir
+  }
+  /** an output file that already holds the committed bytes */
+  function committedCopy() {
+    const out = join(scratchDir(), 'known.generated.ts')
+    writeFileSync(out, COMMITTED)
+    return out
+  }
+  const desalination = () => JSON.parse(readFileSync(resolve(root, 'examples/desalination.json'), 'utf8'))
+
+  it('a copy of the real examples gives the committed file (control)', () => {
+    const out = join(scratchDir(), 'known.generated.ts')
+    const r = run({ examples: examplesWith({}), out })
+    expect(r.status, r.stderr).toBe(0)
+    expect(readFileSync(out, 'utf8')).toBe(COMMITTED)
+  })
+  it('write mode: exit 1, the file and the reason named, and the existing output keeps its bytes', () => {
+    const dir = examplesWith({ desalination: '{' })
+    const out = committedCopy()
+    const before = readFileSync(out)
+    const r = run({ examples: dir, out })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain(`${resolve(dir, 'desalination.json')} does not read (it is not valid JSON: `)
+    expect(r.stderr).toContain('nothing was written')
+    expect(r.stdout).toBe('')
+    expect(readFileSync(out).equals(before)).toBe(true)
+  })
+  it('write mode with no output file yet creates none', () => {
+    const out = join(scratchDir(), 'known.generated.ts')
+    const r = run({ examples: examplesWith({ desalination: undefined }), out })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('desalination.json does not read (there is no such file)')
+    expect(existsSync(out)).toBe(false)
+  })
+  it('`--check` names the file and the reason instead of STALE', () => {
+    const doc = desalination()
+    doc.nodes = {}
+    const dir = examplesWith({ desalination: JSON.stringify(doc) })
+    const r = run({ examples: dir, out: committedCopy(), check: true })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain(`${resolve(dir, 'desalination.json')} does not read (\`nodes\` is not a list)`)
+    expect(r.stderr).toContain('was not compared')
+    expect(r.stderr).not.toContain('STALE')
+  })
+  it('names every example that does not read', () => {
+    const r = run({ examples: examplesWith({ desalination: '[]', deadlock: '{"edges": []}' }), out: committedCopy() })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('desalination.json does not read (it is not a JSON object)')
+    expect(r.stderr).toContain('deadlock.json does not read (it has no `nodes` list)')
+  })
+  it('an absent `frames`, `timetables` or `phases` still reads: the file is written without them', () => {
+    const doc = desalination()
+    expect(doc.frames.length).toBeGreaterThan(0)
+    expect(doc.timetables.length).toBeGreaterThan(0)
+    delete doc.frames
+    delete doc.timetables
+    const out = join(scratchDir(), 'known.generated.ts')
+    const r = run({ examples: examplesWith({ desalination: JSON.stringify(doc) }), out })
+    expect(r.status, r.stderr).toBe(0)
+    const written = readFileSync(out, 'utf8')
+    expect(COMMITTED).toContain('"f_intake": [')
+    expect(written).not.toContain('"f_intake": [')
+    expect(COMMITTED).toContain('"demand:source": [')
+    expect(written).not.toContain('"demand:source": [')
   })
 })
