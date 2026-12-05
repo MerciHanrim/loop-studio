@@ -1,5 +1,5 @@
-import type { BrowserContext, Page } from '@playwright/test'
-import { openApp } from './loop'
+import type { BrowserContext, Locator, Page } from '@playwright/test'
+import { expect, openApp } from './loop'
 
 // Issue #795 — the browser's storage filled from a test, and what the page does with the room left: the
 // specs of an Import (`import-capacity.spec.ts`) and of a refresh (`refresh-capacity.spec.ts`). The
@@ -71,6 +71,30 @@ export async function watchProbe(page: Page): Promise<void> {
 }
 export const probeCalls = (page: Page) => page.evaluate(() => (window as unknown as { __probeCalls: [string, string, number][] }).__probeCalls)
 export const clearProbeCalls = (page: Page) => page.evaluate(() => ((window as unknown as { __probeCalls: unknown[] }).__probeCalls.length = 0))
+/** the probe calls the page made — one write, its outcome, one removal — and the units it probed
+ *  (the key's name and the value together) */
+export async function probedOnce(page: Page, outcome: string): Promise<number> {
+  const calls = await probeCalls(page)
+  expect(calls.map(([op, out]) => [op, out])).toEqual([
+    ['set', outcome],
+    ['remove', 'ok'],
+  ])
+  return calls[0]![2] + PROBE.length
+}
+
+/** a storage warning set apart from the wizard's prose (Lumi 2026-12-05): the warning colour, in a box of it */
+export async function expectWarningLook(warning: Locator): Promise<void> {
+  const look = await warning.evaluate((el) => {
+    const swatch = document.createElement('span')
+    swatch.style.color = 'var(--warn)'
+    el.parentElement!.appendChild(swatch)
+    const warn = getComputedStyle(swatch).color
+    swatch.remove()
+    const s = getComputedStyle(el)
+    return { text: s.color === warn, border: s.borderTopStyle === 'solid' && s.borderTopColor === warn }
+  })
+  expect(look).toEqual({ text: true, border: true })
+}
 
 /** keep every key and value of the origin, in the page, to compare against later */
 export const keepKeys = (page: Page) =>

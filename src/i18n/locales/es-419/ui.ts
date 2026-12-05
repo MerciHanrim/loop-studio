@@ -198,6 +198,7 @@ const ui = {
   'bootNotice.dismiss': 'Descartar',
   'autosave.failed.quota': 'El guardado automático se detuvo: el almacenamiento de este navegador está lleno, así que sus últimos cambios no se están guardando en este dispositivo. Exporte un archivo para conservarlos.',
   'autosave.failed.importQuota': 'Los datos importados están en el documento actual, pero no se guardaron en este navegador. Exporte un archivo para conservarlos.',
+  'autosave.failed.refreshQuota': 'Los datos actualizados están en el documento actual, pero no se guardaron en este navegador. Exporte un archivo para conservarlos.',
   'autosave.earlierUnsaved': 'Sus últimos cambios en esta pestaña no se guardaron: el guardado automático se había detenido cuando la página se recargó o se abandonó. Este es el último diagrama guardado en este navegador. Si exportó un archivo, ábralo para recuperar esos cambios.',
   'autosave.failed.held': 'El guardado automático está en pausa: un diagrama guardado en este navegador no se pudo abrir y se conserva tal como está. Recargue la página para descargarlo o descartarlo, y exporte un archivo para conservar su trabajo actual.',
   'recovery.title': 'No se pudo abrir el diagrama guardado',

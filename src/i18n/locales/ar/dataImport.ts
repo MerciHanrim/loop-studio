@@ -262,6 +262,8 @@ const dataImport = {
     'التصدير محجوب: للصف/العمود نفسه أكثر من مُعامِل نشط. أصلح التكرار قبل التصدير.',
   'import.refresh.title': 'تحديث "{table}"',
   'import.refresh.commit': 'تنفيذ التحديث',
+  'import.refresh.storageShort': 'لم تعد في هذا المتصفح مساحة كافية لحفظ المخطط مع هذا التحديث. لا يزال بإمكانك التحديث، لكن صدّر ملفًا بعد ذلك للاحتفاظ به.',
+  'import.refresh.refreshAnyway': 'التحديث على أي حال',
 
   'import.refresh.columnEvents.title': 'تغييرات الأعمدة',
   'import.refresh.columnEvents.none': 'لا تغييرات في الأعمدة — طوبق كل عمود تلقائيًا.',

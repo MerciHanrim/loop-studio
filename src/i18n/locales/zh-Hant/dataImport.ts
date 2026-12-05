@@ -229,6 +229,8 @@ const dataImport = {
     '匯出被擋下：同一列同一欄上有多個生效的參數。請先修正重複再匯出。',
   'import.refresh.title': '重新整理「{table}」',
   'import.refresh.commit': '送出重新整理',
+  'import.refresh.storageShort': '這個瀏覽器已沒有足夠空間儲存包含這次重新整理的圖表。仍可以重新整理，但重新整理後請匯出檔案以保留它。',
+  'import.refresh.refreshAnyway': '仍要重新整理',
 
   'import.refresh.columnEvents.title': '欄的變動',
   'import.refresh.columnEvents.none': '沒有任何欄變動——每一欄都自動比對成功。',

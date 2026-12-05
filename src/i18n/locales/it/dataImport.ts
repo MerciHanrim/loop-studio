@@ -227,6 +227,8 @@ const dataImport = {
   'import.refresh.exportBlockedDuplicate': 'Esportazione bloccata: la stessa riga/colonna ha più di un Parametro attivo. Correggi il duplicato prima di esportare.',
   'import.refresh.title': 'Aggiorna "{table}"',
   'import.refresh.commit': 'Applica l’aggiornamento',
+  'import.refresh.storageShort': 'Questo browser non ha più spazio per salvare il diagramma con questo aggiornamento. Puoi aggiornare comunque, ma poi esporta un file per conservarlo.',
+  'import.refresh.refreshAnyway': 'Aggiorna comunque',
 
   'import.refresh.columnEvents.title': 'Modifiche alle colonne',
   'import.refresh.columnEvents.none': 'Nessuna modifica alle colonne — ogni colonna è stata riconosciuta automaticamente.',

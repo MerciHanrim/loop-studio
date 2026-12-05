@@ -5,10 +5,12 @@ import {
   WORK,
   changedKeys,
   clearProbeCalls,
+  expectWarningLook,
   fillToTheLimit,
   freeUnits,
   keepKeys,
   probeCalls,
+  probedOnce,
   tabEvents,
   unitsHeld,
   watchProbe,
@@ -43,7 +45,7 @@ import {
 type Bridge = {
   __loop: {
     graph: { getState: () => { nodes: unknown[]; addNodeAt: (k: string, p: { x: number; y: number }) => void; undo: () => void } }
-    autosave: { store: { getState: () => { failed: boolean; reason: string | null; afterImport: boolean } } }
+    autosave: { store: { getState: () => { failed: boolean; reason: string | null; after: 'import' | 'refresh' | null } } }
   }
 }
 
@@ -90,34 +92,14 @@ async function expectStorageWarning(wizard: Locator): Promise<void> {
   await expect(warning).toBeVisible()
   await expect(warning).toHaveAttribute('role', 'status')
   await expect(warning).toHaveText('This browser does not have room left to save the diagram with this import. You can still import it, but export a file afterwards to keep it.')
-  // set apart from the review's prose (Lumi 2026-12-05): the warning colour, in a box of it
-  const look = await warning.evaluate((el) => {
-    const swatch = document.createElement('span')
-    swatch.style.color = 'var(--warn)'
-    el.parentElement!.appendChild(swatch)
-    const warn = getComputedStyle(swatch).color
-    swatch.remove()
-    const s = getComputedStyle(el)
-    return { text: s.color === warn, border: s.borderTopStyle === 'solid' && s.borderTopColor === warn }
-  })
-  expect(look).toEqual({ text: true, border: true })
-}
-/** the probe calls the page made on the way to the review — one write, its outcome, one removal —
- *  and the units it probed (the key's name and the value together) */
-async function probedOnce(page: Page, outcome: string): Promise<number> {
-  const calls = await probeCalls(page)
-  expect(calls.map(([op, out]) => [op, out])).toEqual([
-    ['set', outcome],
-    ['remove', 'ok'],
-  ])
-  return calls[0]![2] + PROBE.length
+  await expectWarningLook(warning)
 }
 const IMPORT_NOTICE = 'The imported data is in the current document, but it was not saved in this browser. Export a file to keep it.'
 /** the one banner after a refused Import: in the Import's words, with its Export */
 async function expectImportNotice(page: Page): Promise<void> {
   await expect(autosaveNotice(page)).toBeVisible()
   await expect(autosaveNotice(page)).toHaveAttribute('data-reason', 'quota')
-  await expect(autosaveNotice(page)).toHaveAttribute('data-after-import', '')
+  await expect(autosaveNotice(page)).toHaveAttribute('data-after', 'import')
   await expect(autosaveNotice(page).locator('.boot-notice__text')).toHaveText(IMPORT_NOTICE)
   await expect(autosaveNotice(page).getByRole('button')).toHaveText('Export Graph JSON')
   await expect(notices(page)).toHaveCount(1) // never the general words beside it
