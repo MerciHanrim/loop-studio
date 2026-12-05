@@ -1,5 +1,19 @@
-import type { BrowserContext, Locator, Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
+import {
+  PROBE,
+  WORK,
+  changedKeys,
+  clearProbeCalls,
+  fillToTheLimit,
+  freeUnits,
+  keepKeys,
+  probeCalls,
+  tabEvents,
+  unitsHeld,
+  watchProbe,
+  watchingTab,
+} from './support/storageRoom'
 
 // Issue #795, step 2 — an Import that this browser's storage cannot keep. Pinned
 // first as main `6a75cd85` had it: the review step said nothing about the
@@ -22,9 +36,9 @@ import { expect, openApp, resetAll, test } from './support/loop'
 // Every case also records which writes of the probe key the page made, and
 // whether the saved record and every other key are exactly as they were.
 //
-// The storage is filled from the test: filler keys up to the browser's own
-// limit, then the last one extended until not one more UTF-16 unit fits. The
-// filler keys are not Loop Studio's; the app neither reads nor removes them.
+// The storage is filled from the test (`support/storageRoom.ts`, shared with
+// the refresh spec): filler keys up to the browser's own limit, then the last
+// one extended until not one more UTF-16 unit fits.
 
 type Bridge = {
   __loop: {
@@ -32,10 +46,6 @@ type Bridge = {
     autosave: { store: { getState: () => { failed: boolean; reason: string | null; afterImport: boolean } } }
   }
 }
-
-const WORK = 'loop-studio:graph:v1'
-const PROBE = 'loop-studio:capacity-probe'
-const FILL = 'e2e-fill-'
 
 const nodeCount = (page: Page) => page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().nodes.length)
 const storedWorkNodes = (page: Page) =>
@@ -47,104 +57,6 @@ const addNode = (page: Page, kind: string, x: number) =>
   page.evaluate(([k, at]) => (window as unknown as Bridge).__loop.graph.getState().addNodeAt(k, { x: at, y: 40 }), [kind, x] as const)
 const notices = (page: Page) => page.locator('.boot-notices .boot-notice')
 const autosaveNotice = (page: Page) => page.locator('.boot-notice--autosave')
-
-/** fill this origin's localStorage until not one more UTF-16 unit fits; true when one more is refused */
-const fillToTheLimit = (page: Page) =>
-  page.evaluate((prefix) => {
-    const tryPut = (k: string, v: string) => {
-      try {
-        localStorage.setItem(k, v)
-        return true
-      } catch {
-        return false
-      }
-    }
-    let n = Object.keys(localStorage).filter((k) => k.startsWith(prefix)).length
-    for (let chunk = 1 << 22; chunk >= 1; ) {
-      if (tryPut(prefix + n, 'f'.repeat(chunk))) n++
-      else chunk = Math.floor(chunk / 2)
-    }
-    const last = prefix + Math.max(0, n - 1)
-    if (localStorage.getItem(last) === null) localStorage.setItem(last, '')
-    for (let chunk = 1 << 12; chunk >= 1; ) {
-      const v = localStorage.getItem(last)!
-      if (!tryPut(last, v + 'f'.repeat(chunk))) chunk = Math.floor(chunk / 2)
-    }
-    return !tryPut(last, localStorage.getItem(last)! + 'f')
-  }, FILL)
-
-/** free exactly `units` UTF-16 units of a full storage: the longest filler value is shortened by that much */
-const freeUnits = (page: Page, units: number) =>
-  page.evaluate(
-    ([prefix, n]) => {
-      const key = Object.keys(localStorage)
-        .filter((k) => k.startsWith(prefix))
-        .sort((a, b) => localStorage.getItem(b)!.length - localStorage.getItem(a)!.length)[0]!
-      localStorage.setItem(key, localStorage.getItem(key)!.slice(n))
-    },
-    [FILL, units] as const,
-  )
-
-/** every write and removal of the probe key this page makes: [operation, outcome, value length] */
-async function watchProbe(page: Page): Promise<void> {
-  await page.addInitScript((probe) => {
-    const w = window as unknown as { __probeCalls: [string, string, number][] }
-    w.__probeCalls = []
-    const set = Storage.prototype.setItem
-    const remove = Storage.prototype.removeItem
-    Storage.prototype.setItem = function (this: Storage, k: string, v: string) {
-      if (k !== probe) return set.call(this, k, v)
-      try {
-        set.call(this, k, v)
-        w.__probeCalls.push(['set', 'ok', String(v).length])
-      } catch (e) {
-        w.__probeCalls.push(['set', e instanceof DOMException ? e.name : String(e), String(v).length])
-        throw e
-      }
-    }
-    Storage.prototype.removeItem = function (this: Storage, k: string) {
-      if (k === probe) w.__probeCalls.push(['remove', 'ok', 0])
-      return remove.call(this, k)
-    }
-  }, PROBE)
-}
-const probeCalls = (page: Page) => page.evaluate(() => (window as unknown as { __probeCalls: [string, string, number][] }).__probeCalls)
-
-/** keep every key and value of the origin, in the page, to compare against later */
-const keepKeys = (page: Page) =>
-  page.evaluate(() => {
-    const m: Record<string, string> = {}
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i)!
-      m[k] = localStorage.getItem(k)!
-    }
-    ;(window as unknown as { __kept: Record<string, string> }).__kept = m
-  })
-/** the keys whose value changed, appeared or went since `keepKeys` (empty: all as they were). The
- *  wizard's quick-start state (`loop-studio/import-quickstart/1`, onboarding) is left out: the
- *  first successful Import collapses that block and writes it, whatever else the storage holds. */
-const changedKeys = (page: Page) =>
-  page.evaluate(() => {
-    const kept = (window as unknown as { __kept: Record<string, string> }).__kept
-    const now: Record<string, string> = {}
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i)!
-      now[k] = localStorage.getItem(k)!
-    }
-    return [...new Set([...Object.keys(kept), ...Object.keys(now)])]
-      .filter((k) => k !== 'loop-studio/import-quickstart/1' && kept[k] !== now[k])
-      .sort()
-  })
-/** the UTF-16 units this page sees held in the origin's localStorage (keys and values) */
-const unitsHeld = (page: Page) =>
-  page.evaluate(() => {
-    let units = 0
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i)!
-      units += k.length + localStorage.getItem(k)!.length
-    }
-    return units
-  })
 
 /** the Import wizard, filled with one table and taken to its review step */
 async function toReview(page: Page, csv: string, roles: string[]): Promise<Locator> {
@@ -291,19 +203,6 @@ test('room at the review, then another tab fills the storage before the Import: 
   expect(await changedKeys(page)).toEqual([])
 })
 
-/** another Loop Studio tab of the same browser: its storage events, its document and its notices */
-async function watchingTab(context: BrowserContext): Promise<Page> {
-  const other = await context.newPage()
-  await openApp(other)
-  await other.evaluate(() => {
-    const w = window as unknown as { __events: string[] }
-    w.__events = []
-    window.addEventListener('storage', (e) => w.__events.push(String(e.key)))
-  })
-  return other
-}
-const tabEvents = (page: Page) => page.evaluate(() => (window as unknown as { __events: string[] }).__events)
-
 test('room for the import: nothing is said, the import is saved, and another tab is not disturbed', async ({ page, context }) => {
   await savedOneNode(page)
   const other = await watchingTab(context)
@@ -337,7 +236,7 @@ test('the room left is exactly the growth the review measured: nothing is said, 
   expect(await fillToTheLimit(page)).toBe(true)
   await freeUnits(page, growth)
   await keepKeys(page)
-  await page.evaluate(() => ((window as unknown as { __probeCalls: unknown[] }).__probeCalls.length = 0))
+  await clearProbeCalls(page)
   await wizard.getByRole('button', { name: 'Next' }).click()
   wizard = page.locator('.mcdlg--dataimport')
   await expect(wizard.locator('.import__review')).toBeVisible()
@@ -361,7 +260,7 @@ test('one unit less than the growth: the review warns, and the write is refused 
   expect(await fillToTheLimit(page)).toBe(true)
   await freeUnits(page, growth - 1)
   await keepKeys(page)
-  await page.evaluate(() => ((window as unknown as { __probeCalls: unknown[] }).__probeCalls.length = 0))
+  await clearProbeCalls(page)
   await wizard.getByRole('button', { name: 'Next' }).click()
   wizard = page.locator('.mcdlg--dataimport')
   await expectStorageWarning(wizard)
