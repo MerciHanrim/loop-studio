@@ -100,14 +100,33 @@ export const test = base.extend<
   errors: [
     async ({ page }, use) => {
       const errors: string[] = []
+      // issue #789 (diagnostic) - the Vite client's own `info` lines, such as its
+      // "[vite] Direct websocket connection fallback" notice, kept with the time
+      // since this fixture started and printed only in the message of an attempt
+      // that collected an error, so that message says whether the client retried
+      // its HMR socket. They are never collected as errors, and an attempt with
+      // no error prints nothing more.
+      const started = Date.now()
+      const viteInfo: string[] = []
       page.on('console', (m) => {
         if (m.type() === 'error' && !IGNORE.some((re) => re.test(m.text()))) {
           errors.push(`console.error: ${m.text()}`)
+        } else if (m.type() === 'info' && m.text().startsWith('[vite]')) {
+          viteInfo.push(`+${Date.now() - started} ms ${m.text()}`)
         }
       })
       page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
       await use(errors)
-      expect(errors, 'no console / page errors').toEqual([])
+      const message =
+        errors.length === 0
+          ? 'no console / page errors'
+          : [
+              'no console / page errors',
+              `Vite client info lines in this attempt (#789):${viteInfo.length === 0 ? ' none' : ''}`,
+              ...viteInfo.map((line) => `  ${line}`),
+              `(the test ended at +${Date.now() - started} ms)`,
+            ].join('\n')
+      expect(errors, message).toEqual([])
     },
     { auto: true },
   ],
