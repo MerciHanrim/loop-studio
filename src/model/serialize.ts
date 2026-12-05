@@ -3,7 +3,7 @@ import { defaultData } from './factory'
 import { canonicalPorts } from './ports'
 import { readAccent, readIcon, readParameterData, readRegisterData, SOURCE_ID_MAX_BYTES, SOURCE_KEY_MAX_BYTES, utf8Len } from './model'
 import type { LoopEdge, LoopNode, NodeKind, StateMode } from './types'
-import { StorageHeldError, storagePort, storageSession } from '../storage/storagePort'
+import { StorageHeldError, isQuotaError, storagePort, storageSession } from '../storage/storagePort'
 
 export const STORAGE_KEY = 'loop-studio:graph:v1'
 
@@ -1035,12 +1035,24 @@ export function deserialize(text: string): {
  *  (private mode, a policy, no `localStorage` at all). */
 export type SaveToStorageResult = { ok: true } | { ok: false; reason: 'quota' | 'unavailable' | 'held' }
 
-const isQuotaError = (e: unknown): boolean => {
-  if (!e || typeof e !== 'object') return false
-  const err = e as { name?: unknown; code?: unknown }
-  // DOMException name across engines; legacy numeric codes (22 = Chromium /
-  // WebKit QUOTA_EXCEEDED_ERR, 1014 = Firefox NS_ERROR_DOM_QUOTA_REACHED)
-  return err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err.code === 22 || err.code === 1014
+
+/** The text of an autosave record, exactly as `saveToStorage` writes it: the
+ *  document, the project header, and the Timeline series choice — `'all'` is a
+ *  deliberate choice and is written; `'auto'` (and the legacy "nothing"
+ *  spellings, undefined / []) write no field at all. #795 — also what the
+ *  Import review measures, so the two can never disagree on the format. */
+export function autosaveText(
+  doc: SerializeDoc,
+  opts: { project?: unknown; timelineSeries?: TimelineSeries | readonly string[] } = {},
+): string {
+  const { project, timelineSeries } = opts
+  const rrc: RecommendedRunConfig | undefined =
+    timelineSeries === 'all'
+      ? { timelineSeries: 'all' }
+      : Array.isArray(timelineSeries) && timelineSeries.length > 0
+        ? { timelineSeries: [...timelineSeries] }
+        : undefined
+  return serialize(doc, { recommendedRunConfig: rrc, project })
 }
 
 /** Autosave record — the graph and, atomically in the same write, the
@@ -1066,16 +1078,7 @@ export function saveToStorage(
     timelineSeries?: TimelineSeries | readonly string[]
   } = {},
 ): SaveToStorageResult {
-  const { project, timelineSeries } = opts
   try {
-    // `'all'` is a deliberate choice and is written; `'auto'` (and the legacy
-    // "nothing" spellings — undefined / []) write no field at all.
-    const rrc: RecommendedRunConfig | undefined =
-      timelineSeries === 'all'
-        ? { timelineSeries: 'all' }
-        : Array.isArray(timelineSeries) && timelineSeries.length > 0
-          ? { timelineSeries: [...timelineSeries] }
-          : undefined
     // #420 review — the change check right before the write, personal session
     // only: if the browser's record is no longer what this page last read or
     // wrote (another tab — perhaps a NEWER version — saved since) and this build
@@ -1090,7 +1093,7 @@ export function saveToStorage(
         return { ok: false, reason: 'held' }
       }
     }
-    const text = serialize(doc, { recommendedRunConfig: rrc, project })
+    const text = autosaveText(doc, opts)
     storagePort.setItem(STORAGE_KEY, text)
     if (personal) lastKnownWorkText = text
     return { ok: true }

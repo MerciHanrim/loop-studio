@@ -109,6 +109,7 @@ const dataImport = {
   'import.review.col.frames': '分组框',
   'import.review.lookupOnly': '0（仅用于查表）',
   'import.review.total': '合计',
+  'import.review.storageShort': '此浏览器已没有足够空间保存包含这次导入的图表。仍可以导入，但导入后请导出文件以保留它。',
   'import.review.labelsPreview': '名称大致会是这样：',
   'import.review.more': '{n, plural, other {…另有 # 项}}',
 

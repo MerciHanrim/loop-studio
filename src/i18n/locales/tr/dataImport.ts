@@ -108,6 +108,7 @@ const dataImport = {
   'import.review.col.frames': 'Çerçeve',
   'import.review.lookupOnly': '0 (yalnızca arama)',
   'import.review.total': 'Toplam',
+  'import.review.storageShort': 'Bu tarayıcıda diyagramı bu içe aktarmayla birlikte kaydedecek yer kalmadı. Yine de içe aktarabilirsiniz, ancak ardından saklamak için bir dosya dışa aktarın.',
   'import.review.labelsPreview': 'Adlar şöyle görünecek:',
   'import.review.more': '{n, plural, one {… ve # tane daha} other {… ve # tane daha}}',
   'import.issueSummary':

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  CAPACITY_PROBE_KEY,
   RETIRED_STORAGE_KEYS,
   STORAGE_KEYS,
+  WORK_KEY,
   STORAGE_MODE_KEY,
   StorageGateError,
   TAB_STORAGE_KEYS,
@@ -88,12 +90,16 @@ describe('storagePort — a pass-through to localStorage', () => {
 })
 
 describe('storagePort — the key registry', () => {
+  // #795 step 2: seventeen, was sixteen — the probe key, never kept (written and
+  // removed in one call by `probeRoom`), so "Reset all" removes it too
   // #471 (b): sixteen, was fifteen — the Kinds panel's open/folded choice joins
   // v0.30.0: fifteen, was sixteen — the minimap's choice is a retired key now
-  it('lists the sixteen keys Loop Studio stores, by kind', () => {
+  it('lists the seventeen keys Loop Studio uses, by kind', () => {
     const byKind: Record<string, string[]> = {}
     for (const [key, kind] of Object.entries(STORAGE_KEYS)) (byKind[kind] ??= []).push(key)
-    expect(Object.keys(STORAGE_KEYS)).toHaveLength(16)
+    expect(Object.keys(STORAGE_KEYS)).toHaveLength(17)
+    expect(byKind.probe).toEqual(['loop-studio:capacity-probe'])
+    expect(CAPACITY_PROBE_KEY).toBe('loop-studio:capacity-probe')
     // issue #297 - the one key read before the gate and written by a temporary session
     expect(byKind.mode).toEqual(['loop-studio:storage-mode'])
     expect(STORAGE_MODE_KEY).toBe('loop-studio:storage-mode')
@@ -101,7 +107,7 @@ describe('storagePort — the key registry', () => {
     expect(byKind.personal).toEqual(['loop-studio:author'])
     expect(byKind.preference).toHaveLength(10) // #471 (b): +1 (loop-studio:kinds-panel)
     expect(byKind.onboarding).toEqual(['loop-studio/guided-tour/1', 'loop-studio/contextual-help/1', 'loop-studio/import-quickstart/1'])
-    expect(Object.keys(byKind).sort()).toEqual(['mode', 'onboarding', 'personal', 'preference', 'work'])
+    expect(Object.keys(byKind).sort()).toEqual(['mode', 'onboarding', 'personal', 'preference', 'probe', 'work'])
   })
 
   // 2026-10 - the in-app release notes (issue #296) were removed; their two keys
@@ -123,6 +129,7 @@ describe('storagePort — the key registry', () => {
         'loop-studio:activity-overlay',
         'loop-studio:author',
         'loop-studio:canvas-locked',
+        'loop-studio:capacity-probe',
         'loop-studio:filter-panel',
         'loop-studio:focus-mode',
         'loop-studio:graph:v1',
@@ -317,5 +324,163 @@ describe('tabPort — this tab’s notes, in sessionStorage', () => {
       },
     })
     expect(() => tabPort.setItem(UNSAVED_NOTE_KEY, 'quota')).toThrow(/blocked/)
+  })
+})
+
+// #795 step 2 — the probe: whether N more UTF-16 units fit right now, learned by
+// writing them under the probe key and removing it again in the same call. A
+// storage that refuses past a limit of units (keys and values counted together,
+// as Chromium, Chrome and Edge did when measured on 2026-12-05).
+class LimitedStorage {
+  m = new Map<string, string>()
+  calls: string[] = []
+  limit: number
+  constructor(limit: number) {
+    this.limit = limit
+  }
+  held() {
+    let n = 0
+    for (const [k, v] of this.m) n += k.length + v.length
+    return n
+  }
+  getItem(k: string) { return this.m.has(k) ? this.m.get(k)! : null }
+  setItem(k: string, v: string) {
+    this.calls.push(`set ${k}`)
+    const old = this.m.has(k) ? k.length + this.m.get(k)!.length : 0
+    if (this.held() - old + k.length + String(v).length > this.limit) throw new DOMException('full', 'QuotaExceededError')
+    this.m.set(k, String(v))
+  }
+  removeItem(k: string) {
+    this.calls.push(`remove ${k}`)
+    this.m.delete(k)
+  }
+}
+
+describe('storagePort.probeRoom — whether this many more units fit, the record untouched', () => {
+  let ls: LimitedStorage
+  const RECORD = '{"nodes":[]}'
+  beforeEach(() => {
+    ls = new LimitedStorage(1_000)
+    ls.m.set(WORK_KEY, RECORD)
+    ls.m.set('loop-studio:theme', 'dark')
+    ls.m.set('someone-else', 'x'.repeat(100))
+    vi.stubGlobal('localStorage', ls)
+    storageSession.use('personal')
+  })
+  const keysAsTheyWere = () => {
+    expect([...ls.m.entries()].sort()).toEqual(
+      [
+        [WORK_KEY, RECORD],
+        ['loop-studio:theme', 'dark'],
+        ['someone-else', 'x'.repeat(100)],
+      ].sort(),
+    )
+  }
+
+  it('fits at exactly the free units: room, the key removed, every other key as it was', () => {
+    const free = 1_000 - ls.held()
+    expect(storagePort.probeRoom(free)).toBe('room')
+    expect(ls.calls).toEqual([`set ${CAPACITY_PROBE_KEY}`, `remove ${CAPACITY_PROBE_KEY}`])
+    keysAsTheyWere()
+  })
+
+  it('one unit more is refused: no-room, the removal still tried, nothing left behind', () => {
+    const free = 1_000 - ls.held()
+    expect(storagePort.probeRoom(free + 1)).toBe('no-room')
+    expect(ls.calls).toEqual([`set ${CAPACITY_PROBE_KEY}`, `remove ${CAPACITY_PROBE_KEY}`])
+    keysAsTheyWere()
+  })
+
+  it('another error is unknown, never no-room, and the removal is still tried', () => {
+    ls.setItem = (k: string) => {
+      ls.calls.push(`set ${k}`)
+      throw new DOMException('blocked', 'SecurityError')
+    }
+    expect(storagePort.probeRoom(50)).toBe('unknown')
+    expect(ls.calls).toEqual([`set ${CAPACITY_PROBE_KEY}`, `remove ${CAPACITY_PROBE_KEY}`])
+    keysAsTheyWere()
+  })
+
+  // Lumi 2026-12-05: a removal that fails after a write that landed must not answer `room` — the key
+  // left behind holds the very room the answer was about, and would refuse the Import's own write
+  const failingRemoval = () => {
+    const remove = ls.removeItem.bind(ls)
+    ls.removeItem = (k: string) => {
+      ls.calls.push(`remove ${k}`)
+      throw new DOMException('gone', 'SecurityError')
+    }
+    return () => {
+      ls.removeItem = remove
+    }
+  }
+
+  it('a removal that throws after a write that landed: unknown, never room (was: room)', () => {
+    failingRemoval()
+    expect(storagePort.probeRoom(50)).toBe('unknown')
+    expect(ls.calls).toEqual([`set ${CAPACITY_PROBE_KEY}`, `remove ${CAPACITY_PROBE_KEY}`])
+    expect(ls.m.get(CAPACITY_PROBE_KEY)).toHaveLength(50 - CAPACITY_PROBE_KEY.length) // left behind
+  })
+
+  it('a removal that throws after a refused write: no-room stands (the refused write left nothing)', () => {
+    failingRemoval()
+    expect(storagePort.probeRoom(1_000 - ls.held() + 1)).toBe('no-room')
+    keysAsTheyWere()
+  })
+
+  it('the next probe clears a key left behind, and answers about the storage with it gone', () => {
+    const free = 1_000 - ls.held()
+    const restore = failingRemoval()
+    expect(storagePort.probeRoom(free)).toBe('unknown') // the key now fills the storage
+    restore()
+    // a probe the key left behind would make look refused fits: its write replaces the key, its removal takes it
+    ls.calls = []
+    expect(storagePort.probeRoom(free)).toBe('room')
+    expect(ls.calls).toEqual([`set ${CAPACITY_PROBE_KEY}`, `remove ${CAPACITY_PROBE_KEY}`])
+    keysAsTheyWere()
+  })
+
+  it('a key left behind is cleared by a refused probe too', () => {
+    const free = 1_000 - ls.held()
+    const restore = failingRemoval()
+    expect(storagePort.probeRoom(free)).toBe('unknown')
+    restore()
+    expect(storagePort.probeRoom(free + 1)).toBe('no-room') // more than the storage holds even with the key gone
+    keysAsTheyWere()
+  })
+
+  it('fewer units than the key’s own name, or not a whole number: unknown, nothing written', () => {
+    expect(storagePort.probeRoom(CAPACITY_PROBE_KEY.length - 1)).toBe('unknown')
+    expect(storagePort.probeRoom(0)).toBe('unknown')
+    expect(storagePort.probeRoom(40.5)).toBe('unknown')
+    expect(storagePort.probeRoom(Number.NaN)).toBe('unknown')
+    expect(ls.calls).toEqual([])
+    // the key's name alone is the smallest probe there is
+    expect(storagePort.probeRoom(CAPACITY_PROBE_KEY.length)).toBe('room')
+    keysAsTheyWere()
+  })
+
+  it('a temporary session and a closed port learn nothing and touch nothing', () => {
+    storageSession.use('temporary')
+    expect(storagePort.probeRoom(50)).toBe('unknown')
+    expect(ls.calls).toEqual([])
+    storageSession.use('personal')
+    storageSession.resetAll()
+    ls.calls = []
+    expect(storagePort.probeRoom(50)).toBe('unknown')
+    expect(ls.calls).toEqual([])
+  })
+
+  it('before the gate it throws and touches nothing', () => {
+    storageSession.__resetForTests()
+    expect(() => storagePort.probeRoom(50)).toThrow(StorageGateError)
+    expect(ls.calls).toEqual([])
+  })
+
+  it('is the only door to the probe key, and Reset all removes one left behind', () => {
+    // @ts-expect-error — the probe key is not a StorageKey
+    expect(() => storagePort.getItem(CAPACITY_PROBE_KEY)).not.toThrow()
+    ls.m.set(CAPACITY_PROBE_KEY, 'left behind')
+    expect(storageSession.resetAll()).toContain(CAPACITY_PROBE_KEY)
+    expect(ls.m.has(CAPACITY_PROBE_KEY)).toBe(false)
   })
 })

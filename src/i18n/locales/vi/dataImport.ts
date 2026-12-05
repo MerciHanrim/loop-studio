@@ -109,6 +109,7 @@ const dataImport = {
   'import.review.col.frames': 'Nhóm',
   'import.review.lookupOnly': '0 (chỉ để tra cứu)',
   'import.review.total': 'Tổng',
+  'import.review.storageShort': 'Trình duyệt này không còn đủ chỗ để lưu sơ đồ cùng dữ liệu nhập này. Bạn vẫn có thể nhập, nhưng sau đó hãy xuất ra tệp để giữ lại.',
   'import.review.labelsPreview': 'Nhãn sẽ trông như sau:',
   'import.review.more': '{n, plural, other {… và # nữa}}',
 

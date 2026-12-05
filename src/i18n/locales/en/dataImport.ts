@@ -102,6 +102,8 @@ const dataImport = {
   'import.review.col.frames': 'Frames',
   'import.review.lookupOnly': '0 (lookup only)',
   'import.review.total': 'Total',
+  // #795 — said on the review step only when this browser refused the room this import needs
+  'import.review.storageShort': 'This browser does not have room left to save the diagram with this import. You can still import it, but export a file afterwards to keep it.',
   'import.review.labelsPreview': 'Labels will look like:',
   'import.review.more': '{n, plural, one {… and # more} other {… and # more}}',
 

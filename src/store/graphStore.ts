@@ -12,7 +12,7 @@ import { bootRecord } from './bootRecord'
 import { useI18n } from '../i18n/store'
 import { defaultNodeLabel } from '../i18n/nodeDefaults'
 import { relabelFramesForLocale, relabelNodesForLocale, relabelPhasesForLocale, relabelTablesForLocale } from '../i18n/templateLabels/relabel'
-import { createNode, defaultData, nextId } from '../model/factory'
+import { createNode, defaultData, nextId, withIdsUnconsumed } from '../model/factory'
 import { dragSnap, snapDrag } from '../model/layout/dragSnap'
 import { useGuideStore } from './guideStore'
 import { convertLayout } from './layoutConvert'
@@ -61,6 +61,7 @@ import { canonicalTimetable, meaningOf, timetableLines, type Timetable } from '.
 import { anyUnchecked, canonicalPhase, clearUnchecked, type DocPhase } from '../model/phases'
 import { parseActivatorExpr } from '../engine'
 import {
+  autosaveText,
   deserialize,
   DI_LABEL_MAX,
   minimumModelVersion,
@@ -68,7 +69,9 @@ import {
   normalizeGraph,
   saveToStorage,
   serialize,
+  STORAGE_KEY,
 } from '../model/serialize'
+import { storagePort, storageSession } from '../storage/storagePort'
 import {
   readTimelineSeries,
   type ImportSourceTable,
@@ -771,15 +774,60 @@ export function liveDocument(): LiveDocument {
  *  pending debounced write (it would only rewrite the same state) and reports
  *  the outcome to `autosaveStore` — a refused write (storage quota, storage
  *  blocked) is a visible, persistent state, never a silent skip (audit ①-4). */
-function writeAutosaveNow(): void {
+function writeAutosaveNow(opts: { afterImport?: boolean } = {}): void {
   clearTimeout(saveTimer)
   saveTimer = undefined
-  useAutosaveStore.getState().report(
-    saveToStorage(liveDocument(), {
-      project: withLabelLayout(autosaveProjectHeader, useGraphStore.getState().recordLabels),
-      timelineSeries: autosaveTimelineSeries,
-    }),
-  )
+  useAutosaveStore.getState().report(saveToStorage(liveDocument(), autosaveOptions()), opts)
+}
+/** the project header and Timeline series the autosave writes beside the document */
+const autosaveOptions = () => ({
+  project: withLabelLayout(autosaveProjectHeader, useGraphStore.getState().recordLabels),
+  timelineSeries: autosaveTimelineSeries,
+})
+
+/**
+ * #795 — the Import review's question: is it certain, right now, that this
+ * browser has no room for the record this Import would make? A dry run: the
+ * same commit the Import makes (`buildImportCommit`, with the ids it makes
+ * handed back, so the real commit numbers its ids the same way), written out
+ * as the autosave would write it (`autosaveText`), set against the record the
+ * browser holds now — the old record's room counts as free for its
+ * replacement. When the record grows, the probe key is written with exactly
+ * that growth and removed (`storagePort.probeRoom`); the saved record and every
+ * other key are not touched.
+ *
+ * `true` only when the browser itself refused the probe for lack of room. A
+ * probe that fits says nothing: another tab can take the room before the
+ * Import is pressed, and the answer is never "it will be saved". A personal
+ * browser only, and not while the record is held (#420); any error is `false`.
+ */
+export function importStorageShort(plan: ValidatedImportPlan, placement: PlacementChoice): boolean {
+  if (storageSession.mode() !== 'personal' || storageSession.isWorkHeld()) return false
+  try {
+    const g = useGraphStore.getState()
+    const existingFrames = (frameSidecar?.get() as SavedFrame[] | null) ?? []
+    const existingTables = (dataImportSidecar?.get() as ImportSourceTable[] | null) ?? []
+    const built = withIdsUnconsumed(() => buildImportCommit(plan, placement, { nodes: g.nodes, edges: g.edges }, existingFrames, existingTables))
+    if (!built.ok) return false
+    // the document `commitDataImport` would leave, read the way `liveDocument` reads it
+    const frames = built.createdFrames.length ? [...existingFrames, ...built.createdFrames] : existingFrames
+    const tables = [...existingTables, ...built.tables]
+    const text = autosaveText(
+      {
+        ...liveDocument(),
+        nodes: [...g.nodes, ...built.createdNodes],
+        frames: frames.length > 0 ? frames : undefined,
+        dataImports: tables.length > 0 ? tables : undefined,
+      },
+      autosaveOptions(),
+    )
+    const stored = storagePort.getItem(STORAGE_KEY)
+    const growth = stored === null ? STORAGE_KEY.length + text.length : text.length - stored.length
+    if (growth <= 0) return false
+    return storagePort.probeRoom(growth) === 'no-room'
+  } catch {
+    return false
+  }
 }
 
 /** issue #344 step 3 (§ER15.1) — the Project header of the autosave carries the
@@ -1811,7 +1859,9 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       if (built.createdFrames.length) frameSidecar?.set([...existingFrames, ...built.createdFrames])
       dataImportSidecar?.set([...existingTables, ...built.tables])
       bump()
-      persist()
+      // #795 — written at once, not after the debounce: if the browser refuses
+      // the record, the notice says so right after the Import, in its own words
+      writeAutosaveNow({ afterImport: true })
       return built
     },
 

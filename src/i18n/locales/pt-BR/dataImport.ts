@@ -111,6 +111,7 @@ const dataImport = {
   'import.review.col.frames': 'Quadros',
   'import.review.lookupOnly': '0 (somente consulta)',
   'import.review.total': 'Total',
+  'import.review.storageShort': 'Este navegador não tem mais espaço para salvar o diagrama com esta importação. Você pode importar mesmo assim, mas depois exporte um arquivo para mantê-lo.',
   'import.review.labelsPreview': 'Os rótulos ficarão assim:',
   'import.review.more': '{n, plural, one {… e mais #} many {… e mais #} other {… e mais #}}',
 

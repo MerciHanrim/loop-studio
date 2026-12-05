@@ -7541,6 +7541,20 @@ input[type='number']::-webkit-inner-spin-button {
   color: var(--ink-2);
   font-size: 12px;
 }
+/* #795 step 2 — the review's storage warning is the one thing to weigh before
+   Import is pressed, so it is set apart from the review's prose: the failed
+   checks' box (`.import__issueSummary`) in the warning colour, since the Import
+   still runs (Lumi 2026-12-05) */
+.import__warning--storage {
+  margin: 4px 0 0;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  color: var(--warn);
+  line-height: 1.45;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .import__preview {
   width: 100%;
   border-collapse: collapse;

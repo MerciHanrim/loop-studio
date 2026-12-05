@@ -50,6 +50,9 @@ import { buildKind } from './buildKind'
  *   personal    something the person typed about themselves
  *   preference  how the app is set up in this browser
  *   onboarding  which first-run guidance has already been shown
+ *   probe       never kept: written and removed in the same call by
+ *               `storagePort.probeRoom`, the only door to it (it is not a
+ *               `StorageKey`), to learn whether the browser has room
  *
  * The keys earlier versions wrote and nothing reads or writes any more are in
  * `RETIRED_STORAGE_KEYS`, outside this registry and its type.
@@ -71,9 +74,15 @@ export const STORAGE_KEYS = {
   'loop-studio/guided-tour/1': 'onboarding',
   'loop-studio/contextual-help/1': 'onboarding',
   'loop-studio/import-quickstart/1': 'onboarding',
+  'loop-studio:capacity-probe': 'probe',
 } as const
 
-export type StorageKey = keyof typeof STORAGE_KEYS
+/** #795 — the probe key: "Reset all" removes it with the others, and only
+ *  `storagePort.probeRoom` writes it */
+export const CAPACITY_PROBE_KEY = 'loop-studio:capacity-probe' satisfies keyof typeof STORAGE_KEYS
+
+/** a key the port's `getItem` / `setItem` / `removeItem` take: every registered key but the probe */
+export type StorageKey = Exclude<keyof typeof STORAGE_KEYS, typeof CAPACITY_PROBE_KEY>
 
 /**
  * Keys an earlier version stored and no code reads or writes any more. They are
@@ -154,6 +163,19 @@ const refuseHeld = (key: StorageKey, op: string) => {
 }
 /** the temporary session's storage: same keys, same strings, page-lifetime only */
 let memory = new Map<string, string>()
+
+/** whether a storage error is the browser refusing for lack of room: the
+ *  DOMException name across engines, and the legacy numeric codes (22 =
+ *  Chromium / WebKit QUOTA_EXCEEDED_ERR, 1014 = Firefox NS_ERROR_DOM_QUOTA_REACHED) */
+export function isQuotaError(e: unknown): boolean {
+  if (!e || typeof e !== 'object') return false
+  const err = e as { name?: unknown; code?: unknown }
+  return err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err.code === 22 || err.code === 1014
+}
+
+/** what `storagePort.probeRoom` learned: `no-room` only when the browser itself
+ *  refused for lack of room; `unknown` whenever nothing certain was learned */
+export type RoomProbe = 'room' | 'no-room' | 'unknown'
 /** what the mode key said when it was last read or written on this page */
 let rememberedCache: StorageMode | null | undefined
 
@@ -204,6 +226,51 @@ export const storagePort = {
       case 'closed':
         return
     }
+  },
+  /**
+   * #795 — whether `units` more UTF-16 units fit in this browser's storage RIGHT
+   * NOW, learned the only way that holds in every browser: by writing them. The
+   * probe key (its name counted in `units`) is written with a value of the rest,
+   * and removed again in the same call whatever happened (a success, a refusal,
+   * any other error). Nothing else is touched: the saved record and every other
+   * key stay exactly as they were (measured 2026-12-05, Chromium 151, Chrome 158,
+   * Edge 158: the browser refuses at exactly the unit, and a refused write
+   * leaves nothing). Another tab of this origin is sent a `storage` event for
+   * the write and one for the removal, of the probe key only.
+   *
+   * A personal browser only: a temporary session, a closed port, or too few
+   * units to measure with a key of its own (fewer than the key's name) learn
+   * nothing and write nothing (`unknown`). `no-room` only when the browser
+   * itself refused for lack of room. A `room` answer holds for this moment and
+   * this many units only. Throws before the gate is answered.
+   *
+   * A removal that fails after a write that landed turns `room` into `unknown`:
+   * the key left behind holds the very room the answer was about (Lumi
+   * 2026-12-05). Such a key is cleared by the next probe — its write replaces
+   * the key, and its removal takes the key away whether that write landed or
+   * was refused, so the answer is about the storage with the key gone — and by
+   * Reset all.
+   */
+  probeRoom(units: number): RoomProbe {
+    if (state === 'gate') throw new StorageGateError('probe', CAPACITY_PROBE_KEY)
+    if (state !== 'browser') return 'unknown'
+    const valueLength = units - CAPACITY_PROBE_KEY.length
+    if (!Number.isInteger(valueLength) || valueLength < 0) return 'unknown'
+    let verdict: RoomProbe = 'unknown'
+    try {
+      localStorage.setItem(CAPACITY_PROBE_KEY, 'x'.repeat(valueLength))
+      verdict = 'room'
+    } catch (e) {
+      verdict = isQuotaError(e) ? 'no-room' : 'unknown'
+    }
+    try {
+      localStorage.removeItem(CAPACITY_PROBE_KEY)
+    } catch {
+      // the key may hold the room just measured: say nothing certain. A refused write left nothing, so a
+      // `no-room` stands.
+      if (verdict === 'room') verdict = 'unknown'
+    }
+    return verdict
   },
 }
 
