@@ -15,16 +15,17 @@
 //
 // Source-text driven (like check-mobile-query.mjs) so it needs no JSON-import
 // attribute. Canonical node ids for a Template that HAS a dictionary come from
-// its `examples/<id>.json`.
+// its `examples/<id>.json`. An example that does not read is one FAIL, and that
+// Template's other checks are skipped (#798).
 
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { baseLocale, nonBaseCodes } from './registry-source.mjs'
-// #635: the canonical `id -> English label` map of a Template (an empty Map on an
-// unreadable example; `canonicalIds` below reports that); shared with gen-known-labels
-import { canonicalLabels } from './template-source.mjs'
+// #635 / #798: the fail-closed reader of examples/<id>.json and the canonical
+// `id -> English label` map, shared with gen-known-labels
+import { canonicalLabels, readTemplateExample, TemplateExampleError } from './template-source.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 let failed = false
@@ -64,6 +65,25 @@ if (TEMPLATE_IDS.length === 0) {
   process.exit(1)
 }
 ok(`templates: ${TEMPLATE_IDS.join(', ')}`)
+
+// ── #798: every Template's example, read once ──
+// An example that does not read is ONE failure that names the file and the
+// reason, and every other check of that Template is skipped: there is nothing
+// to compare its dictionaries with. Before, the readers here returned null or an
+// empty list for it, which gave one derived failure per locale and check (51 for
+// Desalination) or, for five broken shapes, a TypeError stack. The other
+// Templates are checked as usual.
+const EXAMPLES = new Map()
+for (const tplId of TEMPLATE_IDS) {
+  try {
+    EXAMPLES.set(tplId, readTemplateExample(root, tplId))
+  } catch (e) {
+    if (!(e instanceof TemplateExampleError)) throw e
+    fail(`${tplId}: ${e.message}; its dictionary, frame, table and phase checks are skipped`)
+  }
+}
+// the Templates whose example reads: every check below runs over these only
+const READ_IDS = TEMPLATE_IDS.filter((id) => EXAMPLES.has(id))
 
 // ── the overlay registration, from src/i18n/templateLabels/ source ──
 const overlaySrc = read('src/i18n/templateLabels/index.ts')
@@ -109,29 +129,7 @@ const SF_FRAMES_MAX = 200
 const SF_LABEL_MAX = 120
 const SF_FRAME_COLORS = new Set(['slate', 'sage', 'gold', 'violet', 'rose'])
 
-// canonical node ids for a template that has a dictionary
-function canonicalIds(tplId) {
-  const p = resolve(root, `examples/${tplId}.json`)
-  let doc
-  try {
-    doc = JSON.parse(readFileSync(p, 'utf8'))
-  } catch {
-    return null
-  }
-  return (doc.nodes ?? []).map((n) => n.id)
-}
-
 // ── §TLO12 — group-frame TITLE overlay checks ─────────────────────────────
-
-// raw `doc.frames` of a template, or null if the file has no frames key
-function canonicalFramesRaw(tplId) {
-  try {
-    const doc = JSON.parse(readFileSync(resolve(root, `examples/${tplId}.json`), 'utf8'))
-    return Array.isArray(doc.frames) ? doc.frames : null
-  } catch {
-    return null
-  }
-}
 
 // A locale code is not always a valid JS identifier: `zh-Hans` has to export
 // `zhHans` / `zhHansFrames`, the same camel-casing its source file uses. Try
@@ -156,17 +154,16 @@ function frameDictEntries(locale, tplId) {
 }
 
 // A canonical example's `frames` must be clean AS AUTHORED (§R5-1.1 would
-// otherwise silently repair a dup id / bad rect on load).
+// otherwise silently repair a dup id / bad rect on load). A frame that is not an
+// object at all is the reader's failure above (#798); no `frames` key is no frames.
 function checkFrameShapes() {
-  for (const tplId of TEMPLATE_IDS) {
-    const raw = canonicalFramesRaw(tplId)
-    if (raw == null) continue // no frames key — fine
+  for (const tplId of READ_IDS) {
+    const raw = EXAMPLES.get(tplId).frames
     if (raw.length > SF_FRAMES_MAX)
       fail(`${tplId}: ${raw.length} frames exceeds SF_FRAMES_MAX (${SF_FRAMES_MAX})`)
     const seen = new Set()
     raw.forEach((f, i) => {
       const at = `${tplId} frames[${i}]`
-      if (typeof f !== 'object' || f == null || Array.isArray(f)) return fail(`${at}: not an object`)
       if (typeof f.id !== 'string' || f.id === '') fail(`${at}: id must be a non-empty string`)
       else if (seen.has(f.id)) fail(`${at}: duplicate id '${f.id}'`)
       else seen.add(f.id)
@@ -195,9 +192,8 @@ function checkFrameShapes() {
 function checkFrameTranslations() {
   for (const locale of NON_BASE) {
     if (!dictLocales.includes(locale)) continue
-    for (const tplId of TEMPLATE_IDS) {
-      const raw = canonicalFramesRaw(tplId)
-      const canonIds = raw ? raw.map((f) => f.id) : []
+    for (const tplId of READ_IDS) {
+      const canonIds = EXAMPLES.get(tplId).frames.map((f) => f.id)
       const entry = frameDictEntries(locale, tplId)
 
       if (canonIds.length === 0) {
@@ -245,13 +241,8 @@ function checkTableTranslations() {
     const rest = at < 0 ? '' : src.slice(at)
     const next = rest.slice(1).search(/\nexport const /)
     const slice = next < 0 ? rest : rest.slice(0, next + 1)
-    for (const tplId of TEMPLATE_IDS) {
-      let tables = []
-      try {
-        tables = JSON.parse(read(`examples/${tplId}.json`)).timetables ?? []
-      } catch {
-        tables = []
-      }
+    for (const tplId of READ_IDS) {
+      const tables = EXAMPLES.get(tplId).timetables
       const want = tables.flatMap((t) => [t.id, `${t.id}:source`])
       const block = new RegExp(`'${tplId}'\\s*:\\s*\\{([\\s\\S]*?)\\n\\s*\\}`).exec(slice)
       const kv = [...(block?.[1] ?? '').matchAll(/^\s*([A-Za-z_$][\w$]*|'[^']+')\s*:\s*'([^']*)'/gm)]
@@ -272,13 +263,8 @@ function checkTableTranslations() {
 // not share one.
 function checkPhaseTranslations() {
   const owner = new Map()
-  for (const tplId of TEMPLATE_IDS) {
-    let phases = []
-    try {
-      phases = JSON.parse(read(`examples/${tplId}.json`)).phases ?? []
-    } catch {
-      phases = []
-    }
+  for (const tplId of READ_IDS) {
+    const phases = EXAMPLES.get(tplId).phases
     for (const p of phases) {
       if (owner.has(p.id)) fail(`phase id "${p.id}" is in both ${owner.get(p.id)} and ${tplId}: a phase id is one Template's`)
       owner.set(p.id, tplId)
@@ -324,9 +310,9 @@ function checkSharedFrameIdTargets() {
       raw[locale][id] = { title, template: tplId }
     }
   }
-  for (const tplId of TEMPLATE_IDS) {
-    const framesRaw = canonicalFramesRaw(tplId)
-    if (!framesRaw || framesRaw.length === 0) continue
+  for (const tplId of READ_IDS) {
+    const framesRaw = EXAMPLES.get(tplId).frames
+    if (framesRaw.length === 0) continue
     for (const f of framesRaw) record(BASE_LOCALE, f.id, f.label, tplId)
     for (const locale of NON_BASE) {
       if (!dictLocales.includes(locale)) continue
@@ -356,8 +342,8 @@ function checkSharedIdTargets() {
       raw[locale][id] = { label, template: tplId }
     }
   }
-  for (const tplId of TEMPLATE_IDS) {
-    const canon = canonicalLabels(root, tplId)
+  for (const tplId of READ_IDS) {
+    const canon = canonicalLabels(EXAMPLES.get(tplId))
     if (canon.size === 0) continue
     for (const [id, enLabel] of canon) record(BASE_LOCALE, id, enLabel, tplId)
     for (const locale of NON_BASE) {
@@ -383,7 +369,7 @@ for (const locale of NON_BASE) {
   if (!dictLocales.includes(locale)) continue
   const dictSrc = read(`src/i18n/templateLabels/${locale}.ts`)
 
-  for (const tplId of TEMPLATE_IDS) {
+  for (const tplId of READ_IDS) {
     // does the source have a `'<tplId>': { … }` block?
     const block = new RegExp(`'${tplId}'\\s*:\\s*\\{([\\s\\S]*?)\\n\\s*\\}`).exec(dictSrc)
     const allowMissingDict = (enFallback[locale] ?? []).includes(tplId)
@@ -414,13 +400,7 @@ for (const locale of NON_BASE) {
     const emptyIdx = values.flatMap((v, i) => (v.trim() ? [] : [ids[i]]))
     if (emptyIdx.length) fail(`${tplId} / ${locale}: empty label value for: ${emptyIdx.join(', ')}`)
 
-    const canon = canonicalIds(tplId)
-    if (!canon) {
-      fail(
-        `${tplId} / ${locale}: has a dictionary but no examples/${tplId}.json to check ids against`,
-      )
-      continue
-    }
+    const canon = EXAMPLES.get(tplId).nodes.map((n) => n.id)
     const canonSet = new Set(canon)
     const keySet = new Set(ids)
 
@@ -452,7 +432,11 @@ if (/\.data\s*(?:as[^)]*)?\)?\.(resourceType|expr|unit)\s*=/.test(overlaySrc)) {
 // ── docs/localization.md §L4.5 — the static `known.generated.ts` seed that lets
 // the §TLO11 relabel work with lazy per-locale dicts must be in sync with the
 // template graphs + every dict. `--check` re-derives it in memory and diffs.
-{
+// #798: skipped when an example does not read; the generator would stop on the
+// same example and only repeat the failure reported above.
+if (READ_IDS.length < TEMPLATE_IDS.length) {
+  console.log('  skip  known.generated.ts sync: an example above does not read')
+} else {
   const r = spawnSync(process.execPath, [resolve(root, 'scripts/gen-known-labels.mjs'), '--check'], {
     encoding: 'utf8',
   })

@@ -317,6 +317,18 @@ new locale, or editing a template graph / a `<locale>.ts` dict, forces a regen.
 The *target* string for the language being switched to still comes from that
 language's (lazily-loaded) dictionary; only the classification data is frozen.
 
+**Examples that do not read (#798).** Both scripts read each Template's
+`examples/<id>.json` through one fail-closed reader (`scripts/template-source.mjs`).
+A file that is missing, is not JSON or not a JSON object, has no `nodes` list,
+has a `frames`, `timetables` or `phases` key that is not a list, has an entry
+in one of those four that is not an object, or has a node without a non-empty
+string `id`, does not read. The generator then
+stops with exit 1 before it writes or compares anything, naming the file and the
+reason, so `known.generated.ts` keeps its bytes; `check:template-labels` reports
+one failure for that file and skips that Template's other checks, and checks
+every other Template as usual. An absent `frames`, `timetables` or `phases` is
+an empty list, as before.
+
 ---
 
 ## TLO8. Tests
