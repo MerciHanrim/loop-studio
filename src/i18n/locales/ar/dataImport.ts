@@ -145,6 +145,7 @@ const dataImport = {
   'import.review.col.frames': 'الإطارات',
   'import.review.lookupOnly': '0 (للبحث فقط)',
   'import.review.total': 'الإجمالي',
+  'import.review.storageShort': 'لم تعد في هذا المتصفح مساحة كافية لحفظ المخطط مع هذا الاستيراد. لا يزال بإمكانك الاستيراد، لكن صدّر ملفًا بعد ذلك للاحتفاظ به.',
   'import.review.labelsPreview': 'ستبدو التسميات هكذا:',
   'import.review.more':
     '{n, plural, zero {…ولا مزيد} one {…وواحد آخر} two {…واثنان آخران} few {…و# أخرى} many {…و# أخرى} other {…و# أخرى}}',

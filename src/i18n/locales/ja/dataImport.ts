@@ -96,6 +96,7 @@ const dataImport = {
   'import.review.col.frames': 'フレーム',
   'import.review.lookupOnly': '0 (lookup only)',
   'import.review.total': '合計',
+  'import.review.storageShort': 'このブラウザには、このインポートを含むダイアグラムを保存する空き容量が残っていません。インポートはできますが、その後ファイルにエクスポートして保管してください。',
   'import.review.labelsPreview': 'ラベルは次のようになります:',
   'import.review.more': '{n, plural, other {… 他#件}}',
 

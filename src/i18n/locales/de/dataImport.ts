@@ -127,6 +127,7 @@ const dataImport = {
   'import.review.col.frames': 'Rahmen',
   'import.review.lookupOnly': '0 (nur zum Nachschlagen)',
   'import.review.total': 'Gesamt',
+  'import.review.storageShort': 'Dieser Browser hat keinen Platz mehr, um das Diagramm mit diesem Import zu speichern. Sie können trotzdem importieren, exportieren Sie danach aber eine Datei, um es zu behalten.',
   'import.review.labelsPreview': 'Die Namen sehen so aus:',
   'import.review.more': '{n, plural, one {… und # weitere} other {… und # weitere}}',
   'import.issueSummary':

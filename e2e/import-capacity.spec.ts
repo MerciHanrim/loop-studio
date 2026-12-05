@@ -2,16 +2,23 @@ import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
 
 // Issue #795, step 2 — an Import that this browser's storage cannot keep. Pinned
-// first as main `6a75cd85` has it: the review step says nothing about the
+// first as main `6a75cd85` had it: the review step said nothing about the
 // browser's storage, and after the Import the general autosave notice (storage
-// full) is all that is said. The cases:
+// full) was all that was said. The lines marked "was" say what changed: on the
+// way to the review the page writes the probe key with exactly the growth the
+// Import would make, and removes it; only a refusal is said, as a warning on the
+// review step; the record is written right after the Import, and a refusal is
+// said in the Import's own words, in the same banner. The cases:
 //   - the room left is smaller than what the import adds;
 //   - the document with the import is larger than the browser keeps at all
 //     (the issue's own table, 8,663 rows, with nothing else stored);
 //   - there is room at the review, and another tab fills the storage before the
 //     Import is pressed (no warning can be given; the write is refused);
 //   - there is room: nothing is said, and the import is saved;
-//   - a temporary session: nothing is said, nothing is stored.
+//   - a temporary session: nothing is said, nothing is stored;
+//   - (new with the change) the room left is EXACTLY the growth the review
+//     measured: nothing is said and the import is saved; one unit less: the
+//     warning, and the write refused.
 // Every case also records which writes of the probe key the page made, and
 // whether the saved record and every other key are exactly as they were.
 //
@@ -22,7 +29,7 @@ import { expect, openApp, resetAll, test } from './support/loop'
 type Bridge = {
   __loop: {
     graph: { getState: () => { nodes: unknown[]; addNodeAt: (k: string, p: { x: number; y: number }) => void; undo: () => void } }
-    autosave: { store: { getState: () => { failed: boolean; reason: string | null } } }
+    autosave: { store: { getState: () => { failed: boolean; reason: string | null; afterImport: boolean } } }
   }
 }
 
@@ -160,9 +167,37 @@ async function toReview(page: Page, csv: string, roles: string[]): Promise<Locat
 const THREE_ROWS = 'item_key,price,name\nitm_a,10,Sword\nitm_b,20,Shield\nitm_c,30,Bow'
 const THREE_ROLES = ['key', 'number', 'label']
 
-/** what the review step says about the browser's storage — main: nothing at all */
+/** the review step says nothing about the browser's storage (main: never; now: unless the probe was refused) */
 async function expectNoStorageWord(wizard: Locator): Promise<void> {
   await expect(wizard.locator('.import__review')).not.toContainText(/browser|storage|saved/i)
+  await expect(wizard.locator('.import__warning--storage')).toHaveCount(0)
+}
+/** the review step's warning: the browser refused the room this import needs */
+async function expectStorageWarning(wizard: Locator): Promise<void> {
+  const warning = wizard.locator('.import__warning--storage')
+  await expect(warning).toBeVisible()
+  await expect(warning).toHaveAttribute('role', 'status')
+  await expect(warning).toHaveText('This browser does not have room left to save the diagram with this import. You can still import it, but export a file afterwards to keep it.')
+}
+/** the probe calls the page made on the way to the review — one write, its outcome, one removal —
+ *  and the units it probed (the key's name and the value together) */
+async function probedOnce(page: Page, outcome: string): Promise<number> {
+  const calls = await probeCalls(page)
+  expect(calls.map(([op, out]) => [op, out])).toEqual([
+    ['set', outcome],
+    ['remove', 'ok'],
+  ])
+  return calls[0]![2] + PROBE.length
+}
+const IMPORT_NOTICE = 'The imported data is on the canvas, but it was not saved in this browser. Export a file to keep it.'
+/** the one banner after a refused Import: in the Import's words, with its Export */
+async function expectImportNotice(page: Page): Promise<void> {
+  await expect(autosaveNotice(page)).toBeVisible()
+  await expect(autosaveNotice(page)).toHaveAttribute('data-reason', 'quota')
+  await expect(autosaveNotice(page)).toHaveAttribute('data-after-import', '')
+  await expect(autosaveNotice(page).locator('.boot-notice__text')).toHaveText(IMPORT_NOTICE)
+  await expect(autosaveNotice(page).getByRole('button')).toHaveText('Export Graph JSON')
+  await expect(notices(page)).toHaveCount(1) // never the general words beside it
 }
 
 /** a saved diagram of one node, before the storage is touched */
@@ -174,22 +209,22 @@ async function savedOneNode(page: Page): Promise<void> {
   await expect.poll(() => storedWorkNodes(page), { message: 'the one-node record landed' }).toBe(1)
 }
 
-test('the room left is smaller than the import: the review says nothing, and the general notice follows the Import', async ({ page }) => {
+test('the room left is smaller than the import: the review warns, and the Import’s own notice follows', async ({ page }) => {
   await savedOneNode(page)
   expect(await fillToTheLimit(page)).toBe(true)
   await freeUnits(page, 1_000) // some room, less than three Parameters and their table need
   await keepKeys(page)
   const wizard = await toReview(page, THREE_ROWS, THREE_ROLES)
-  await expectNoStorageWord(wizard)
-  expect(await probeCalls(page)).toEqual([])
-  expect(await changedKeys(page)).toEqual([])
+  // was (main `6a75cd85`): nothing said, no probe
+  await expectStorageWarning(wizard)
+  expect(await probedOnce(page, 'QuotaExceededError')).toBeGreaterThan(1_000)
+  expect(await changedKeys(page)).toEqual([]) // the record and every other key as they were
+  // the warning does not stop the Import
   await wizard.getByRole('button', { name: 'Import' }).click()
   await expect(wizard).toBeHidden()
   expect(await nodeCount(page)).toBe(4)
-  await expect(autosaveNotice(page)).toBeVisible()
-  await expect(autosaveNotice(page)).toHaveAttribute('data-reason', 'quota')
-  await expect(autosaveNotice(page)).toContainText("Autosave has stopped: this browser's storage is full")
-  await expect(notices(page)).toHaveCount(1)
+  // was: the general words ("Autosave has stopped: this browser's storage is full")
+  await expectImportNotice(page)
   expect(await storedWorkNodes(page)).toBe(1) // the record before the Import, as it was
   expect(await changedKeys(page)).toEqual([])
   // Undo the import: the write lands again and the notice goes
@@ -198,7 +233,7 @@ test('the room left is smaller than the import: the review says nothing, and the
   expect(await storedWorkNodes(page)).toBe(1)
 })
 
-test('the issue’s table, larger than the browser keeps with nothing else stored: the review says nothing, and the general notice follows', async ({ page }) => {
+test('the issue’s table, larger than the browser keeps with nothing else stored: the review warns, and the Import’s own notice follows', async ({ page }) => {
   test.setTimeout(90_000) // the Import itself draws 8,663 Parameters: about 15 s in Chromium locally
   await watchProbe(page)
   await openApp(page)
@@ -207,24 +242,26 @@ test('the issue’s table, larger than the browser keeps with nothing else store
   await keepKeys(page)
   const rows = Array.from({ length: 8_663 }, (_, r) => `itm_${r},${(r * 7) % 1000},Item ${r}`)
   const wizard = await toReview(page, ['item_key,price,name', ...rows].join('\n'), THREE_ROLES)
-  await expectNoStorageWord(wizard)
-  expect(await probeCalls(page)).toEqual([])
+  // was (main `6a75cd85`): nothing said, no probe. No limit is assumed: the probe of the
+  // growth is refused by the browser itself, whatever its limit is
+  await expectStorageWarning(wizard)
+  expect(await probedOnce(page, 'QuotaExceededError')).toBeGreaterThan(5_000_000)
+  expect(await changedKeys(page)).toEqual([])
   await wizard.getByRole('button', { name: 'Import' }).click()
   await expect(wizard).toBeHidden({ timeout: 60_000 })
   expect(await nodeCount(page)).toBe(8_663)
-  await expect(autosaveNotice(page)).toBeVisible()
-  await expect(autosaveNotice(page)).toHaveAttribute('data-reason', 'quota')
-  await expect(autosaveNotice(page)).toContainText("Autosave has stopped: this browser's storage is full")
-  await expect(notices(page)).toHaveCount(1)
+  // was: the general words
+  await expectImportNotice(page)
   expect(await storedWorkNodes(page)).toBe(0)
   expect(await changedKeys(page)).toEqual([])
 })
 
-test('room at the review, then another tab fills the storage before the Import: nothing could be said before, the general notice after', async ({ page, context }) => {
+test('room at the review, then another tab fills the storage before the Import: nothing could be said before, the Import’s own notice after', async ({ page, context }) => {
   await savedOneNode(page)
   const wizard = await toReview(page, THREE_ROWS, THREE_ROLES)
+  // the probe fitted: nothing is said, and nothing is promised either
   await expectNoStorageWord(wizard)
-  expect(await probeCalls(page)).toEqual([])
+  await probedOnce(page, 'ok') // was (main `6a75cd85`): no probe
   // another document of this origin takes the room
   const other = await context.newPage()
   await other.goto('/icons/icon-192.png')
@@ -237,10 +274,8 @@ test('room at the review, then another tab fills the storage before the Import: 
   await wizard.getByRole('button', { name: 'Import' }).click()
   await expect(wizard).toBeHidden()
   expect(await nodeCount(page)).toBe(4)
-  await expect(autosaveNotice(page)).toBeVisible()
-  await expect(autosaveNotice(page)).toHaveAttribute('data-reason', 'quota')
-  await expect(autosaveNotice(page)).toContainText("Autosave has stopped: this browser's storage is full")
-  await expect(notices(page)).toHaveCount(1)
+  // was: the general words
+  await expectImportNotice(page)
   expect(await storedWorkNodes(page)).toBe(1)
   expect(await changedKeys(page)).toEqual([])
 })
@@ -265,18 +300,67 @@ test('room for the import: nothing is said, the import is saved, and another tab
   await keepKeys(page)
   const wizard = await toReview(page, THREE_ROWS, THREE_ROLES)
   await expectNoStorageWord(wizard)
-  expect(await probeCalls(page)).toEqual([])
+  await probedOnce(page, 'ok') // was (main `6a75cd85`): no probe
   expect(await changedKeys(page)).toEqual([])
-  // the other tab, before the Import is pressed: no storage event for the probe, the same document, no notice
-  expect((await tabEvents(other)).filter((k) => k === PROBE)).toEqual([])
+  // the other tab, before the Import is pressed: was no storage event at all; now the probe's
+  // write and its removal, and nothing else — the same document, no notice, its autosave untouched
+  await expect.poll(() => tabEvents(other)).toEqual([PROBE, PROBE])
   expect(await nodeCount(other)).toBe(otherNodes)
   await expect(notices(other)).toHaveCount(0)
+  expect(await other.evaluate(() => (window as unknown as Bridge).__loop.autosave.store.getState().failed)).toBe(false)
   await wizard.getByRole('button', { name: 'Import' }).click()
   await expect(wizard).toBeHidden()
   await expect.poll(() => storedWorkNodes(page)).toBe(4)
   await expect(notices(page)).toHaveCount(0)
   expect(await changedKeys(page)).toEqual([WORK])
   await other.close()
+})
+
+test('the room left is exactly the growth the review measured: nothing is said, and the Import is saved', async ({ page }) => {
+  await savedOneNode(page)
+  // the growth, measured on a first visit to the review with room to spare
+  let wizard = await toReview(page, THREE_ROWS, THREE_ROLES)
+  const growth = await probedOnce(page, 'ok')
+  const before = await page.evaluate((key) => localStorage.getItem(key)!.length, WORK)
+  await wizard.getByRole('button', { name: 'Back' }).click()
+  expect(await fillToTheLimit(page)).toBe(true)
+  await freeUnits(page, growth)
+  await keepKeys(page)
+  await page.evaluate(() => ((window as unknown as { __probeCalls: unknown[] }).__probeCalls.length = 0))
+  await wizard.getByRole('button', { name: 'Next' }).click()
+  wizard = page.locator('.mcdlg--dataimport')
+  await expect(wizard.locator('.import__review')).toBeVisible()
+  await expectNoStorageWord(wizard)
+  expect(await probedOnce(page, 'ok')).toBe(growth) // the same growth: the review's ids are handed back
+  expect(await changedKeys(page)).toEqual([])
+  await wizard.getByRole('button', { name: 'Import' }).click()
+  await expect(wizard).toBeHidden()
+  await expect.poll(() => storedWorkNodes(page)).toBe(4)
+  await expect(notices(page)).toHaveCount(0)
+  // the record grew by exactly what the review measured, into exactly the room there was
+  expect(await page.evaluate((key) => localStorage.getItem(key)!.length, WORK)).toBe(before + growth)
+  expect(await changedKeys(page)).toEqual([WORK])
+})
+
+test('one unit less than the growth: the review warns, and the write is refused right after the Import', async ({ page }) => {
+  await savedOneNode(page)
+  let wizard = await toReview(page, THREE_ROWS, THREE_ROLES)
+  const growth = await probedOnce(page, 'ok')
+  await wizard.getByRole('button', { name: 'Back' }).click()
+  expect(await fillToTheLimit(page)).toBe(true)
+  await freeUnits(page, growth - 1)
+  await keepKeys(page)
+  await page.evaluate(() => ((window as unknown as { __probeCalls: unknown[] }).__probeCalls.length = 0))
+  await wizard.getByRole('button', { name: 'Next' }).click()
+  wizard = page.locator('.mcdlg--dataimport')
+  await expectStorageWarning(wizard)
+  expect(await probedOnce(page, 'QuotaExceededError')).toBe(growth)
+  expect(await changedKeys(page)).toEqual([])
+  await wizard.getByRole('button', { name: 'Import' }).click()
+  await expect(wizard).toBeHidden()
+  await expectImportNotice(page)
+  expect(await storedWorkNodes(page)).toBe(1)
+  expect(await changedKeys(page)).toEqual([])
 })
 
 test.describe('a temporary session', () => {

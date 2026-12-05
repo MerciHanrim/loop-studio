@@ -26,7 +26,7 @@ import {
 } from '../../model/dataImportCommit'
 import { DI_COLUMNS_MAX, DI_ROWS_MAX, DI_TABLES_MAX } from '../../model/serialize'
 import { useFrameStore } from '../../store/frameStore'
-import { useGraphStore } from '../../store/graphStore'
+import { importStorageShort, useGraphStore } from '../../store/graphStore'
 import { useUiStore } from '../../store/uiStore'
 import { REPO_URL } from '../AboutDialog'
 import { downloadCsv } from '../../ui/download'
@@ -269,6 +269,8 @@ export function DataImportWizard({
   const [placementKind, setPlacementKind] = useState<'none' | 'framePerTable' | 'existingFrame'>('none')
   const [existingFrameId, setExistingFrameId] = useState<string>('')
   const [commitError, setCommitError] = useState<{ code: CommitFailureCode; detail?: Record<string, unknown> } | null>(null)
+  // #795 — the browser refused the room this Import needs, on the way to the review
+  const [storageShort, setStorageShort] = useState(false)
   const frames = useFrameStore((s) => s.frames)
   // review P4 (#611) — a frame is named as the canvas and the Model list name it: its
   // own name, or the catalogue's default name with its number (an untitled frame read
@@ -358,6 +360,7 @@ export function DataImportWizard({
     setPlacementKind('none')
     setExistingFrameId('')
     setCommitError(null)
+    setStorageShort(false)
     setQsOverrideEnded(false)
   }
   // #423 (Lumi, 2026-10-31) — every way of closing gives the same result: the
@@ -477,18 +480,31 @@ export function DataImportWizard({
     else setFocusSummaryTick((n) => n + 1)
   }
 
-  const commit = () => {
-    if (!validation?.ok) return
-    let placement: PlacementChoice
+  /** where the Import puts what it makes: the canvas centre, or the chosen frame */
+  const currentPlacement = (): PlacementChoice | null => {
     if (placementKind === 'none' || placementKind === 'framePerTable') {
       const rect = document.querySelector('.canvas')?.getBoundingClientRect()
       const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2
       const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2
-      placement = { kind: placementKind, origin: screenToFlowPosition({ x, y }) }
-    } else {
-      if (!existingFrameId) return
-      placement = { kind: 'existingFrame', frameId: existingFrameId }
+      return { kind: placementKind, origin: screenToFlowPosition({ x, y }) }
     }
+    return existingFrameId ? { kind: 'existingFrame', frameId: existingFrameId } : null
+  }
+
+  // #795 — on the way to the review: is it certain that this browser has no
+  // room left for the diagram with this Import? Asked once, here; a warning
+  // only when the browser refused the probe (`importStorageShort`), never a
+  // word when it fitted, since that is no promise of a save.
+  const toReview = () => {
+    const placement = currentPlacement()
+    setStorageShort(validation?.ok && placement ? importStorageShort(validation.plan, placement) : false)
+    setStep('review')
+  }
+
+  const commit = () => {
+    if (!validation?.ok) return
+    const placement = currentPlacement()
+    if (!placement) return
     const result = commitDataImport(validation.plan, placement)
     if (!result.ok) {
       if (result.reason === 'locked') return // #334 — disabled while locked; nothing to show
@@ -1062,6 +1078,11 @@ export function DataImportWizard({
                   </ul>
                 </div>
               )}
+              {storageShort && (
+                <p className="import__warning import__warning--storage" role="status">
+                  {t('import.review.storageShort')}
+                </p>
+              )}
               {commitError && (
                 <p className="import__error">
                   {/* review I2 — the two names a commit failure quotes (the table's,
@@ -1097,7 +1118,7 @@ export function DataImportWizard({
                 type="button"
                 className="btn btn--primary"
                 disabled={placementKind === 'existingFrame' && !existingFrameId}
-                onClick={() => setStep('review')}
+                onClick={toReview}
               >
                 {t('import.next')}
               </button>

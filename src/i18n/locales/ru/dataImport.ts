@@ -120,6 +120,7 @@ const dataImport = {
   'import.review.col.frames': 'Рамки',
   'import.review.lookupOnly': '0 (только для связей)',
   'import.review.total': 'Итого',
+  'import.review.storageShort': 'В этом браузере не осталось места, чтобы сохранить диаграмму с этим импортом. Импортировать всё равно можно, но после этого экспортируйте файл, чтобы её сохранить.',
   'import.review.labelsPreview': 'Названия будут выглядеть так:',
   'import.review.more':
     '{n, plural, one {… и ещё #} few {… и ещё #} many {… и ещё #} other {… и ещё #}}',

@@ -111,6 +111,7 @@ const dataImport = {
   'import.review.col.frames': 'Marcos',
   'import.review.lookupOnly': '0 (solo consulta)',
   'import.review.total': 'Total',
+  'import.review.storageShort': 'Este navegador ya no tiene espacio para guardar el diagrama con esta importación. Puede importar de todos modos, pero después exporte un archivo para conservarlo.',
   'import.review.labelsPreview': 'Las etiquetas se verán así:',
   'import.review.more': '{n, plural, one {… y # más} many {… y # más} other {… y # más}}',
 

@@ -206,6 +206,7 @@ const ui = {
   'pwa.running.confirm': 'Aplicar e recarregar',
   'bootNotice.dismiss': 'Dispensar',
   'autosave.failed.quota': 'O salvamento automático parou: o armazenamento deste navegador está cheio, então suas últimas alterações não estão sendo salvas neste dispositivo. Exporte um arquivo para mantê-las.',
+  'autosave.failed.importQuota': 'Os dados importados estão na tela, mas não foram salvos neste navegador. Exporte um arquivo para mantê-los.',
   'autosave.earlierUnsaved': 'Suas últimas alterações nesta aba não foram salvas: o salvamento automático tinha parado quando a página foi recarregada ou fechada. Este é o último diagrama salvo neste navegador. Se você exportou um arquivo, abra-o para recuperar essas alterações.',
   'autosave.failed.held': 'O salvamento automático está pausado: um diagrama salvo neste navegador não pôde ser aberto e está sendo mantido como está. Recarregue a página para baixá-lo ou descartá-lo, e exporte um arquivo para manter seu trabalho atual.',
   'recovery.title': 'Não foi possível abrir o diagrama salvo',

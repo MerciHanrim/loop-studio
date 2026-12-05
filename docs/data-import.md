@@ -1579,6 +1579,15 @@ have one home. Presentation only — no validation rule, wire shape,
   (`buildImportCommit` materialises exactly its `cells`; the review's label
   preview uses the same `cellLabel`). `dataImportSummary.test.ts` pins that
   the preview, the summary, and the created node count agree.
+- **Room in this browser** (#795): on the way to the review, a personal
+  browser builds the same commit on the open document, writes it out as the
+  autosave would, and probes the browser's storage for exactly the growth
+  (`importStorageShort`; `docs/storage-sessions.md` "Before and after a
+  spreadsheet Import"). Only a refusal is said, as `import.review.storageShort`
+  (`.import__warning--storage`, `role="status"`); a probe that fits says
+  nothing, no size is shown, and the Import is never blocked. Right after the
+  commit the record is written at once; a refusal is said in the Import's words
+  (`autosave.failed.importQuota`) in the autosave banner.
 - **Inline errors**: there is no separate error step any more. A failed check
   keeps the input on screen, renders a focused `role="alert"` summary, lists
   each table's problems under its card as buttons that reveal the offending

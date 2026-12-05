@@ -118,6 +118,7 @@ const dataImport = {
   'import.review.col.frames': '群組框',
   'import.review.lookupOnly': '0（僅供查表）',
   'import.review.total': '合計',
+  'import.review.storageShort': '這個瀏覽器已沒有足夠空間儲存包含這次匯入的圖表。仍可以匯入，但匯入後請匯出檔案以保留它。',
   'import.review.labelsPreview': '名稱大致會像這樣：',
   'import.review.more': '{n, plural, other {…另有 # 項}}',
 

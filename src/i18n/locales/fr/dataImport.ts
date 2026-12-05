@@ -128,6 +128,7 @@ const dataImport = {
   'import.review.col.frames': 'Cadres',
   'import.review.lookupOnly': '0 (consultation seule)',
   'import.review.total': 'Total',
+  'import.review.storageShort': 'Ce navigateur n’a plus assez de place pour enregistrer le schéma avec cette importation. Vous pouvez quand même importer, mais exportez ensuite un fichier pour le conserver.',
   'import.review.labelsPreview': 'Les noms ressembleront à ceci :',
   'import.review.more': '{n, plural, one {… et # de plus} other {… et # de plus}}',
 

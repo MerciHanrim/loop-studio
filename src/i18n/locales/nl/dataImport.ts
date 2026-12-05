@@ -109,6 +109,7 @@ const dataImport = {
   'import.review.col.frames': 'Kaders',
   'import.review.lookupOnly': '0 (alleen opzoeken)',
   'import.review.total': 'Totaal',
+  'import.review.storageShort': 'Deze browser heeft geen ruimte meer om het diagram met deze import op te slaan. Je kunt toch importeren, maar exporteer daarna een bestand om het te behouden.',
   'import.review.labelsPreview': 'De labels gaan er zo uitzien:',
   'import.review.more': '{n, plural, one {… en nog #} other {… en nog #}}',
 

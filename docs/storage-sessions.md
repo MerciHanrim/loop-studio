@@ -54,6 +54,18 @@ When the page is left (`pagehide`) or hidden while the write is refused, the tab
 
 The Export the notice offers opens again through Import, in the same tab and in another browser profile. A document larger than the browser's room (for example the 8,663-row import above, a 5.76 MB file) opens in full but cannot be saved by any of the three browsers, even with empty storage: the notice comes back, and the file is what keeps the work.
 
+### Before and after a spreadsheet Import (issue #795, step 2)
+
+On the way to the Import's review step, a personal browser asks whether it is certain that there is no room for the record the Import would make (`importStorageShort` in `src/store/graphStore.ts`):
+
+- A dry run builds what the Import would add (`buildImportCommit`, the same commit) on the open document and writes it out as the autosave would (`autosaveText`, the one function `saveToStorage` also writes through). The ids the dry run makes are handed back (`withIdsUnconsumed`), so the commit numbers its ids the same way and the measured record and the written one have the same length.
+- The growth is the new record's length minus the stored one's (the old record's room counts as free for its replacement; with no record yet, the key's own name counts too). A record that does not grow is not probed.
+- The growth is then written under the probe key, `loop-studio:capacity-probe`, and removed in the same call, whatever happened (`storagePort.probeRoom`, the only door to that key). Nothing else is touched: the saved record and every other key stay byte for byte as they were. Another tab of the origin is sent a `storage` event for the write and one for the removal, of the probe key only; the app's own listener acts on the record's key alone.
+- Only a refusal for lack of room is said, as a warning on the review step: this browser does not have room left to save the diagram with this import; it can still be imported, and a file exported afterwards keeps it. A probe that fits says nothing, and nothing ever says the import will be saved: another tab can take the room before Import is pressed. No size is shown, no limit is assumed (the browser's own refusal decides, whatever its limit), and `navigator.storage.estimate()` is not used: measured on 2026-12-05, it reported 0 bytes used with `localStorage` full in all three browsers.
+- A temporary session, a held record (#420) and a closed port are never probed.
+
+Right after the Import the record is written at once, not after the 400 ms debounce. If the browser refuses it for lack of room, the autosave notice says so in the Import's words, in the same banner as the general notice (never beside it): the imported data is on the canvas, but it was not saved in this browser; export a file to keep it. Later refusals for the same reason keep these words; a write that lands (an Undo of the Import, for example) ends the notice, and a refusal of another kind (storage blocked, a held record) has its own words.
+
 A preference added later follows these rules by registering its key in the port's table, with nothing else to wire: the recently used flow colours (`loop-studio:recent-accents`, issue #325, `docs/flow-colour-and-compact-nodes.md` FC-2.7) are read and written only through the port, so a temporary session keeps them in its memory store and "Reset all Loop Studio data" removes them. Keys an earlier version wrote and nothing uses any more are listed apart, as `RETIRED_STORAGE_KEYS`: they cannot be stored, and "Reset all Loop Studio data" still removes them (the two What's new keys, since 2026-10).
 
 ## Settings: Storage and privacy
@@ -98,6 +110,8 @@ A share link always carries the whole document and always names the public addre
 | The port's four states, the mode key, reset | `src/storage/storagePort.test.ts` |
 | The tab's note: its own registry, `sessionStorage` only, shut before the gate, nothing in a temporary session, removed by reset | `src/storage/storagePort.test.ts`; every start-up's one read of it through the port, in `e2e/storage-port-runtime.spec.ts` |
 | A personal browser whose storage is full: the notice and its Export, the question before a reload or a close (also for a document with no node, such as a lookup table on an empty canvas), the notice after the reload, Undo ending both, the Export opening again, another tab untouched; in Chromium, Chrome and Edge | `src/store/sessionActions.test.ts`, `e2e/autosave-full-storage.spec.ts` |
+| The probe: room at exactly the free units, a refusal one unit over, the removal tried after a success, a refusal and any other error, nothing else touched, nothing in a temporary session or before the gate, removed by reset | `src/storage/storagePort.test.ts` |
+| Before an Import: the review warns only when the probe of the growth is refused; with exactly the growth free it says nothing and the write lands at exactly that size, one unit less warns and the write is refused; the ids handed back; after the Import the refusal in the Import's words, kept, ended by a write that lands | `src/store/importCapacity.test.ts`; in Chromium, Chrome and Edge with the real wizard, also the issue's 8,663-row table, room taken by another tab between the review and the Import, another Loop Studio tab's events and state, and a temporary session: `e2e/import-capacity.spec.ts` |
 | Switches, the two deletions, the loss warning | `src/store/sessionActions.test.ts`, `e2e/storage-sessions.spec.ts` |
 | The area, the chip, the share dialog's facts, the phone's row | `e2e/storage-sessions.spec.ts` |
 | The keyboard focus into each step and back to the button that opened it | `e2e/storage-sessions.spec.ts` |
@@ -110,5 +124,6 @@ A share link always carries the whole document and always names the public addre
 
 - A `beforeunload` warning is not fired by every browser; on iOS the close goes through without it. The export offers before that point are the real safety. Browsers also show it only on a page the person has interacted with.
 - The note after a reload is for the same tab only: a new tab gets no note. Whether a closed tab that the browser reopens keeps it was not measured, nor were Firefox and Safari.
+- The Import's review warning is a judgement for that moment: a probe that fits does not mean the record will be saved (another tab can take the room before Import is pressed; the notice after the Import says what really happened). Firefox and Safari were not measured; there the warning shows only when their own storage refuses the probe. The refresh wizard (`commitRefresh`) has no warning before it; its refusals get the general notice.
 - The app cannot tell that a different person is now at the keyboard. The gate and the Storage area say so.
 - Browsers other than Chrome were not measured for the portable file's shared storage; the warning names Chrome and promises nothing about others.

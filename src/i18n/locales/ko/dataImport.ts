@@ -96,6 +96,7 @@ const dataImport = {
   'import.review.col.frames': '프레임',
   'import.review.lookupOnly': '0 (lookup only)',
   'import.review.total': '합계',
+  'import.review.storageShort': '이 브라우저에는 이 데이터를 가져온 다이어그램을 저장할 공간이 남아 있지 않습니다. 가져올 수는 있지만, 가져온 뒤 파일로 내보내 보관하세요.',
   'import.review.labelsPreview': '라벨은 이렇게 생성됩니다:',
   'import.review.more': '{n, plural, other {… 외 #개}}',
 

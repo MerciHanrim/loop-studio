@@ -19,6 +19,20 @@ export function nextId(prefix = 'n'): string {
   return `${prefix}_${Date.now().toString(36)}_${seq.toString(36)}`
 }
 
+/** #795 — run a DRY RUN that makes ids it will throw away (the Import review
+ *  building what the Import would add, to measure the record it would write),
+ *  then hand the sequence back as it was: the real commit then numbers its ids
+ *  from the same place, so the measured record and the written one have ids of
+ *  the same length. The ids made inside `fn` must never be stored. */
+export function withIdsUnconsumed<T>(fn: () => T): T {
+  const before = seq
+  try {
+    return fn()
+  } finally {
+    seq = before
+  }
+}
+
 type DataByKind = {
   pool: PoolData
   source: SourceData

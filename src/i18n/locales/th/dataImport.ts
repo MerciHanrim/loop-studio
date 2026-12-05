@@ -114,6 +114,7 @@ const dataImport = {
   'import.review.col.frames': 'กรอบ',
   'import.review.lookupOnly': '0 (ใช้ค้นหาอย่างเดียว)',
   'import.review.total': 'รวม',
+  'import.review.storageShort': 'เบราว์เซอร์นี้ไม่มีพื้นที่เหลือพอจะบันทึกไดอะแกรมพร้อมข้อมูลที่นำเข้านี้ ยังนำเข้าได้ แต่หลังจากนั้นให้ส่งออกเป็นไฟล์เพื่อเก็บไว้',
   'import.review.labelsPreview': 'ป้ายกำกับจะมีหน้าตาแบบนี้:',
   'import.review.more': '{n, plural, other {… และอีก # รายการ}}',
   'import.issueSummary':
