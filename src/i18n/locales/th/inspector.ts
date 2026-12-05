@@ -238,6 +238,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'บันทึกค่าที่ปัดแล้ว',
   'panels.kinds.units': 'หน่วย',
   'panels.kinds.unitsFor': 'หน่วยของ {kind}',
+  'panels.kinds.unitsUnread': 'ยังไม่บันทึก: อ่านรายการเหล่านี้ไม่ได้ แก้ไขรายการ หรือกด Esc เพื่อคงหน่วยไว้ตามเดิม:',
   'panels.kinds.unitsHint': 'ชื่อ = ตัวคูณ คั่นด้วยจุลภาค: หนึ่งหน่วยเท่ากับหน่วยฐานจำนวนนั้น หน่วยอัตราให้เติมเวลา เช่น MW = 1000/h',
   'panels.timetables.title': 'ตารางเวลา',
   'panels.timetables.row': '{n} จุด, {unit}',

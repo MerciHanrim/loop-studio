@@ -124,6 +124,33 @@ export function readRateUnitList(raw: unknown, taken: Set<string> = new Set()): 
   return out
 }
 
+/** #782 — the Kinds panel's one-line Units text (`L=0.001, MW=1000/h`) read part by
+ *  part: the comma-separated parts the §M4-1 read keeps, in their lists, and the
+ *  parts it cannot read, as typed (trimmed). A part with no `=`, a bad name or
+ *  factor, a `per` that is not a time unit, or a name already taken (the base unit,
+ *  an earlier part) is unread; an empty part (`L=0.001,`) is no part. No parts at
+ *  all is a blank text. */
+export function readUnitListText(text: string, baseUnit: string | undefined): { units: UnitDecl[]; rateUnits: RateUnitDecl[]; unread: string[] } {
+  const units: UnitDecl[] = []
+  const rateUnits: RateUnitDecl[] = []
+  const unread: string[] = []
+  const taken = new Set<string>(baseUnit !== undefined ? [baseUnit] : [])
+  for (const part of text.split(',')) {
+    const shown = trimUnicodeWhitespace(part)
+    if (shown === '') continue
+    const eq = part.indexOf('=')
+    const rest = eq < 0 ? '' : part.slice(eq + 1).trim()
+    const slash = rest.lastIndexOf('/')
+    // the readers add a name they keep to `taken`
+    const rate = eq >= 0 && slash >= 0 ? readRateUnitList([{ name: part.slice(0, eq), factor: rest.slice(0, slash), per: rest.slice(slash + 1).trim() }], taken) : []
+    const amount = eq >= 0 && slash < 0 ? readUnitList([{ name: part.slice(0, eq), factor: rest }], taken) : []
+    if (rate.length + amount.length === 0) unread.push(shown)
+    rateUnits.push(...rate)
+    units.push(...amount)
+  }
+  return { units, rateUnits, unread }
+}
+
 /** the §M4-3 read of a document's `time`: `step.value` an integer in 1…10⁶,
  *  `step.unit` a time unit; `display` a time unit or absent; anything else
  *  ⇒ no time declaration at all */

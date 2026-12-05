@@ -539,7 +539,7 @@ test.describe('the run rule decimals and the step length on the shared rule (#63
 })
 
 // #631 text fields, step 1 — the Kinds panel's unit fields (Base unit, Units) move onto the shared rule:
-// confirm, a blank clears, nothing is invalid (the Units' unreadable entries are a follow-up). Their Enter
+// confirm, a blank clears, nothing is invalid (the Units' unreadable entries: #782, in units-unreadable-entries.spec.ts). Their Enter
 // still leaves the field. What changes is Escape (DF2 item 4): until then it did nothing, leaving stored
 // the draft, and in an overlay panel the close stored it.
 test.describe('the unit fields on the shared rule (#631)', () => {

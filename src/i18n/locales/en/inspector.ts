@@ -222,6 +222,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'Store the rounded value',
   'panels.kinds.units': 'Units',
   'panels.kinds.unitsFor': 'Units of {kind}',
+  'panels.kinds.unitsUnread': 'Not saved: these entries cannot be read. Fix them, or press Esc to keep the units as they are:',
   'panels.kinds.unitsHint': 'name = factor, comma-separated: one unit is that many base units. A rate unit adds a time, as in MW = 1000/h.',
   'panels.timetables.title': 'Timetables',
   'panels.timetables.row': '{n} points, {unit}',

@@ -247,6 +247,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'Enregistrer la valeur arrondie',
   'panels.kinds.units': 'Unités',
   'panels.kinds.unitsFor': 'Unités de {kind}',
+  'panels.kinds.unitsUnread': 'Non enregistré : ces entrées sont illisibles. Corrigez-les, ou appuyez sur Échap pour garder les unités telles quelles :',
   'panels.kinds.unitsHint': 'nom = facteur, séparés par des virgules : une unité vaut autant d’unités de base. Une unité de débit ajoute une durée, comme MW = 1000/h.',
   'panels.timetables.title': 'Tables horaires',
   'panels.timetables.row': '{n} points, {unit}',

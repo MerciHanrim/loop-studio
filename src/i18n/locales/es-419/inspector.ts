@@ -223,6 +223,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'Guardar el valor redondeado',
   'panels.kinds.units': 'Unidades',
   'panels.kinds.unitsFor': 'Unidades de {kind}',
+  'panels.kinds.unitsUnread': 'No se guardó: estas entradas no se pueden leer. Corríjalas o presione Esc para dejar las unidades como están:',
   'panels.kinds.unitsHint': 'nombre = factor, separados por comas: una unidad equivale a tantas unidades base. Una unidad de caudal lleva un tiempo, como MW = 1000/h.',
   'panels.timetables.title': 'Tablas horarias',
   'panels.timetables.row': '{n} puntos, {unit}',

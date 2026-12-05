@@ -220,6 +220,7 @@ const inspector = {
   'inspector.unit.change.confirm': '반올림한 값 저장',
   'panels.kinds.units': '단위',
   'panels.kinds.unitsFor': '{kind}의 단위',
+  'panels.kinds.unitsUnread': '저장되지 않았습니다. 다음 항목을 읽을 수 없습니다. 고치거나 Esc를 눌러 단위를 그대로 두세요:',
   'panels.kinds.unitsHint': '이름 = 배수, 쉼표로 구분: 단위 하나가 기본 단위 그만큼입니다. 비율 단위는 MW = 1000/h처럼 시간을 붙입니다.',
   'panels.timetables.title': '시간표',
   'panels.timetables.row': '지점 {n}개, {unit}',

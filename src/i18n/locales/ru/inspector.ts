@@ -247,6 +247,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'Сохранить округлённое значение',
   'panels.kinds.units': 'Единицы',
   'panels.kinds.unitsFor': 'Единицы для {kind}',
+  'panels.kinds.unitsUnread': 'Не сохранено: эти записи не читаются. Исправьте их или нажмите Esc, чтобы оставить единицы как есть:',
   'panels.kinds.unitsHint': 'имя = множитель, через запятую: одна единица равна стольким базовым. Единица потока добавляет время, например MW = 1000/h.',
   'panels.timetables.title': 'Таблицы времени',
   'panels.timetables.row': 'Точек: {n}, {unit}',

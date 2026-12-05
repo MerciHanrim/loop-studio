@@ -234,6 +234,7 @@ const inspector = {
   'inspector.unit.change.confirm': '儲存捨入後的值',
   'panels.kinds.units': '單位',
   'panels.kinds.unitsFor': '{kind} 的單位',
+  'panels.kinds.unitsUnread': '未儲存：無法讀取以下項目。請修改，或按 Esc 保留原有單位：',
   'panels.kinds.unitsHint': '名稱 = 倍數，以逗號分隔：一個單位等於該數量的基本單位。速率單位需加上時間，例如 MW = 1000/h。',
   'panels.timetables.title': '時間表',
   'panels.timetables.row': '{n} 個點，{unit}',

@@ -9724,6 +9724,25 @@ input[type='number']::-webkit-inner-spin-button {
   min-width: 0;
   width: 100%;
 }
+/* #782 — under a kept Units draft: the parts the read cannot take, each in its own
+   box so a split the commas made (`L=0,001` → `L=0`, `001`) shows */
+.mp-row--kind .mp-row__unread {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+/* Korean only, as §DESCRIPTIVE-WRAP: a word is not split across lines */
+:lang(ko) .mp-row__unread {
+  word-break: keep-all;
+}
+.mp-row__unread-part {
+  display: inline-block;
+  margin: 2px 4px 0 0;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  white-space: pre;
+}
 .mpanel__sub {
   margin: 8px 0 4px;
   font-size: 12px;
