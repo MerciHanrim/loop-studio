@@ -1,0 +1,1 @@
+{"type":"internal","reason":"#806 diagnostic: e2e/confirm-dialog.spec.ts keeps the Playwright trace of a failed first try (`retain-on-first-failure`, that file only), and CI uploads that spec's output folders even when the retry passes and the job is green. No timeout, assertion, product code, build or shipped file changes."}
