@@ -44,7 +44,8 @@ These are the events of `DraftNumberInput` today, pinned by `e2e/draft-number-ru
 | Step length (a whole count from 1 to `STEP_VALUE_MAX`; its Enter leaves the field, so the confirm dialog the change may open takes the Enter) | confirm | nothing | drop |
 | Run rule Target level, Band (decimal text, `useDraftField` on a text input) | confirm | nothing | drop |
 | Run rule Lowest run, % (decimal text; a blank removes it) | confirm | clears | drop |
-| Unit fields: Base unit, Units (text, nothing invalid; their Enter leaves the field) | confirm | clears | drop |
+| Base unit (text, nothing invalid, at most 32 characters; its Enter leaves the field) | confirm | clears | drop |
+| Units (#782; `markInvalid: confirmed`; invalid: any comma-separated part the §M4-1 read cannot take, and the error names those parts; only an empty text or spaces alone are a blank, and commas with no part (`,`, ` , `) are invalid, typed rather than left blank (Lumi); no length limit, the read's 32 bytes apply per unit name; its Enter leaves the field when the text is stored and keeps the focus on a kept draft) | confirm | clears | keep |
 | Accent Hex (`markInvalid: confirmed`; its draft is per selection, `forKey`; a confirm writes even the stored colour, which moves it to the front of Recent) | confirm | nothing | keep |
 | Data-import table rename (`markInvalid: confirmed`; invalid: spaces only, as a blank, or over `DI_LABEL_MAX` characters, what the store refuses; its Enter confirms and keeps the focus) | confirm | invalid | keep |
 | Frame name (its own code, below; a blank, spaces only too, is no name: the title reads the locale default) | confirm | clears | (nothing invalid) |
@@ -67,7 +68,7 @@ Left out of #631, by decision:
 - **Timetable end** (`TimetableImportDialog`): a value inside a dialog's form. It reaches the store only through the dialog's Add, and the dialog's preview follows it as it is typed; it is not a draft over a stored value.
 - **Run-rule draft** (`RunRuleSection` `RuleDraft`): a whole rule, not a text field. It holds an incomplete rule on purpose until the rule is complete.
 
-Follow-up, not fixed in #631: the Units field drops the entries it cannot read without saying so.
+Follow-up, not fixed in #631, done in #782 (Lumi): the Units field dropped the entries it could not read without saying so, removed every unit when nothing was readable, and its 32-character limit cut a list or a factor. It now keeps such a draft with an error naming the parts (no dialog before saving), only a blank clears, and the list has no length limit.
 
 ## DF5. Tests
 
@@ -75,6 +76,7 @@ Follow-up, not fixed in #631: the Units field drops the entries it cannot read w
 - `src/ui/draftNumber.test.ts` — `readDraft`.
 - `e2e/draft-number-rule.spec.ts` — DF2 items 4, 5, 6 and 8; item 4 in a live field, the Seed (folded and in the run row), the three Monte Carlo fields, the Target level, the step length, the unit fields, and in overlay panels at 860 px; item 8 for the unit fields with the focus only; the accent Hex's error after a confirm, Escape, Recent and overlay Escape (its per-selection drop: `e2e/flow-colour.spec.ts`); item 5 also through a Shift+click on the canvas, for the Parameter value, the Pool starting amount and the Delay.
 - `e2e/number-field-blank.spec.ts`, `e2e/parameter-inputs.spec.ts`, `e2e/import-row-fields.spec.ts` — DF2 items 1, 2, 3 and 7.
+- `e2e/units-unreadable-entries.spec.ts` — the Units field (#782): some parts unreadable, nothing readable, a blank, Enter, Escape, the field going away (DF2 item 6), and lists over 32 characters typed, pasted and read from a file; `src/model/units.test.ts` for `readUnitListText`.
 - `e2e/data-import-refresh.spec.ts` — the table rename: Enter, the error after a confirm and on typing, spaces only and over 200 characters, the Refresh wizard (DF2 item 6), and closing the dialog (#615 item 4).
 - `e2e/register-draft-reset.spec.ts` — the Register expression: an invalid draft after leaving the field, its mark, Escape (with the `@` list open, "No matching node" too, and in the overlay Inspector at 860 px), a blank with the previous expression still computing, a change made elsewhere, and the field's own commits (typing in the middle, an operator button, an `@` pick) keeping the draft and the caret; `e2e/model-nodes.spec.ts` and `e2e/register-expr-authoring.spec.ts` for the rest of the field.
 - `e2e/frame-props-popover.spec.ts` — the frame name: Escape cancels, a press outside commits, and a blank (Enter, spaces only with a press outside, Escape).

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { parse, parseExpr, refsOf } from '../model/expr'
 import { formatRegisterValue, readParameterData, readRegisterData } from '../model/model'
 import type { RegisterOutcome } from '../model/model'
@@ -11,7 +11,7 @@ import { timetableLines } from '../model/timetable'
 import { runRefusalText } from '../ui/runMessages'
 import { useStageTag } from './nodes/stageTagHooks'
 import { convertersWhoseVerdictChanges, kindFindings, kindFindingEdgeId, kindFindingNodeId, type KindFinding, type ResourceKindDecl } from '../model/kinds'
-import { fieldUnitText, readRateUnitList, readUnitList, STEP_VALUE_MAX, TIME_UNITS, type DocTime, type FieldUnit, type RateUnitDecl, type TimeUnit, type UnitDecl } from '../model/units'
+import { fieldUnitText, readUnitListText, STEP_VALUE_MAX, TIME_UNITS, type DocTime, type FieldUnit, type RateUnitDecl, type TimeUnit, type UnitDecl } from '../model/units'
 import { outflowOptions, outflowReading, outflowShown } from '../model/viewUnits'
 import { useViewUnitsStore } from '../store/viewUnitsStore'
 import type { BoundaryOutflow } from '../engine/boundaryOutflow'
@@ -342,23 +342,6 @@ function unitListText(units: readonly UnitDecl[] | undefined, rateUnits: readonl
   return [...(units ?? []).map((u) => `${u.name}=${u.factor}`), ...(rateUnits ?? []).map((u) => `${u.name}=${u.factor}/${u.per}`)].join(', ')
 }
 
-/** the inverse: entries the §M4-1 read keeps; an entry it does not read is
- *  dropped (the committed field shows what survived) */
-function parseUnitListText(text: string, baseUnit: string | undefined): { units: UnitDecl[]; rateUnits: RateUnitDecl[] } {
-  const amount: unknown[] = []
-  const rate: unknown[] = []
-  for (const part of text.split(',')) {
-    const eq = part.indexOf('=')
-    if (eq < 0) continue
-    const name = part.slice(0, eq)
-    const rest = part.slice(eq + 1).trim()
-    const slash = rest.lastIndexOf('/')
-    if (slash >= 0) rate.push({ name, factor: rest.slice(0, slash), per: rest.slice(slash + 1).trim() })
-    else amount.push({ name, factor: rest })
-  }
-  const taken = new Set<string>(baseUnit !== undefined ? [baseUnit] : [])
-  return { units: readUnitList(amount, taken), rateUnits: readRateUnitList(rate, taken) }
-}
 
 /** SEMANTICS-M5.md §M5-10 — the document's timetables: name, size and unit. A table
  *  comes in through Data ▸ New timetable; one no line reads can be removed. */
@@ -531,12 +514,11 @@ function TimeSection({ nodes, edges }: { nodes: LoopNode[]; edges: LoopEdge[] })
  *  history entry, not one per keystroke */
 // #631 — a confirm field on the shared draft rule (docs/draft-fields.md): leaving
 // commits a text that differs from the stored one, a blank clears, and no text is
-// invalid here (the Units' unreadable entries are a follow-up). Escape cancels the
-// draft. Its Enter leaves the field, as before.
+// invalid here. Escape cancels the draft. Its Enter leaves the field, as before.
 const UNIT_RULE: DraftRule = { mode: 'confirm', blank: 'clears', invalidOnConfirm: 'drop' }
 const readUnitText = (text: string): FieldRead<string> => (text === '' ? { kind: 'blank' } : { kind: 'value', value: text })
 
-function UnitInput({ value, label, placeholder, disabled, onCommit, maxLength = 32 }: { value: string; label: string; placeholder: string; disabled: boolean; onCommit: (v: string) => void; maxLength?: number }) {
+function UnitInput({ value, label, placeholder, disabled, onCommit }: { value: string; label: string; placeholder: string; disabled: boolean; onCommit: (v: string) => void }) {
   const { text: draft, edit, cancel, focus, blur } = useDraftField<string>({
     value: value === '' ? null : value,
     rule: UNIT_RULE,
@@ -552,7 +534,7 @@ function UnitInput({ value, label, placeholder, disabled, onCommit, maxLength = 
       placeholder={placeholder}
       value={draft ?? value}
       disabled={disabled}
-      maxLength={maxLength}
+      maxLength={32}
       onFocus={focus}
       onChange={(e) => edit(e.target.value)}
       onBlur={blur}
@@ -561,6 +543,69 @@ function UnitInput({ value, label, placeholder, disabled, onCommit, maxLength = 
         if (escapeCancelsDraft(e.nativeEvent)) cancel()
       }}
     />
+  )
+}
+
+// #782 — the Units list: a text with a part the §M4-1 read cannot take is not
+// stored; its draft stays with an error naming those parts, shown once the edit is
+// confirmed and gone when typing starts again (the accent Hex's rule). Only a blank
+// text clears the lists. No length limit on the list: the 32-byte limit is the read's,
+// per unit name. Enter leaves the field when the text is stored, and stays on a kept
+// draft so it can be fixed.
+const UNIT_LIST_RULE: DraftRule = { mode: 'confirm', blank: 'clears', invalidOnConfirm: 'keep', markInvalid: 'confirmed' }
+
+function UnitListInput({ value, baseUnit, label, placeholder, disabled, onCommit }: { value: string; baseUnit: string | undefined; label: string; placeholder: string; disabled: boolean; onCommit: (lists: { units: UnitDecl[]; rateUnits: RateUnitDecl[] }) => void }) {
+  const t = useT()
+  const errorId = useId()
+  const read = (text: string): FieldRead<string> => {
+    const r = readUnitListText(text, baseUnit)
+    if (r.unread.length > 0) return { kind: 'invalid' }
+    return r.units.length + r.rateUnits.length === 0 ? { kind: 'blank' } : { kind: 'value', value: text }
+  }
+  const { text: draft, invalid, edit, confirm, cancel, focus, blur } = useDraftField<string>({
+    value: value === '' ? null : value,
+    rule: UNIT_LIST_RULE,
+    read,
+    onCommit: (v) => {
+      const r = readUnitListText(v ?? '', baseUnit)
+      onCommit({ units: r.units, rateUnits: r.rateUnits })
+    },
+  })
+  const unread = invalid && draft !== null ? readUnitListText(draft, baseUnit).unread : []
+  return (
+    <>
+      <input
+        type="text"
+        className="mp-row__val mp-row__unit"
+        dir="auto"
+        aria-label={label}
+        placeholder={placeholder}
+        value={draft ?? value}
+        disabled={disabled}
+        aria-invalid={unread.length > 0 ? true : undefined}
+        aria-describedby={unread.length > 0 ? errorId : undefined}
+        onFocus={focus}
+        onChange={(e) => edit(e.target.value)}
+        onBlur={blur}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            if (draft !== null && read(draft).kind === 'invalid') confirm()
+            else (e.target as HTMLInputElement).blur()
+          }
+          if (escapeCancelsDraft(e.nativeEvent)) cancel()
+        }}
+      />
+      {unread.length > 0 && (
+        <p className="inspector__note inspector__note--warn mp-row__unread" id={errorId}>
+          {t('panels.kinds.unitsUnread')}{' '}
+          {unread.map((part, i) => (
+            <code key={i} className="mp-row__unread-part" dir="auto">
+              {part}
+            </code>
+          ))}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -663,13 +708,15 @@ function KindsSection({ nodes, edges, named }: { nodes: LoopNode[]; edges: LoopE
                     onCommit={(v) => update(k.name, { baseUnit: v })}
                   />
                   {/* loop-model/4 (§M4-1) — the kind's amount and rate units, as
-                      one line; an entry the read drops disappears on commit */}
-                  <UnitInput
+                      one line; a text with a part the read cannot take is kept,
+                      not stored (#782) */}
+                  <UnitListInput
                     value={unitListText(k.units, k.rateUnits)}
+                    baseUnit={k.baseUnit}
                     label={t('panels.kinds.unitsFor', { kind: k.name })}
                     placeholder={t('panels.kinds.units')}
                     disabled={locked}
-                    onCommit={(v) => update(k.name, parseUnitListText(v, k.baseUnit))}
+                    onCommit={(lists) => update(k.name, lists)}
                   />
                 </li>
               ))}

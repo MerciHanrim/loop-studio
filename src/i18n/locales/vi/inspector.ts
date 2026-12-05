@@ -229,6 +229,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'Lưu giá trị đã làm tròn',
   'panels.kinds.units': 'Đơn vị',
   'panels.kinds.unitsFor': 'Đơn vị của {kind}',
+  'panels.kinds.unitsUnread': 'Chưa lưu: không đọc được các mục này. Hãy sửa chúng, hoặc nhấn Esc để giữ nguyên các đơn vị:',
   'panels.kinds.unitsHint': 'tên = hệ số, cách nhau bằng dấu phẩy: một đơn vị bằng chừng ấy đơn vị cơ sở. Đơn vị lưu lượng thêm thời gian, như MW = 1000/h.',
   'panels.timetables.title': 'Bảng thời gian',
   'panels.timetables.row': '{n} điểm, {unit}',

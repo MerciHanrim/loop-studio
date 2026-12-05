@@ -276,7 +276,7 @@ describe('es-419 copy — mechanical review', () => {
       // so every entry that only they owned left with them)
       // #638: `canvas.regionSelect.on` / `canvas.frame.drawing` left with the
       // phone rail's desktop-only buttons
-      Esc: ['inspector.edge.route.addBendHint'],
+      Esc: ['inspector.edge.route.addBendHint', 'panels.kinds.unitsUnread'], // #782: the Units field's kept draft
       Escape: [
         'canvas.frame.a11y.descSelected',
         'rf.node.a11y',

@@ -163,6 +163,9 @@ describe('es-ES — the region audit, as a contract', () => {
         // where es-419 says `agregue`; the run bar's two short strings read
         // the same in both
         'inspector.refused.splitRejoin',
+        // #782 — the Units field's kept draft: `No se ha guardado` and `pulse`
+        // where es-419 says `No se guardó` and `presione`
+        'panels.kinds.unitsUnread',
         // `language.spanishSpain` is deliberately NOT in this list: both
         // Spanish catalogs name Spain Spanish the same way, so the new key is
         // identical in the two and the audit did not touch it.

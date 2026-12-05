@@ -253,6 +253,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'Gerundeten Wert speichern',
   'panels.kinds.units': 'Einheiten',
   'panels.kinds.unitsFor': 'Einheiten von {kind}',
+  'panels.kinds.unitsUnread': 'Nicht gespeichert: Diese Einträge sind nicht lesbar. Korrigieren Sie sie, oder Esc lässt die Einheiten, wie sie sind:',
   'panels.kinds.unitsHint': 'Name = Faktor, durch Kommas getrennt: Eine Einheit sind so viele Basiseinheiten. Eine Rateneinheit erhält eine Zeit, etwa MW = 1000/h.',
   'panels.timetables.title': 'Zeittabellen',
   'panels.timetables.row': '{n} Punkte, {unit}',

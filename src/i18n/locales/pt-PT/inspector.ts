@@ -230,6 +230,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'Guardar o valor arredondado',
   'panels.kinds.units': 'Unidades',
   'panels.kinds.unitsFor': 'Unidades de {kind}',
+  'panels.kinds.unitsUnread': 'Não guardado: estas entradas não podem ser lidas. Corrija-as ou prima Esc para manter as unidades como estão:',
   'panels.kinds.unitsHint': 'nome = fator, separados por vírgulas: uma unidade vale tantas unidades base. Uma unidade de caudal acrescenta um tempo, como MW = 1000/h.',
   'panels.timetables.title': 'Tabelas horárias',
   'panels.timetables.row': '{n} pontos, {unit}',

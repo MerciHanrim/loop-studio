@@ -7,7 +7,7 @@ import { add, displayRational, equals, parseDecimal, rational, terminatingDecima
 import { canonicalContent } from './revision'
 import { deserialize, normalizeGraph, serialize } from './serialize'
 import type { LoopEdge, LoopNode } from './types'
-import { currentAmountText, engineValue, previewUnitChange, readDocTime, readFactor, reexpress, resolveFieldUnit, type DocTime } from './units'
+import { currentAmountText, engineValue, previewUnitChange, readDocTime, readFactor, readUnitListText, reexpress, resolveFieldUnit, type DocTime } from './units'
 import { canonicalGraphString } from './workspace'
 
 // loop-model/4 (SEMANTICS-M4.md; #471 U1 stage 2, units-display-design.md
@@ -384,5 +384,40 @@ describe('the graph/4 boundary (§M4-1, D5)', () => {
     const v3 = [{ name: 'water', conserved: true }]
     expect(canonicalGraphString({ nodes, edges, kinds: v3, time }, 3)).toBe(canonicalGraphString({ ...plain, kinds: v3 }, 3))
     expect(revisionCanonical({ ...plain, kinds: v3 }, 3)).toBe(revisionCanonical({ ...plain, kinds: v3, time }, 3))
+  })
+})
+
+// #782 — the Kinds panel's Units text: what the read keeps, and every part it cannot take, as typed
+describe('readUnitListText', () => {
+  it('reads amount and rate units, trimmed, in typed order', () => {
+    expect(readUnitListText(' L = 0.001 , MW=1000/h, mL=0.000001 ', 'm³')).toEqual({
+      units: [{ name: 'L', factor: '0.001' }, { name: 'mL', factor: '0.000001' }],
+      rateUnits: [{ name: 'MW', factor: '1000', per: 'h' }],
+      unread: [],
+    })
+  })
+  it('names each part it cannot take: no =, bad factor, per not a time, the base unit, a taken name, out of range, too many digits, an over-long name', () => {
+    const long = 'x'.repeat(33)
+    const r = readUnitListText(`CMH=1/h, mL 0.001, a=abc, MW=1000/week, m³=1, CMH=2, T=1e20, x=1.2345678901234567, ${long}=1`, 'm³')
+    expect(r.rateUnits).toEqual([{ name: 'CMH', factor: '1', per: 'h' }])
+    expect(r.units).toEqual([])
+    expect(r.unread).toEqual(['mL 0.001', 'a=abc', 'MW=1000/week', 'm³=1', 'CMH=2', 'T=1e20', 'x=1.2345678901234567', `${long}=1`])
+  })
+  it('a decimal comma is split by the commas, and both pieces are named', () => {
+    expect(readUnitListText('CMH=1/h, L=0,001', 'm³').unread).toEqual(['L=0', '001'])
+  })
+  it('a blank or spaces alone read as nothing; an empty part beside a readable one is no part', () => {
+    for (const text of ['', '   ']) expect(readUnitListText(text, undefined)).toEqual({ units: [], rateUnits: [], unread: [] })
+    expect(readUnitListText('L=0.001,', undefined)).toEqual({ units: [{ name: 'L', factor: '0.001' }], rateUnits: [], unread: [] })
+  })
+  it('commas with no part were typed, not left blank (Lumi): the text itself, trimmed, is unread', () => {
+    expect(readUnitListText(',', undefined).unread).toEqual([','])
+    expect(readUnitListText(' , ', 'm³').unread).toEqual([','])
+    expect(readUnitListText(' , ,', 'm³')).toEqual({ units: [], rateUnits: [], unread: [', ,'] })
+  })
+  it('has no limit on the length of the list', () => {
+    const text = Array.from({ length: 20 }, (_, i) => `u${i}=${i + 1}`).join(', ')
+    expect(text.length).toBeGreaterThan(32)
+    expect(readUnitListText(text, undefined).units).toHaveLength(20)
   })
 })

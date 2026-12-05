@@ -232,6 +232,7 @@ const inspector = {
   'inspector.unit.change.confirm': '丸めた値を保存',
   'panels.kinds.units': '単位',
   'panels.kinds.unitsFor': '{kind} の単位',
+  'panels.kinds.unitsUnread': '保存されていません。次の項目を読み取れません。直すか、Esc で単位を元のままにします:',
   'panels.kinds.unitsHint': '名前 = 倍率、カンマ区切り: 1 単位が基本単位のその数ぶんです。レート単位は MW = 1000/h のように時間を付けます。',
   'panels.timetables.title': 'タイムテーブル',
   'panels.timetables.row': '{n} 点、{unit}',

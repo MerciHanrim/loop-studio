@@ -252,6 +252,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'حفظ القيمة المقرّبة',
   'panels.kinds.units': 'الوحدات',
   'panels.kinds.unitsFor': 'وحدات {kind}',
+  'panels.kinds.unitsUnread': 'لم يُحفظ: تعذّرت قراءة هذه الإدخالات. صحّحها، أو اضغط Esc لإبقاء الوحدات كما هي:',
   'panels.kinds.unitsHint': 'الاسم = المعامل، مفصولة بفواصل: الوحدة الواحدة تساوي هذا العدد من الوحدات الأساسية. وحدة المعدّل تضيف زمنًا، مثل MW = 1000/h.',
   'panels.timetables.title': 'الجداول الزمنية',
   'panels.timetables.row': 'نقاط: {n}، {unit}',

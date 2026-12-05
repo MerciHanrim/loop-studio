@@ -236,6 +236,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'Afgeronde waarde opslaan',
   'panels.kinds.units': 'Eenheden',
   'panels.kinds.unitsFor': 'Eenheden van {kind}',
+  'panels.kinds.unitsUnread': 'Niet opgeslagen: deze items zijn niet leesbaar. Verbeter ze, of druk op Esc om de eenheden te laten zoals ze zijn:',
   'panels.kinds.unitsHint': 'naam = factor, gescheiden door komma’s: één eenheid is zoveel basiseenheden. Een snelheidseenheid krijgt een tijd, zoals MW = 1000/h.',
   'panels.timetables.title': 'Tijdtabellen',
   'panels.timetables.row': '{n} punten, {unit}',

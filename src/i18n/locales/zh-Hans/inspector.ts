@@ -223,6 +223,7 @@ const inspector = {
   'inspector.unit.change.confirm': '保存舍入后的值',
   'panels.kinds.units': '单位',
   'panels.kinds.unitsFor': '{kind} 的单位',
+  'panels.kinds.unitsUnread': '未保存：无法读取以下条目。请修改，或按 Esc 保留原有单位：',
   'panels.kinds.unitsHint': '名称 = 倍数，以逗号分隔：一个单位等于该数量的基本单位。速率单位需加上时间，例如 MW = 1000/h。',
   'panels.timetables.title': '时间表',
   'panels.timetables.row': '{n} 个点，{unit}',

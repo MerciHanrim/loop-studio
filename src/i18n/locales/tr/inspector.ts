@@ -238,6 +238,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'Yuvarlanmış değeri kaydet',
   'panels.kinds.units': 'Birimler',
   'panels.kinds.unitsFor': '{kind} birimleri',
+  'panels.kinds.unitsUnread': 'Kaydedilmedi: bu girdiler okunamıyor. Düzeltin ya da birimleri olduğu gibi bırakmak için Esc tuşuna basın:',
   'panels.kinds.unitsHint': 'ad = çarpan, virgülle ayrılır: bir birim o kadar temel birimdir. Akış birimine bir zaman eklenir, örneğin MW = 1000/h.',
   'panels.timetables.title': 'Zaman tabloları',
   'panels.timetables.row': '{n} nokta, {unit}',

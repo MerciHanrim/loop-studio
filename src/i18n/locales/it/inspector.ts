@@ -238,6 +238,7 @@ const inspector = {
   'inspector.unit.change.confirm': 'Salva il valore arrotondato',
   'panels.kinds.units': 'Unità',
   'panels.kinds.unitsFor': 'Unità di {kind}',
+  'panels.kinds.unitsUnread': 'Non salvato: queste voci non si possono leggere. Correggile, oppure premi Esc per lasciare le unità come sono:',
   'panels.kinds.unitsHint': 'nome = fattore, separati da virgole: un’unità vale tante unità base. Un’unità di portata aggiunge un tempo, come MW = 1000/h.',
   'panels.timetables.title': 'Tabelle orarie',
   'panels.timetables.row': '{n} punti, {unit}',
