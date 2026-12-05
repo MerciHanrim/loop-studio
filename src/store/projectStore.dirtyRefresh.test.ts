@@ -1,0 +1,217 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import './editPolicy'
+import { createTableDraft, setColumnRole, validateDrafts, type DraftColumnRole, type TableDraft } from '../model/dataImportValidate'
+import { diffRefresh, type RefreshResolution } from '../model/dataImportRefresh'
+import { validateRefreshSnapshot } from '../model/dataImportRefreshValidate'
+import { STORAGE_KEY, serialize, type ImportSourceTable } from '../model/serialize'
+import type { LoopEdge, LoopNode } from '../model/types'
+import { useDataImportStore } from './dataImportStore'
+import { useFrameStore } from './frameStore'
+import { useGraphStore } from './graphStore'
+import { useProjectStore } from './projectStore'
+import { currentTargetDigest } from './revisionIO'
+import { useUiStore } from './uiStore'
+
+// #794 — the DISPLAY `dirty` flag, action by action, while a project is open: after the
+// debounced refresh, `dirty` says whether the live content's digest differs from the
+// baseline, for content edits of every kind (nodes, lines, frames, data-import tables, the
+// kinds table, the step length, timetables, run rules, phases) and for changes that are not
+// content (a selection). Pinned on main before the refresh learnt to skip unchanged content.
+
+class MemStorage {
+  m = new Map<string, string>()
+  getItem(k: string) { return this.m.has(k) ? this.m.get(k)! : null }
+  setItem(k: string, v: string) { this.m.set(k, String(v)) }
+  removeItem(k: string) { this.m.delete(k) }
+  clear() { this.m.clear() }
+  key(i: number) { return [...this.m.keys()][i] ?? null }
+  get length() { return this.m.size }
+}
+
+const g = () => useGraphStore.getState()
+const frames = () => useFrameStore.getState()
+const tables = () => useDataImportStore.getState().tables
+const P = (x: number) => ({ x, y: 0 })
+const NODES = [
+  { id: 's', type: 'source', position: P(0), data: { kind: 'source', label: 'S' } },
+  { id: 'p', type: 'pool', position: P(240), data: { kind: 'pool', label: 'P', activation: 'passive', initial: 5, capacity: null, mode: 'pullAny' } },
+  { id: 'c', type: 'converter', position: P(480), data: { kind: 'converter', label: 'C', activation: 'automatic', mode: 'pullAll' } },
+] as unknown as LoopNode[]
+const EDGES = [
+  { id: 'f', type: 'loop', source: 's', target: 'p', sourceHandle: 'out', targetHandle: 'in', data: { kind: 'resource', flow: '1' } },
+  { id: 'a', type: 'loop', source: 'p', target: 'c', sourceHandle: 'state-source', targetHandle: 'state-target', data: { kind: 'state', mode: 'activator', expr: '>=1' } },
+] as unknown as LoopEdge[]
+const PHASES = [{ id: 'ph1', label: 'Early', from: 1, to: 3, unchecked: true }]
+const PLAN = { id: 'intake', label: 'Intake', source: 'Example assumption', unit: 'CMH', timeUnit: 'h', read: 'hold', end: '6', after: 'stop', points: [['0', '10.50'], ['3', '20']] }
+
+function draftFrom(header: string[], dataRows: string[][], roles: DraftColumnRole[], label: string): TableDraft {
+  let d = createTableDraft()
+  d.label = label
+  d.parsedRows = [header, ...dataRows]
+  d.headerRowIndex = 1
+  d.columns = header.map((h) => ({ role: 'ignored' as const, header: h }))
+  roles.forEach((r, i) => {
+    d = setColumnRole(d, i, r)
+  })
+  return d
+}
+function importTable(header: string[], rows: string[][], roles: DraftColumnRole[], label: string): void {
+  const v = validateDrafts([draftFrom(header, rows, roles, label)])
+  expect(v.ok).toBe(true)
+  if (!v.ok) return
+  expect(g().commitDataImport(v.plan, { kind: 'framePerTable', origin: { x: 0, y: 400 } }).ok).toBe(true)
+}
+function refresh(table: ImportSourceTable, parsed: string[][], adds: string[]): void {
+  const snap = validateRefreshSnapshot(tables(), table.sourceTableId, parsed, 1, 0, [])
+  expect(snap.ok).toBe(true)
+  if (!snap.ok) return
+  const diff = diffRefresh(tables(), table.sourceTableId, g().nodes, snap.snapshot)
+  expect(diff.ok).toBe(true)
+  if (!diff.ok) return
+  const resolution: RefreshResolution = {
+    confirmedAdds: new Set(adds),
+    missingRowChoices: new Map(),
+    cellChoices: new Map(),
+    locallyDeletedChoices: new Map(),
+    fkRepointChoices: new Map(),
+  }
+  expect(g().commitRefresh(diff.plan, resolution, { x: 400, y: 400 }).ok).toBe(true)
+}
+const parts = () => tables().find((t) => t.label === 'Parts')!
+/** the hand-drawn frame of the fixture (the import adds one frame of its own per table) */
+let handFrame = ''
+const frameId = () => handFrame
+
+/** the debounced refresh, run */
+const settle = () => vi.advanceTimersByTime(300)
+/** the coalescing window of the undo history, so the next edit is its own entry */
+const nextEntry = () => vi.advanceTimersByTime(800)
+
+let baseline = ''
+beforeEach(() => {
+  vi.stubGlobal('localStorage', new MemStorage())
+  vi.useFakeTimers()
+  // ids of new frames, tables and nodes read the clock: a fixed clock makes each run the same
+  vi.setSystemTime(new Date('2026-12-05T00:00:00Z'))
+  useUiStore.getState().setCanvasLocked(false)
+  useProjectStore.setState({ open: null, dirty: false, activePlanId: null })
+  g().loadJSON(serialize({ nodes: NODES, edges: EDGES, modelVersion: 7, phases: PHASES } as never))
+  importTable(['key', 'cost'], [['p1', '5'], ['p2', '7']], ['key', 'number'], 'Parts')
+  handFrame = frames().addFrame({ x: -100, y: -100, w: 300, h: 200 })
+  nextEntry()
+  // open the project the way a user does, by exporting a first revision: the commit rebases
+  // the undo history onto the new header, so an Undo below never crosses back to "no project"
+  let n = 0
+  const p = useProjectStore.getState().planRevision({ now: '2026-12-05T00:00:00Z', mint: (k) => `${k}_${String(n++).padStart(26, '0')}` })
+  if (!p.ok) throw new Error('the first revision did not plan')
+  expect(useProjectStore.getState().commitRevisionExport(p.plan)).toBe('committed')
+  baseline = currentTargetDigest()
+  expect(useProjectStore.getState().open?.baselineDigest).toBe(baseline)
+  settle()
+  expect(useProjectStore.getState().dirty).toBe(false)
+  expect(tables().length).toBe(1)
+  expect(frames().snapshot().map((f) => f.id)).toContain(handFrame)
+  expect(g().phases.length).toBe(1)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+/** after the refresh: the flag, and whether the live digest still equals the baseline */
+function after(): { dirty: boolean; digest: 'baseline' | 'changed' } {
+  settle()
+  const live = currentTargetDigest()
+  const dirty = useProjectStore.getState().dirty
+  expect(dirty, 'the display flag agrees with the live digest').toBe(live !== baseline)
+  return { dirty, digest: live === baseline ? 'baseline' : 'changed' }
+}
+
+const NOT_CONTENT: [string, () => void][] = [
+  ['select a node (setSelection)', () => g().setSelection('p', null)],
+  ['select a node (a React Flow select change)', () => g().onNodesChange([{ type: 'select', id: 'p', selected: true }])],
+  ['select, then deselect a node', () => {
+    g().onNodesChange([{ type: 'select', id: 'p', selected: true }])
+    settle()
+    g().onNodesChange([{ type: 'select', id: 'p', selected: false }])
+  }],
+  ['select a line', () => g().setSelection(null, 'f')],
+  ['select a frame', () => frames().selectFrame(frameId())],
+  ['a node measured by React Flow', () => g().onNodesChange([{ type: 'dimensions', id: 'p', dimensions: { width: 120, height: 60 } }])],
+]
+
+/** a node dragged by the pointer: one history entry for the gesture */
+function drag(id: string, x: number, y: number): void {
+  g().beginNodeDrag()
+  g().onNodesChange([{ type: 'position', id, position: { x: x - 20, y }, dragging: true }])
+  g().onNodesChange([{ type: 'position', id, position: { x, y }, dragging: true }])
+  g().onNodesChange([{ type: 'position', id, position: { x, y }, dragging: false }])
+  g().endNodeDrag()
+}
+
+const CONTENT: [string, () => void][] = [
+  ['drag a node', () => drag('p', 300, 40)],
+  ["rename a node", () => g().updateNodeData('p', { label: 'Q' } as never)],
+  ['add a node', () => g().addNodeAt('pool', { x: 0, y: 300 })],
+  ['remove a node', () => g().removeNode('c')],
+  ["change a line's flow", () => g().setEdgeData('f', { ...(g().edges.find((e) => e.id === 'f')!.data as object), flow: '2' } as never)],
+  ['remove a line', () => g().removeEdge('a')],
+  ['add a frame', () => frames().addFrame({ x: 600, y: 0, w: 200, h: 100 })],
+  ['rename a frame', () => frames().renameFrame(frameId(), 'Area')],
+  ["change a frame's colour", () => frames().setFrameColor(frameId(), 'sage')],
+  ['remove a frame', () => frames().removeFrame(frameId())],
+  ['import a data table', () => importTable(['key', 'name'], [['w1', 'Ember']], ['key', 'label'], 'Widgets')],
+  ['rename a data table', () => expect(g().renameDataImportTable(parts().sourceTableId, 'Spares')).toEqual({ ok: true })],
+  ['refresh a data table', () => refresh(parts(), [['key', 'cost'], ['p1', '6'], ['p2', '7'], ['p3', '9']], ['p3'])],
+  ['set the kinds table', () => g().setKinds([{ name: 'water', conserved: false }] as never)],
+  ['set the step length', () => g().setTime({ step: { value: 2, unit: 'h' } } as never)],
+  ['set a timetable', () => g().setTimetables([PLAN] as never)],
+  ['set a run rule', () => g().setRunRule('c', { tank: 'p', level: '5', band: '3', side: 'fill' } as never)],
+  ['check the phases (takes the unchecked mark off)', () => expect(g().confirmPhasesChecked()).toBe(true)],
+]
+
+describe('#794 — the display dirty flag after each action, a project open', () => {
+  it.each(NOT_CONTENT)('not content: %s — stays clean', (_name, act) => {
+    act()
+    expect(after()).toEqual({ dirty: false, digest: 'baseline' })
+  })
+
+  it.each(CONTENT)('content: %s — dirty', (_name, act) => {
+    act()
+    expect(after()).toEqual({ dirty: true, digest: 'changed' })
+  })
+
+  it.each(CONTENT)('content: %s, then Undo — clean; then Redo — dirty', (_name, act) => {
+    act()
+    expect(after().dirty).toBe(true)
+    nextEntry()
+    g().undo()
+    expect(after()).toEqual({ dirty: false, digest: 'baseline' })
+    g().redo()
+    expect(after()).toEqual({ dirty: true, digest: 'changed' })
+  })
+
+  it('a content edit undone by hand (rename and rename back) is clean again', () => {
+    g().updateNodeData('p', { label: 'Q' } as never)
+    expect(after().dirty).toBe(true)
+    nextEntry()
+    g().updateNodeData('p', { label: 'P' } as never)
+    expect(after()).toEqual({ dirty: false, digest: 'baseline' })
+  })
+
+  it('a selection after a content edit keeps it dirty; an Undo of the edit makes it clean', () => {
+    drag('p', 300, 40)
+    expect(after().dirty).toBe(true)
+    nextEntry()
+    g().onNodesChange([{ type: 'select', id: 'p', selected: true }])
+    expect(after()).toEqual({ dirty: true, digest: 'changed' })
+    g().undo()
+    expect(after()).toEqual({ dirty: false, digest: 'baseline' })
+  })
+
+  it('the autosave record is still written (the test storage is live)', () => {
+    g().updateNodeData('p', { label: 'Q' } as never)
+    vi.advanceTimersByTime(1000)
+    expect(localStorage.getItem(STORAGE_KEY)).toContain('"Q"')
+  })
+})
