@@ -406,12 +406,14 @@ describe('readUnitListText', () => {
   it('a decimal comma is split by the commas, and both pieces are named', () => {
     expect(readUnitListText('CMH=1/h, L=0,001', 'm³').unread).toEqual(['L=0', '001'])
   })
-  it('empty parts are no parts: a blank, spaces or commas alone read as nothing', () => {
-    for (const text of ['', '   ', ' , ,', 'L=0.001,']) {
-      const r = readUnitListText(text, undefined)
-      expect(r.unread).toEqual([])
-    }
-    expect(readUnitListText('L=0.001,', undefined).units).toEqual([{ name: 'L', factor: '0.001' }])
+  it('a blank or spaces alone read as nothing; an empty part beside a readable one is no part', () => {
+    for (const text of ['', '   ']) expect(readUnitListText(text, undefined)).toEqual({ units: [], rateUnits: [], unread: [] })
+    expect(readUnitListText('L=0.001,', undefined)).toEqual({ units: [{ name: 'L', factor: '0.001' }], rateUnits: [], unread: [] })
+  })
+  it('commas with no part were typed, not left blank (Lumi): the text itself, trimmed, is unread', () => {
+    expect(readUnitListText(',', undefined).unread).toEqual([','])
+    expect(readUnitListText(' , ', 'm³').unread).toEqual([','])
+    expect(readUnitListText(' , ,', 'm³')).toEqual({ units: [], rateUnits: [], unread: [', ,'] })
   })
   it('has no limit on the length of the list', () => {
     const text = Array.from({ length: 20 }, (_, i) => `u${i}=${i + 1}`).join(', ')

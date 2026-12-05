@@ -45,7 +45,7 @@ These are the events of `DraftNumberInput` today, pinned by `e2e/draft-number-ru
 | Run rule Target level, Band (decimal text, `useDraftField` on a text input) | confirm | nothing | drop |
 | Run rule Lowest run, % (decimal text; a blank removes it) | confirm | clears | drop |
 | Base unit (text, nothing invalid, at most 32 characters; its Enter leaves the field) | confirm | clears | drop |
-| Units (#782; `markInvalid: confirmed`; invalid: any comma-separated part the §M4-1 read cannot take, and the error names those parts; a text with no parts, spaces and commas only too, is a blank; no length limit, the read's 32 bytes apply per unit name; its Enter leaves the field when the text is stored and keeps the focus on a kept draft) | confirm | clears | keep |
+| Units (#782; `markInvalid: confirmed`; invalid: any comma-separated part the §M4-1 read cannot take, and the error names those parts; only an empty text or spaces alone are a blank, and commas with no part (`,`, ` , `) are invalid, typed rather than left blank (Lumi); no length limit, the read's 32 bytes apply per unit name; its Enter leaves the field when the text is stored and keeps the focus on a kept draft) | confirm | clears | keep |
 | Accent Hex (`markInvalid: confirmed`; its draft is per selection, `forKey`; a confirm writes even the stored colour, which moves it to the front of Recent) | confirm | nothing | keep |
 | Data-import table rename (`markInvalid: confirmed`; invalid: spaces only, as a blank, or over `DI_LABEL_MAX` characters, what the store refuses; its Enter confirms and keeps the focus) | confirm | invalid | keep |
 | Frame name (its own code, below; a blank, spaces only too, is no name: the title reads the locale default) | confirm | clears | (nothing invalid) |

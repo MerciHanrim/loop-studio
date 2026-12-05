@@ -128,9 +128,20 @@ test.describe('B: nothing readable keeps the stored units; only a blank clears',
     })
   }
 
+  // commas were typed, not left blank (Lumi, #810 review): kept and named, never a clear
+  for (const [text, unread] of [
+    [',', ','],
+    [' , ', ','],
+  ] as const) {
+    test(`commas only ${JSON.stringify(text)}: CMH stays, the draft stays`, async ({ page }) => {
+      await kinds(page)
+      await expectKept(page, text, [unread])
+    })
+  }
+
   for (const [id, text] of [
     ['a blank', ''],
-    ['spaces and commas only', ' , '],
+    ['spaces only', '   '],
   ] as const) {
     test(`${id} clears the units (as before), with no error`, async ({ page }) => {
       await kinds(page)

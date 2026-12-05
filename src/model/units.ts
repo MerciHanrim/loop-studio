@@ -128,8 +128,10 @@ export function readRateUnitList(raw: unknown, taken: Set<string> = new Set()): 
  *  part: the comma-separated parts the §M4-1 read keeps, in their lists, and the
  *  parts it cannot read, as typed (trimmed). A part with no `=`, a bad name or
  *  factor, a `per` that is not a time unit, or a name already taken (the base unit,
- *  an earlier part) is unread; an empty part (`L=0.001,`) is no part. No parts at
- *  all is a blank text. */
+ *  an earlier part) is unread; an empty part (`L=0.001,`) is no part. A text of
+ *  whitespace alone is a blank (no parts, nothing unread). A text with commas and
+ *  no part (`,`, ` , `) was typed, not left blank (Lumi): it is one unread part,
+ *  itself trimmed, so it is never read as a blank that clears the units. */
 export function readUnitListText(text: string, baseUnit: string | undefined): { units: UnitDecl[]; rateUnits: RateUnitDecl[]; unread: string[] } {
   const units: UnitDecl[] = []
   const rateUnits: RateUnitDecl[] = []
@@ -148,6 +150,8 @@ export function readUnitListText(text: string, baseUnit: string | undefined): { 
     rateUnits.push(...rate)
     units.push(...amount)
   }
+  const typed = trimUnicodeWhitespace(text)
+  if (typed !== '' && units.length + rateUnits.length + unread.length === 0) unread.push(typed)
   return { units, rateUnits, unread }
 }
 
