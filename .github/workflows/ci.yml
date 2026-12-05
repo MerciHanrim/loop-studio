@@ -224,18 +224,6 @@ jobs:
           path: test-results/e2e-report.json
           retention-days: 14
           if-no-files-found: ignore
-      # #806 (diagnostic) — `e2e/confirm-dialog.spec.ts` keeps the trace of a failed FIRST try. When
-      # its retry passes the job is green and the failure() step below does not run, so this step
-      # keeps that spec's output folders (trace, screenshot, error context). Skipped when the spec
-      # left none, and when the job failed (the step below then keeps all of test-results/).
-      - name: Upload a first-try failure of confirm-dialog.spec.ts
-        if: success() && hashFiles('test-results/confirm-dialog-*/**') != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-first-try-failure-shard-${{ matrix.shard }}
-          path: test-results/confirm-dialog-*/
-          retention-days: 7
-          if-no-files-found: ignore
       - name: Upload Playwright artifacts
         if: failure()
         uses: actions/upload-artifact@v7
@@ -303,9 +291,45 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # #806 (diagnostic) — `e2e/confirm-dialog.spec.ts` alone, as the first and only file on a new dev
+  # server and a new browser: the conditions of its two first-try failures in #805's CI (shard 10,
+  # the shard's first file). The default config otherwise (on CI: one retry, 8 s waits); the CLI's
+  # `--trace retain-on-first-failure` keeps the trace of a failed FIRST try and traces no retry. The
+  # upload runs whenever the spec left output folders, so a failed first try is kept even when the
+  # retry passed and the job is green. The shards still run this spec as before. Not in the `e2e`
+  # gate's needs: it is there to read a failure, not to block a merge.
+  e2e-first-try:
+    name: e2e (confirm-dialog first try, diagnostic)
+    needs: e2e-decision
+    if: ${{ !cancelled() && needs.e2e-decision.outputs.run_e2e != 'false' }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install chromium
+      - name: E2E (confirm-dialog.spec.ts first, new dev server)
+        run: npx playwright test e2e/confirm-dialog.spec.ts --project=chromium --trace=retain-on-first-failure
+      - name: Upload a failed first try
+        if: ${{ !cancelled() && hashFiles('test-results/confirm-dialog-*/**') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-first-try-confirm-dialog
+          path: |
+            test-results/confirm-dialog-*/
+            test-results/e2e-report.json
+          retention-days: 7
+          if-no-files-found: ignore
+
   # single stable status that gates the branch — green only if every E2E job
-  # is, or, on a push to `main` only, if the decision job itself succeeded and
-  # answered exactly `false` (the e2e jobs then show as skipped)
+  # is (the #806 diagnostic job above is not one of them), or, on a push to
+  # `main` only, if the decision job itself succeeded and answered exactly
+  # `false` (the e2e jobs then show as skipped)
   e2e:
     name: e2e
     runs-on: ubuntu-latest

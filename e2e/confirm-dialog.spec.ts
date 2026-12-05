@@ -7,13 +7,6 @@ import { openFileSubmenu, pickTemplate } from './support/workbenchMenus'
 // window.confirm). The point is the DIALOG behaviour; Share-specific assertions
 // live in share.spec.ts.
 
-// #806 (diagnostic) — the config traces only a first RETRY, so a first try that fails and then passes
-// on the retry leaves no trace of the failure. This file keeps the trace of a failed FIRST try (a try
-// that passes deletes its trace; the retry is not traced). CI uploads it even when the job is green
-// (".github/workflows/ci.yml", "Upload a first-try failure of confirm-dialog.spec.ts"). `trace` is a
-// worker option, so this file runs in a worker of its own. No timeout or assertion changes.
-test.use({ trace: 'retain-on-first-failure' })
-
 const G = JSON.stringify({
   schema: 'loop-studio/graph',
   version: 1,
