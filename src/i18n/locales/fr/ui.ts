@@ -214,7 +214,7 @@ const ui = {
   'bootNotice.dismiss': 'Ignorer',
   'autosave.failed.quota':
     'L’enregistrement automatique s’est arrêté : le stockage de ce navigateur est plein, vos dernières modifications ne sont donc pas enregistrées sur cet appareil. Exportez un fichier pour les conserver.',
-  'autosave.failed.importQuota': 'Les données importées sont sur le canevas, mais elles n’ont pas été enregistrées dans ce navigateur. Exportez un fichier pour les conserver.',
+  'autosave.failed.importQuota': 'Les données importées sont dans le document actuel, mais elles n’ont pas été enregistrées dans ce navigateur. Exportez un fichier pour les conserver.',
   'autosave.earlierUnsaved': 'Vos dernières modifications dans cet onglet n’ont pas été enregistrées : l’enregistrement automatique s’était arrêté quand la page a été rechargée ou quittée. Voici le dernier schéma enregistré dans ce navigateur. Si vous avez exporté un fichier, ouvrez-le pour retrouver ces modifications.',
   'autosave.failed.held': 'L’enregistrement automatique est en pause. Un schéma enregistré dans ce navigateur n’a pas pu être ouvert et il est conservé tel quel. Rechargez la page pour le télécharger ou l’abandonner, et exportez un fichier pour garder votre travail actuel.',
   'recovery.title': 'Le schéma enregistré n’a pas pu être ouvert',

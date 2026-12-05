@@ -206,7 +206,7 @@ const ui = {
   'bootNotice.dismiss': '略過',
   'autosave.failed.quota':
     '自動儲存已停止：這個瀏覽器的儲存空間已滿，你最近的變更沒有存在這台裝置上。請匯出檔案以保留它們。',
-  'autosave.failed.importQuota': '匯入的內容在畫布上，但沒有存在這個瀏覽器中。請匯出檔案以保留它。',
+  'autosave.failed.importQuota': '匯入的資料在目前的文件中，但沒有存在這個瀏覽器中。請匯出檔案以保留它。',
   'autosave.earlierUnsaved': '這個分頁中最近的變更沒有儲存：重新載入或離開頁面時，自動儲存已停止。現在顯示的是這個瀏覽器中最後儲存的圖表。如果你匯出過檔案，請開啟它以找回這些變更。',
   'autosave.failed.held': '自動儲存已暫停：這個瀏覽器中儲存的圖表無法開啟，正依原樣保留。請重新載入頁面以下載或捨棄它，並匯出檔案以保留目前的工作。',
   'recovery.title': '無法開啟已儲存的圖表',

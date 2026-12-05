@@ -200,7 +200,7 @@ const ui = {
   'pwa.running.confirm': '应用并重新加载',
   'bootNotice.dismiss': '忽略',
   'autosave.failed.quota': '自动保存已停止：此浏览器的存储空间已满，你最近的改动没有保存在这台设备上。请导出文件以保留它们。',
-  'autosave.failed.importQuota': '导入的内容在画布上，但没有保存在此浏览器中。请导出文件以保留它。',
+  'autosave.failed.importQuota': '导入的数据在当前文档中，但没有保存在此浏览器中。请导出文件以保留它。',
   'autosave.earlierUnsaved': '此标签页中最近的改动没有保存：重新加载或离开页面时，自动保存已停止。现在显示的是此浏览器中最后保存的图表。如果你导出过文件，请打开它以找回这些改动。',
   'autosave.failed.held': '自动保存已暂停：此浏览器中保存的图表无法打开，正按原样保留。请重新加载页面以下载或丢弃它，并导出文件以保留当前的工作。',
   'recovery.title': '无法打开已保存的图表',

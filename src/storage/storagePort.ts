@@ -243,6 +243,13 @@ export const storagePort = {
    * nothing and write nothing (`unknown`). `no-room` only when the browser
    * itself refused for lack of room. A `room` answer holds for this moment and
    * this many units only. Throws before the gate is answered.
+   *
+   * A removal that fails after a write that landed turns `room` into `unknown`:
+   * the key left behind holds the very room the answer was about (Lumi
+   * 2026-12-05). Such a key is cleared by the next probe — its write replaces
+   * the key, and its removal takes the key away whether that write landed or
+   * was refused, so the answer is about the storage with the key gone — and by
+   * Reset all.
    */
   probeRoom(units: number): RoomProbe {
     if (state === 'gate') throw new StorageGateError('probe', CAPACITY_PROBE_KEY)
@@ -255,12 +262,13 @@ export const storagePort = {
       verdict = 'room'
     } catch (e) {
       verdict = isQuotaError(e) ? 'no-room' : 'unknown'
-    } finally {
-      try {
-        localStorage.removeItem(CAPACITY_PROBE_KEY)
-      } catch {
-        /* storage gone between the two calls: nothing more can be done here; "Reset all" removes the key */
-      }
+    }
+    try {
+      localStorage.removeItem(CAPACITY_PROBE_KEY)
+    } catch {
+      // the key may hold the room just measured: say nothing certain. A refused write left nothing, so a
+      // `no-room` stands.
+      if (verdict === 'room') verdict = 'unknown'
     }
     return verdict
   },

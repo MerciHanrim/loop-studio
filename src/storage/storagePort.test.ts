@@ -401,13 +401,51 @@ describe('storagePort.probeRoom — whether this many more units fit, the record
     keysAsTheyWere()
   })
 
-  it('a removal that throws is swallowed: the probe still answers', () => {
+  // Lumi 2026-12-05: a removal that fails after a write that landed must not answer `room` — the key
+  // left behind holds the very room the answer was about, and would refuse the Import's own write
+  const failingRemoval = () => {
+    const remove = ls.removeItem.bind(ls)
     ls.removeItem = (k: string) => {
       ls.calls.push(`remove ${k}`)
       throw new DOMException('gone', 'SecurityError')
     }
-    expect(storagePort.probeRoom(50)).toBe('room')
+    return () => {
+      ls.removeItem = remove
+    }
+  }
+
+  it('a removal that throws after a write that landed: unknown, never room (was: room)', () => {
+    failingRemoval()
+    expect(storagePort.probeRoom(50)).toBe('unknown')
     expect(ls.calls).toEqual([`set ${CAPACITY_PROBE_KEY}`, `remove ${CAPACITY_PROBE_KEY}`])
+    expect(ls.m.get(CAPACITY_PROBE_KEY)).toHaveLength(50 - CAPACITY_PROBE_KEY.length) // left behind
+  })
+
+  it('a removal that throws after a refused write: no-room stands (the refused write left nothing)', () => {
+    failingRemoval()
+    expect(storagePort.probeRoom(1_000 - ls.held() + 1)).toBe('no-room')
+    keysAsTheyWere()
+  })
+
+  it('the next probe clears a key left behind, and answers about the storage with it gone', () => {
+    const free = 1_000 - ls.held()
+    const restore = failingRemoval()
+    expect(storagePort.probeRoom(free)).toBe('unknown') // the key now fills the storage
+    restore()
+    // a probe the key left behind would make look refused fits: its write replaces the key, its removal takes it
+    ls.calls = []
+    expect(storagePort.probeRoom(free)).toBe('room')
+    expect(ls.calls).toEqual([`set ${CAPACITY_PROBE_KEY}`, `remove ${CAPACITY_PROBE_KEY}`])
+    keysAsTheyWere()
+  })
+
+  it('a key left behind is cleared by a refused probe too', () => {
+    const free = 1_000 - ls.held()
+    const restore = failingRemoval()
+    expect(storagePort.probeRoom(free)).toBe('unknown')
+    restore()
+    expect(storagePort.probeRoom(free + 1)).toBe('no-room') // more than the storage holds even with the key gone
+    keysAsTheyWere()
   })
 
   it('fewer units than the key’s own name, or not a whole number: unknown, nothing written', () => {
