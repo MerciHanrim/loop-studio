@@ -251,6 +251,8 @@ const dataImport = {
     'Export blockiert: Dieselbe Zeile und Spalte trägt mehr als einen aktiven Parameter. Beheben Sie die Dopplung vor dem Export.',
   'import.refresh.title': '"{table}" aktualisieren',
   'import.refresh.commit': 'Aktualisierung übernehmen',
+  'import.refresh.storageShort': 'Dieser Browser hat keinen Platz mehr, um das Diagramm mit dieser Aktualisierung zu speichern. Sie können trotzdem aktualisieren, exportieren Sie danach aber eine Datei, um es zu behalten.',
+  'import.refresh.refreshAnyway': 'Trotzdem aktualisieren',
   'import.refresh.columnEvents.title': 'Spaltenänderungen',
   'import.refresh.columnEvents.none':
     'Keine Spaltenänderungen — jede Spalte wurde automatisch zugeordnet.',

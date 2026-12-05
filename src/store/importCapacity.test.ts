@@ -10,7 +10,9 @@ import { importStorageShort, useGraphStore } from './graphStore'
 
 // #795 step 2 — before an Import: is it certain that this browser has no room
 // for the record it would make (`importStorageShort`)? After it: the write is
-// made at once, and a refusal is reported as the Import's (`afterImport`).
+// made at once, and a refusal is reported as the Import's (`after: 'import'`).
+// The refresh step (`refreshStorageShort`, `after: 'refresh'`) is in
+// `refreshCapacity.test.ts`.
 // The storage refuses past a limit of UTF-16 units, keys and values counted
 // together, as Chromium, Chrome and Edge did when measured on 2026-12-05.
 
@@ -81,7 +83,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', ls)
   vi.useFakeTimers()
   storageSession.use('personal')
-  useAutosaveStore.setState({ failed: false, reason: null, afterImport: false })
+  useAutosaveStore.setState({ failed: false, reason: null, after: null })
   g().newGraph()
   vi.runAllTimers()
   // touch the two sidecar stores so they register with the graph store
@@ -124,7 +126,7 @@ describe('importStorageShort — certain only when the browser refused', () => {
     expect(ls.m.has(CAPACITY_PROBE_KEY)).toBe(false)
     expect(ls.getItem(STORAGE_KEY)).toBe(old) // the probe never touched the record
     expect(g().commitDataImport(plan, AT).ok).toBe(true)
-    expect(a()).toMatchObject({ failed: false, afterImport: false })
+    expect(a()).toMatchObject({ failed: false, after: null })
     expect(ls.getItem(STORAGE_KEY)!.length).toBe(old.length + first.units!)
     expect(ls.held()).toBe(ls.limit)
   })
@@ -139,16 +141,16 @@ describe('importStorageShort — certain only when the browser refused', () => {
     expect(ls.getItem(STORAGE_KEY)).toBe(old)
     expect(g().commitDataImport(plan, AT).ok).toBe(true)
     // written at once, not after the debounce
-    expect(a()).toMatchObject({ failed: true, reason: 'quota', afterImport: true })
+    expect(a()).toMatchObject({ failed: true, reason: 'quota', after: 'import' })
     expect(ls.getItem(STORAGE_KEY)).toBe(old)
     // a later edit refused for the same reason keeps the Import's words; Undo lands, and the notice ends
     g().addNodeAt('pool', { x: 0, y: 0 })
     vi.runAllTimers()
-    expect(a()).toMatchObject({ failed: true, reason: 'quota', afterImport: true })
+    expect(a()).toMatchObject({ failed: true, reason: 'quota', after: 'import' })
     g().undo()
     g().undo()
     vi.runAllTimers()
-    expect(a()).toMatchObject({ failed: false, reason: null, afterImport: false })
+    expect(a()).toMatchObject({ failed: false, reason: null, after: null })
     expect(ls.getItem(STORAGE_KEY)).toBe(old)
   })
 
@@ -197,17 +199,30 @@ describe('importStorageShort — certain only when the browser refused', () => {
 describe('autosaveStore — the refusal said in the Import’s words', () => {
   it('only a lack of room right after an Import; kept while refused for that reason; ended by a write that lands or another refusal', () => {
     a().report({ ok: false, reason: 'quota' })
-    expect(a().afterImport).toBe(false) // a refused edit: the general words
-    a().report({ ok: false, reason: 'quota' }, { afterImport: true })
-    expect(a()).toMatchObject({ failed: true, reason: 'quota', afterImport: true })
+    expect(a().after).toBeNull() // a refused edit: the general words
+    a().report({ ok: false, reason: 'quota' }, { after: 'import' })
+    expect(a()).toMatchObject({ failed: true, reason: 'quota', after: 'import' })
     a().report({ ok: false, reason: 'quota' })
-    expect(a().afterImport).toBe(true)
+    expect(a().after).toBe('import')
     a().report({ ok: false, reason: 'unavailable' })
-    expect(a()).toMatchObject({ failed: true, reason: 'unavailable', afterImport: false })
-    a().report({ ok: false, reason: 'unavailable' }, { afterImport: true })
-    expect(a().afterImport).toBe(false) // blocked storage keeps its own words
-    a().report({ ok: false, reason: 'quota' }, { afterImport: true })
+    expect(a()).toMatchObject({ failed: true, reason: 'unavailable', after: null })
+    a().report({ ok: false, reason: 'unavailable' }, { after: 'import' })
+    expect(a().after).toBeNull() // blocked storage keeps its own words
+    a().report({ ok: false, reason: 'quota' }, { after: 'import' })
     a().report({ ok: true })
-    expect(a()).toMatchObject({ failed: false, reason: null, afterImport: false })
+    expect(a()).toMatchObject({ failed: false, reason: null, after: null })
+  })
+
+  it('a refusal right after a refresh is said in the refresh’s words; the latest change of imported data names it', () => {
+    a().report({ ok: false, reason: 'quota' }, { after: 'refresh' })
+    expect(a()).toMatchObject({ failed: true, reason: 'quota', after: 'refresh' })
+    a().report({ ok: false, reason: 'quota' })
+    expect(a().after).toBe('refresh')
+    a().report({ ok: false, reason: 'quota' }, { after: 'import' })
+    expect(a().after).toBe('import')
+    a().report({ ok: false, reason: 'quota' }, { after: 'refresh' })
+    expect(a().after).toBe('refresh')
+    a().report({ ok: true })
+    expect(a()).toMatchObject({ failed: false, reason: null, after: null })
   })
 })

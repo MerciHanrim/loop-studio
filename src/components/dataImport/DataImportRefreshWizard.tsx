@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import { useT, type MessageKey } from '../../i18n'
 import { detectDelimiter, parseDelimitedText, stripBom, type CsvParseError } from '../../model/csv'
@@ -16,7 +16,7 @@ import { formatCellValueForDisplay } from '../../model/dataImportValidate'
 import { nextId } from '../../model/factory'
 import type { ImportColumnRole } from '../../model/serialize'
 import { useDataImportStore } from '../../store/dataImportStore'
-import { useGraphStore } from '../../store/graphStore'
+import { refreshStorageShort, useGraphStore } from '../../store/graphStore'
 import { useDialogFocus } from '../useDialogFocus'
 import { isolateAuto } from '../../i18n/bidiIsolate'
 import { DialogScrim } from '../DialogScrim'
@@ -127,6 +127,22 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
   // #615 — the input the kept Column changes / Review choices were made for
   const columnsChosenFor = useRef<string | null>(null)
   const reviewChosenFor = useRef<string | null>(null)
+  // #795 — Refresh was pressed and the browser refused the room this refresh
+  // needs: the warning shows in place of the review, holding the canvas origin
+  // measured at that press, which "Refresh anyway" commits with
+  const [storageWarnAt, setStorageWarnAt] = useState<{ x: number; y: number } | null>(null)
+  const warnBackRef = useRef<HTMLButtonElement>(null)
+  const commitRef = useRef<HTMLButtonElement>(null)
+  const warnWasShown = useRef(false)
+  const warnShown = storageWarnAt !== null
+  // the pressed button leaves with the review, so focus goes to the warning's
+  // Back; Back returns it to the refresh button
+  useEffect(() => {
+    if (warnShown) warnBackRef.current?.focus()
+    else if (warnWasShown.current) commitRef.current?.focus()
+    warnWasShown.current = warnShown
+  }, [warnShown])
+  const warnTextId = useId()
 
   const headers = useMemo(() => parsedRows[Math.max(0, headerRowIndex - 1)] ?? [], [parsedRows, headerRowIndex])
 
@@ -293,14 +309,30 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
     })
   }
 
+  const resolutionNow = (): RefreshResolution => ({ confirmedAdds, missingRowChoices, cellChoices, locallyDeletedChoices, fkRepointChoices })
+
+  // #795 — asked once, when Refresh is pressed: with the choices made and the
+  // canvas origin of that moment. Only a room the browser refused stops the
+  // refresh for the warning; a room that fits, or one that cannot be told, goes
+  // straight on, and nothing says it will be saved.
   const commit = () => {
     if (!plan) return
-    const resolution: RefreshResolution = { confirmedAdds, missingRowChoices, cellChoices, locallyDeletedChoices, fkRepointChoices }
     const rect = document.querySelector('.canvas')?.getBoundingClientRect()
     const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2
     const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2
-    const result = commitRefresh(plan, resolution, screenToFlowPosition({ x, y }))
+    const origin = screenToFlowPosition({ x, y })
+    if (refreshStorageShort(plan, resolutionNow(), origin)) {
+      setStorageWarnAt(origin)
+      return
+    }
+    apply(origin)
+  }
+
+  const apply = (origin: { x: number; y: number }) => {
+    if (!plan) return
+    const result = commitRefresh(plan, resolutionNow(), origin)
     if (!result.ok) {
+      setStorageWarnAt(null)
       if (result.reason === 'locked') return // #334 — disabled while locked; nothing to show
       setCommitError(result)
       return
@@ -509,7 +541,13 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
             </div>
           )}
 
-          {step === 'review' && (
+          {step === 'review' && warnShown && (
+            <p id={warnTextId} className="import__warning import__warning--storage" role="status" data-refresh-storage-short>
+              {t('import.refresh.storageShort')}
+            </p>
+          )}
+
+          {step === 'review' && !warnShown && (
             <div className="import__review">
               {duplicateError && <p className="import__error">{t('import.refresh.duplicateTripleError')}</p>}
               {plan && counts && (
@@ -655,12 +693,23 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
               </button>
             </>
           )}
-          {step === 'review' && (
+          {step === 'review' && warnShown && (
+            <>
+              {/* #795 — Back to the review, every choice kept; nothing applied */}
+              <button ref={warnBackRef} type="button" className="btn" aria-describedby={warnTextId} onClick={() => setStorageWarnAt(null)}>
+                {t('import.back')}
+              </button>
+              <button type="button" className="btn btn--primary" aria-describedby={warnTextId} onClick={() => storageWarnAt && apply(storageWarnAt)}>
+                {t('import.refresh.refreshAnyway')}
+              </button>
+            </>
+          )}
+          {step === 'review' && !warnShown && (
             <>
               <button type="button" className="btn" onClick={() => setStep(analysis && analysis.events.length > 0 ? 'events' : 'paste')}>
                 {t('import.back')}
               </button>
-              <button type="button" className="btn btn--primary" disabled={!plan} onClick={commit}>
+              <button ref={commitRef} type="button" className="btn btn--primary" disabled={!plan} onClick={commit}>
                 {t('import.refresh.commit')}
               </button>
             </>

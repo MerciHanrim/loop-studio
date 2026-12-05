@@ -210,6 +210,7 @@ const ui = {
   'bootNotice.dismiss': 'Bỏ qua',
   'autosave.failed.quota': 'Tự động lưu đã dừng: bộ nhớ của trình duyệt này đã đầy, nên các thay đổi mới nhất không được lưu trên thiết bị này. Hãy xuất ra tệp để giữ lại.',
   'autosave.failed.importQuota': 'Dữ liệu đã nhập đang ở trong tài liệu hiện tại nhưng chưa được lưu trong trình duyệt này. Hãy xuất ra tệp để giữ lại.',
+  'autosave.failed.refreshQuota': 'Dữ liệu đã làm mới đang ở trong tài liệu hiện tại nhưng chưa được lưu trong trình duyệt này. Hãy xuất ra tệp để giữ lại.',
   'autosave.earlierUnsaved': 'Các thay đổi cuối cùng trong thẻ này chưa được lưu: tự động lưu đã dừng khi trang được tải lại hoặc bị rời đi. Đây là sơ đồ được lưu gần nhất trong trình duyệt này. Nếu bạn đã xuất ra tệp, hãy mở tệp đó để lấy lại các thay đổi.',
   'autosave.failed.held': 'Tự động lưu đang tạm dừng: không mở được một sơ đồ đã lưu trong trình duyệt này nên nó được giữ nguyên. Hãy tải lại trang để tải xuống hoặc bỏ sơ đồ đó, và xuất ra tệp để giữ lại công việc hiện tại.',
   'recovery.title': 'Không mở được sơ đồ đã lưu',

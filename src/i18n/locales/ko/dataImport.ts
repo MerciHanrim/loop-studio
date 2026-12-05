@@ -198,6 +198,8 @@ const dataImport = {
   'import.refresh.exportBlockedDuplicate': '내보내기가 차단되었습니다: 같은 행/열에 활성 파라미터가 두 개 이상 있습니다. 중복을 먼저 해결하세요.',
   'import.refresh.title': '"{table}" 새로고침',
   'import.refresh.commit': '새로고침 적용',
+  'import.refresh.storageShort': '이 브라우저에는 이 새로고침을 반영한 다이어그램을 저장할 공간이 남아 있지 않습니다. 새로고침할 수는 있지만, 새로고침한 뒤 파일로 내보내 보관하세요.',
+  'import.refresh.refreshAnyway': '그래도 새로고침',
 
   'import.refresh.columnEvents.title': '컬럼 변경 사항',
   'import.refresh.columnEvents.none': '컬럼 변경 사항이 없습니다 — 모든 컬럼이 자동으로 일치했습니다.',

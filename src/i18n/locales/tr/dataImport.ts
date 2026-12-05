@@ -226,6 +226,8 @@ const dataImport = {
     'Dışa aktarma engellendi: aynı satır/sütuna birden fazla etkin Parametre bağlı. Dışa aktarmadan önce yinelenen kaydı düzeltin.',
   'import.refresh.title': '«{table}» tablosunu yenile',
   'import.refresh.commit': 'Yenilemeyi uygula',
+  'import.refresh.storageShort': 'Bu tarayıcıda diyagramı bu yenilemeyle birlikte kaydedecek yer kalmadı. Yine de yenileyebilirsiniz, ancak ardından saklamak için bir dosya dışa aktarın.',
+  'import.refresh.refreshAnyway': 'Yine de yenile',
   'import.refresh.columnEvents.title': 'Sütun değişiklikleri',
   'import.refresh.columnEvents.none':
     'Sütun değişikliği yok — her sütun kendiliğinden eşleşti.',

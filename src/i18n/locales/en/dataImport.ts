@@ -215,6 +215,8 @@ const dataImport = {
   'import.refresh.exportBlockedDuplicate': 'Export blocked: the same row/column has more than one active Parameter. Fix the duplicate before exporting.',
   'import.refresh.title': 'Refresh "{table}"',
   'import.refresh.commit': 'Commit refresh',
+  'import.refresh.storageShort': 'This browser does not have room left to save the diagram with this refresh. You can still refresh, but export a file afterwards to keep it.',
+  'import.refresh.refreshAnyway': 'Refresh anyway',
 
   'import.refresh.columnEvents.title': 'Column changes',
   'import.refresh.columnEvents.none': 'No column changes — every column matched automatically.',

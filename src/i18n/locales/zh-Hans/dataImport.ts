@@ -221,6 +221,8 @@ const dataImport = {
   'import.refresh.exportBlockedDuplicate': '导出被阻止：同一行同一列上有多个生效的参数。请先修正重复再导出。',
   'import.refresh.title': '刷新“{table}”',
   'import.refresh.commit': '提交刷新',
+  'import.refresh.storageShort': '此浏览器已没有足够空间保存包含这次刷新的图表。仍可以刷新，但刷新后请导出文件以保留它。',
+  'import.refresh.refreshAnyway': '仍然刷新',
 
   'import.refresh.columnEvents.title': '列的变化',
   'import.refresh.columnEvents.none': '没有列发生变化——所有列都自动匹配上了。',

@@ -198,6 +198,8 @@ const dataImport = {
   'import.refresh.exportBlockedDuplicate': '書き出しはブロックされました: 同じ行・列に有効なパラメータが2つ以上あります。先に重複を解消してください。',
   'import.refresh.title': '「{table}」を更新',
   'import.refresh.commit': '更新を確定',
+  'import.refresh.storageShort': 'このブラウザには、この更新を反映したダイアグラムを保存する空き容量が残っていません。更新はできますが、その後ファイルにエクスポートして保管してください。',
+  'import.refresh.refreshAnyway': 'それでも更新',
 
   'import.refresh.columnEvents.title': '列の変更',
   'import.refresh.columnEvents.none': '列の変更はありません — すべての列が自動的に一致しました。',

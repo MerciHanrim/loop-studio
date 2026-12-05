@@ -212,6 +212,8 @@ const dataImport = {
   'import.refresh.exportBlockedDuplicate': 'Xuất bị chặn: cùng một dòng/cột có nhiều hơn một Tham số đang hoạt động. Hãy sửa chỗ trùng trước khi xuất.',
   'import.refresh.title': 'Làm mới "{table}"',
   'import.refresh.commit': 'Xác nhận làm mới',
+  'import.refresh.storageShort': 'Trình duyệt này không còn đủ chỗ để lưu sơ đồ cùng lần làm mới này. Bạn vẫn có thể làm mới, nhưng sau đó hãy xuất ra tệp để giữ lại.',
+  'import.refresh.refreshAnyway': 'Vẫn làm mới',
 
   'import.refresh.columnEvents.title': 'Thay đổi về cột',
   'import.refresh.columnEvents.none': 'Không có thay đổi nào về cột — mọi cột đều khớp tự động.',

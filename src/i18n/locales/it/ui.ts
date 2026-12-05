@@ -220,6 +220,7 @@ const ui = {
   'bootNotice.dismiss': 'Ignora',
   'autosave.failed.quota': 'Il salvataggio automatico si è fermato: la memoria di questo browser è piena, quindi le ultime modifiche non vengono salvate su questo dispositivo. Esporta un file per conservarle.',
   'autosave.failed.importQuota': 'I dati importati sono nel documento corrente, ma non sono stati salvati in questo browser. Esporta un file per conservarli.',
+  'autosave.failed.refreshQuota': 'I dati aggiornati sono nel documento corrente, ma non sono stati salvati in questo browser. Esporta un file per conservarli.',
   'autosave.earlierUnsaved': 'Le ultime modifiche in questa scheda non sono state salvate: il salvataggio automatico si era fermato quando la pagina è stata ricaricata o chiusa. Questo è l’ultimo diagramma salvato in questo browser. Se hai esportato un file, aprilo per recuperare quelle modifiche.',
   'autosave.failed.held': 'Il salvataggio automatico è in pausa: un diagramma salvato in questo browser non si è potuto aprire e viene conservato così com’è. Ricarica la pagina per scaricarlo o scartarlo, ed esporta un file per conservare il lavoro attuale.',
   'recovery.title': 'Non è stato possibile aprire il diagramma salvato',

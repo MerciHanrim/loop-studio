@@ -220,6 +220,8 @@ const dataImport = {
     'การส่งออกถูกระงับ: แถว/คอลัมน์เดียวกันมีพารามิเตอร์ที่ใช้งานอยู่มากกว่าหนึ่งตัว แก้รายการที่ซ้ำก่อนส่งออก',
   'import.refresh.title': 'รีเฟรชตาราง “{table}”',
   'import.refresh.commit': 'ยืนยันการรีเฟรช',
+  'import.refresh.storageShort': 'เบราว์เซอร์นี้ไม่มีพื้นที่เหลือพอจะบันทึกไดอะแกรมพร้อมการรีเฟรชนี้ ยังรีเฟรชได้ แต่หลังจากนั้นให้ส่งออกเป็นไฟล์เพื่อเก็บไว้',
+  'import.refresh.refreshAnyway': 'รีเฟรชต่อไป',
   'import.refresh.columnEvents.title': 'การเปลี่ยนแปลงของคอลัมน์',
   'import.refresh.columnEvents.none': 'ไม่มีการเปลี่ยนแปลงของคอลัมน์ — ทุกคอลัมน์จับคู่ได้เอง',
   'import.refresh.columnEvents.missingHeader': 'คอลัมน์ “{header}” ({role}) ไม่มีอยู่ในข้อมูลใหม่แล้ว',

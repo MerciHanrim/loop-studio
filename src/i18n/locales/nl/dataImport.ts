@@ -221,6 +221,8 @@ const dataImport = {
   'import.refresh.exportBlockedDuplicate': 'Exporteren geblokkeerd: dezelfde rij/kolom heeft meer dan één actieve Parameter. Herstel het duplicaat voordat je exporteert.',
   'import.refresh.title': '"{table}" vernieuwen',
   'import.refresh.commit': 'Vernieuwen doorvoeren',
+  'import.refresh.storageShort': 'Deze browser heeft geen ruimte meer om het diagram met deze vernieuwing op te slaan. Je kunt toch vernieuwen, maar exporteer daarna een bestand om het te behouden.',
+  'import.refresh.refreshAnyway': 'Toch vernieuwen',
 
   'import.refresh.columnEvents.title': 'Kolomwijzigingen',
   'import.refresh.columnEvents.none': 'Geen kolomwijzigingen — elke kolom is automatisch teruggevonden.',

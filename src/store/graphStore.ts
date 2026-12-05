@@ -7,7 +7,7 @@ import {
   type NodeChange,
 } from '@xyflow/react'
 import { create } from 'zustand'
-import { useAutosaveStore } from './autosaveStore'
+import { useAutosaveStore, type AfterDataChange } from './autosaveStore'
 import { bootRecord } from './bootRecord'
 import { useI18n } from '../i18n/store'
 import { defaultNodeLabel } from '../i18n/nodeDefaults'
@@ -774,7 +774,7 @@ export function liveDocument(): LiveDocument {
  *  pending debounced write (it would only rewrite the same state) and reports
  *  the outcome to `autosaveStore` — a refused write (storage quota, storage
  *  blocked) is a visible, persistent state, never a silent skip (audit ①-4). */
-function writeAutosaveNow(opts: { afterImport?: boolean } = {}): void {
+function writeAutosaveNow(opts: { after?: AfterDataChange } = {}): void {
   clearTimeout(saveTimer)
   saveTimer = undefined
   useAutosaveStore.getState().report(saveToStorage(liveDocument(), autosaveOptions()), opts)
@@ -802,25 +802,62 @@ const autosaveOptions = () => ({
  * browser only, and not while the record is held (#420); any error is `false`.
  */
 export function importStorageShort(plan: ValidatedImportPlan, placement: PlacementChoice): boolean {
-  if (storageSession.mode() !== 'personal' || storageSession.isWorkHeld()) return false
-  try {
+  return shortOfRoomFor(() => {
     const g = useGraphStore.getState()
     const existingFrames = (frameSidecar?.get() as SavedFrame[] | null) ?? []
     const existingTables = (dataImportSidecar?.get() as ImportSourceTable[] | null) ?? []
-    const built = withIdsUnconsumed(() => buildImportCommit(plan, placement, { nodes: g.nodes, edges: g.edges }, existingFrames, existingTables))
-    if (!built.ok) return false
+    const built = buildImportCommit(plan, placement, { nodes: g.nodes, edges: g.edges }, existingFrames, existingTables)
+    if (!built.ok) return null
     // the document `commitDataImport` would leave, read the way `liveDocument` reads it
     const frames = built.createdFrames.length ? [...existingFrames, ...built.createdFrames] : existingFrames
     const tables = [...existingTables, ...built.tables]
-    const text = autosaveText(
-      {
-        ...liveDocument(),
-        nodes: [...g.nodes, ...built.createdNodes],
-        frames: frames.length > 0 ? frames : undefined,
-        dataImports: tables.length > 0 ? tables : undefined,
-      },
-      autosaveOptions(),
-    )
+    return {
+      nodes: [...g.nodes, ...built.createdNodes],
+      frames: frames.length > 0 ? frames : undefined,
+      dataImports: tables.length > 0 ? tables : undefined,
+    }
+  })
+}
+
+/**
+ * #795 — the refresh wizard's question when Refresh is pressed: is it certain,
+ * right now, that this browser has no room for the record this refresh would
+ * make, with the choices made and the origin its new Parameters are placed
+ * from? The same dry run as `commitRefresh` (`buildRefreshCommit`, its ids
+ * handed back), measured and probed as `importStorageShort` does. A refresh
+ * whose record does not grow (rows deleted, values only) is not probed.
+ */
+export function refreshStorageShort(plan: RefreshDiffPlan, resolution: RefreshResolution, newNodeOrigin: XY): boolean {
+  return shortOfRoomFor(() => {
+    const g = useGraphStore.getState()
+    const existingFrames = (frameSidecar?.get() as SavedFrame[] | null) ?? []
+    const existingTables = (dataImportSidecar?.get() as ImportSourceTable[] | null) ?? []
+    const built = buildRefreshCommit(existingTables, plan, resolution, { nodes: g.nodes, edges: g.edges }, g.modelVersion, newNodeOrigin, existingFrames)
+    if (!built.ok) return null
+    // the document `commitRefresh` would leave: the same node and table replacement
+    const updatedById = new Map(built.updatedNodes.map((n) => [n.id, n]))
+    const removedIds = new Set(built.removedNodeIds)
+    const updatedTableById = new Map(built.updatedTables.map((t) => [t.sourceTableId, t]))
+    const tables = existingTables.map((t) => updatedTableById.get(t.sourceTableId) ?? t)
+    return {
+      nodes: [...g.nodes.filter((n) => !removedIds.has(n.id)).map((n) => updatedById.get(n.id) ?? n), ...built.createdNodes],
+      dataImports: tables.length > 0 ? tables : undefined,
+    }
+  })
+}
+
+/** #795 — the shared check behind both questions: `next` builds, as a dry run
+ *  with its ids handed back, the parts of the live document a commit would
+ *  change (`null` when the commit would be refused); the record it would make is
+ *  set against the record held now, and only a growth is probed. `true` only
+ *  when the browser refused the probe for lack of room. A personal browser
+ *  only, and not while the record is held (#420); any error is `false`. */
+function shortOfRoomFor(next: () => Partial<LiveDocument> | null): boolean {
+  if (storageSession.mode() !== 'personal' || storageSession.isWorkHeld()) return false
+  try {
+    const parts = withIdsUnconsumed(next)
+    if (parts === null) return false
+    const text = autosaveText({ ...liveDocument(), ...parts }, autosaveOptions())
     const stored = storagePort.getItem(STORAGE_KEY)
     const growth = stored === null ? STORAGE_KEY.length + text.length : text.length - stored.length
     if (growth <= 0) return false
@@ -1861,7 +1898,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       bump()
       // #795 — written at once, not after the debounce: if the browser refuses
       // the record, the notice says so right after the Import, in its own words
-      writeAutosaveNow({ afterImport: true })
+      writeAutosaveNow({ after: 'import' })
       return built
     },
 
@@ -1890,7 +1927,9 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       const updatedTableById = new Map(built.updatedTables.map((t) => [t.sourceTableId, t]))
       dataImportSidecar?.set(existingTables.map((t) => updatedTableById.get(t.sourceTableId) ?? t))
       bump()
-      persist()
+      // #795 — written at once, as after an Import: if the browser refuses the
+      // record, the notice says so right after the refresh, in its own words
+      writeAutosaveNow({ after: 'refresh' })
       return built
     },
 

@@ -259,6 +259,8 @@ const dataImport = {
     'Export bloqué : une même ligne et colonne porte plusieurs paramètres actifs. Corrigez le doublon avant d’exporter.',
   'import.refresh.title': 'Actualiser « {table} »',
   'import.refresh.commit': 'Valider l’actualisation',
+  'import.refresh.storageShort': 'Ce navigateur n’a plus assez de place pour enregistrer le schéma avec cette actualisation. Vous pouvez quand même actualiser, mais exportez ensuite un fichier pour le conserver.',
+  'import.refresh.refreshAnyway': 'Actualiser quand même',
 
   'import.refresh.columnEvents.title': 'Changements de colonnes',
   'import.refresh.columnEvents.none':
