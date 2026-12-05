@@ -55,9 +55,10 @@ function listAt(doc, key, required, fail) {
  *
  * Throws `TemplateExampleError` when the file is missing or unreadable, is not
  * JSON, is not a JSON object, has no `nodes` list, has a `frames`, `timetables`
- * or `phases` key that is not a list, or has an entry in one of those four that
- * is not an object. It does not judge the entries' fields: that is the checks'
- * work (check-template-labels reports a frame without an id, for example).
+ * or `phases` key that is not a list, has an entry in one of those four that is
+ * not an object, or has a node without a non-empty string `id`. It does not
+ * judge the other fields: that is the checks' work (check-template-labels
+ * reports a frame without an id, for example).
  */
 export function readTemplateExample(root, tplId) {
   const { file, shown } = exampleFile(root, tplId)
@@ -77,8 +78,16 @@ export function readTemplateExample(root, tplId) {
     fail(`it is not valid JSON: ${e.message}`)
   }
   if (!isObject(doc)) fail('it is not a JSON object')
+  const nodes = listAt(doc, 'nodes', true, fail)
+  // a node is keyed by its id everywhere these scripts go (the dictionaries, the
+  // known index): one without a non-empty string id was written under `7`, `""`
+  // or `undefined` (Lumi's review of #811). The app's own reader (`deserialize`)
+  // refuses such a node too.
+  nodes.forEach((node, i) => {
+    if (typeof node.id !== 'string' || node.id === '') fail(`\`nodes[${i}]\` has no non-empty string \`id\``)
+  })
   return {
-    nodes: listAt(doc, 'nodes', true, fail),
+    nodes,
     frames: listAt(doc, 'frames', false, fail),
     timetables: listAt(doc, 'timetables', false, fail),
     phases: listAt(doc, 'phases', false, fail),

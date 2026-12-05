@@ -153,6 +153,24 @@ describe('#798 — gen-known-labels: an example that does not read stops it befo
     expect(r.stdout).toBe('')
     expect(readFileSync(out).equals(before)).toBe(true)
   })
+  // Lumi's review of #811: a node object without a non-empty string id was
+  // written under `7`, `""` or `undefined`, with exit 0
+  it.each([
+    ['no id', (n) => delete n.id, 'has no non-empty string `id`'],
+    ['a number', (n) => (n.id = 7), 'has no non-empty string `id`'],
+    ['an empty string', (n) => (n.id = ''), 'has no non-empty string `id`'],
+  ])('a node whose id is %s stops it, and the existing output keeps its bytes', (_, change, reason) => {
+    const doc = desalination()
+    change(doc.nodes[0])
+    const dir = examplesWith({ desalination: JSON.stringify(doc) })
+    const out = committedCopy()
+    const before = readFileSync(out)
+    const r = run({ examples: dir, out })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain(`${resolve(dir, 'desalination.json')} does not read (\`nodes[0]\` ${reason})`)
+    expect(r.stdout).toBe('')
+    expect(readFileSync(out).equals(before)).toBe(true)
+  })
   it('write mode with no output file yet creates none', () => {
     const out = join(scratchDir(), 'known.generated.ts')
     const r = run({ examples: examplesWith({ desalination: undefined }), out })
