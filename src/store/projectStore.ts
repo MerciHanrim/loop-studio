@@ -9,6 +9,7 @@ import {
   LINEAGE_MAX,
   buildSelectiveApply,
   canonicalContent,
+  canonicalJson,
   computeThreeWay,
   countThreeWayConflicts,
   digestOfCanonical,
@@ -288,9 +289,50 @@ function liveContent() {
   return canonicalContent(d, { modelVersion: d.modelVersion })
 }
 /** the live graph's canonical digest — see {@link liveContent}. Kept identical
- *  to `revisionIO.currentTargetDigest()`, the value Apply checks it against. */
+ *  to `revisionIO.currentTargetDigest()`, the value Apply checks it against.
+ *  Always computed in full (the Export and Apply decisions use this); it also
+ *  records what it was computed from, for {@link displayDigest}. */
 function liveDigest(): string {
-  return digestOfCanonical(liveContent())
+  const d = liveDocument()
+  const content = canonicalContent(d, { modelVersion: d.modelVersion })
+  const digest = digestOfCanonical(content)
+  lastDigest = { rest: canonicalJson(withoutTables(content)), dataImports: d.dataImports, digest }
+  return digest
+}
+
+/**
+ * #794 — the last full digest, with what it was computed from: the canonical
+ * JSON of everything but the data-import tables, and the tables' own array.
+ * `canonicalContent` builds its `dataImports` part from `doc.dataImports` alone
+ * and no other part from it, so equal JSON of the rest and the same tables give
+ * the same content, hence the same digest. The tables are compared by identity:
+ * they are shared and never written in place (#634; `dataImportShared.test.ts`
+ * runs every writer, Undo and Redo over deep-frozen tables), and any change
+ * replaces the array.
+ */
+let lastDigest: { rest: string; dataImports: readonly ImportSourceTable[] | undefined; digest: string } | null = null
+
+function withoutTables(c: CanonicalContent): CanonicalContent {
+  const rest = { ...c }
+  delete rest.dataImports
+  return rest
+}
+
+/**
+ * #794 — the digest for the DISPLAY `dirty` flag only. When nothing the
+ * projection reads has changed since the last full digest (a selection, a node
+ * measured, the refresh that follows an Undo's own check), it is that digest,
+ * found by projecting everything but the tables (no table row is read or
+ * hashed); otherwise it is computed in full. The Export / Proposal / Apply
+ * decisions never use this: they call {@link liveDigest}.
+ */
+function displayDigest(): string {
+  const d = liveDocument()
+  if (lastDigest !== null && lastDigest.dataImports === d.dataImports) {
+    const rest = canonicalJson(canonicalContent({ ...d, dataImports: undefined }, { modelVersion: d.modelVersion }))
+    if (rest === lastDigest.rest) return lastDigest.digest
+  }
+  return liveDigest()
 }
 
 /** the cause last warned about by {@link dirtyAgainst}; `null` once the live
@@ -322,7 +364,7 @@ function invalidTarget(e: unknown): InvalidTargetRefusal {
 
 function dirtyAgainst(baselineDigest: string): boolean {
   try {
-    const dirty = liveDigest() !== baselineDigest
+    const dirty = displayDigest() !== baselineDigest // #794 — the display flag only
     invalidWarned = null
     return dirty
   } catch (e) {
@@ -906,6 +948,11 @@ setDocumentBoundarySink(() => {
 // project is open. The Export/Proposal DECISION never depends on this.
 let dirtyGen = 0
 let dirtyTimer: ReturnType<typeof setTimeout> | undefined
+// #794 — with no project open nothing reads the last digest: drop it, so it does
+// not keep a closed document's data-import tables in memory
+useProjectStore.subscribe((s) => {
+  if (!s.open) lastDigest = null
+})
 useGraphStore.subscribe(() => {
   if (!useProjectStore.getState().open) return
   const gen = ++dirtyGen
