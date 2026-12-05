@@ -7,10 +7,19 @@ import { STORAGE_KEY, serialize, type ImportSourceTable } from '../model/seriali
 import type { LoopEdge, LoopNode } from '../model/types'
 import { useDataImportStore } from './dataImportStore'
 import { useFrameStore } from './frameStore'
-import { useGraphStore } from './graphStore'
+import { liveDocument, useGraphStore } from './graphStore'
+import { canonicalContent, canonicalJson } from '../model/revision'
 import { useProjectStore } from './projectStore'
 import { currentTargetDigest } from './revisionIO'
 import { useUiStore } from './uiStore'
+import { sha256Js } from '../model/workspace'
+
+// every full digest hashes once through `sha256Js` (`digestOfCanonical`): counted, not changed
+vi.mock('../model/workspace', async (importOriginal) => {
+  const m = await importOriginal<typeof import('../model/workspace')>()
+  return { ...m, sha256Js: vi.fn(m.sha256Js) }
+})
+const hashes = () => vi.mocked(sha256Js).mock.calls.length
 
 // #794 — the DISPLAY `dirty` flag, action by action, while a project is open: after the
 // debounced refresh, `dirty` says whether the live content's digest differs from the
@@ -213,5 +222,84 @@ describe('#794 — the display dirty flag after each action, a project open', ()
     g().updateNodeData('p', { label: 'Q' } as never)
     vi.advanceTimersByTime(1000)
     expect(localStorage.getItem(STORAGE_KEY)).toContain('"Q"')
+  })
+})
+
+// #794 — the display digest reuses the last full one when the JSON of everything but the
+// data-import tables is equal and the tables are the same array. That holds only while the
+// projection builds its `dataImports` part from the tables alone and no other part from them.
+describe('#794 — the projection keeps the data-import tables apart', () => {
+  it('with the tables: the rest is the projection without them, and their part is theirs alone', () => {
+    const d = liveDocument()
+    expect(d.dataImports?.length).toBe(1)
+    const opts = { modelVersion: d.modelVersion }
+    const whole = canonicalContent(d, opts)
+    const { dataImports, ...rest } = whole
+    expect(canonicalJson(rest as typeof whole)).toBe(canonicalJson(canonicalContent({ ...d, dataImports: undefined }, opts)))
+    expect(dataImports).toEqual(canonicalContent({ nodes: [], edges: [], dataImports: d.dataImports }, opts).dataImports)
+    // and the same rest with other tables gives other content only in that part
+    const other = canonicalContent({ ...d, dataImports: [] }, opts)
+    expect(canonicalJson(other)).toBe(canonicalJson(rest as typeof whole))
+  })
+})
+
+// #794 — what each refresh hashes. The refresh runs 250 ms after a graph-store change and the
+// autosave 400 ms after it, so a 300 ms step counts the refresh alone.
+describe('#794 — the display refresh hashes the document only when its content changed', () => {
+  /** hashes during `f` */
+  const during = (f: () => void): number => {
+    const before = hashes()
+    f()
+    return hashes() - before
+  }
+
+  it.each(NOT_CONTENT)('not content: %s — no hash, still clean', (_name, act) => {
+    expect(during(() => { act(); settle() })).toBe(0)
+    expect(useProjectStore.getState().dirty).toBe(false)
+  })
+
+  it.each(CONTENT)('content: %s — one hash, dirty', (_name, act) => {
+    act()
+    expect(during(settle)).toBe(1)
+    expect(useProjectStore.getState().dirty).toBe(true)
+  })
+
+  it('Undo and Redo: one hash at the keypress, none in the refresh after it', () => {
+    g().updateNodeData('p', { label: 'Q' } as never)
+    settle()
+    nextEntry()
+    expect(during(() => g().undo())).toBe(1)
+    expect(useProjectStore.getState().dirty).toBe(false)
+    expect(during(settle)).toBe(0)
+    expect(during(() => g().redo())).toBe(1)
+    expect(useProjectStore.getState().dirty).toBe(true)
+    expect(during(settle)).toBe(0)
+  })
+
+  it('a selection after a content edit: no hash, still dirty', () => {
+    g().updateNodeData('p', { label: 'Q' } as never)
+    settle()
+    expect(during(() => { g().onNodesChange([{ type: 'select', id: 'p', selected: true }]); settle() })).toBe(0)
+    expect(useProjectStore.getState().dirty).toBe(true)
+  })
+
+  it('a closed project forgets the last digest: reopening the same content hashes it again', () => {
+    useProjectStore.getState().clear()
+    const header = { projectId: 'proj_00000000000000000000000794', revisionId: 'rev_000000000000000000000000794', parentId: null, role: 'revision' as const, lineage: [], meta: { tool: 'test', createdAt: '2026-12-05T00:00:00.000Z' }, baselineDigest: baseline }
+    expect(during(() => useProjectStore.getState()._setOpen(header))).toBe(1)
+    expect(useProjectStore.getState().dirty).toBe(false)
+    expect(during(() => { g().setSelection('p', null); settle() })).toBe(0)
+  })
+
+  it('Export decides on a full hash, even when the display has just computed one; the refresh after its commit reuses it', () => {
+    g().updateNodeData('p', { label: 'Q' } as never)
+    settle()
+    let n = 100
+    let plan: ReturnType<ReturnType<typeof useProjectStore.getState>['planRevision']> | undefined
+    expect(during(() => { plan = useProjectStore.getState().planRevision({ now: '2026-12-05T01:00:00Z', mint: (k) => `${k}_${String(n++).padStart(26, '0')}` }) })).toBeGreaterThanOrEqual(1)
+    if (!plan?.ok) throw new Error('the revision did not plan')
+    expect(useProjectStore.getState().commitRevisionExport(plan.plan)).toBe('committed')
+    expect(useProjectStore.getState().dirty).toBe(false)
+    expect(during(settle)).toBe(0)
   })
 })
