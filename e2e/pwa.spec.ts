@@ -478,3 +478,101 @@ test('Update with a run in progress — confirm applies and reloads', async ({ p
   // reloaded exactly once (the sentinel is gone)
   expect(await page.evaluate(() => (window as unknown as { __sentinel?: boolean }).__sentinel)).toBeUndefined()
 })
+
+// issue #759 — the bar also asks when a Monte Carlo run is in flight (`PwaUpdateBar`:
+// playback running OR Monte Carlo running); the two tests above start only the playback
+// run. Every wait below is on what the screen shows: the cost estimate back (Run enabled),
+// the run in flight (the play strip's Monte Carlo progress), the run over (its
+// distribution) — never a fixed delay. 20,000 runs x 200 steps of the sample graph keep
+// the run in flight for seconds, far longer than Update + Cancel take.
+const mcProgress = (page: Page) => page.locator('.pstrip__mcprog')
+
+/** starts a Monte Carlo run and closes its dialog, the run kept going */
+async function startMonteCarloAndKeepRunning(page: Page): Promise<void> {
+  await openMonteCarloDialog(page)
+  const dlg = page.locator('.mcdlg[aria-labelledby="mcdlg-title"]')
+  await expect(dlg).toBeVisible()
+  const nums = dlg.locator('.mcdlg__field input[type="number"]')
+  await nums.nth(0).fill('20000')
+  await nums.nth(0).press('Tab')
+  await nums.nth(1).fill('200')
+  await nums.nth(1).press('Tab')
+  const run = dlg.locator('.mcdlg__foot .btn--run')
+  await expect(run).toHaveText(/20000/)
+  await expect(run).toBeEnabled({ timeout: 30_000 }) // disabled while the cost is "estimating…"
+  await run.click()
+  await expect(dlg.locator('.mcdlg__progress')).toBeVisible()
+  await expect(mcProgress(page)).toBeVisible()
+  // while the dialog is open its scrim covers the bar: Update cannot be pressed
+  const update = await page.locator('.pwa-update button', { hasText: 'Update' }).boundingBox()
+  expect(update).not.toBeNull()
+  const covered = await page.evaluate(
+    ([x, y]) => !!document.elementFromPoint(x, y)?.closest('.mcdlg__scrim'),
+    [update!.x + update!.width / 2, update!.y + update!.height / 2],
+  )
+  expect(covered).toBe(true)
+  await dlg.getByRole('button', { name: /close \(keep running\)/i }).click()
+  await expect(dlg).toHaveCount(0)
+}
+
+test('Update with a Monte Carlo run in flight asks once more; cancel keeps the run and the bar, and does not reload', async ({
+  page,
+}) => {
+  await setGen(page, 'a')
+  await installAndControl(page)
+  const base = (await stamp(page)).trim()
+  await page.evaluate(() => ((window as unknown as { __sentinel: boolean }).__sentinel = true))
+  await stageUpdate(page, 'b')
+  await expect(page.locator('.pwa-update')).toBeVisible()
+
+  await startMonteCarloAndKeepRunning(page)
+  await expect(mcProgress(page)).toBeVisible() // in flight right before Update
+  await page.locator('.pwa-update button', { hasText: 'Update' }).click()
+  const dlg = page.locator('.mcdlg--confirm')
+  await expect(dlg).toBeVisible()
+  await expect(dlg).toContainText(/run is in progress/i)
+  await dlg.getByRole('button', { name: /^cancel$/i }).click()
+  await expect(dlg).toHaveCount(0)
+
+  await expect(mcProgress(page)).toBeVisible() // still in flight right after Cancel
+  await expect(page.locator('.pwa-update')).toBeVisible()
+  expect(await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => !!r?.waiting))).toBe(true)
+
+  // the run ends on its own, in the same page: no reload happened meanwhile
+  await expect(mcProgress(page)).toHaveCount(0, { timeout: 90_000 })
+  await expect(page.locator('.dist')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { __sentinel?: boolean }).__sentinel)).toBe(true)
+  expect((await stamp(page)).trim()).toBe(base)
+  await expect(page.locator('.pwa-update')).toBeVisible()
+})
+
+test('Update with a Monte Carlo run in flight — confirm reloads once into the new generation and the run is over', async ({
+  page,
+}) => {
+  await setGen(page, 'a')
+  await installAndControl(page)
+  await page.evaluate(() => ((window as unknown as { __sentinel: boolean }).__sentinel = true))
+  await stageUpdate(page, 'b')
+  await expect(page.locator('.pwa-update')).toBeVisible()
+
+  await startMonteCarloAndKeepRunning(page)
+  await expect(mcProgress(page)).toBeVisible() // in flight right before Update
+  let loads = 0
+  page.on('load', () => loads++)
+  await page.locator('.pwa-update button', { hasText: 'Update' }).click()
+  const dlg = page.locator('.mcdlg--confirm')
+  await expect(dlg).toBeVisible()
+  await expect(dlg).toContainText(/run is in progress/i)
+  await Promise.all([
+    page.waitForEvent('load'),
+    dlg.getByRole('button', { name: /apply and reload|적용하고 다시 로드/i }).click(),
+  ])
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await expect(page.locator('.canvas .react-flow')).toBeVisible()
+  // reloaded exactly once, into generation B, with no run in flight and no update waiting
+  expect(loads).toBe(1)
+  expect(await page.evaluate(() => (window as unknown as { __sentinel?: boolean }).__sentinel)).toBeUndefined()
+  expect(await stamp(page)).toContain('pwagenB')
+  await expect(mcProgress(page)).toHaveCount(0)
+  await expect(page.locator('.pwa-update')).toHaveCount(0)
+})
