@@ -8,7 +8,7 @@ import type { LoopEdge, LoopNode } from '../model/types'
 import { useDataImportStore } from './dataImportStore'
 import { useFrameStore } from './frameStore'
 import { liveDocument, useGraphStore } from './graphStore'
-import { canonicalContent, canonicalJson } from '../model/revision'
+import { canonicalContent, canonicalJson, dataImportTableJson } from '../model/revision'
 import { useProjectStore } from './projectStore'
 import { currentTargetDigest } from './revisionIO'
 import { useUiStore } from './uiStore'
@@ -20,6 +20,12 @@ vi.mock('../model/workspace', async (importOriginal) => {
   return { ...m, sha256Js: vi.fn(m.sha256Js) }
 })
 const hashes = () => vi.mocked(sha256Js).mock.calls.length
+// #794 — the display digest reads a data-import table through `dataImportTableJson`, once per table object: counted
+vi.mock('../model/revision', async (importOriginal) => {
+  const m = await importOriginal<typeof import('../model/revision')>()
+  return { ...m, dataImportTableJson: vi.fn(m.dataImportTableJson) }
+})
+const tableReads = () => vi.mocked(dataImportTableJson).mock.calls.length
 
 // #794 — the DISPLAY `dirty` flag, action by action, while a project is open: after the
 // debounced refresh, `dirty` says whether the live content's digest differs from the
@@ -301,5 +307,71 @@ describe('#794 — the display refresh hashes the document only when its content
     expect(useProjectStore.getState().commitRevisionExport(plan.plan)).toBe('committed')
     expect(useProjectStore.getState().dirty).toBe(false)
     expect(during(settle)).toBe(0)
+  })
+})
+
+// #794 — the display digest keeps each data-import table's canonical text per table object, so a
+// content edit reads only the tables that are new to it. Every result stays the full digest (the
+// `after()` check compares the flag with a digest computed in full).
+describe('#794 — the display digest reads a data-import table only when it is a new object', () => {
+  /** table reads and hashes during `f` */
+  const during = (f: () => void): { reads: number; hashes: number } => {
+    const r = tableReads()
+    const h = hashes()
+    f()
+    return { reads: tableReads() - r, hashes: hashes() - h }
+  }
+  const edit = (label: string) => () => {
+    g().updateNodeData('p', { label } as never)
+    settle()
+    nextEntry()
+  }
+
+  it('opening the project read the table once; content edits after it read no table and still hash once each', () => {
+    // the fixture opens the project by exporting a first revision; the display check at its
+    // commit is the first display digest, and it read the one table
+    expect(vi.mocked(dataImportTableJson).mock.calls.filter(([e]) => e === tables()[0]).length).toBe(1)
+    expect(during(edit('Q'))).toEqual({ reads: 0, hashes: 1 })
+    expect(after()).toEqual({ dirty: true, digest: 'changed' })
+    expect(during(edit('R'))).toEqual({ reads: 0, hashes: 1 })
+    expect(during(() => { drag('p', 300, 40); settle() })).toEqual({ reads: 0, hashes: 1 })
+    expect(after()).toEqual({ dirty: true, digest: 'changed' })
+  })
+
+  it('a rename, a refresh or an import reads only the table it made; Undo and Redo read none', () => {
+    edit('Q')()
+    expect(during(() => { expect(g().renameDataImportTable(parts().sourceTableId, 'Spares')).toEqual({ ok: true }); settle() }).reads).toBe(1)
+    nextEntry()
+    expect(during(() => { refresh(tables()[0], [['key', 'cost'], ['p1', '6'], ['p2', '7']], []); settle() }).reads).toBe(1)
+    nextEntry()
+    expect(during(() => { importTable(['key', 'name'], [['w1', 'Ember']], ['key', 'label'], 'Widgets'); settle() }).reads).toBe(1)
+    expect(after().dirty).toBe(true)
+    nextEntry()
+    expect(during(() => { g().undo(); g().undo(); g().undo(); settle() }).reads).toBe(0)
+    expect(after()).toEqual({ dirty: true, digest: 'changed' }) // the label edit is still there
+    expect(during(() => { g().undo(); settle() }).reads).toBe(0)
+    expect(after()).toEqual({ dirty: false, digest: 'baseline' })
+    expect(during(() => { g().redo(); g().redo(); g().redo(); g().redo(); settle() }).reads).toBe(0)
+    expect(after()).toEqual({ dirty: true, digest: 'changed' })
+  })
+
+  it('Export decides without the kept texts: its plan reads no table text and hashes in full', () => {
+    edit('Q')()
+    let n = 200
+    const d = during(() => {
+      const p = useProjectStore.getState().planRevision({ now: '2026-12-05T02:00:00Z', mint: (k) => `${k}_${String(n++).padStart(26, '0')}` })
+      expect(p.ok).toBe(true)
+    })
+    expect(d.reads).toBe(0)
+    expect(d.hashes).toBeGreaterThanOrEqual(1)
+  })
+
+  it('a closed project empties the kept texts: the next display digest reads the table again', () => {
+    edit('Q')()
+    edit('R')()
+    useProjectStore.getState().clear()
+    const header = { projectId: 'proj_00000000000000000000000794', revisionId: 'rev_000000000000000000000000794', parentId: null, role: 'revision' as const, lineage: [], meta: { tool: 'test', createdAt: '2026-12-05T00:00:00.000Z' }, baselineDigest: baseline }
+    expect(during(() => useProjectStore.getState()._setOpen(header))).toEqual({ reads: 1, hashes: 1 })
+    expect(after()).toEqual({ dirty: true, digest: 'changed' })
   })
 })

@@ -16,7 +16,7 @@ import {
   readParameterData,
   readRegisterData,
 } from './model'
-import { normalizeGraph, readDataImports, readSavedFrames, schemaForModelVersion } from './serialize'
+import { keepDataImportTables, normalizeGraph, readDataImportTable, readDataImports, readSavedFrames, schemaForModelVersion } from './serialize'
 import type { ImportSourceTable, RecommendedRunConfig, SavedFrame } from './serialize'
 import type { FlowNodeKind, LoopEdge, LoopNode } from './types'
 import { hasKindsTable, hasModelLayer, hasTableMeaning, hasTimetables, hasUnits, isModelSemanticsLabel, modelSemanticsLabel, type ModelSemanticsLabel, type ModelSemanticsVersion } from './modelVersion'
@@ -735,31 +735,7 @@ export function canonicalContent(
   // Absent ⇒ ≤ v7 bytes untouched (R8-INV-2).
   if (modelLayer) {
     const dataImports = readDataImports(doc.dataImports)
-    if (dataImports.length > 0) {
-      out.dataImports = dataImports.map((t) => ({
-        sourceTableId: t.sourceTableId,
-        label: t.label,
-        columns: t.columns.map((c) =>
-          c.refTableId
-            ? { sourceColumnId: c.sourceColumnId, role: c.role, header: c.header, refTableId: c.refTableId }
-            : { sourceColumnId: c.sourceColumnId, role: c.role, header: c.header },
-        ),
-        // §R8-2.1 — each map's keys are sorted by `sourceColumnId` (never the
-        // live object's insertion order): two rows with equal values built in
-        // a different column order must project identical bytes, or their
-        // digests would differ for no real content difference.
-        rows: t.rows.map((r) => ({
-          sourceKey: r.sourceKey,
-          number: Object.fromEntries(
-            Object.keys(r.number)
-              .sort()
-              .map((k) => [k, numOrThrow(r.number[k], `dataImports row ${r.sourceKey} number.${k}`, { type: 'importRow', id: r.sourceKey, field: k })]),
-          ),
-          label: Object.fromEntries(Object.keys(r.label).sort().map((k) => [k, r.label[k]])),
-          foreignKey: Object.fromEntries(Object.keys(r.foreignKey).sort().map((k) => [k, r.foreignKey[k]])),
-        })),
-      }))
-    }
+    if (dataImports.length > 0) out.dataImports = dataImports.map(projectDataImportTable)
   }
   // loop-model/3 (SEMANTICS-M3.md §M3-6) — `kinds` AFTER `dataImports`, BEFORE
   // `modelSemantics`, only at a version with a kinds table, only when ≥ 1
@@ -817,6 +793,89 @@ export function canonicalJson(x: CanonicalContent): string {
   return JSON.stringify(x)
 }
 
+/** §R8-2.1 — one data-import table, read by `readDataImports`, in its canonical
+ *  form: `sourceTableId`, `label`, `columns`, `rows`. It reads this table alone. */
+function projectDataImportTable(t: ImportSourceTable): NonNullable<CanonicalContent['dataImports']>[number] {
+  return {
+    sourceTableId: t.sourceTableId,
+    label: t.label,
+    columns: t.columns.map((c) =>
+      c.refTableId
+        ? { sourceColumnId: c.sourceColumnId, role: c.role, header: c.header, refTableId: c.refTableId }
+        : { sourceColumnId: c.sourceColumnId, role: c.role, header: c.header },
+    ),
+    // §R8-2.1 — each map's keys are sorted by `sourceColumnId` (never the
+    // live object's insertion order): two rows with equal values built in
+    // a different column order must project identical bytes, or their
+    // digests would differ for no real content difference.
+    rows: t.rows.map((r) => ({
+      sourceKey: r.sourceKey,
+      number: Object.fromEntries(
+        Object.keys(r.number)
+          .sort()
+          .map((k) => [k, numOrThrow(r.number[k], `dataImports row ${r.sourceKey} number.${k}`, { type: 'importRow', id: r.sourceKey, field: k })]),
+      ),
+      label: Object.fromEntries(Object.keys(r.label).sort().map((k) => [k, r.label[k]])),
+      foreignKey: Object.fromEntries(Object.keys(r.foreignKey).sort().map((k) => [k, r.foreignKey[k]])),
+    })),
+  }
+}
+
+/** #794 — one data-import table entry's part of the canonical JSON, frozen. */
+export type DataImportTableJson = { readonly sourceTableId: string; readonly json: string }
+
+/**
+ * #794 — one raw data-import table entry, read and projected on its own, as the
+ * text `canonicalJson` writes for it inside the `dataImports` array; `null` when
+ * the read drops the entry on its own (see `readDataImportTable`). The result
+ * depends on this entry alone, so a caller may keep it per entry object while the
+ * entry is never written in place (#634). The rules across tables (duplicate ids,
+ * the table cap) are not applied here: {@link canonicalJsonWithTables} applies
+ * them on every call.
+ */
+export function dataImportTableJson(entry: unknown): DataImportTableJson | null {
+  const t = readDataImportTable(entry)
+  if (t === null) return null
+  return Object.freeze({ sourceTableId: t.sourceTableId, json: JSON.stringify(projectDataImportTable(t)) })
+}
+
+/** the top-level keys `canonicalContent` writes AFTER `dataImports`, in order
+ *  (a test checks this against `canonicalContent` itself) */
+export const KEYS_AFTER_DATA_IMPORTS = ['kinds', 'time', 'timetables', 'phases', 'modelSemantics'] as const
+
+/**
+ * #794 — the same text as `canonicalJson(canonicalContent(doc))`, built from
+ * `rest` (the canonical content of the document WITHOUT its data-import tables,
+ * under the model layer) and each table entry's text from `tableJson` (usually
+ * {@link dataImportTableJson}, or a cache of it). The rules across tables run
+ * here on every call, the same as `readDataImports`: at most `DI_TABLES_MAX`
+ * tables, the first of a duplicated id wins. Returns the whole text only; no
+ * table's text is handed back on its own.
+ */
+export function canonicalJsonWithTables(
+  rest: CanonicalContent,
+  rawDataImports: unknown,
+  tableJson: (entry: unknown) => DataImportTableJson | null,
+): string {
+  const tables = keepDataImportTables(rawDataImports, tableJson, (t) => t.sourceTableId)
+  if (tables.length === 0) return canonicalJson(rest)
+  const tablesText = '[' + tables.map((t) => t.json).join(',') + ']'
+  const after = KEYS_AFTER_DATA_IMPORTS as readonly string[]
+  const parts: string[] = []
+  let placed = false
+  for (const [k, v] of Object.entries(rest)) {
+    if (k === 'dataImports') continue
+    if (!placed && after.includes(k)) {
+      parts.push(JSON.stringify('dataImports') + ':' + tablesText)
+      placed = true
+    }
+    if (v === undefined) continue // as JSON.stringify drops it
+    parts.push(JSON.stringify(k) + ':' + JSON.stringify(v))
+  }
+  if (!placed) parts.push(JSON.stringify('dataImports') + ':' + tablesText)
+  return '{' + parts.join(',') + '}'
+}
+
 /** §R4.4 — `fullContentDigest` = SHA-256 (lowercase hex) of the UTF-8 bytes of
  *  `canonicalJson(canonicalContent(doc))`. Web Crypto where present, the
  *  synchronous `sha256Js` (`@noble/hashes`) elsewhere (shared with
@@ -845,7 +904,12 @@ export async function fullContentDigest(
  *  synchronous SHA-256 of `@noble/hashes`).
  *  Used where the caller has the projection in hand and wants no `await`. */
 export function digestOfCanonical(c: CanonicalContent): string {
-  return sha256Js(utf8Bytes(canonicalJson(c)))
+  return digestOfCanonicalJson(canonicalJson(c))
+}
+
+/** the digest of canonical JSON text already written (see {@link canonicalJsonWithTables}) */
+export function digestOfCanonicalJson(json: string): string {
+  return sha256Js(utf8Bytes(json))
 }
 
 // ── §R2-5 — the ordered read pipeline for one revision / proposal side ─────
