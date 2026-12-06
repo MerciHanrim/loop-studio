@@ -20,7 +20,7 @@ vi.mock('../model/workspace', async (importOriginal) => {
   return { ...m, sha256Js: vi.fn(m.sha256Js) }
 })
 const hashes = () => vi.mocked(sha256Js).mock.calls.length
-// #794 — the display digest reads a data-import table through `dataImportTableJson`, once per table object: counted
+// #794 — the display digest reads a data-import table through `dataImportTableJson`: counted, not changed
 vi.mock('../model/revision', async (importOriginal) => {
   const m = await importOriginal<typeof import('../model/revision')>()
   return { ...m, dataImportTableJson: vi.fn(m.dataImportTableJson) }
@@ -310,7 +310,7 @@ describe('#794 — the display refresh hashes the document only when its content
   })
 })
 
-// #794 — the display digest keeps each data-import table's canonical text per table object, so a
+// #794 — the display digest keeps the canonical text of each current data-import table object, so a
 // content edit reads only the tables that are new to it. Every result stays the full digest (the
 // `after()` check compares the flag with a digest computed in full).
 describe('#794 — the display digest reads a data-import table only when it is a new object', () => {
@@ -338,20 +338,39 @@ describe('#794 — the display digest reads a data-import table only when it is 
     expect(after()).toEqual({ dirty: true, digest: 'changed' })
   })
 
-  it('a rename, a refresh or an import reads only the table it made; Undo and Redo read none', () => {
+  // only the current tables' texts are kept (not one per table object the undo history holds),
+  // so Undo or Redo back to an earlier table object reads that table again, once
+  it('a rename, a refresh or an import reads only the table it made; Undo and Redo read a table only when it was replaced', () => {
+    const step = (f: () => void) => during(() => { f(); settle() }).reads
     edit('Q')()
-    expect(during(() => { expect(g().renameDataImportTable(parts().sourceTableId, 'Spares')).toEqual({ ok: true }); settle() }).reads).toBe(1)
+    expect(step(() => expect(g().renameDataImportTable(parts().sourceTableId, 'Spares')).toEqual({ ok: true }))).toBe(1)
     nextEntry()
-    expect(during(() => { refresh(tables()[0], [['key', 'cost'], ['p1', '6'], ['p2', '7']], []); settle() }).reads).toBe(1)
+    expect(step(() => refresh(tables()[0], [['key', 'cost'], ['p1', '6'], ['p2', '7']], []))).toBe(1)
     nextEntry()
-    expect(during(() => { importTable(['key', 'name'], [['w1', 'Ember']], ['key', 'label'], 'Widgets'); settle() }).reads).toBe(1)
+    expect(step(() => importTable(['key', 'name'], [['w1', 'Ember']], ['key', 'label'], 'Widgets'))).toBe(1)
     expect(after().dirty).toBe(true)
     nextEntry()
-    expect(during(() => { g().undo(); g().undo(); g().undo(); settle() }).reads).toBe(0)
+    expect(step(() => g().undo())).toBe(0) // the import: the refreshed table is still current
+    expect(step(() => g().undo())).toBe(1) // the refresh: the renamed table again
+    expect(step(() => g().undo())).toBe(1) // the rename: the first table again
     expect(after()).toEqual({ dirty: true, digest: 'changed' }) // the label edit is still there
-    expect(during(() => { g().undo(); settle() }).reads).toBe(0)
+    expect(step(() => g().undo())).toBe(0) // the label: no table changed
     expect(after()).toEqual({ dirty: false, digest: 'baseline' })
-    expect(during(() => { g().redo(); g().redo(); g().redo(); g().redo(); settle() }).reads).toBe(0)
+    expect(step(() => g().redo())).toBe(0)
+    expect(step(() => g().redo())).toBe(1)
+    expect(step(() => g().redo())).toBe(1)
+    expect(step(() => g().redo())).toBe(1) // the import: the new table again, the refreshed one kept
+    expect(after()).toEqual({ dirty: true, digest: 'changed' })
+  })
+
+  it('renaming a table many times keeps no earlier table: Undo back to any of them reads it again', () => {
+    edit('Q')()
+    const id = parts().sourceTableId
+    for (let i = 1; i <= 5; i++) {
+      expect(during(() => { expect(g().renameDataImportTable(id, `Spares ${i}`)).toEqual({ ok: true }); settle() }).reads).toBe(1)
+      nextEntry()
+    }
+    for (let i = 1; i <= 5; i++) expect(during(() => { g().undo(); settle() }).reads).toBe(1)
     expect(after()).toEqual({ dirty: true, digest: 'changed' })
   })
 

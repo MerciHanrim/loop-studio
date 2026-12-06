@@ -301,6 +301,7 @@ function liveDigest(): string {
   const content = canonicalContent(d, { modelVersion: d.modelVersion })
   const digest = digestOfCanonical(content)
   lastDigest = { rest: canonicalJson(withoutTables(content)), dataImports: d.dataImports, digest }
+  tableJsonCache = keptFor(d.dataImports, tableJsonCache)
   return digest
 }
 
@@ -328,20 +329,37 @@ function withoutTables(c: CanonicalContent): CanonicalContent {
  * (`dataImportTableJson`), and an entry is never written in place (#634, as
  * above), so an entry seen before gives the same text; a new or replaced table
  * is a new object and is read afresh. The texts are frozen strings and never
- * leave this module: {@link displayDigest} hands out only the whole digest. A
- * WeakMap, so a table no longer held anywhere (store, history) is dropped with
- * it; emptied when no project is open.
+ * leave this module: {@link displayDigest} hands out only the whole digest.
+ * Only the entries of the tables array last digested are kept, so the memory is
+ * one text per current table: a table the undo history still holds is not
+ * (a WeakMap would keep one text per renamed or refreshed table for as long as
+ * the history holds it), and Undo / Redo across a table change reads that table
+ * again. Emptied when no project is open.
  */
-let tableJsonCache = new WeakMap<object, DataImportTableJson | null>()
+let tableJsonCache = new Map<object, DataImportTableJson | null>()
 
-function cachedTableJson(entry: unknown): DataImportTableJson | null {
-  if (typeof entry !== 'object' || entry === null) return dataImportTableJson(entry)
-  let v = tableJsonCache.get(entry)
-  if (v === undefined) {
-    v = dataImportTableJson(entry)
-    tableJsonCache.set(entry, v)
+/** the entries of `tables` that `cache` holds, and nothing else */
+function keptFor(tables: readonly unknown[] | undefined, cache: Map<object, DataImportTableJson | null>) {
+  const next = new Map<object, DataImportTableJson | null>()
+  if (cache.size === 0 || !Array.isArray(tables)) return next
+  for (const entry of tables) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const v = cache.get(entry)
+    if (v !== undefined) next.set(entry, v)
   }
-  return v
+  return next
+}
+
+/** reads an entry's text from `kept`, or afresh, and records it in `next` */
+function tableJsonInto(kept: Map<object, DataImportTableJson | null>, next: Map<object, DataImportTableJson | null>) {
+  return (entry: unknown): DataImportTableJson | null => {
+    if (typeof entry !== 'object' || entry === null) return dataImportTableJson(entry)
+    let v = next.get(entry)
+    if (v === undefined) v = kept.get(entry)
+    if (v === undefined) v = dataImportTableJson(entry)
+    next.set(entry, v)
+    return v
+  }
 }
 
 /**
@@ -360,7 +378,9 @@ function displayDigest(): string {
   const rest = canonicalContent({ ...d, dataImports: undefined }, { modelVersion: d.modelVersion })
   const restJson = canonicalJson(rest)
   if (lastDigest !== null && lastDigest.dataImports === d.dataImports && lastDigest.rest === restJson) return lastDigest.digest
-  const digest = digestOfCanonicalJson(canonicalJsonWithTables(rest, d.dataImports, cachedTableJson))
+  const next = new Map<object, DataImportTableJson | null>()
+  const digest = digestOfCanonicalJson(canonicalJsonWithTables(rest, d.dataImports, tableJsonInto(tableJsonCache, next)))
+  tableJsonCache = next
   lastDigest = { rest: restJson, dataImports: d.dataImports, digest }
   return digest
 }
@@ -983,7 +1003,7 @@ let dirtyTimer: ReturnType<typeof setTimeout> | undefined
 useProjectStore.subscribe((s) => {
   if (s.open) return
   lastDigest = null
-  tableJsonCache = new WeakMap()
+  tableJsonCache = new Map()
 })
 useGraphStore.subscribe(() => {
   if (!useProjectStore.getState().open) return
