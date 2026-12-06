@@ -191,17 +191,19 @@
      The run bar sits ABOVE the sheet scrim so Play / Step / Reset stay
      clickable while a sheet is open; each sheet panel is pushed above the run
      bar (scrim padding-bottom) so its Close is never hidden. The PWA update
-     bar is above every sheet and anchored at the TOP, clear of it all; issue
+     bar is above every sheet and anchored at the TOP, clear of it all (since
+     issue #808 in the page, in the top stack with the notices; a sheet's panel
+     stays below that stack, scrim padding-top); issue
      #307 put it BELOW the tour and the dialogs, which are modal: while one is
      open the bar sits behind its scrim and is inert (src/ui/overlayStack.ts),
      and it is back, unchanged, when it closes. */
   --z-runbar: 45;
   --z-sheet: 40;
   /* The first-run "Open a file" card is part of the page, not an overlay: it
-     sits above the canvas and BELOW every sheet and dialog. It used to share
-     `--z-runbar`, which put it over an open sheet: measured at 320x640, it
-     covered the first row of the More sheet and took the tap. */
-  --z-openhint: 35;
+     sits BELOW every sheet and dialog. It used to share `--z-runbar`, which put
+     it over an open sheet: measured at 320x640, it covered the first row of the
+     More sheet and took the tap. Since issue #808 it is in the page flow, in the
+     top stack under the top bar (no z-index of its own). */
   /* The phone's selection panel (docs/mobile.md §MV5b) is part of the page
      too: above the canvas and its rail, BELOW every sheet, which covers it. */
   --z-selpanel: 38;
@@ -8044,6 +8046,11 @@ input[type='number']::-webkit-inner-spin-button {
     justify-content: flex-end;
     /* keep the sheet panel above the fixed run bar so its Close is reachable */
     padding-bottom: var(--mob-runbar-real, calc(var(--mob-runbar-h) + var(--sai-bottom)));
+    /* issue #808 — and below the top stack while it shows (its notices and update bar
+       stay above this scrim and usable): the panel no longer rises under them. The
+       variable is the stack's measured bottom edge (src/ui/topStack.ts), absent while
+       the stack is empty, so a sheet then opens as it did. */
+    padding-top: var(--top-stack-bottom, 0px);
   }
   .sheet {
     background: var(--bg-panel);
@@ -8210,14 +8217,13 @@ input[type='number']::-webkit-inner-spin-button {
     max-height: calc(100dvh - var(--sai-top) - var(--sai-bottom) - 16px);
   }
 
-  /* ---- "open a file" first-run hint (§MV6) — no account sync ---- */
+  /* ---- "open a file" first-run hint (§MV6) — no account sync ----
+     Issue #808 — the last part of the top stack under the top bar (App.tsx), not fixed
+     over the canvas at the top bar + 16 px, where it covered the notices and their
+     Dismiss. No z-index: it is part of the page, under every sheet and dialog. */
   .openhint {
-    position: fixed;
-    left: 50%;
-    top: calc(var(--mob-topbar-h) + var(--sai-top) + 16px);
-    transform: translateX(-50%);
-    z-index: var(--z-openhint);
-    width: min(320px, calc(100vw - 24px));
+    flex-shrink: 0;
+    width: min(320px, 100%);
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -8318,15 +8324,30 @@ input[type='number']::-webkit-inner-spin-button {
     overscroll-behavior: contain;
   }
 
-  /* ---- PWA update bar: TOP, above every sheet, below the dialogs (§MV8a / §MV-D19) ---- */
+  /* ---- PWA update bar: TOP, above every sheet, below the dialogs (§MV8a / §MV-D19) ----
+     Issue #808 — in the top stack under the top bar (App.tsx), after the notices, not
+     fixed over them: fixed at the top bar + 6 px it covered the autosave notice's Export.
+     `position: relative` + its z-index keep it above a sheet's scrim as before; the
+     notices keep theirs the same way (they were above every sheet, fixed at the dialogs'
+     z-index; a modal makes both inert, src/ui/overlayStack.ts). */
   .pwa-update {
-    top: calc(var(--mob-topbar-h) + var(--sai-top) + 6px);
+    position: relative;
+    top: auto;
     bottom: auto;
-    left: calc(8px + var(--sai-left));
-    right: calc(8px + var(--sai-right));
+    left: auto;
     transform: none;
+    width: 100%;
     max-width: none;
+    flex-shrink: 0;
     z-index: var(--z-pwa-update);
+  }
+  .boot-notices {
+    position: relative;
+    z-index: var(--z-pwa-update);
+  }
+  .top-stack:has(.pwa-update) {
+    padding: 6px calc(8px + var(--sai-right)) 6px calc(8px + var(--sai-left));
+    border-bottom: 1px solid var(--line-1);
   }
 
   /* React Flow zoom / fit controls: 44px touch targets, clear of the run bar.
@@ -8647,29 +8668,56 @@ input[type='number']::-webkit-inner-spin-button {
   border: 0;
 }
 
-/* the fixed notices at the top: the one-time boot notice (SEMANTICS-R.md §R8 reboot rule),
-   a language that failed to load, an autosave that failed. Issue #614 item 5 — they shared
-   one fixed place and one z-index, so a second one painted over the first and covered its
-   Dismiss; now one fixed column holds them, stacked in App.tsx's order. The column takes no
-   pointer where no notice is, and is not drawn with none. */
-.boot-notices {
-  position: fixed;
-  top: calc(8px + var(--sai-top));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-mc-dialog);
+/* the notices at the top: the one-time boot notice (SEMANTICS-R.md §R8 reboot rule),
+   a language that failed to load, an autosave that failed, the changes a reload could not
+   keep. Issue #614 item 5 — they shared one fixed place and one z-index, so a second one
+   painted over the first and covered its Dismiss; one column holds them, stacked in
+   App.tsx's order. Issue #808 — that column was fixed over the menu bar and the tool row
+   and took the clicks there (and, with long words, on the canvas below them); it is now
+   the first part of the top stack, a strip in the page under the toolbar like the notice
+   rail under it (the phone's update bar and open-file card follow it there): empty, it
+   takes no room; showing, the canvas is that much shorter. Past half the window it
+   scrolls, so every notice can be read and every button reached when many show at once.
+   The update bar stays fixed at the bottom on the desktop (out of the strip's flow). */
+/* the stack comes before the toolbar in the page's order (App.tsx: the keyboard meets the
+   notices first, as before #808) and is drawn under it */
+.app > .toolbar {
+  order: -1;
+}
+.top-stack {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  pointer-events: none;
+  flex-shrink: 0;
+  gap: 6px;
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-app);
 }
-.boot-notices:empty {
+/* drawn only with something in it (the phone adds the update bar, below) */
+.top-stack:has(.boot-notice, .openhint) {
+  padding: 6px calc(12px + var(--sai-right)) 6px calc(12px + var(--sai-left));
+  border-bottom: 1px solid var(--line-1);
+}
+.boot-notices {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.boot-notices:empty,
+.top-stack__slot:empty {
   display: none;
 }
+.top-stack__slot {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
 .boot-notice {
-  pointer-events: auto;
-  max-width: min(560px, calc(100vw - 24px));
+  max-width: min(560px, 100%);
   display: flex;
   align-items: center;
   gap: 12px;

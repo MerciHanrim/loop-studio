@@ -49,7 +49,7 @@ import { useAutoFrameStore, hasAutoFrames } from '../store/autoFrameStore'
 import { WORTH_IT_FLOOR } from './frames/autoFrames'
 import { CanvasHintNote } from './HintNote'
 import { useHintEligible } from './useHintEligible'
-import { NOTICE_RAIL_ID, RailOrPanel } from '../ui/noticeRail'
+import { NOTICE_RAIL_ID, RailOrPanel, TOP_STACK_ID } from '../ui/noticeRail'
 import { canvasFitInsets, viewportForRect } from './canvasFit'
 import { useHintStore, useTier3Ready, useLargeGraphInteractionGate } from '../store/hintStore'
 import { useTourStore } from '../store/tourStore'
@@ -399,11 +399,17 @@ export function Canvas() {
   // between detached and re-attached the observer with a new reference, so a
   // resize to 560 px and back left the camera 108 px off. The rail's height is
   // read afresh on every callback, so a rebuilt rail element is no problem.
+  // Issue #808 — the top stack (App.tsx `.top-stack`: the notices, and on the
+  // phone the update bar and the open-file card) sits directly above the rail, in
+  // the page too, on the desktop AND the phone: its height counts with the
+  // rail's, and the shift runs on the phone as well (the rail is empty there, so
+  // only the top stack changing moves anything).
   useEffect(() => {
-    if (isMobile || typeof ResizeObserver === 'undefined') return
+    if (typeof ResizeObserver === 'undefined') return
     const pane = rfStore.getState().domNode
     if (!pane) return
-    const railHeight = () => document.getElementById(NOTICE_RAIL_ID)?.getBoundingClientRect().height ?? 0
+    const height = (id: string) => document.getElementById(id)?.getBoundingClientRect().height ?? 0
+    const railHeight = () => height(NOTICE_RAIL_ID) + height(TOP_STACK_ID)
     let lastRail = railHeight()
     const ro = new ResizeObserver(() => {
       const h = railHeight()

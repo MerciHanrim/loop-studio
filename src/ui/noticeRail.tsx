@@ -18,6 +18,10 @@ import { Panel } from '@xyflow/react'
 import { railRef, useNoticeRail } from './noticeRailStore'
 
 export const NOTICE_RAIL_ID = 'notice-rail'
+/** issue #808 — the top stack (App.tsx `.top-stack`: the notices, the phone's update bar
+ *  and open-file card), directly above the rail: the canvas keeps its picture when either
+ *  changes height (Canvas.tsx) */
+export const TOP_STACK_ID = 'top-stack'
 
 // the rail's element is kept in ./noticeRailStore, which `railRef` writes and
 // `useNoticeRail` reads (#712: a module of its own, so this file exports only
