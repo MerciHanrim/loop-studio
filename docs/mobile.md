@@ -475,7 +475,10 @@ session is still `pristineSample`: the line *"No account sync — open a saved
 file or a Share link to view it here."*, an **Open a file** button (the same
 file picker as `More` → `Import file`), and a note that Graph/Workspace JSON
 come from desktop Export. It disappears the moment any document / template /
-Share link loads.
+Share link loads. Since issue #808 the card is part of the page: the last part
+of the top stack under the top bar (after the notices and the update bar, MV8a),
+not fixed over the canvas, where it covered the start and language notices'
+Dismiss.
 
 ## MV7. Safe area, touch targets, overflow
 
@@ -511,11 +514,16 @@ exclusive overlay set — a pending update is orthogonal to viewing a diagram an
 must not be dismissed just because a sheet opened, nor block a sheet from
 opening. Its mobile placement rules:
 
-- **Position — top.** On mobile the bar is fixed **directly below the compact
-  top bar** (`top: calc(<top-bar height> + env(safe-area-inset-top))`),
-  full-width minus the left/right safe-area insets. This keeps it away from the
-  crowded bottom edge (run bar + rising sheets) entirely, so it can collide with
-  neither.
+- **Position — top, in the page (issue #808).** On mobile the bar sits
+  **directly below the compact top bar**, in the top stack (App.tsx
+  `.top-stack`): the notices first, then this bar, then the "Open a file" card
+  (MV6a), each in the page flow, so none covers another's buttons, and the
+  canvas is that much shorter while they show (its picture stays where it is).
+  Past half the screen the stack scrolls, so every notice can be read and every
+  button reached. This keeps the bar away from the crowded bottom edge (run bar
+  + rising sheets) entirely. Until #808 it was fixed at the top bar + 6 px, over
+  the canvas, and the notices (fixed at the top) and the bar covered each
+  other's buttons.
 - **Usable while a sheet is open; behind a real dialog (issue #307).** The
   update notice can be used while a sheet is open. While a real modal dialog
   is open (the MC dialog, a confirmation, About, the guided tour, any
@@ -523,7 +531,9 @@ opening. Its mobile placement rules:
   closes it is back in the state it was in. So its two 44 px buttons
   (**Update** / **Dismiss**) sit above every sheet and the run bar but below
   the tour and the dialogs:
-  `--z-sheet < --z-runbar < --z-pwa-update < --z-tour < --z-mc-dialog`, and
+  `--z-sheet < --z-runbar < --z-pwa-update < --z-tour < --z-mc-dialog` (in the
+  page since #808, it keeps that z-index through `position: relative`, and the
+  notices take the same one), and
   while a dialog is open everything outside it, the bar included, is `inert`
   (`src/ui/overlayStack.ts`), so the pointer, Tab and a screen reader cannot
   reach it either. Nothing about the waiting update is dropped: the bar is
@@ -545,7 +555,9 @@ opening. Its mobile placement rules:
     the ancestor's layer.
   - The "Open a file" card shared `--z-runbar` and so sat ABOVE an open sheet.
     At 320x640 it covered the first row of the More sheet and took the tap.
-    It has its own `--z-openhint` now, below every sheet and dialog.
+    It had its own `--z-openhint` then, below every sheet and dialog; since
+    issue #808 it is in the page flow with no z-index of its own, which keeps
+    it below both.
   - A sheet re-renders when a dialog it contains opens, and the shared focus
     hook re-ran on every render because it depended on the identity of an
     inline `onEscape`. The re-run moved focus out of the dialog and back into
@@ -588,7 +600,7 @@ opening. Its mobile placement rules:
 | MV-D16a | opening files | no account / cloud sync (MV6a). `More` → `Import file` accepts Graph **and** Workspace JSON; a `#g1=` Share link is the other path. An **"Open a file"** card with the "No account sync" copy sits on the pristine first screen and clears once a document loads |
 | MV-D17 | viewport height | `100dvh` with `100vh` fallback everywhere (MV4a); a `visualViewport` listener nudges the bottom bar if a browser lags; the fixed bottom bar stays on-screen through iOS address-bar / keyboard height changes |
 | MV-D18 | PWA update bar | **not** in the exclusive set (MV8a) — a pending update never closes a sheet and a sheet never blocks it |
-| MV-D19 | PWA update bar placement | fixed at the **top**, below the top bar (`top: calc(topbar + safe-area)`); z-index above every sheet and the run bar, below the tour and the dialogs (`sheet < runbar < pwa-update < tour < mc-dialog`), so Update/Dismiss stay clickable with a sheet open and are covered and inert while a real dialog is open (issue #307); Canvas top padding grows by its height; can only ever occlude canvas |
+| MV-D19 | PWA update bar placement | at the **top**, below the top bar: since issue #808 in the page, in the top stack after the notices and before the "Open a file" card (it was fixed at `top: calc(topbar + safe-area)`); z-index above every sheet and the run bar, below the tour and the dialogs (`sheet < runbar < pwa-update < tour < mc-dialog`), so Update/Dismiss stay clickable with a sheet open and are covered and inert while a real dialog is open (issue #307); the canvas is that much shorter while it shows, and it covers nothing (before #808 it could occlude the canvas and the notices) |
 
 ## MV10. Required E2E
 

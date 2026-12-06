@@ -18,7 +18,8 @@ import { Shortcuts } from './components/Shortcuts'
 import { TimelineChart } from './components/TimelineChart'
 import { Toolbar } from './components/Toolbar'
 import { LeftPanel } from './components/workbench/LeftPanel'
-import { NoticeRail } from './ui/noticeRail'
+import { NoticeRail, TOP_STACK_ID } from './ui/noticeRail'
+import { topStackRef, topStackSlotRef } from './ui/topStack'
 import { StatusBar } from './components/workbench/StatusBar'
 
 export default function App() {
@@ -26,18 +27,33 @@ export default function App() {
     <ReactFlowProvider>
       <ShareLoader />
       <Shortcuts />
-      <PwaUpdateBar />
-      {/* issue #614 item 5 — the notices share one fixed place at the top and stack
-          there, in this order, each whole and each pressable; one alone stands where each
-          stood before (index.css `.boot-notices`). Issue #795 added the fourth: the
-          changes this tab could not save before its last reload. */}
-      <div className="boot-notices">
-        <BootNotice />
-        <LocaleLoadNotice />
-        <AutosaveNotice />
-        <EarlierUnsavedNotice />
-      </div>
       <div className="app">
+        {/* Issue #808 — the top stack: a strip in the page under the toolbar, not a
+            layer over it. Fixed at the top, a notice covered the menu bar and the tool
+            row and took their clicks, and a long one the canvas under them; on the
+            phone the notices, the open-file card and the update bar covered each
+            other's buttons. In order: the notices, the update bar (in the strip on the
+            phone only; the desktop keeps it at the bottom of the window), the phone's
+            open-file card (it portals into the slot). Empty, the strip takes no room;
+            showing, the canvas is that much shorter and keeps its picture (Canvas.tsx);
+            past half the window it scrolls (index.css `.top-stack`). It comes BEFORE the
+            toolbar in the page's order, as the notices and the update bar did when they
+            were fixed (the keyboard and a screen reader meet them first; Tab out of a
+            phone sheet reaches the run bar, Shift+Tab the update bar); the toolbar is
+            drawn above it (index.css `.app > .toolbar`, `order: -1`). */}
+        <div className="top-stack" id={TOP_STACK_ID} ref={topStackRef}>
+          {/* issue #614 item 5 — the notices stack in one column, in this order, each
+              whole and each pressable. Issue #795 added the fourth: the changes this
+              tab could not save before its last reload. */}
+          <div className="boot-notices">
+            <BootNotice />
+            <LocaleLoadNotice />
+            <AutosaveNotice />
+            <EarlierUnsavedNotice />
+          </div>
+          <PwaUpdateBar />
+          <div className="top-stack__slot" ref={topStackSlotRef} />
+        </div>
         <Toolbar />
         {/* the notice rail (src/ui/noticeRail.tsx): the tier-1 canvas hints
             render INTO this strip on desktop, under

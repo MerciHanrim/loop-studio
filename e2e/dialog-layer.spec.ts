@@ -209,17 +209,20 @@ test.describe('every dialog is the top layer on a phone', () => {
     await more(page).click()
     const sheet = page.locator('.sheet')
     await expect(sheet).toBeVisible()
-    // the sheet and the card really do overlap at this size, so the order matters
+    // the sheet and the card overlapped at this size while the card was fixed over the canvas;
+    // since issue #808 the card is in the page under the top bar (the top stack) and a
+    // sheet's panel stays below that stack: they no longer overlap, and the card is under
+    // the sheet's scrim (not on top where its button is, and inert)
     const o = await page.evaluate(() => {
       const s = document.querySelector('.sheet')!.getBoundingClientRect()
-      const c = document.querySelector('.openhint')!.getBoundingClientRect()
-      const overlap = Math.min(s.bottom, c.bottom) - Math.max(s.top, c.top)
-      const x = (Math.max(s.left, c.left) + Math.min(s.right, c.right)) / 2
-      const top = overlap > 0 ? document.elementFromPoint(x, Math.max(s.top, c.top) + overlap / 2) : null
-      return { overlap: Math.round(overlap), topIsSheet: !!top?.closest('.sheet'), topIsCard: !!top?.closest('.openhint') }
+      const card = document.querySelector<HTMLElement>('.openhint')!
+      const c = card.getBoundingClientRect()
+      const b = card.querySelector('button')!.getBoundingClientRect()
+      const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+      return { overlap: Math.round(Math.min(s.bottom, c.bottom) - Math.max(s.top, c.top)), cardButtonOnTop: !!top?.closest('.openhint'), cardInert: card.inert }
     })
-    expect(o.overlap).toBeGreaterThan(0)
-    expect(o).toMatchObject({ topIsSheet: true, topIsCard: false })
+    expect(o.overlap, 'the sheet and the card do not overlap').toBeLessThanOrEqual(0)
+    expect(o).toMatchObject({ cardButtonOnTop: false, cardInert: true })
     // a real pointer click on the first row: before, the card took it
     await sheet.locator('.sheet__row').first().click()
     await expect(page.locator('.mcdlg--confirm')).toBeVisible()

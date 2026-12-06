@@ -130,9 +130,15 @@ test.describe('#614 item 5 — two notices at once', () => {
     await expect(page.locator('.boot-notice--autosave')).toBeVisible()
   }
   const box = (page: Page, sel: string) => page.locator(sel).evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom } })
-  /** the notice's place when alone: its top, and its centre against the window's */
+  /** the notice's place when alone: its top against the toolbar's bottom (#808: the strip
+   *  under the toolbar, 6 px of padding; it was 8 px from the window's top, over the toolbar),
+   *  and its centre against the window's */
   const place = (page: Page, sel: string) =>
-    page.locator(sel).evaluate((e) => { const b = e.getBoundingClientRect(); return { top: Math.round(b.top), centred: Math.abs(b.left + b.width / 2 - window.innerWidth / 2) <= 1 } })
+    page.locator(sel).evaluate((e) => {
+      const b = e.getBoundingClientRect()
+      const toolbar = document.querySelector('.toolbar')!.getBoundingClientRect()
+      return { belowToolbar: Math.round(b.top - toolbar.bottom), centred: Math.abs(b.left + b.width / 2 - window.innerWidth / 2) <= 1 }
+    })
   /** the aborted language load's network errors are expected; nothing else is */
   const onlyExpected = (errors: string[]) => {
     expect(errors.filter((e) => !/ERR_FAILED|Failed to load resource/i.test(e))).toEqual([])
@@ -161,12 +167,12 @@ test.describe('#614 item 5 — two notices at once', () => {
     onlyExpected(errors)
   })
 
-  test('control: one notice alone keeps its place at the top, centred', async ({ page, errors }) => {
+  test('control: one notice alone keeps its place under the toolbar, centred', async ({ page, errors }) => {
     await failLanguage(page)
-    expect(await place(page, '.boot-notice[role="status"]'), 'the language notice').toEqual({ top: 8, centred: true })
+    expect(await place(page, '.boot-notice[role="status"]'), 'the language notice').toEqual({ belowToolbar: 6, centred: true })
     await page.locator('.boot-notice[role="status"] button').click()
     await failAutosave(page)
-    expect(await place(page, '.boot-notice--autosave'), 'the autosave notice').toEqual({ top: 8, centred: true })
+    expect(await place(page, '.boot-notice--autosave'), 'the autosave notice').toEqual({ belowToolbar: 6, centred: true })
     onlyExpected(errors)
   })
 })
