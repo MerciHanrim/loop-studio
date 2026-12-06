@@ -382,97 +382,123 @@ const isValidSourceKey = (v: string): boolean => v !== '' && utf8Len(v) <= SOURC
  * table, `DI_ROWS_MAX` rows per table survive.
  */
 export function readDataImports(raw: unknown): ImportSourceTable[] {
+  return keepDataImportTables(raw, readDataImportTable, (t) => t.sourceTableId)
+}
+
+/**
+ * The rules of {@link readDataImports} that look ACROSS tables, apart from the
+ * read of each one: at most `DI_TABLES_MAX` tables survive, and of a duplicated
+ * `sourceTableId` the first surviving entry wins. `readOne` returns `null` for an
+ * entry dropped on its own. #794 — the display `dirty` digest runs these same
+ * rules, every time, over its cached per-table text.
+ */
+export function keepDataImportTables<T>(raw: unknown, readOne: (entry: unknown) => T | null, idOf: (t: T) => string): T[] {
   if (!Array.isArray(raw)) return []
-  const out: ImportSourceTable[] = []
+  const out: T[] = []
   const seenTableIds = new Set<string>()
   for (const entry of raw) {
     if (out.length >= DI_TABLES_MAX) break
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue
-    const e = entry as Record<string, unknown>
-
-    const sourceTableId = typeof e.sourceTableId === 'string' ? e.sourceTableId : ''
-    // missing / dup / over-length id → drop the table (never regenerated, never truncated)
-    if (!isValidSourceId(sourceTableId) || seenTableIds.has(sourceTableId)) continue
-    seenTableIds.add(sourceTableId)
-
-    let label = typeof e.label === 'string' ? e.label : e.label == null ? '' : String(e.label)
-    if (label.length > DI_LABEL_MAX) label = label.slice(0, DI_LABEL_MAX)
-
-    // columns — an unrecognised role, or a missing / duplicate / over-length
-    // sourceColumnId, drops the whole column (same deterministic-exclusion
-    // posture as the table id above — never regenerated, never truncated).
-    const columns: ImportColumn[] = []
-    const seenColumnIds = new Set<string>()
-    const roleByColumnId = new Map<string, ImportColumnRole>()
-    if (Array.isArray(e.columns)) {
-      for (const centry of e.columns) {
-        if (columns.length >= DI_COLUMNS_MAX) break
-        if (typeof centry !== 'object' || centry === null || Array.isArray(centry)) continue
-        const c = centry as Record<string, unknown>
-        const role = c.role
-        if (typeof role !== 'string' || !(IMPORT_COLUMN_ROLES as readonly string[]).includes(role)) continue
-        const sourceColumnId = typeof c.sourceColumnId === 'string' ? c.sourceColumnId : ''
-        if (!isValidSourceId(sourceColumnId) || seenColumnIds.has(sourceColumnId)) continue
-        seenColumnIds.add(sourceColumnId)
-        let header = typeof c.header === 'string' ? c.header : c.header == null ? '' : String(c.header)
-        if (header.length > DI_HEADER_MAX) header = header.slice(0, DI_HEADER_MAX)
-        const column: ImportColumn = { sourceColumnId, role: role as ImportColumnRole, header }
-        // `refTableId` is unchanged by this fix — out of the four fields
-        // Hanrim's review named (§DI-D8 §5), and a dangling/over-length
-        // reference here is already a tolerated, harmless state (an FK
-        // column matching no known table), unlike the Parameter-linkage
-        // severance the four bounded fields actually risk.
-        if (role === 'foreignKey' && typeof c.refTableId === 'string' && c.refTableId !== '') {
-          column.refTableId = c.refTableId
-        }
-        columns.push(column)
-        roleByColumnId.set(sourceColumnId, column.role)
-      }
-    }
-
-    // rows — a value survives only under a sourceColumnId this table actually
-    // declared, of the matching role, with the right runtime type.
-    const rows: ImportRow[] = []
-    const seenRowKeys = new Set<string>()
-    if (Array.isArray(e.rows)) {
-      for (const rentry of e.rows) {
-        if (rows.length >= DI_ROWS_MAX) break
-        if (typeof rentry !== 'object' || rentry === null || Array.isArray(rentry)) continue
-        const r = rentry as Record<string, unknown>
-        if (typeof r.sourceKey !== 'string' || !isValidSourceKey(r.sourceKey) || seenRowKeys.has(r.sourceKey)) continue
-        seenRowKeys.add(r.sourceKey)
-        const number: Record<string, number> = {}
-        const rnum = r.number
-        if (rnum && typeof rnum === 'object' && !Array.isArray(rnum)) {
-          for (const [cid, v] of Object.entries(rnum as Record<string, unknown>)) {
-            if (roleByColumnId.get(cid) === 'number' && typeof v === 'number' && Number.isFinite(v)) {
-              number[cid] = Object.is(v, -0) ? 0 : v
-            }
-          }
-        }
-        const label2: Record<string, string> = {}
-        const rlab = r.label
-        if (rlab && typeof rlab === 'object' && !Array.isArray(rlab)) {
-          for (const [cid, v] of Object.entries(rlab as Record<string, unknown>)) {
-            if (roleByColumnId.get(cid) === 'label' && typeof v === 'string') label2[cid] = v
-          }
-        }
-        const fk: Record<string, string> = {}
-        const rfk = r.foreignKey
-        if (rfk && typeof rfk === 'object' && !Array.isArray(rfk)) {
-          for (const [cid, v] of Object.entries(rfk as Record<string, unknown>)) {
-            // the FK value is itself a `sourceKey` (of the referenced table's
-            // row) — same ceiling as a row's own `sourceKey`, never truncated.
-            if (roleByColumnId.get(cid) === 'foreignKey' && typeof v === 'string' && isValidSourceKey(v)) fk[cid] = v
-          }
-        }
-        rows.push({ sourceKey: r.sourceKey, number, label: label2, foreignKey: fk })
-      }
-    }
-
-    out.push({ sourceTableId, label, columns, rows })
+    const t = readOne(entry)
+    if (t === null) continue
+    const id = idOf(t)
+    // a duplicate id → drop the later table (never regenerated, never truncated)
+    if (seenTableIds.has(id)) continue
+    seenTableIds.add(id)
+    out.push(t)
   }
   return out
+}
+
+/**
+ * One entry of {@link readDataImports}, read on its own: `null` when the entry
+ * is not an object or its `sourceTableId` is missing or over-length. The result
+ * depends on this entry alone (its id, label, columns and rows); no other table
+ * and nothing else in the document is read.
+ */
+export function readDataImportTable(entry: unknown): ImportSourceTable | null {
+  if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return null
+  const e = entry as Record<string, unknown>
+
+  const sourceTableId = typeof e.sourceTableId === 'string' ? e.sourceTableId : ''
+  // missing / over-length id → drop the table (never regenerated, never truncated)
+  if (!isValidSourceId(sourceTableId)) return null
+
+  let label = typeof e.label === 'string' ? e.label : e.label == null ? '' : String(e.label)
+  if (label.length > DI_LABEL_MAX) label = label.slice(0, DI_LABEL_MAX)
+
+  // columns — an unrecognised role, or a missing / duplicate / over-length
+  // sourceColumnId, drops the whole column (same deterministic-exclusion
+  // posture as the table id above — never regenerated, never truncated).
+  const columns: ImportColumn[] = []
+  const seenColumnIds = new Set<string>()
+  const roleByColumnId = new Map<string, ImportColumnRole>()
+  if (Array.isArray(e.columns)) {
+    for (const centry of e.columns) {
+      if (columns.length >= DI_COLUMNS_MAX) break
+      if (typeof centry !== 'object' || centry === null || Array.isArray(centry)) continue
+      const c = centry as Record<string, unknown>
+      const role = c.role
+      if (typeof role !== 'string' || !(IMPORT_COLUMN_ROLES as readonly string[]).includes(role)) continue
+      const sourceColumnId = typeof c.sourceColumnId === 'string' ? c.sourceColumnId : ''
+      if (!isValidSourceId(sourceColumnId) || seenColumnIds.has(sourceColumnId)) continue
+      seenColumnIds.add(sourceColumnId)
+      let header = typeof c.header === 'string' ? c.header : c.header == null ? '' : String(c.header)
+      if (header.length > DI_HEADER_MAX) header = header.slice(0, DI_HEADER_MAX)
+      const column: ImportColumn = { sourceColumnId, role: role as ImportColumnRole, header }
+      // `refTableId` is unchanged by this fix — out of the four fields
+      // Hanrim's review named (§DI-D8 §5), and a dangling/over-length
+      // reference here is already a tolerated, harmless state (an FK
+      // column matching no known table), unlike the Parameter-linkage
+      // severance the four bounded fields actually risk.
+      if (role === 'foreignKey' && typeof c.refTableId === 'string' && c.refTableId !== '') {
+        column.refTableId = c.refTableId
+      }
+      columns.push(column)
+      roleByColumnId.set(sourceColumnId, column.role)
+    }
+  }
+
+  // rows — a value survives only under a sourceColumnId this table actually
+  // declared, of the matching role, with the right runtime type.
+  const rows: ImportRow[] = []
+  const seenRowKeys = new Set<string>()
+  if (Array.isArray(e.rows)) {
+    for (const rentry of e.rows) {
+      if (rows.length >= DI_ROWS_MAX) break
+      if (typeof rentry !== 'object' || rentry === null || Array.isArray(rentry)) continue
+      const r = rentry as Record<string, unknown>
+      if (typeof r.sourceKey !== 'string' || !isValidSourceKey(r.sourceKey) || seenRowKeys.has(r.sourceKey)) continue
+      seenRowKeys.add(r.sourceKey)
+      const number: Record<string, number> = {}
+      const rnum = r.number
+      if (rnum && typeof rnum === 'object' && !Array.isArray(rnum)) {
+        for (const [cid, v] of Object.entries(rnum as Record<string, unknown>)) {
+          if (roleByColumnId.get(cid) === 'number' && typeof v === 'number' && Number.isFinite(v)) {
+            number[cid] = Object.is(v, -0) ? 0 : v
+          }
+        }
+      }
+      const label2: Record<string, string> = {}
+      const rlab = r.label
+      if (rlab && typeof rlab === 'object' && !Array.isArray(rlab)) {
+        for (const [cid, v] of Object.entries(rlab as Record<string, unknown>)) {
+          if (roleByColumnId.get(cid) === 'label' && typeof v === 'string') label2[cid] = v
+        }
+      }
+      const fk: Record<string, string> = {}
+      const rfk = r.foreignKey
+      if (rfk && typeof rfk === 'object' && !Array.isArray(rfk)) {
+        for (const [cid, v] of Object.entries(rfk as Record<string, unknown>)) {
+          // the FK value is itself a `sourceKey` (of the referenced table's
+          // row) — same ceiling as a row's own `sourceKey`, never truncated.
+          if (roleByColumnId.get(cid) === 'foreignKey' && typeof v === 'string' && isValidSourceKey(v)) fk[cid] = v
+        }
+      }
+      rows.push({ sourceKey: r.sourceKey, number, label: label2, foreignKey: fk })
+    }
+  }
+
+  return { sourceTableId, label, columns, rows }
 }
 
 /** §R8-2.1 — a row's `number` / `label` / `foreignKey` maps are projected with

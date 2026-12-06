@@ -10,9 +10,12 @@ import {
   buildSelectiveApply,
   canonicalContent,
   canonicalJson,
+  canonicalJsonWithTables,
   computeThreeWay,
   countThreeWayConflicts,
+  dataImportTableJson,
   digestOfCanonical,
+  digestOfCanonicalJson,
   InvalidRevisionContentError,
   readProjectMeta,
   validateResultGraph,
@@ -26,6 +29,7 @@ import {
   truncBytes,
   type AppliedProposal,
   type CanonicalContent,
+  type DataImportTableJson,
   type HunkSelection,
   type ProjectMeta,
   type ProjectPayload,
@@ -297,6 +301,7 @@ function liveDigest(): string {
   const content = canonicalContent(d, { modelVersion: d.modelVersion })
   const digest = digestOfCanonical(content)
   lastDigest = { rest: canonicalJson(withoutTables(content)), dataImports: d.dataImports, digest }
+  tableJsonCache = keptFor(d.dataImports, tableJsonCache)
   return digest
 }
 
@@ -319,20 +324,65 @@ function withoutTables(c: CanonicalContent): CanonicalContent {
 }
 
 /**
+ * #794 — each data-import table entry's canonical text, kept per entry OBJECT
+ * for the display digest only. An entry's text depends on that entry alone
+ * (`dataImportTableJson`), and an entry is never written in place (#634, as
+ * above), so an entry seen before gives the same text; a new or replaced table
+ * is a new object and is read afresh. The texts are frozen strings and never
+ * leave this module: {@link displayDigest} hands out only the whole digest.
+ * Only the entries of the tables array last digested are kept, so the memory is
+ * one text per current table: a table the undo history still holds is not
+ * (a WeakMap would keep one text per renamed or refreshed table for as long as
+ * the history holds it), and Undo / Redo across a table change reads that table
+ * again. Emptied when no project is open.
+ */
+let tableJsonCache = new Map<object, DataImportTableJson | null>()
+
+/** the entries of `tables` that `cache` holds, and nothing else */
+function keptFor(tables: readonly unknown[] | undefined, cache: Map<object, DataImportTableJson | null>) {
+  const next = new Map<object, DataImportTableJson | null>()
+  if (cache.size === 0 || !Array.isArray(tables)) return next
+  for (const entry of tables) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const v = cache.get(entry)
+    if (v !== undefined) next.set(entry, v)
+  }
+  return next
+}
+
+/** reads an entry's text from `kept`, or afresh, and records it in `next` */
+function tableJsonInto(kept: Map<object, DataImportTableJson | null>, next: Map<object, DataImportTableJson | null>) {
+  return (entry: unknown): DataImportTableJson | null => {
+    if (typeof entry !== 'object' || entry === null) return dataImportTableJson(entry)
+    let v = next.get(entry)
+    if (v === undefined) v = kept.get(entry)
+    if (v === undefined) v = dataImportTableJson(entry)
+    next.set(entry, v)
+    return v
+  }
+}
+
+/**
  * #794 — the digest for the DISPLAY `dirty` flag only. When nothing the
- * projection reads has changed since the last full digest (a selection, a node
+ * projection reads has changed since the last digest (a selection, a node
  * measured, the refresh that follows an Undo's own check), it is that digest,
- * found by projecting everything but the tables (no table row is read or
- * hashed); otherwise it is computed in full. The Export / Proposal / Apply
- * decisions never use this: they call {@link liveDigest}.
+ * found by projecting everything but the tables. Otherwise the canonical text
+ * is assembled from the rest and each table's cached text, the rules across
+ * tables applied afresh (`canonicalJsonWithTables`): the same text, hence the
+ * same digest, as a full computation, without reading the rows of a table seen
+ * before. The Export / Proposal / Apply decisions never use this: they call
+ * {@link liveDigest}, which computes in full.
  */
 function displayDigest(): string {
   const d = liveDocument()
-  if (lastDigest !== null && lastDigest.dataImports === d.dataImports) {
-    const rest = canonicalJson(canonicalContent({ ...d, dataImports: undefined }, { modelVersion: d.modelVersion }))
-    if (rest === lastDigest.rest) return lastDigest.digest
-  }
-  return liveDigest()
+  const rest = canonicalContent({ ...d, dataImports: undefined }, { modelVersion: d.modelVersion })
+  const restJson = canonicalJson(rest)
+  if (lastDigest !== null && lastDigest.dataImports === d.dataImports && lastDigest.rest === restJson) return lastDigest.digest
+  const next = new Map<object, DataImportTableJson | null>()
+  const digest = digestOfCanonicalJson(canonicalJsonWithTables(rest, d.dataImports, tableJsonInto(tableJsonCache, next)))
+  tableJsonCache = next
+  lastDigest = { rest: restJson, dataImports: d.dataImports, digest }
+  return digest
 }
 
 /** the cause last warned about by {@link dirtyAgainst}; `null` once the live
@@ -948,10 +998,12 @@ setDocumentBoundarySink(() => {
 // project is open. The Export/Proposal DECISION never depends on this.
 let dirtyGen = 0
 let dirtyTimer: ReturnType<typeof setTimeout> | undefined
-// #794 — with no project open nothing reads the last digest: drop it, so it does
-// not keep a closed document's data-import tables in memory
+// #794 — with no project open nothing reads the last digest or the tables' texts:
+// drop them, so they do not keep a closed document's data-import tables in memory
 useProjectStore.subscribe((s) => {
-  if (!s.open) lastDigest = null
+  if (s.open) return
+  lastDigest = null
+  tableJsonCache = new Map()
 })
 useGraphStore.subscribe(() => {
   if (!useProjectStore.getState().open) return
