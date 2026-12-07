@@ -82,7 +82,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run dev',
+    // issue #789 (diagnostic) - with E2E_DEV_SERVER_RECORD set (CI sets it), the same dev
+    // server also records its own state to that file (e2e/support/vite.record.config.mjs);
+    // stdout stays ignored, so the job log is unchanged
+    command: process.env.E2E_DEV_SERVER_RECORD ? 'npm run dev -- --config e2e/support/vite.record.config.mjs' : 'npm run dev',
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,

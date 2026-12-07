@@ -212,8 +212,13 @@ jobs:
         run: npx playwright install chromium
       # the default config's `build-portable` setup project self-builds the
       # portable bundle on the one shard that carries the portable spec
+      # issue #789 (diagnostic): the dev server records its own state (listening, restarts,
+      # connections, HMR upgrades, page loads; times on the JSON report's clock) to a file
+      # outside the repo (e2e/support/vite.record.config.mjs); uploaded below
       - name: E2E (dev server + portable file://)
         run: node scripts/e2e-shards.mjs run ${{ matrix.shard }}/10
+        env:
+          E2E_DEV_SERVER_RECORD: ${{ runner.temp }}/e2e-dev-server-record.jsonl
       # the JSON report is the timing sample `scripts/e2e-shard-weights.mjs`
       # reads to refresh the weights; small, kept for two weeks, uploaded always
       - name: Upload the timing report
@@ -222,6 +227,16 @@ jobs:
         with:
           name: e2e-report-shard-${{ matrix.shard }}
           path: test-results/e2e-report.json
+          retention-days: 14
+          if-no-files-found: ignore
+      # issue #789 (diagnostic): uploaded always, so a first try that failed and passed on
+      # its retry (a green job) keeps the dev server's record of that moment
+      - name: Upload the dev server record
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-dev-server-record-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/e2e-dev-server-record.jsonl
           retention-days: 14
           if-no-files-found: ignore
       - name: Upload Playwright artifacts
