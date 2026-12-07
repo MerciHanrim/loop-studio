@@ -1118,7 +1118,12 @@ export function saveToStorage(
     if (personal) {
       const current = storagePort.getItem(STORAGE_KEY)
       const known = knownWorkText()
-      if (current !== known) {
+      // `conflicted()` — #819 review: once a save was refused over another tab's
+      // record, the refusal does not end by itself when the record happens to be
+      // back at the text this page knew (the other tab saved, then saved the old
+      // text again). It ends by the person's confirmed choice, or with nothing
+      // of this page's own left to save.
+      if (current !== known || conflicted()) {
         // #420 review — another tab (perhaps a NEWER version) saved a record
         // this build cannot read: hold it and refuse, instead of overwriting
         // work this page never saw
@@ -1138,6 +1143,7 @@ export function saveToStorage(
           // this page has changes of its own: they are not written over the
           // other tab's record, and the refusal is reported, for the person to
           // choose (`autosaveStore`, `AutosaveNotice`)
+          conflict = true
           return { ok: false, reason: current === null ? 'removed' : 'changed' }
         }
       } else if (text === current) {
@@ -1232,16 +1238,29 @@ let ownWorkText: string | undefined
  *  values above were established in. They say nothing about a later opening (a
  *  session switched to temporary and back; each unit test opens the door anew). */
 let baselineOpening = -1
+/** #819 review — a save of this page's own changes was refused over a record
+ *  another tab saved or removed (or the person's confirmed replacement found the
+ *  record changed once more). While set, no save of this page's own changes is
+ *  written, WHATEVER the record holds now — also when it is back at the text
+ *  this page last knew. Ends only where this page establishes the record anew:
+ *  the confirmed replacement that finds the record as the person saw it
+ *  (`acceptStoredWorkText`), this page's own deletion or switch
+ *  (`noteStoredWorkText`), a new read. Belongs to the same opening as the rest. */
+let conflict = false
 
 /** the record as this page last read or wrote it in THIS opening of the door;
  *  `undefined` = not known */
 function knownWorkText(): string | null | undefined {
   return baselineOpening === storageSession.opening() ? lastKnownWorkText : undefined
 }
+function conflicted(): boolean {
+  return conflict && baselineOpening === storageSession.opening()
+}
 function setKnownWorkText(text: string | null, own: string | undefined): void {
   lastKnownWorkText = text
   ownWorkText = own
   baselineOpening = storageSession.opening()
+  conflict = false
 }
 
 /** #818 — start-up, personal session, every store in place: the text the
@@ -1263,22 +1282,55 @@ export function noteStoredWorkText(text: string | null): void {
 
 /** #818 — the browser's work record right now, for the person's choice after a
  *  refused save: what "Download the saved diagram" downloads, and what the
- *  confirmed replacement is checked against. `null` = no record; throws what
- *  the browser throws. */
-export function peekStoredWorkText(): string | null {
-  return storagePort.getItem(STORAGE_KEY)
+ *  confirmed replacement is checked against. A READ: nothing is written, and no
+ *  save is tried to find out. The record can be offered for replacement only
+ *  when it is there and this build can read it; otherwise the answer is the
+ *  refusal a save would meet now:
+ *  - `removed`: no record;
+ *  - `held`: a record this build cannot read (a newer version wrote it, or it
+ *    is damaged). It is held as at any save (#420), and never offered: once its
+ *    text were the known text, the next save would pass the unreadable check
+ *    and write over it (#819 review);
+ *  - `unavailable`: the browser refused the read.
+ *  Never throws. */
+export function inspectStoredWork():
+  | { ok: true; text: string }
+  | { ok: false; reason: 'removed' | 'held' | 'unavailable' } {
+  try {
+    if (storageSession.mode() !== 'personal') return { ok: false, reason: 'unavailable' }
+    const current = storagePort.getItem(STORAGE_KEY)
+    if (current === null) return { ok: false, reason: 'removed' }
+    if (classifyStoredText(current).kind === 'unreadable') {
+      storageSession.holdWork()
+      return { ok: false, reason: 'held' }
+    }
+    return { ok: true, text: current }
+  } catch (e) {
+    return { ok: false, reason: e instanceof StorageHeldError ? 'held' : 'unavailable' }
+  }
 }
 
 /** #818 — the person confirmed that THIS page's diagram replaces the record
- *  another tab saved, having seen `expected`. Read again first: when the record
- *  is no longer `expected` (the other tab saved once more, or removed it),
- *  nothing is accepted and the next save is refused as before. `true` = the
- *  record is `expected`, and the save that follows may replace it. */
-export function acceptStoredWorkText(expected: string): boolean {
-  if (storageSession.mode() !== 'personal') return false
-  if (storagePort.getItem(STORAGE_KEY) !== expected) return false
-  setKnownWorkText(expected, knownWorkText() === undefined ? undefined : ownWorkText)
-  return true
+ *  another tab saved, having seen `expected`. Read again first
+ *  (`inspectStoredWork`): only when the record is still exactly `expected` is it
+ *  accepted (`ok`), and the save that follows may replace it. Otherwise nothing
+ *  is accepted, the answer is the refusal as it stands now (`changed`: another
+ *  readable record), and this page stays in conflict: no later save of its own
+ *  changes is written until the person has been shown the record as it is then
+ *  and confirmed again, also when the record has meanwhile gone back to the text
+ *  this page last knew (#819 review). Never writes, never throws. */
+export function acceptStoredWorkText(
+  expected: string,
+): { ok: true } | { ok: false; reason: 'changed' | 'removed' | 'held' | 'unavailable' } {
+  const now = inspectStoredWork()
+  if (now.ok && now.text === expected) {
+    setKnownWorkText(expected, knownWorkText() === undefined ? undefined : ownWorkText)
+    return { ok: true }
+  }
+  // a baseline of this opening is what the conflict is kept against; without one
+  // (a temporary session, a door just opened) there is nothing to keep
+  if (knownWorkText() !== undefined) conflict = true
+  return now.ok ? { ok: false, reason: 'changed' } : now
 }
 
 /** #420 — read the work record through the port and classify it. Never throws. */

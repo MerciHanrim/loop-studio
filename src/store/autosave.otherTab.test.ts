@@ -34,6 +34,11 @@ const OLDER_RECORD = JSON.stringify({
   nodes: [{ id: 'first', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'First', initial: 3 } }],
   edges: [],
 })
+/** records this build cannot read: one a newer version wrote, one that is damaged */
+const UNREADABLE: Record<string, string> = {
+  'a newer schema': OLDER_RECORD.replace('"loop-studio/graph"', '"loop-studio/graph/99"'),
+  'broken JSON': OLDER_RECORD.slice(0, 60),
+}
 
 let mem: MemStorage
 beforeEach(() => {
@@ -176,6 +181,29 @@ describe('a tab with changes of its own is refused, and the other tab\'s record 
     expect(stored()).toBe(newer)
   })
 
+  // #819 review — the refusal does not end by itself. With the record back at
+  // exactly the text this tab opened on, "the record is what I last knew" is
+  // true again, and the next autosave would write without a word.
+  it('the record back at the text this tab opened on does not end the refusal: the next edits are not written', async () => {
+    const { b } = await staleTab()
+    b.edit(900)
+    expect(b.autosave()).toMatchObject({ failed: true, reason: 'changed' })
+    mem.setItem(STORAGE_KEY, OLDER_RECORD) // the other tab
+    const writes = vi.spyOn(mem, 'setItem')
+    b.edit(1200)
+    expect(writes).not.toHaveBeenCalled()
+    expect(stored()).toBe(OLDER_RECORD)
+    expect(b.autosave()).toMatchObject({ failed: true, reason: 'changed' })
+    // Undo back to nothing of its own: nothing to refuse; the next change of its own is refused again
+    b.graph().undo()
+    b.graph().undo()
+    b.g.flushAutosave()
+    expect(b.autosave().failed).toBe(false)
+    b.edit(1500)
+    expect(writes).not.toHaveBeenCalled()
+    expect(b.autosave()).toMatchObject({ failed: true, reason: 'changed' })
+  })
+
   it('the leave question asks while the save is refused', async () => {
     const { b } = await staleTab()
     let handler: ((e: { preventDefault: () => void; returnValue: string }) => void) | null = null
@@ -221,13 +249,89 @@ describe('the confirmed replacement: this tab\'s diagram over the record the per
     expect(storedNodes()).toBe(2)
   })
 
-  it('the record was removed before the confirmation: nothing is stored, and the refusal says `removed`', async () => {
+  it('the record was removed before the confirmation: no save is tried, nothing is stored, and the refusal says `removed`', async () => {
     const { b, newer } = await staleTab()
     b.edit(900)
     mem.removeItem(STORAGE_KEY)
-    expect(b.g.replaceStoredRecord(newer)).toBe('changed-again')
+    const writes = vi.spyOn(mem, 'setItem')
+    expect(b.g.replaceStoredRecord(newer)).toBe('failed')
+    expect(writes).not.toHaveBeenCalled()
     expect(stored()).toBeNull()
     expect(b.autosave()).toMatchObject({ failed: true, reason: 'removed' })
+  })
+
+  // #819 review — the order that was wrong: the confirmation tried a save also
+  // when its own re-check had failed. With the record back at the text this tab
+  // opened on, that save saw "no change" and replaced a record the person had
+  // not been shown.
+  it('the record went back to the text this tab opened on: the confirmation writes nothing, no later save does, and asking again shows that record', async () => {
+    const { b, newer } = await staleTab()
+    b.edit(900)
+    expect(b.autosave()).toMatchObject({ failed: true, reason: 'changed' })
+    // the other tab, while B's question shows `newer`: back to exactly the record B opened on
+    mem.setItem(STORAGE_KEY, OLDER_RECORD)
+    const writes = vi.spyOn(mem, 'setItem')
+    expect(b.g.replaceStoredRecord(newer)).toBe('changed-again')
+    expect(writes).not.toHaveBeenCalled()
+    expect(stored()).toBe(OLDER_RECORD)
+    expect(b.autosave()).toMatchObject({ failed: true, reason: 'changed' })
+    // the autosave that follows: still refused, still nothing written
+    b.edit(1200)
+    b.select()
+    b.g.persistNow()
+    expect(writes).not.toHaveBeenCalled()
+    expect(stored()).toBe(OLDER_RECORD)
+    expect(b.autosave()).toMatchObject({ failed: true, reason: 'changed' })
+    // asked again: the person is shown the record as it is now, and that one is replaced
+    expect(b.g.storedRecordToReplace()).toBe(OLDER_RECORD)
+    expect(b.g.replaceStoredRecord(OLDER_RECORD)).toBe('replaced')
+    expect(storedNodes()).toBe(3) // B's older document and its two new nodes
+    expect(b.autosave().failed).toBe(false)
+    b.edit(1500)
+    expect(storedNodes()).toBe(4)
+  })
+
+  describe.each(Object.entries(UNREADABLE))('a record this build cannot read (%s) is never offered or accepted for replacement', (_name, unreadable) => {
+    it('asking to replace it opens no question: held, from the read alone', async () => {
+      const { b } = await staleTab()
+      b.edit(900)
+      expect(b.autosave()).toMatchObject({ failed: true, reason: 'changed' })
+      mem.setItem(STORAGE_KEY, unreadable) // the other tab, before the person presses the button
+      const writes = vi.spyOn(mem, 'setItem')
+      expect(b.g.storedRecordToReplace()).toBeNull()
+      expect(writes).not.toHaveBeenCalled()
+      expect(stored()).toBe(unreadable)
+      expect(b.autosave()).toMatchObject({ failed: true, reason: 'held' })
+    })
+
+    // the boundary itself, whatever the notice did: before the fix a record that
+    // was "the one seen" became the known text, and the save that followed passed
+    // the unreadable check and wrote over it
+    it('a confirmation of exactly that record is refused at the boundary, and no later save writes over it', async () => {
+      const { b } = await staleTab()
+      b.edit(900)
+      mem.setItem(STORAGE_KEY, unreadable)
+      const writes = vi.spyOn(mem, 'setItem')
+      expect(b.g.replaceStoredRecord(unreadable)).toBe('failed')
+      expect(writes).not.toHaveBeenCalled()
+      expect(stored()).toBe(unreadable)
+      b.edit(1200)
+      b.g.persistNow()
+      expect(writes).not.toHaveBeenCalled()
+      expect(stored()).toBe(unreadable)
+      expect(b.autosave()).toMatchObject({ failed: true, reason: 'held' })
+    })
+
+    it('the record became that while the question was open: the confirmation writes nothing', async () => {
+      const { b, newer } = await staleTab()
+      b.edit(900)
+      mem.setItem(STORAGE_KEY, unreadable)
+      const writes = vi.spyOn(mem, 'setItem')
+      expect(b.g.replaceStoredRecord(newer)).toBe('failed')
+      expect(writes).not.toHaveBeenCalled()
+      expect(stored()).toBe(unreadable)
+      expect(b.autosave()).toMatchObject({ failed: true, reason: 'held' })
+    })
   })
 
   it('after the replacement the OTHER tab is the stale one: its edit is refused in turn', async () => {

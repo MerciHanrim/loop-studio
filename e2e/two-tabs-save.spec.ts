@@ -7,7 +7,8 @@ import { expect, openApp, test, waitForAppReady } from './support/loop'
 // Tab A is the tab the person works in. Tab B was opened earlier and still shows an older
 // document. Every action here is the real one: nodes come from the palette, the two deletions
 // are confirmed in File > Storage and privacy, the gate is answered with its own button. The
-// browser's storage is only READ, to say what an action did to the record.
+// browser's storage is only READ, to say what an action did to the record. (One test is the
+// exception and says so: a record written by a newer version of the app.)
 //
 // The first commit of this file pinned what main (c7855930) did: a click that only selected a
 // node in tab B wrote B's older document over A's newer record, an edit in B did the same
@@ -57,10 +58,12 @@ async function downloaded(page: Page, click: () => Promise<void>): Promise<{ nam
 
 /** tab A with one palette node on the sample, saved; tab B opened on that record; then two
  *  more nodes in A. Returns B and the two counts: `older` (what B shows) and `newer` (saved). */
-async function staleTab(page: Page, context: BrowserContext): Promise<{ b: Page; older: number; newer: number }> {
+type Tabs = { b: Page; older: number; newer: number; /** the record B opened on, as text */ olderText: string }
+async function staleTab(page: Page, context: BrowserContext): Promise<Tabs> {
   await addNode(page)
   const older = await shown(page)
   await expect.poll(() => storedNodes(page)).toBe(older)
+  const olderText = (await storedText(page))!
   const b = await context.newPage()
   await openApp(b)
   await settle(b)
@@ -68,10 +71,10 @@ async function staleTab(page: Page, context: BrowserContext): Promise<{ b: Page;
   await addNode(page)
   await addNode(page)
   await expect.poll(() => storedNodes(page)).toBe(older + 2)
-  return { b, older, newer: older + 2 }
+  return { b, older, newer: older + 2, olderText }
 }
 /** the stale tab after an edit of its own: refused, with the three choices up */
-async function refusedTab(page: Page, context: BrowserContext): Promise<{ b: Page; older: number; newer: number }> {
+async function refusedTab(page: Page, context: BrowserContext): Promise<Tabs> {
   const tabs = await staleTab(page, context)
   await addNode(tabs.b)
   await expect(notice(tabs.b)).toHaveAttribute('data-reason', 'changed')
@@ -264,6 +267,59 @@ test.describe('a stale tab with changes of its own', () => {
     await confirm(b).locator('.btn--primary').click()
     await expect(notice(b)).toHaveCount(0)
     expect(await storedNodes(page)).toBe(older + 1)
+  })
+
+  // #819 review. The first head of this change tried a save at Confirm also when the re-check
+  // had failed; with the record back at the text tab B opened on, that save saw "no change" and
+  // stored B's diagram over a record the question had not shown.
+  test('the record goes back to the one this tab opened on while the question is open: Confirm replaces nothing, and no edit after it is saved', async ({ page, context }) => {
+    const { b, older, newer, olderText } = await refusedTab(page, context)
+    await choice(b, 'keep').click()
+    await expect(confirm(b)).toBeVisible()
+    expect(await storedNodes(page), 'the question shows the newer record').toBe(newer)
+    // tab A takes its two nodes back: its autosave stores, byte for byte, the record B opened on
+    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => storedText(page), 'the premise: the record is again exactly what tab B opened on').toBe(olderText)
+    await confirm(b).locator('.btn--primary').click()
+    await expect(confirm(b)).toHaveCount(0)
+    await settle(b)
+    expect(await storedText(page), 'Confirm wrote nothing').toBe(olderText)
+    await expect(notice(b)).toHaveAttribute('data-reason', 'changed')
+    await expect(notice(b).locator('[data-autosave-again]')).toHaveText(/changed again before you confirmed/)
+    // the tab stays in conflict: its next edit is not saved either
+    await addNode(b)
+    await settle(b)
+    expect(await storedText(page), 'the next autosave wrote nothing').toBe(olderText)
+    await expect(notice(b)).toHaveAttribute('data-reason', 'changed')
+    // asked again, the person is shown that record, and Confirm goes through
+    await choice(b, 'keep').click()
+    const saved = await downloaded(b, () => confirm(b).locator('[data-confirm-extra]').click())
+    expect(saved.text).toBe(olderText)
+    await confirm(b).locator('.btn--primary').click()
+    await expect(notice(b)).toHaveCount(0)
+    expect(await storedNodes(page)).toBe(older + 2)
+  })
+
+  // #819 review. A record this build cannot read is not offered for replacement: once its text
+  // was "the record the person saw", the save after Confirm passed the unreadable check (#420)
+  // and wrote over it. A newer version of the app in another tab cannot be produced with this
+  // build's UI, so this one test WRITES the record itself, in tab A.
+  test('the saved record is one this build cannot read: "Save this tab\'s diagram" opens no question, and nothing is written over it', async ({ page, context }) => {
+    const { b } = await refusedTab(page, context)
+    const unreadable = await page.evaluate((key) => {
+      const text = JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), schema: 'loop-studio/graph/99' })
+      localStorage.setItem(key, text)
+      return text
+    }, WORK)
+    await choice(b, 'keep').click()
+    await expect(notice(b)).toHaveAttribute('data-reason', 'held')
+    await expect(confirm(b)).toHaveCount(0)
+    await expect(choice(b, 'keep'), 'no replacement is offered for a held record').toHaveCount(0)
+    await addNode(b)
+    await settle(b)
+    expect(await storedText(page)).toBe(unreadable)
+    await expect(notice(b)).toHaveAttribute('data-reason', 'held')
   })
 
   test('"Open the saved diagram": asked first, the tab\'s work offered as an export, then the page reloads onto the saved diagram unquestioned', async ({ page, context }) => {

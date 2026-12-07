@@ -1,7 +1,6 @@
 import { useRef } from 'react'
-import { peekStoredWorkText } from '../model/serialize'
 import { useAutosaveStore } from '../store/autosaveStore'
-import { persistNow, replaceStoredRecord, useGraphStore } from '../store/graphStore'
+import { replaceStoredRecord, storedRecordToReplace, useGraphStore } from '../store/graphStore'
 import { recommendedRunConfigForExport } from '../store/mcStore'
 import { openSavedDiagram } from '../store/sessionActions'
 import { downloadText, savedDiagramFileName } from '../ui/download'
@@ -50,17 +49,12 @@ export function AutosaveNotice() {
   const ask = choosing ? asking : null
   const exportNow = () => downloadText(exportJSON(recommendedRunConfigForExport()), 'loop-studio-graph.json')
   const startKeep = () => {
-    let seen: string | null = null
-    try {
-      seen = peekStoredWorkText()
-    } catch {
-      /* storage cannot be read: handled as "no record to replace" below */
-    }
-    if (seen === null) {
-      // removed meanwhile (or unreadable storage): let the save say what is there now
-      persistNow()
-      return
-    }
+    // the record as it is NOW. Nothing to offer for replacement when it was
+    // removed meanwhile, or is one this build cannot read (a newer version, a
+    // damaged record): the notice then says so in that refusal's words, and no
+    // question opens (#819 review)
+    const seen = storedRecordToReplace()
+    if (seen === null) return
     useAutosaveStore.getState().setChangedAgain(false)
     setAsking({ kind: 'keep', seen })
   }
