@@ -35,7 +35,21 @@ type AutosaveState = {
    *  (`takeUnsavedNote`), cleared when the person dismisses the notice. */
   earlierUnsaved: boolean
   dismissEarlierUnsaved: () => void
+  /** #818 — the person confirmed "replace the saved diagram", and the record
+   *  had changed once more in the meantime: nothing was replaced. Said beside
+   *  the refusal until the next write lands or the person chooses again. */
+  changedAgain: boolean
+  setChangedAgain: (v: boolean) => void
+  /** #818 — the confirmation open on the `changed` refusal, if any. `seen` is
+   *  the saved record as it was when "replace" was pressed: what its download
+   *  gives, and what the confirmation is checked against. It belongs to the
+   *  refusal it was opened on: a write that lands, or a refusal of another
+   *  kind, closes it, so a later refusal never finds an old question open. */
+  asking: AutosaveQuestion | null
+  setAsking: (q: AutosaveQuestion | null) => void
 }
+
+export type AutosaveQuestion = { kind: 'keep'; seen: string } | { kind: 'open' }
 
 export const useAutosaveStore = create<AutosaveState>((set, get) => ({
   failed: false,
@@ -43,15 +57,29 @@ export const useAutosaveStore = create<AutosaveState>((set, get) => ({
   after: null,
   earlierUnsaved: false,
   dismissEarlierUnsaved: () => set({ earlierUnsaved: false }),
+  changedAgain: false,
+  setChangedAgain: (v) => {
+    if (get().changedAgain !== v) set({ changedAgain: v })
+  },
+  asking: null,
+  setAsking: (q) => {
+    // a question is only ever open on the refusal it is about
+    const cur = get()
+    set({ asking: q !== null && cur.failed && cur.reason === 'changed' ? q : null })
+  },
   report: (r, opts = {}) => {
     const cur = get()
     if (r.ok) {
-      if (cur.failed || cur.after) set({ failed: false, reason: null, after: null })
+      if (cur.failed || cur.after || cur.changedAgain || cur.asking) set({ failed: false, reason: null, after: null, changedAgain: false, asking: null })
       return
     }
     // only a lack of room is said in the Import's or the refresh's own words;
     // a refusal that goes on for the same reason keeps them
     const after = r.reason !== 'quota' ? null : (opts.after ?? (cur.reason === 'quota' ? cur.after : null))
-    if (!cur.failed || cur.reason !== r.reason || cur.after !== after) set({ failed: true, reason: r.reason, after })
+    if (!cur.failed || cur.reason !== r.reason || cur.after !== after) {
+      // a refusal of another kind: what was said and asked about `changed` ends with it
+      const same = cur.failed && cur.reason === r.reason
+      set({ failed: true, reason: r.reason, after, ...(same ? {} : { changedAgain: false, asking: null }) })
+    }
   },
 }))

@@ -33,6 +33,12 @@ type Props = {
   onCancel: () => void
   /** element to restore focus to after the dialog closes */
   returnFocusTo?: () => HTMLElement | null | undefined
+  /** #818 — one more button between Cancel and Confirm, for the thing worth
+   *  doing BEFORE confirming (download what is about to be replaced, export
+   *  what is about to be dropped). It does not close the dialog and may be
+   *  pressed more than once; Cancel stays first, so the initial focus is
+   *  unchanged. */
+  extraAction?: { label: string; onClick: () => void }
 }
 
 export function ConfirmDialog({
@@ -43,6 +49,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   returnFocusTo,
+  extraAction,
 }: Props) {
   const t = useT()
   const ref = useRef<HTMLDivElement>(null)
@@ -89,6 +96,11 @@ export function ConfirmDialog({
           <button type="button" className="btn" onClick={onCancel}>
             {t('dialog.cancel')}
           </button>
+          {extraAction ? (
+            <button type="button" className="btn" data-confirm-extra onClick={extraAction.onClick}>
+              {extraAction.label}
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn btn--primary"

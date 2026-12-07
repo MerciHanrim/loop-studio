@@ -1,4 +1,5 @@
-import type { BrowserContext, Page } from '@playwright/test'
+import fs from 'node:fs/promises'
+import type { BrowserContext, Dialog, Page } from '@playwright/test'
 import { expect, openApp, test, waitForAppReady } from './support/loop'
 
 // Issue #818 — two tabs of one personal browser and the one work record they share.
@@ -8,10 +9,18 @@ import { expect, openApp, test, waitForAppReady } from './support/loop'
 // are confirmed in File > Storage and privacy, the gate is answered with its own button. The
 // browser's storage is only READ, to say what an action did to the record.
 //
-// THIS FILE PINS WHAT MAIN DOES TODAY (c7855930), before the fix: each assertion marked TODAY
-// is the defect, held still so that the change that follows shows exactly what it moved.
+// The first commit of this file pinned what main (c7855930) did: a click that only selected a
+// node in tab B wrote B's older document over A's newer record, an edit in B did the same
+// unasked, and after "Delete work data" or "Reset all Loop Studio data" in A one click in B
+// stored the deleted diagram again. Each "was:" below is that pinned result.
+//
+// Now (parts A and B of the fix): a tab with nothing of its own to save writes nothing; a tab
+// with changes of its own is refused, says so, and the person chooses. What is NOT in this
+// change: after a reset the other tab is still open with its document on screen, and is only
+// kept from saving (part C).
 
 const WORK = 'loop-studio:graph:v1'
+const MODE = 'loop-studio:storage-mode'
 type Bridge = { __loop: { graph: { getState: () => { nodes: unknown[] } } } }
 
 /** the stored record's node count; null = no record */
@@ -20,6 +29,7 @@ const storedNodes = (page: Page) =>
     const raw = localStorage.getItem(key)
     return raw === null ? null : (JSON.parse(raw).nodes as unknown[]).length
   }, WORK)
+const storedText = (page: Page) => page.evaluate((key) => localStorage.getItem(key), WORK)
 const shown = (page: Page) => page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().nodes.length)
 /** one node from the palette, and the autosave that follows it (400 ms debounce) */
 async function addNode(page: Page): Promise<void> {
@@ -29,7 +39,21 @@ async function addNode(page: Page): Promise<void> {
 }
 /** longer than the autosave debounce: what was going to be written has been written */
 const settle = (page: Page) => page.waitForTimeout(900)
-const autosaveNotice = (page: Page) => page.locator('.boot-notice--autosave')
+const notice = (page: Page) => page.locator('.boot-notice--autosave')
+const choice = (page: Page, action: 'export' | 'keep' | 'open') => notice(page).locator(`[data-autosave-action="${action}"]`)
+const confirm = (page: Page) => page.locator('.mcdlg--confirm')
+const appReady = async (page: Page) => {
+  await waitForAppReady(page)
+  await page.waitForFunction(() => Boolean((window as unknown as { __loop?: unknown }).__loop))
+}
+/** the node count of a downloaded diagram file, and its name */
+async function downloaded(page: Page, click: () => Promise<void>): Promise<{ name: string; nodes: number; text: string }> {
+  const dl = page.waitForEvent('download')
+  await click()
+  const file = await dl
+  const text = await fs.readFile((await file.path())!, 'utf8')
+  return { name: file.suggestedFilename(), nodes: (JSON.parse(text).nodes as unknown[]).length, text }
+}
 
 /** tab A with one palette node on the sample, saved; tab B opened on that record; then two
  *  more nodes in A. Returns B and the two counts: `older` (what B shows) and `newer` (saved). */
@@ -46,6 +70,14 @@ async function staleTab(page: Page, context: BrowserContext): Promise<{ b: Page;
   await expect.poll(() => storedNodes(page)).toBe(older + 2)
   return { b, older, newer: older + 2 }
 }
+/** the stale tab after an edit of its own: refused, with the three choices up */
+async function refusedTab(page: Page, context: BrowserContext): Promise<{ b: Page; older: number; newer: number }> {
+  const tabs = await staleTab(page, context)
+  await addNode(tabs.b)
+  await expect(notice(tabs.b)).toHaveAttribute('data-reason', 'changed')
+  expect(await storedNodes(page)).toBe(tabs.newer)
+  return tabs
+}
 
 const storageDialog = (page: Page) => page.locator('.mcdlg--storage')
 async function confirmStorageAction(page: Page, action: 'delete-work' | 'reset-all'): Promise<void> {
@@ -56,7 +88,7 @@ async function confirmStorageAction(page: Page, action: 'delete-work' | 'reset-a
   await storageDialog(page).locator('[data-storage-confirm]').click()
 }
 
-test.describe('a stale tab and a newer record', () => {
+test.describe('a stale tab with nothing of its own to save', () => {
   test.beforeEach(async ({ page }) => {
     await openApp(page)
   })
@@ -76,43 +108,224 @@ test.describe('a stale tab and a newer record', () => {
     expect(await storedNodes(page)).toBe(newer)
   })
 
-  test('a node selected in the stale tab', async ({ page, context }) => {
+  test('a node selected in the stale tab leaves the newer record as it is', async ({ page, context }) => {
     const { b, older, newer } = await staleTab(page, context)
+    const before = await storedText(page)
     await b.locator('.react-flow__node').first().click()
+    await expect(b.locator('.react-flow__node.selected')).toHaveCount(1)
     await settle(b)
-    // TODAY: the selection alone writes the stale tab's older document over the newer record
-    expect(await storedNodes(page)).toBe(older)
-    // and neither tab says anything; tab A still shows its own document
-    await expect(autosaveNotice(page)).toHaveCount(0)
-    await expect(autosaveNotice(b)).toHaveCount(0)
-    expect(await shown(page)).toBe(newer)
-    // TODAY: tab A reloaded shows the older document; the two nodes added in A are gone
+    // was: the selection alone wrote the stale tab's older document over the newer record
+    expect(await storedText(page)).toBe(before)
+    expect(await storedNodes(page)).toBe(newer)
+    // nothing to say in either tab, and B keeps showing its own document
+    await expect(notice(page)).toHaveCount(0)
+    await expect(notice(b)).toHaveCount(0)
+    expect(await shown(b)).toBe(older)
+    // was: tab A reloaded showed the older document, its two nodes gone
     await page.reload()
-    await waitForAppReady(page)
-    await page.waitForFunction(() => Boolean((window as unknown as { __loop?: unknown }).__loop))
-    expect(await shown(page)).toBe(older)
+    await appReady(page)
+    expect(await shown(page)).toBe(newer)
   })
 
-  test('a line selected in the stale tab', async ({ page, context }) => {
-    const { b, older } = await staleTab(page, context)
+  test('a line selected in the stale tab leaves the newer record as it is', async ({ page, context }) => {
+    const { b, newer } = await staleTab(page, context)
+    const before = await storedText(page)
     await b.locator('.react-flow__edge').first().click({ force: true })
     await expect(b.locator('.react-flow__edge.selected')).toHaveCount(1)
     await settle(b)
-    // TODAY: replaced, as for a node
-    expect(await storedNodes(page)).toBe(older)
+    // was: replaced, as for a node
+    expect(await storedText(page)).toBe(before)
+    expect(await storedNodes(page)).toBe(newer)
+    await expect(notice(b)).toHaveCount(0)
   })
 
-  test('a real edit in the stale tab', async ({ page, context }) => {
-    const { b, older } = await staleTab(page, context)
+  test('with no other tab, a selection writes nothing either', async ({ page }) => {
+    await addNode(page)
+    await expect.poll(() => storedNodes(page)).toBe(await shown(page))
+    await page.evaluate(() => {
+      const w = window as unknown as { __writes: string[] }
+      w.__writes = []
+      const set = Storage.prototype.setItem
+      Storage.prototype.setItem = function (k: string, v: string) {
+        w.__writes.push(k)
+        return set.call(this, k, v)
+      }
+    })
+    await page.locator('.react-flow__node').first().click()
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(1)
+    await settle(page)
+    expect(await page.evaluate((key) => (window as unknown as { __writes: string[] }).__writes.filter((k) => k === key), WORK)).toEqual([])
+    // and an edit still saves
+    await addNode(page)
+    await expect.poll(() => storedNodes(page)).toBe(await shown(page))
+  })
+})
+
+test.describe('a stale tab with changes of its own', () => {
+  test.beforeEach(async ({ page }) => {
+    await openApp(page)
+  })
+
+  test('an edit is not saved over the newer record: the tab says so, keeps its work, and offers three choices', async ({ page, context }) => {
+    const { b, older, newer } = await staleTab(page, context)
+    const before = await storedText(page)
     await addNode(b)
     await settle(b)
-    // TODAY: the stale tab's document (its older one and the new node) replaces the newer record, unasked
-    expect(await storedNodes(page)).toBe(older + 1)
-    await expect(autosaveNotice(b)).toHaveCount(0)
-    await expect(autosaveNotice(page)).toHaveCount(0)
+    // was: B's document (its older one and the new node) replaced the newer record, unasked
+    expect(await storedText(page)).toBe(before)
+    expect(await shown(b)).toBe(older + 1)
+    await expect(notice(b)).toBeVisible()
+    await expect(notice(b)).toHaveAttribute('role', 'alert')
+    await expect(notice(b)).toHaveAttribute('data-reason', 'changed')
+    await expect(notice(b)).toContainText('another tab saved a diagram in this browser')
+    await expect(notice(b).locator('button')).toHaveText(['Export Graph JSON', 'Save this tab\'s diagram…', 'Open the saved diagram…'])
+    await expect(notice(page), 'the tab that saved has nothing to be told').toHaveCount(0)
+    // every later save of B is refused the same way, a selection included
+    await addNode(b)
+    await b.locator('.react-flow__node').first().click()
+    await settle(b)
+    expect(await storedText(page)).toBe(before)
+    await expect(notice(b)).toHaveAttribute('data-reason', 'changed')
+    // Export holds B's work
+    const file = await downloaded(b, () => choice(b, 'export').click())
+    expect(file).toMatchObject({ name: 'loop-studio-graph.json', nodes: older + 2 })
+    expect(await storedNodes(page)).toBe(newer)
   })
 
-  test('"Delete work data" in tab A, then the other tab', async ({ page, context }) => {
+  test('Undo back to what the tab last saved ends the notice, and still writes nothing', async ({ page, context }) => {
+    const { b, newer } = await refusedTab(page, context)
+    const before = await storedText(page)
+    await b.keyboard.press('ControlOrMeta+z')
+    await expect(notice(b)).toHaveCount(0)
+    await settle(b)
+    expect(await storedText(page)).toBe(before)
+    expect(await storedNodes(page)).toBe(newer)
+  })
+
+  test('"Save this tab\'s diagram": asked first, the saved one offered as a download, then replaced; the other tab is then the stale one', async ({ page, context }) => {
+    const { b, older, newer } = await refusedTab(page, context)
+    await choice(b, 'keep').click()
+    await expect(confirm(b)).toBeVisible()
+    await expect(confirm(b)).toContainText('Replace the saved diagram?')
+    await expect(confirm(b).locator('button')).toHaveText(['Cancel', 'Download the saved diagram', 'Replace'])
+    await expect(confirm(b).locator('button').first(), 'the focus starts on Cancel').toBeFocused()
+    expect(await storedNodes(page), 'nothing replaced before Confirm').toBe(newer)
+    // the download is the record as the other tab saved it, and the dialog stays
+    const saved = await downloaded(b, () => confirm(b).locator('[data-confirm-extra]').click())
+    expect(saved.name).toMatch(/^loop-studio-saved-diagram-\d{8}-\d{4}\.json$/)
+    expect(saved.text).toBe(await storedText(page))
+    await expect(confirm(b)).toBeVisible()
+    // Cancel changes nothing and gives the focus back
+    await confirm(b).locator('button').first().click()
+    await expect(confirm(b)).toHaveCount(0)
+    await expect(choice(b, 'keep')).toBeFocused()
+    expect(await storedNodes(page)).toBe(newer)
+    await expect(notice(b)).toHaveAttribute('data-reason', 'changed')
+    // Confirm replaces it with B's document
+    await choice(b, 'keep').click()
+    await confirm(b).locator('.btn--primary').click()
+    await expect(confirm(b)).toHaveCount(0)
+    await expect(notice(b)).toHaveCount(0)
+    expect(await storedNodes(page)).toBe(older + 1)
+    // B saves as usual from here
+    await addNode(b)
+    await expect.poll(() => storedNodes(page)).toBe(older + 2)
+    await expect(notice(b)).toHaveCount(0)
+    // and tab A, which still shows its own document, is refused in turn
+    const replaced = await storedText(page)
+    await page.locator('.react-flow__node').first().click()
+    await settle(page)
+    expect(await storedText(page)).toBe(replaced)
+    await expect(notice(page)).toHaveCount(0)
+    await addNode(page)
+    await expect(notice(page)).toHaveAttribute('data-reason', 'changed')
+    expect(await storedText(page)).toBe(replaced)
+  })
+
+  test('the record changes again while the question is open: Confirm replaces nothing, and says so', async ({ page, context }) => {
+    const { b, older, newer } = await refusedTab(page, context)
+    await choice(b, 'keep').click()
+    await expect(confirm(b)).toBeVisible()
+    // tab A saves once more
+    await addNode(page)
+    await expect.poll(() => storedNodes(page)).toBe(newer + 1)
+    const newest = await storedText(page)
+    await confirm(b).locator('.btn--primary').click()
+    await expect(confirm(b)).toHaveCount(0)
+    await settle(b)
+    expect(await storedText(page), 'the record A just saved is untouched').toBe(newest)
+    await expect(notice(b)).toHaveAttribute('data-reason', 'changed')
+    await expect(notice(b).locator('[data-autosave-again]')).toHaveText(/changed again before you confirmed/)
+    // asked again, with what is there now: the download is the newest record, and Confirm goes through
+    await choice(b, 'keep').click()
+    await expect(notice(b).locator('[data-autosave-again]')).toHaveCount(0)
+    const saved = await downloaded(b, () => confirm(b).locator('[data-confirm-extra]').click())
+    expect(saved.text).toBe(newest)
+    await confirm(b).locator('.btn--primary').click()
+    await expect(notice(b)).toHaveCount(0)
+    expect(await storedNodes(page)).toBe(older + 1)
+  })
+
+  test('"Open the saved diagram": asked first, the tab\'s work offered as an export, then the page reloads onto the saved diagram unquestioned', async ({ page, context }) => {
+    const { b, older, newer } = await refusedTab(page, context)
+    const before = await storedText(page)
+    await choice(b, 'open').click()
+    await expect(confirm(b)).toContainText('Open the saved diagram?')
+    await expect(confirm(b).locator('button')).toHaveText(['Cancel', 'Export Graph JSON', 'Open and reload'])
+    const mine = await downloaded(b, () => confirm(b).locator('[data-confirm-extra]').click())
+    expect(mine).toMatchObject({ name: 'loop-studio-graph.json', nodes: older + 1 })
+    await confirm(b).locator('button').first().click()
+    await expect(choice(b, 'open')).toBeFocused()
+    expect(await shown(b)).toBe(older + 1)
+    // Confirm: a reload, with no "leave this page?" question (the person has just answered it)
+    const dialogs: string[] = []
+    const onDialog = (d: Dialog) => {
+      dialogs.push(d.type())
+      void d.accept()
+    }
+    b.on('dialog', onDialog)
+    await choice(b, 'open').click()
+    const loaded = b.waitForEvent('load')
+    await confirm(b).locator('.btn--primary').click()
+    await loaded
+    await appReady(b)
+    b.off('dialog', onDialog)
+    expect(dialogs).toEqual([])
+    expect(await shown(b)).toBe(newer)
+    await expect(notice(b)).toHaveCount(0)
+    await expect(b.locator('.boot-notice--earlier-unsaved'), 'no note about unsaved changes: they were dropped on purpose').toHaveCount(0)
+    expect(await storedText(page)).toBe(before)
+    // B is a current tab again
+    await addNode(b)
+    await expect.poll(() => storedNodes(page)).toBe(newer + 1)
+    await expect(notice(b)).toHaveCount(0)
+  })
+
+  test('a reload while the save is refused: the browser asks first, and the reloaded tab says its changes were not saved', async ({ page, context }) => {
+    const { b, newer } = await refusedTab(page, context)
+    const dialogs: string[] = []
+    const onDialog = (d: Dialog) => {
+      dialogs.push(d.type())
+      void d.accept()
+    }
+    b.on('dialog', onDialog)
+    await b.reload()
+    await appReady(b)
+    b.off('dialog', onDialog)
+    expect(dialogs).toEqual(['beforeunload'])
+    expect(await shown(b)).toBe(newer)
+    await expect(b.locator('.boot-notice--earlier-unsaved')).toBeVisible()
+    await expect(notice(b)).toHaveCount(0)
+    expect(await storedNodes(page)).toBe(newer)
+  })
+})
+
+test.describe('"Delete work data" in tab A, with another tab open', () => {
+  test.beforeEach(async ({ page }) => {
+    await openApp(page)
+  })
+
+  test('a click in the other tab stores nothing; an edit there is refused, and the emptied record stays', async ({ page, context }) => {
     await addNode(page)
     const older = await shown(page)
     await expect.poll(() => storedNodes(page)).toBe(older)
@@ -122,10 +335,17 @@ test.describe('a stale tab and a newer record', () => {
     await confirmStorageAction(page, 'delete-work')
     await expect(storageDialog(page).locator('[data-storage-notice="done"]')).toBeVisible()
     await expect.poll(() => storedNodes(page)).toBe(0) // the emptied canvas, autosaved
+    const emptied = await storedText(page)
     await b.locator('.react-flow__node').first().click()
     await settle(b)
-    // TODAY: one click in the other tab stores the deleted diagram again
-    expect(await storedNodes(page)).toBe(older)
+    // was: one click in the other tab stored the deleted diagram again
+    expect(await storedText(page)).toBe(emptied)
+    await expect(notice(b)).toHaveCount(0)
+    // an edit there is this tab's own change: refused, with the choices (the record A left is a diagram, an empty one)
+    await addNode(b)
+    await expect(notice(b)).toHaveAttribute('data-reason', 'changed')
+    await settle(b)
+    expect(await storedText(page)).toBe(emptied)
   })
 })
 
@@ -139,15 +359,15 @@ test.describe('"Reset all Loop Studio data" in tab A, with another tab open', ()
     await expect(page.locator('.gate')).toBeVisible()
     await page.locator('.gate [data-gate-choice="personal"] input[type="checkbox"]').check()
     await page.locator('.gate [data-gate-choice="personal"] button').click()
-    await waitForAppReady(page)
-    await page.waitForFunction(() => Boolean((window as unknown as { __loop?: unknown }).__loop))
+    await appReady(page)
     await addNode(page)
     const n = await shown(page)
     await expect.poll(() => storedNodes(page)).toBe(n)
     return n
   }
+  const modeKey = (page: Page) => page.evaluate((key) => localStorage.getItem(key), MODE)
 
-  test('a node selected in the other tab afterwards', async ({ page, context }) => {
+  test('a click in the other tab afterwards stores nothing; an edit there is refused, and nothing comes back', async ({ page, context }) => {
     const n = await startBehindTheGate(page)
     const b = await context.newPage()
     await openApp(b)
@@ -156,13 +376,26 @@ test.describe('"Reset all Loop Studio data" in tab A, with another tab open', ()
     await expect(page.locator('.gate')).toBeVisible()
     expect(await storedNodes(page)).toBeNull()
     await b.locator('.react-flow__node').first().click()
+    await expect(b.locator('.react-flow__node.selected')).toHaveCount(1)
     await settle(b)
-    // TODAY: the reset diagram is in the browser's storage again
-    expect(await storedNodes(page)).toBe(n)
+    // was: the reset diagram was in the browser's storage again
+    expect(await storedNodes(page)).toBeNull()
+    expect(await modeKey(page)).toBeNull()
+    await expect(notice(b)).toHaveCount(0)
+    // an edit there: refused, with the export as the one thing to do, and the record stays absent
+    await addNode(b)
+    await expect(notice(b)).toHaveAttribute('data-reason', 'removed')
+    await expect(notice(b)).toContainText('was deleted from another tab')
+    await expect(notice(b).locator('button')).toHaveText(['Export Graph JSON'])
+    await settle(b)
+    expect(await storedNodes(page)).toBeNull()
+    const file = await downloaded(b, () => notice(b).getByRole('button').click())
+    expect(file).toMatchObject({ name: 'loop-studio-graph.json', nodes: n + 1 })
+    expect(await storedNodes(page)).toBeNull()
   })
 
-  test('an edit pending in the other tab at the moment of the reset', async ({ page, context }) => {
-    const n = await startBehindTheGate(page)
+  test('an edit pending in the other tab at the moment of the reset is not stored', async ({ page, context }) => {
+    await startBehindTheGate(page)
     const b = await context.newPage()
     await openApp(b)
     await settle(b)
@@ -177,7 +410,8 @@ test.describe('"Reset all Loop Studio data" in tab A, with another tab open', ()
     expect(Date.now() - t0).toBeLessThan(400)
     await expect(page.locator('.gate')).toBeVisible()
     await settle(b)
-    // TODAY: B's pending save ran after the reset, and stored the diagram again
-    expect(await storedNodes(page)).toBe(n + 1)
+    // was: B's pending save ran after the reset, and stored the diagram again
+    expect(await storedNodes(page)).toBeNull()
+    await expect(notice(b)).toHaveAttribute('data-reason', 'removed')
   })
 })

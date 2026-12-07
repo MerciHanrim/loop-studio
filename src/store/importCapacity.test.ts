@@ -156,6 +156,7 @@ describe('importStorageShort — certain only when the browser refused', () => {
 
   it('no record stored yet: the growth counts the key’s own name too', () => {
     ls.m.delete(STORAGE_KEY)
+    storageSession.use('personal') // #818 — removed behind the page's back: a page that has read nothing yet
     const plan = planOf(3)
     const { units } = probedGrowth(() => importStorageShort(plan, AT))
     ls.limit = ls.held() + units!

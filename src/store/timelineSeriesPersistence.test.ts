@@ -9,6 +9,7 @@ import {
   serialize,
 } from '../model/serialize'
 import type { LoopEdge, LoopNode } from '../model/types'
+import { storageSession } from '../storage/storagePort'
 import { useGraphStore } from './graphStore'
 import { recommendedRunConfigForExport, useMcStore } from './mcStore'
 import { useProjectStore } from './projectStore'
@@ -66,6 +67,9 @@ beforeEach(() => {
   useProjectStore.setState({ open: null, dirty: false, activePlanId: null })
   sim().setTimelineSeries(undefined)
   localStorage.clear()
+  // #818 — removed behind the page's back (what another tab does): the door
+  // opened anew is a page that has read nothing yet
+  storageSession.use('personal')
 })
 afterEach(() => {
   vi.unstubAllGlobals()

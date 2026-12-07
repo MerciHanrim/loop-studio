@@ -8733,6 +8733,18 @@ input[type='number']::-webkit-inner-spin-button {
 .boot-notice__text {
   flex: 1;
 }
+/* #818 — the refusal with three choices: the text on its own line, the buttons
+   under it, wrapping where the width is short (a phone, a long language) */
+.boot-notice--choices {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.boot-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
 /* per-hunk selective apply (SEMANTICS-R.md §R7.2) */
 .review__pick {

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useT } from '../i18n'
 import type { StoredRecordRead } from '../model/serialize'
 import { storageSession } from '../storage/storagePort'
-import { downloadText } from '../ui/download'
+import { downloadText, savedDiagramFileName } from '../ui/download'
 import { ConfirmDialog } from './ConfirmDialog'
 
 // #420 item (3) — the recovery screen: drawn by the boot module (`src/main.tsx`)
@@ -38,12 +38,6 @@ type Props = {
    *  Throws what the browser throws. */
   discardIfUnchanged: (expected: string) => StoredRecordRead | null
   onDone: (outcome: RecoveryOutcome) => void
-}
-
-/** a file name with the local date and time, so two downloads never collide */
-function downloadName(now = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `loop-studio-saved-diagram-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.json`
 }
 
 export function RecoveryScreen({ initial, reread, discardIfUnchanged, onDone }: Props) {
@@ -111,7 +105,7 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, onDone }: 
       showChanged(now)
       return
     }
-    downloadText(now.text, downloadName())
+    downloadText(now.text, savedDiagramFileName())
   }
 
   const doDiscard = () => {

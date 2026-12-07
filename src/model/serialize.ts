@@ -1059,7 +1059,13 @@ export function deserialize(text: string): {
  *  record for size (`QuotaExceededError` — the per-origin localStorage limit,
  *  which differs by browser); `unavailable` = storage is blocked or absent
  *  (private mode, a policy, no `localStorage` at all). */
-export type SaveToStorageResult = { ok: true } | { ok: false; reason: 'quota' | 'unavailable' | 'held' }
+export type SaveToStorageResult =
+  | { ok: true }
+  /** #818 — `changed` = another tab saved a record since this page last read or
+   *  wrote it, and this page has changes of its own: nothing was written, the
+   *  other tab's record is as it was; `removed` = the same, but the record is
+   *  gone (deleted or reset in another tab) */
+  | { ok: false; reason: 'quota' | 'unavailable' | 'held' | 'changed' | 'removed' }
 
 
 /** The text of an autosave record, exactly as `saveToStorage` writes it: the
@@ -1105,23 +1111,44 @@ export function saveToStorage(
   } = {},
 ): SaveToStorageResult {
   try {
-    // #420 review — the change check right before the write, personal session
-    // only: if the browser's record is no longer what this page last read or
-    // wrote (another tab — perhaps a NEWER version — saved since) and this build
-    // cannot read it, hold it and refuse, instead of overwriting work this
-    // page never saw. A readable record another tab wrote is overwritten as
-    // before (last writer wins across tabs of the same version).
+    // The change check right before the write, personal session only: is the
+    // browser's record still what this page last read or wrote?
     const personal = storageSession.mode() === 'personal'
+    const text = autosaveText(doc, opts)
     if (personal) {
       const current = storagePort.getItem(STORAGE_KEY)
-      if (current !== null && current !== lastKnownWorkText && classifyStoredText(current).kind === 'unreadable') {
-        storageSession.holdWork()
-        return { ok: false, reason: 'held' }
+      const known = knownWorkText()
+      if (current !== known) {
+        // #420 review — another tab (perhaps a NEWER version) saved a record
+        // this build cannot read: hold it and refuse, instead of overwriting
+        // work this page never saw
+        if (current !== null && classifyStoredText(current).kind === 'unreadable') {
+          storageSession.holdWork()
+          return { ok: false, reason: 'held' }
+        }
+        // #818 — another tab saved, deleted or reset the record since. Until
+        // this, a record this build can read was overwritten (last writer wins),
+        // and a click that only selected a node was enough to do it.
+        // (Not known — no read or write since the door was opened — is not a
+        // change: that first write goes through, as before.)
+        if (known !== undefined) {
+          // nothing of this page's own to save: the other tab's record stays as
+          // it is, and there is nothing to say
+          if (text === (ownWorkText ?? known)) return { ok: true }
+          // this page has changes of its own: they are not written over the
+          // other tab's record, and the refusal is reported, for the person to
+          // choose (`autosaveStore`, `AutosaveNotice`)
+          return { ok: false, reason: current === null ? 'removed' : 'changed' }
+        }
+      } else if (text === current) {
+        // #818 — the record already holds exactly this text (a selection, a
+        // measurement: `persist()` without a change of the document)
+        ownWorkText = text
+        return { ok: true }
       }
     }
-    const text = autosaveText(doc, opts)
     storagePort.setItem(STORAGE_KEY, text)
-    if (personal) lastKnownWorkText = text
+    if (personal) setKnownWorkText(text, text)
     return { ok: true }
   } catch (e) {
     // #420 — `held`: the record this write would replace could not be read,
@@ -1195,6 +1222,64 @@ export function classifyStoredText(text: string | null): Exclude<StoredRecordRea
  *  (personal session only); `undefined` before the first read. `saveToStorage`
  *  compares the record with it right before writing. */
 let lastKnownWorkText: string | null | undefined
+/** #818 — the text this page would write for its document as it was when it
+ *  last read or wrote the record: the page has changes of its own exactly when
+ *  the text it would write now differs. Usually the record's own text; apart
+ *  from it only when the reader normalised an older record at start-up
+ *  (`noteOwnWorkText`). `undefined` = not established: the record's text counts. */
+let ownWorkText: string | undefined
+/** #818 — the opening of the port's door (`storageSession.opening`) the two
+ *  values above were established in. They say nothing about a later opening (a
+ *  session switched to temporary and back; each unit test opens the door anew). */
+let baselineOpening = -1
+
+/** the record as this page last read or wrote it in THIS opening of the door;
+ *  `undefined` = not known */
+function knownWorkText(): string | null | undefined {
+  return baselineOpening === storageSession.opening() ? lastKnownWorkText : undefined
+}
+function setKnownWorkText(text: string | null, own: string | undefined): void {
+  lastKnownWorkText = text
+  ownWorkText = own
+  baselineOpening = storageSession.opening()
+}
+
+/** #818 — start-up, personal session, every store in place: the text the
+ *  document just read from the record is written as. Called once by the app
+ *  (`markAutosaveBaseline` in `graphStore`). */
+export function noteOwnWorkText(text: string): void {
+  if (storageSession.mode() === 'personal' && knownWorkText() !== undefined) ownWorkText = text
+}
+
+/** #818 — this page itself just established what the browser's work record is,
+ *  outside `readStoredRecord` and `saveToStorage`: it removed the record
+ *  ("Delete work data": `null`), or it read it for the confirmed switch from a
+ *  temporary session to this browser. The save that follows is this page's own
+ *  next write over THAT record, not a change made by another tab. */
+export function noteStoredWorkText(text: string | null): void {
+  if (storageSession.mode() !== 'personal') return
+  setKnownWorkText(text, undefined)
+}
+
+/** #818 — the browser's work record right now, for the person's choice after a
+ *  refused save: what "Download the saved diagram" downloads, and what the
+ *  confirmed replacement is checked against. `null` = no record; throws what
+ *  the browser throws. */
+export function peekStoredWorkText(): string | null {
+  return storagePort.getItem(STORAGE_KEY)
+}
+
+/** #818 — the person confirmed that THIS page's diagram replaces the record
+ *  another tab saved, having seen `expected`. Read again first: when the record
+ *  is no longer `expected` (the other tab saved once more, or removed it),
+ *  nothing is accepted and the next save is refused as before. `true` = the
+ *  record is `expected`, and the save that follows may replace it. */
+export function acceptStoredWorkText(expected: string): boolean {
+  if (storageSession.mode() !== 'personal') return false
+  if (storagePort.getItem(STORAGE_KEY) !== expected) return false
+  setKnownWorkText(expected, knownWorkText() === undefined ? undefined : ownWorkText)
+  return true
+}
 
 /** #420 — read the work record through the port and classify it. Never throws. */
 export function readStoredRecord(): StoredRecordRead {
@@ -1204,6 +1289,7 @@ export function readStoredRecord(): StoredRecordRead {
   } catch {
     return { kind: 'read-failed' }
   }
-  if (storageSession.mode() === 'personal') lastKnownWorkText = text
+  // #818 — `own` undefined: until `noteOwnWorkText`, the record's own text counts
+  if (storageSession.mode() === 'personal') setKnownWorkText(text, undefined)
   return classifyStoredText(text)
 }

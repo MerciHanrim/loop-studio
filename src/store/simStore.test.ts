@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STORAGE_KEY, serialize } from '../model/serialize'
 import { TEMPLATES } from '../model/templates'
+import { storageSession } from '../storage/storagePort'
 import { useGraphStore } from './graphStore'
 import { useSimStore } from './simStore'
 
@@ -218,6 +219,9 @@ describe('timelineSeries — immediate autosave into the graph record', () => {
     useGraphStore.getState().addNodeAt('pool', { x: 0, y: 0 })
     useSimStore.getState().setTimelineSeries(undefined) // selection back to 'auto'
     localStorage.clear() // start from a known-empty record
+    // #818 — removed behind the page's back (what another tab does): the door
+    // opened anew is a page that has read nothing yet
+    storageSession.use('personal')
   })
   afterEach(() => {
     vi.unstubAllGlobals()

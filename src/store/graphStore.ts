@@ -61,12 +61,14 @@ import { canonicalTimetable, meaningOf, timetableLines, type Timetable } from '.
 import { anyUnchecked, canonicalPhase, clearUnchecked, type DocPhase } from '../model/phases'
 import { parseActivatorExpr } from '../engine'
 import {
+  acceptStoredWorkText,
   autosaveText,
   deserialize,
   DI_LABEL_MAX,
   minimumModelVersion,
   type ModelSemanticsVersion,
   normalizeGraph,
+  noteOwnWorkText,
   saveToStorage,
   serialize,
   STORAGE_KEY,
@@ -898,6 +900,39 @@ export function flushAutosave(): void {
  *  session that took the open diagram along. */
 export function persistNow(): void {
   writeAutosaveNow()
+}
+
+/** #818 — start-up, every store in place: the text this page's document is
+ *  written as, before the person changed anything. A later save that would
+ *  write exactly this text has nothing of this page's own in it, so a record
+ *  another tab saved meanwhile is left alone without a word. Called once by
+ *  `startApp`; a temporary session keeps no such text. */
+export function markAutosaveBaseline(): void {
+  if (storageSession.mode() !== 'personal') return
+  try {
+    noteOwnWorkText(autosaveText(liveDocument(), autosaveOptions()))
+  } catch {
+    /* a document that cannot be written out has no baseline: the record's own text counts */
+  }
+}
+
+/** #818 — the person confirmed that THIS page's diagram replaces the record
+ *  another tab saved, having been shown `expected` (and offered its download).
+ *  The record is read again first: when it is no longer `expected`, nothing is
+ *  written, the refusal stands and `'changed-again'` says so. Otherwise the
+ *  live document is written now, like any save. */
+export function replaceStoredRecord(expected: string): 'replaced' | 'changed-again' | 'failed' {
+  let accepted: boolean
+  try {
+    accepted = acceptStoredWorkText(expected)
+  } catch {
+    accepted = false
+  }
+  // not accepted: the save is tried all the same, so that the notice says what
+  // the record is NOW (changed again, removed, or one this build cannot read)
+  writeAutosaveNow()
+  if (!accepted) return 'changed-again'
+  return useAutosaveStore.getState().failed ? 'failed' : 'replaced'
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
