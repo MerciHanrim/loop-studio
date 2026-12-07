@@ -1,8 +1,11 @@
+import { useRef } from 'react'
 import { useAutosaveStore } from '../store/autosaveStore'
-import { useGraphStore } from '../store/graphStore'
+import { replaceStoredRecord, storedRecordToReplace, useGraphStore } from '../store/graphStore'
 import { recommendedRunConfigForExport } from '../store/mcStore'
-import { downloadText } from '../ui/download'
+import { openSavedDiagram } from '../store/sessionActions'
+import { downloadText, savedDiagramFileName } from '../ui/download'
 import { useT } from '../i18n'
+import { ConfirmDialog } from './ConfirmDialog'
 
 // Audit ①-4 — a PERSISTENT banner while the autosave write is failing (the
 // browser's storage quota is exhausted, or storage is blocked). It has no
@@ -16,15 +19,56 @@ import { useT } from '../i18n'
 // data is in the current document, not saved in this browser) instead of the
 // general ones: one notice, never two about the same refusal.
 
+//
+// #818 — two more refusals, both about ANOTHER TAB of this browser: it saved the
+// record since this tab last read or wrote it (`changed`), or removed it
+// (`removed`), and this tab has changes of its own. Nothing is written over the
+// other tab's record. For `changed` the person chooses, here: export; replace
+// the saved diagram with this tab's (confirmed, with the saved one offered as a
+// download first, and checked once more at the confirmation); or open the
+// saved diagram (confirmed, with the export offered first; the page reloads).
+// For `removed` there is nothing to choose between: the export, and the text
+// says to reload.
+
 export function AutosaveNotice() {
   const t = useT()
   const failed = useAutosaveStore((s) => s.failed)
   const reason = useAutosaveStore((s) => s.reason)
   const after = useAutosaveStore((s) => s.after)
+  const changedAgain = useAutosaveStore((s) => s.changedAgain)
   const exportJSON = useGraphStore((s) => s.exportJSON)
+  // the confirmation that is open, if any. It is kept in the store beside the
+  // refusal it was opened on, and ends with it (`autosaveStore.report`), so a
+  // later refusal never finds an old question open
+  const asking = useAutosaveStore((s) => s.asking)
+  const setAsking = useAutosaveStore((s) => s.setAsking)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const openRef = useRef<HTMLButtonElement>(null)
   if (!failed) return null
+  const choosing = reason === 'changed'
+  const ask = choosing ? asking : null
+  const exportNow = () => downloadText(exportJSON(recommendedRunConfigForExport()), 'loop-studio-graph.json')
+  const startKeep = () => {
+    // the record as it is NOW. Nothing to offer for replacement when it was
+    // removed meanwhile, or is one this build cannot read (a newer version, a
+    // damaged record): the notice then says so in that refusal's words, and no
+    // question opens (#819 review)
+    const seen = storedRecordToReplace()
+    if (seen === null) return
+    useAutosaveStore.getState().setChangedAgain(false)
+    setAsking({ kind: 'keep', seen })
+  }
+  const confirmKeep = (seen: string) => {
+    setAsking(null)
+    if (replaceStoredRecord(seen) === 'changed-again') useAutosaveStore.getState().setChangedAgain(true)
+  }
   return (
-    <div className="boot-notice boot-notice--autosave" role="alert" data-reason={reason ?? undefined} data-after={after ?? undefined}>
+    <div
+      className={`boot-notice boot-notice--autosave${choosing ? ' boot-notice--choices' : ''}`}
+      role="alert"
+      data-reason={reason ?? undefined}
+      data-after={after ?? undefined}
+    >
       <span className="boot-notice__text">
         {t(
           reason === 'quota'
@@ -35,16 +79,63 @@ export function AutosaveNotice() {
                 : 'autosave.failed.quota'
             : reason === 'held'
               ? 'autosave.failed.held'
-              : 'autosave.failed.unavailable',
+              : reason === 'changed'
+                ? 'autosave.failed.changed'
+                : reason === 'removed'
+                  ? 'autosave.failed.removed'
+                  : 'autosave.failed.unavailable',
         )}
+        {choosing && changedAgain ? (
+          <span className="boot-notice__again" data-autosave-again>
+            {' '}
+            {t('autosave.changed.again')}
+          </span>
+        ) : null}
       </span>
-      <button
-        type="button"
-        className="btn btn--sm"
-        onClick={() => downloadText(exportJSON(recommendedRunConfigForExport()), 'loop-studio-graph.json')}
-      >
-        {t('autosave.exportButton')}
-      </button>
+      {choosing ? (
+        <span className="boot-notice__actions">
+          <button type="button" className="btn btn--sm" data-autosave-action="export" onClick={exportNow}>
+            {t('autosave.exportButton')}
+          </button>
+          <button type="button" className="btn btn--sm" data-autosave-action="keep" ref={keepRef} onClick={startKeep}>
+            {t('autosave.changed.keep')}
+          </button>
+          <button type="button" className="btn btn--sm" data-autosave-action="open" ref={openRef} onClick={() => setAsking({ kind: 'open' })}>
+            {t('autosave.changed.open')}
+          </button>
+        </span>
+      ) : (
+        <button type="button" className="btn btn--sm" onClick={exportNow}>
+          {t('autosave.exportButton')}
+        </button>
+      )}
+      <ConfirmDialog
+        open={ask?.kind === 'keep'}
+        title={t('autosave.changed.keepTitle')}
+        body={t('autosave.changed.keepBody')}
+        confirmLabel={t('autosave.changed.keepConfirm')}
+        extraAction={{
+          label: t('recovery.download'),
+          onClick: () => {
+            if (ask?.kind === 'keep') downloadText(ask.seen, savedDiagramFileName())
+          },
+        }}
+        onConfirm={() => {
+          if (ask?.kind === 'keep') confirmKeep(ask.seen)
+        }}
+        onCancel={() => setAsking(null)}
+        returnFocusTo={() => keepRef.current}
+      />
+      <ConfirmDialog
+        open={ask?.kind === 'open'}
+        title={t('autosave.changed.openTitle')}
+        body={t('autosave.changed.openBody')}
+        confirmLabel={t('autosave.changed.openConfirm')}
+        extraAction={{ label: t('autosave.exportButton'), onClick: exportNow }}
+        onConfirm={() => openSavedDiagram()}
+        onCancel={() => setAsking(null)}
+        returnFocusTo={() => openRef.current}
+      />
     </div>
   )
 }

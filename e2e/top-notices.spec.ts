@@ -399,3 +399,50 @@ test.describe('#808 — the phone: the notices, the update bar and the open-file
     await page.evaluate(() => (window as unknown as Bridge).__loop.sim.getState().reset())
   })
 })
+
+// Issue #818 — the autosave notice about another tab's record has three buttons, where every
+// other notice has one. Its text takes a line of its own and the buttons the line under it,
+// wrapping where the width is short. Pinned here by its state alone (how that state comes
+// about, and what each button does: two-tabs-save.spec); on the desktop and on the phone.
+test.describe('#818 — the autosave notice with three choices', () => {
+  const SIZES = { desktop: [[1280, 800]], phone: [[390, 844], [320, 640]] } as const
+  for (const locale of ['en', 'de'] as const) {
+    test(`${locale}: the three buttons lie inside the notice and the window, apart from one another, each on top`, async ({ page, isMobile }) => {
+      for (const [w, h] of isMobile ? SIZES.phone : SIZES.desktop) {
+        await page.setViewportSize({ width: w, height: h })
+        if (locale !== 'en') {
+          await page.evaluate((x) => (window as unknown as Bridge).__loop.i18n.getState().setLocale(x), locale)
+          await page.waitForFunction((x) => document.documentElement.lang === x, locale)
+        }
+        await page.evaluate(() => (window as unknown as Bridge).__loop.autosave.store.getState().report({ ok: false, reason: 'changed' }))
+        await expect(autosave(page)).toHaveAttribute('data-reason', 'changed')
+        await expect(autosave(page).locator('button')).toHaveCount(3)
+        const strip = await rect(page, STRIP)
+        expect(strip.b - strip.t, `${w}x${h}: the stack takes at most half the window`).toBeLessThanOrEqual(h / 2 + 1)
+        const box = await rect(page, '.boot-notice--autosave')
+        expect(box.l >= 0 && box.r <= w, `${w}x${h}: the notice within the width`).toBe(true)
+        const buttons = await autosave(page).locator('button').evaluateAll((btns) =>
+          btns.map((btn) => {
+            btn.scrollIntoView({ block: 'nearest' })
+            const b = btn.getBoundingClientRect()
+            const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+            const text = btn.parentElement!.parentElement!.querySelector('.boot-notice__text')!.getBoundingClientRect()
+            return { l: b.left, t: b.top, r: b.right, b: b.bottom, onTop: hit === btn || btn.contains(hit), clipped: btn.scrollWidth > btn.clientWidth + 1, textBottom: text.bottom }
+          }),
+        )
+        for (const [i, b] of buttons.entries()) {
+          expect(b.l >= box.l && b.r <= box.r, `${w}x${h}: button ${i} inside the notice`).toBe(true)
+          expect(b.t, `${w}x${h}: button ${i} below the text`).toBeGreaterThanOrEqual(b.textBottom)
+          expect(b.onTop, `${w}x${h}: button ${i} on top at its centre`).toBe(true)
+          expect(b.clipped, `${w}x${h}: button ${i} shows its whole label`).toBe(false)
+          for (const o of buttons.slice(i + 1)) {
+            const apart = b.r <= o.l || o.r <= b.l || b.b <= o.t || o.b <= b.t
+            expect(apart, `${w}x${h}: button ${i} apart from the next ones`).toBe(true)
+          }
+        }
+        await page.evaluate(() => (window as unknown as Bridge).__loop.autosave.store.getState().report({ ok: true }))
+        await expect(autosave(page)).toHaveCount(0)
+      }
+    })
+  }
+})

@@ -118,14 +118,17 @@ describe('the stores started over an unreadable record never overwrite it', () =
     expect(mem.getItem(STORAGE_KEY)).toBe(newer)
   })
 
-  it('a running tab: another tab of the same version writing a READABLE record is overwritten as before (last writer wins; stated limit)', async () => {
+  it('a running tab: another tab of the same version writing a READABLE record is not overwritten either: refused as `changed`, never held (#818; until then, last writer won)', async () => {
     const { g, a } = await bootOver(VALID_FILE)
+    const port = await import('../storage/storagePort')
     const other = JSON.stringify({ schema: 'loop-studio/graph', version: 1, nodes: [{ id: 'theirs', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'Theirs' } }], edges: [] })
     mem.setItem(STORAGE_KEY, other)
     g.useGraphStore.getState().addNodeAt('source', { x: 600, y: 0 })
     g.flushAutosave()
-    expect(mem.getItem(STORAGE_KEY)).not.toBe(other)
-    expect(a.useAutosaveStore.getState().failed).toBe(false)
+    expect(mem.getItem(STORAGE_KEY)).toBe(other)
+    expect(a.useAutosaveStore.getState()).toMatchObject({ failed: true, reason: 'changed' })
+    // a readable record is the person's to choose over; the #420 hold is for one that cannot be read
+    expect(port.storageSession.isWorkHeld()).toBe(false)
   })
 
   it('a tab saving again and again with no other writer never holds itself', async () => {

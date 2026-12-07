@@ -1,4 +1,4 @@
-import { classifyStoredText } from '../model/serialize'
+import { classifyStoredText, noteStoredWorkText } from '../model/serialize'
 import { UNSAVED_NOTE_KEY, WORK_KEY, storagePort, storageSession, tabPort } from '../storage/storagePort'
 import { useAutosaveStore } from './autosaveStore'
 import { flushAutosave, persistNow, useGraphStore } from './graphStore'
@@ -62,6 +62,10 @@ export function switchToPersonal(): { ok: true } | { ok: false; reason: 'unreada
   }
   storageSession.releaseWork()
   storageSession.use('personal')
+  // #818 — the record just read is the one the confirmation was about: the
+  // save below replaces THAT record, and is not taken for a change another tab
+  // made since this page last knew the record
+  noteStoredWorkText(text)
   persistNow()
   useSessionStore.getState().sync()
   return { ok: true }
@@ -79,13 +83,18 @@ export function deleteWorkData(): void {
   // #420 — a held record (one this build could not read) is removed only here
   // and on the recovery screen's Discard, both behind their own confirmation;
   // `discardHeldWork` removes it and ends the hold
+  // #818 — in a personal session this page then knows the record to be absent
+  // (`noteStoredWorkText`): the autosave of the emptied canvas is its own next
+  // write, not a removal another tab made
   if (storageSession.isWorkHeld()) {
     storageSession.discardHeldWork()
+    noteStoredWorkText(null)
     if (storageSession.mode() === 'personal') useGraphStore.getState().newGraph()
     return
   }
   if (storageSession.mode() === 'personal') {
     storagePort.removeItem(WORK_KEY)
+    noteStoredWorkText(null)
     useGraphStore.getState().newGraph()
   } else {
     storageSession.removeFromBrowser(WORK_KEY)
@@ -113,8 +122,26 @@ export function resetAllData(reload = true): string[] {
  */
 function personalAutosaveRefused(): boolean {
   if (storageSession.state() !== 'browser') return false
+  if (droppingThisTabsChanges) return false
   flushAutosave()
   return useAutosaveStore.getState().failed
+}
+
+/** #818 — set by `openSavedDiagram`, for the reload it starts: the person chose,
+ *  in a confirmation that offered the export, to drop this tab's changes, so
+ *  the leave question and the "left while not saved" note have nothing to add. */
+let droppingThisTabsChanges = false
+
+/**
+ * #818 — "Open the saved diagram", confirmed: the autosave of this tab is being
+ * refused because another tab saved the record since, and the person chose the
+ * saved diagram over this tab's changes. The page reloads, so the record is read
+ * by the same start-up path as ever; nothing is written on the way out (the
+ * pending save, if any, is refused like the one before it).
+ */
+export function openSavedDiagram(reload: () => void = () => window.location.reload()): void {
+  droppingThisTabsChanges = true
+  reload()
 }
 
 /**

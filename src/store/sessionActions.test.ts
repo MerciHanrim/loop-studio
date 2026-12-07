@@ -36,6 +36,9 @@ beforeEach(() => {
   graph().newGraph()
   vi.runAllTimers() // the debounced autosave of the empty document lands
   mem.m.clear()
+  // #818 — the record was just removed behind the page's back, which is what
+  // another tab does; the door opened anew is a page that has read nothing yet
+  storageSession.use('personal')
   useSessionStore.getState().sync()
 })
 afterEach(() => {
@@ -250,6 +253,7 @@ describe('#795 — a personal browser whose autosave is refused', () => {
     tab = new MemStorage()
     vi.stubGlobal('localStorage', local)
     vi.stubGlobal('sessionStorage', tab)
+    storageSession.use('personal') // #818 — another storage: nothing read from it yet
     useAutosaveStore.setState({ failed: false, reason: null, earlierUnsaved: false })
   })
   type Listener = () => void

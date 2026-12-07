@@ -4,7 +4,7 @@ import App from './App.tsx'
 import { rowFitMeasureCount } from './components/nodes/rowFit'
 import { directionOf, initI18n, useI18n } from './i18n'
 import * as share from './model/share'
-import { flushAutosave, useGraphStore } from './store/graphStore'
+import { flushAutosave, markAutosaveBaseline, useGraphStore } from './store/graphStore'
 import './store/editPolicy' // #334 — registers the edit-lock guard on the document stores
 import { useAutosaveStore } from './store/autosaveStore'
 import { useMcStore } from './store/mcStore'
@@ -51,6 +51,11 @@ export async function startApp(): Promise<void> {
   // value means `system`. In a temporary session the port holds nothing, so
   // this is the system theme, and it also clears whatever the gate showed.
   applyStoredTheme()
+  // Issue #818 — every store exists (this module's imports made them): what
+  // this tab would write for the document it just read, before any change of
+  // its own. A save with exactly this text never replaces a record another tab
+  // saved meanwhile.
+  markAutosaveBaseline()
   // issue #344 step 3 (§ER15.1) — the route map follows the document's label
   // rule; subscribed before the first render, so a document switch reaches it
   // before any edge renders

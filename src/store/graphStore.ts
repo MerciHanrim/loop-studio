@@ -61,12 +61,15 @@ import { canonicalTimetable, meaningOf, timetableLines, type Timetable } from '.
 import { anyUnchecked, canonicalPhase, clearUnchecked, type DocPhase } from '../model/phases'
 import { parseActivatorExpr } from '../engine'
 import {
+  acceptStoredWorkText,
   autosaveText,
   deserialize,
   DI_LABEL_MAX,
+  inspectStoredWork,
   minimumModelVersion,
   type ModelSemanticsVersion,
   normalizeGraph,
+  noteOwnWorkText,
   saveToStorage,
   serialize,
   STORAGE_KEY,
@@ -898,6 +901,58 @@ export function flushAutosave(): void {
  *  session that took the open diagram along. */
 export function persistNow(): void {
   writeAutosaveNow()
+}
+
+/** #818 — start-up, every store in place: the text this page's document is
+ *  written as, before the person changed anything. A later save that would
+ *  write exactly this text has nothing of this page's own in it, so a record
+ *  another tab saved meanwhile is left alone without a word. Called once by
+ *  `startApp`; a temporary session keeps no such text. */
+export function markAutosaveBaseline(): void {
+  if (storageSession.mode() !== 'personal') return
+  try {
+    noteOwnWorkText(autosaveText(liveDocument(), autosaveOptions()))
+  } catch {
+    /* a document that cannot be written out has no baseline: the record's own text counts */
+  }
+}
+
+/** #818 — the person confirmed that THIS page's diagram replaces the record
+ *  another tab saved, having been shown `expected` (and offered its download).
+ *  The record is read again first, and only when it is still exactly `expected`
+ *  is the live document written now, like any save.
+ *
+ *  #819 review — when it is not, NOTHING is written and no save is tried: a save
+ *  tried here went through whenever the record had meanwhile gone back to the
+ *  text this page last knew, and replaced a record the person was not shown in
+ *  the question. The notice is told what the read found instead: another
+ *  record (`'changed-again'`: the refusal stands, and the notice says nothing
+ *  was replaced), no record (`removed`), or one this build cannot read (`held`)
+ *  — the last two as `'failed'`, with the notice in that refusal's own words.
+ *  The page stays in conflict until the person asks again with what is there. */
+export function replaceStoredRecord(expected: string): 'replaced' | 'changed-again' | 'failed' {
+  const accepted = acceptStoredWorkText(expected)
+  if (!accepted.ok) {
+    useAutosaveStore.getState().report(accepted)
+    return accepted.reason === 'changed' ? 'changed-again' : 'failed'
+  }
+  writeAutosaveNow()
+  const now = useAutosaveStore.getState()
+  if (!now.failed) return 'replaced'
+  // the record changed between the read above and the save's own read
+  return now.reason === 'changed' ? 'changed-again' : 'failed'
+}
+
+/** #818 — the saved record to show the person who asks to replace it: its exact
+ *  text, for the download and for the check at the confirmation. `null` when
+ *  there is nothing that can be offered for replacement — no record, or one this
+ *  build cannot read (#819 review) — and the notice then says which, from the
+ *  read alone: no save is tried to find out. */
+export function storedRecordToReplace(): string | null {
+  const now = inspectStoredWork()
+  if (now.ok) return now.text
+  useAutosaveStore.getState().report(now)
+  return null
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {

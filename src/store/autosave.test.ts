@@ -49,21 +49,33 @@ const poolLabelInStorage = () => {
 }
 
 describe('saveToStorage reports its outcome', () => {
+  // #818 — a save of the text the record already holds writes nothing, so each
+  // refusal below is asked of a document that differs from the stored one
+  const saveAnother = () => saveToStorage({ nodes: [], edges: [] }, { timelineSeries: 'all' })
+
   it('ok on success; quota when the browser throws QuotaExceededError; unavailable otherwise', () => {
     expect(saveToStorage({ nodes: [], edges: [] })).toEqual({ ok: true })
     mem.limit = 10
-    expect(saveToStorage({ nodes: [], edges: [] })).toEqual({ ok: false, reason: 'quota' })
+    expect(saveAnother()).toEqual({ ok: false, reason: 'quota' })
     mem.limit = Number.POSITIVE_INFINITY
     mem.blocked = true
-    expect(saveToStorage({ nodes: [], edges: [] })).toEqual({ ok: false, reason: 'unavailable' })
+    expect(saveAnother()).toEqual({ ok: false, reason: 'unavailable' })
   })
 
   it('a refused write leaves the previous record untouched', () => {
     saveToStorage({ nodes: [], edges: [] })
     const before = mem.getItem(STORAGE_KEY)
     mem.limit = 10
-    saveToStorage({ nodes: [], edges: [] })
+    expect(saveAnother()).toEqual({ ok: false, reason: 'quota' })
     expect(mem.getItem(STORAGE_KEY)).toBe(before)
+  })
+
+  it('#818 — a save of exactly the stored text writes nothing, even where a write would be refused', () => {
+    expect(saveAnother()).toEqual({ ok: true })
+    const spy = vi.spyOn(mem, 'setItem')
+    mem.blocked = true
+    expect(saveAnother()).toEqual({ ok: true })
+    expect(spy).not.toHaveBeenCalled()
   })
 })
 

@@ -158,6 +158,8 @@ let state: StorageSessionState = 'gate'
 /** #420 — the browser's work record is held (see `StorageHeldError`). Applies to
  *  the BROWSER record only: a temporary session's in-memory writes go on. */
 let workHeld = false
+/** #818 — counts `storageSession.use` calls (see `storageSession.opening`) */
+let opening = 0
 const refuseHeld = (key: StorageKey, op: string) => {
   if (workHeld && key === WORK_KEY) throw new StorageHeldError(op)
 }
@@ -324,6 +326,15 @@ export const storageSession = {
     if (state === 'closed') throw new Error('Loop Studio: the storage session was reset; reload the page')
     memory = new Map()
     state = mode === 'personal' ? 'browser' : 'memory'
+    opening += 1
+  },
+
+  /** #818 — which opening of the door this is: goes up with every `use`. What a
+   *  page remembers about the browser's work record (the text it last read or
+   *  wrote, `src/model/serialize.ts`) belongs to one opening; after another
+   *  `use` (a session switch) it is not known again until read or written. */
+  opening(): number {
+    return opening
   },
 
   /**
