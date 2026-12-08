@@ -191,6 +191,8 @@ const dataImport = {
   'import.menu.manage': '가져온 테이블 새로고침·관리…',
   'import.menu.guide': '스프레드시트 준비 방법…',
   'import.refresh.manageTitle': '스프레드시트 연결 관리',
+  'import.refresh.orphans': '이 문서에 없는 테이블을 가리키는 파라미터: {count}개',
+  'import.refresh.orphansNote': '값은 그대로 유지됩니다. 나중에 가져온 테이블과는 이름이 같아도 연결되지 않습니다.',
   'import.refresh.noBindings': '아직 연결된 스프레드시트 테이블이 없습니다.',
   'import.refresh.rowCount': '{n, plural, other {행 #개}}',
   'import.refresh.renameLabel': '테이블 이름',

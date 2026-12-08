@@ -205,6 +205,8 @@ const dataImport = {
   'import.menu.manage': 'Làm mới hoặc quản lý bảng đã nhập…',
   'import.menu.guide': 'Cách chuẩn bị một bảng tính…',
   'import.refresh.manageTitle': 'Quản lý liên kết bảng tính',
+  'import.refresh.orphans': 'Tham số trỏ đến một bảng không có trong tài liệu này: {count}',
+  'import.refresh.orphansNote': 'Giá trị của chúng được giữ nguyên. Chúng không được liên kết với bảng nhập sau này, kể cả khi trùng tên.',
   'import.refresh.noBindings': 'Chưa có bảng tính nào được liên kết.',
   'import.refresh.rowCount': '{n, plural, other {# dòng}}',
   'import.refresh.renameLabel': 'Tên bảng',

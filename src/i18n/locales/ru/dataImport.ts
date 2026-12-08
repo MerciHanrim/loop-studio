@@ -224,6 +224,8 @@ const dataImport = {
   'import.menu.manage': 'Обновить импортированные таблицы или управлять ими…',
   'import.menu.guide': 'Как подготовить таблицу…',
   'import.refresh.manageTitle': 'Управление связями с таблицами',
+  'import.refresh.orphans': 'Параметры, которые ссылаются на таблицу, отсутствующую в этом документе: {count}',
+  'import.refresh.orphansNote': 'Их значения сохраняются. Ничто не связывает их с таблицей, импортированной позже, даже с таким же названием.',
   'import.refresh.noBindings': 'Пока нет связанных таблиц.',
   'import.refresh.rowCount':
     '{n, plural, one {# строка} few {# строки} many {# строк} other {# строки}}',

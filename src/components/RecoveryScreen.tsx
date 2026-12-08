@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useT } from '../i18n'
-import type { StoredRecordRead } from '../model/serialize'
+import { DI_TABLES_MAX, type StoredRecordRead } from '../model/serialize'
 import { storageSession } from '../storage/storagePort'
 import { downloadText, savedDiagramFileName } from '../ui/download'
 import { ConfirmDialog } from './ConfirmDialog'
+import { OverLimitLists } from './OverLimitLists'
 
 // #420 item (3) — the recovery screen: drawn by the boot module (`src/main.tsx`)
 // INSTEAD of the app when the personal session's saved diagram cannot be read,
@@ -24,6 +25,17 @@ import { ConfirmDialog } from './ConfirmDialog'
 //    that version).
 // Storage that cannot be read at all gets Try again and the temporary session
 // only: there is nothing to download or discard.
+//
+// issue #823 (Lumi, 2026-12-08) — a saved diagram that READS, but holds more
+// imported tables than a document keeps, comes here too (`over-limit`). Opened
+// as it was, the tables past the limit were left out and the next save removed
+// them from the browser, without a word. The screen names how many it holds,
+// the tables that would be left out and the Parameters made from them, keeps
+// Download and the temporary session, and adds one choice: open without the
+// last tables — behind its own confirmation, which shows the same names again.
+// Those Parameters are not touched: they keep their values and the id of the
+// table they came from. There is no Try again here: the record reads the same
+// every time, and a change from another tab arrives by itself.
 
 export type RecoveryOutcome = 'start' | 'temporary'
 
@@ -37,10 +49,14 @@ type Props = {
    *  what is there now, untouched (another tab may have saved meanwhile).
    *  Throws what the browser throws. */
   discardIfUnchanged: (expected: string) => StoredRecordRead | null
+  /** #823 — accept the over-limit record for opening without the tables past
+   *  the limit, ONLY if it is still exactly `expected`: `null` when accepted,
+   *  otherwise what is there now, with nothing accepted. Writes nothing. */
+  openWithoutExtraIfUnchanged: (expected: string) => StoredRecordRead | null
   onDone: (outcome: RecoveryOutcome) => void
 }
 
-export function RecoveryScreen({ initial, reread, discardIfUnchanged, onDone }: Props) {
+export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithoutExtraIfUnchanged, onDone }: Props) {
   const t = useT()
   // what the record is NOW, as far as this screen knows: the boot read, then
   // every re-read (another tab may make it readable, or remove it)
@@ -48,16 +64,32 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, onDone }: 
   const [stillUnreadable, setStillUnreadable] = useState(false)
   const [changed, setChanged] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [confirmOpenWithout, setConfirmOpenWithout] = useState(false)
   const [discardFailed, setDiscardFailed] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const titleId = useId()
   const leadId = useId()
 
+  const unreadable = read.kind === 'unreadable' ? read : null
+  /** #823 — set when the record reads but holds more tables than a document keeps */
+  const overLimit = unreadable?.overLimit ?? null
+  // #420 review — what the screen shows; `readable` / `gone` only after another
+  // tab changed the record while the screen was open
+  const state = unreadable
+    ? overLimit
+      ? 'over-limit'
+      : 'unreadable'
+    : read.kind === 'read-failed'
+      ? 'storage-error'
+      : read.kind === 'ok'
+        ? 'readable'
+        : 'gone'
+
   // focus on the heading, as on the storage gate: the explanation is read
   // first and no choice is favoured
   useEffect(() => {
     headingRef.current?.focus({ focusVisible: false })
-  }, [read.kind])
+  }, [state])
 
   const tryAgain = () => {
     const r = reread()
@@ -67,7 +99,8 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, onDone }: 
     }
     setRead(r)
     setChanged(false)
-    setStillUnreadable(true)
+    // an over-limit record is not one that "still could not be read"
+    setStillUnreadable(!(r.kind === 'unreadable' && r.overLimit))
   }
 
   /** #420 review — the record is no longer what this screen showed: show what
@@ -76,7 +109,9 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, onDone }: 
    *  Download / Discard disappear, and Try again starts the app with it (or
    *  as a first run). Nothing is started or removed behind the person's back. */
   const showChanged = (now: StoredRecordRead) => {
-    setConfirmDiscard(false) // a confirmation was for the record as it WAS shown
+    // a confirmation was for the record as it WAS shown
+    setConfirmDiscard(false)
+    setConfirmOpenWithout(false)
     setRead(now)
     setStillUnreadable(false)
     setChanged(now.kind === 'unreadable' || now.kind === 'read-failed')
@@ -125,13 +160,23 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, onDone }: 
     showChanged(now) // nothing was deleted: the record changed after it was shown
   }
 
-  const unreadable = read.kind === 'unreadable' ? read : null
-  // #420 review — what the screen shows; `readable` / `gone` only after another
-  // tab changed the record while the screen was open
-  const state =
-    read.kind === 'unreadable' ? 'unreadable' : read.kind === 'read-failed' ? 'storage-error' : read.kind === 'ok' ? 'readable' : 'gone'
+  /** #823 — the confirmed "open without the last tables": only for the record
+   *  the confirmation showed. Changed meanwhile ⇒ nothing is opened, and the
+   *  screen shows what is there now. */
+  const doOpenWithout = () => {
+    setConfirmOpenWithout(false)
+    if (shownText === null) return
+    const now = openWithoutExtraIfUnchanged(shownText)
+    if (now === null) {
+      onDone('start')
+      return
+    }
+    showChanged(now)
+  }
+
   const TITLE = {
     unreadable: 'recovery.title',
+    'over-limit': 'recovery.overLimit.title',
     'storage-error': 'recovery.storageError.title',
     readable: 'recovery.changedTitle',
     gone: 'recovery.changedTitle',
@@ -150,8 +195,9 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, onDone }: 
           {t(TITLE[state])}
         </h1>
         <p id={leadId} className="gate__lead">
-          {t(LEAD[state])}
+          {overLimit ? t('recovery.overLimit.body', { total: overLimit.total, max: DI_TABLES_MAX }) : state !== 'over-limit' ? t(LEAD[state]) : null}
         </p>
+        {overLimit ? <OverLimitLists over={overLimit} /> : null}
         {unreadable?.newer ? <p className="gate__note" data-recovery-note="newer">{t('recovery.newer')}</p> : null}
         {stillUnreadable ? (
           <p className="gate__note" role="status" data-recovery-note="still">
@@ -175,9 +221,15 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, onDone }: 
               {t('recovery.download')}
             </button>
           ) : null}
-          <button type="button" className="btn gate__btn" onClick={tryAgain}>
-            {t('recovery.retry')}
-          </button>
+          {overLimit ? (
+            <button type="button" className="btn gate__btn" data-recovery-action="open-without" onClick={() => setConfirmOpenWithout(true)}>
+              {t('recovery.overLimit.open', { count: overLimit.tables.length })}
+            </button>
+          ) : (
+            <button type="button" className="btn gate__btn" onClick={tryAgain}>
+              {t('recovery.retry')}
+            </button>
+          )}
           {unreadable?.newer ? (
             <button type="button" className="btn gate__btn" onClick={() => location.reload()}>
               {t('recovery.reopen')}
@@ -202,6 +254,18 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, onDone }: 
         confirmLabel={t('recovery.discard.confirm')}
         onConfirm={doDiscard}
         onCancel={() => setConfirmDiscard(false)}
+      />
+      {/* #823 — the names again, where the choice is confirmed; Download sits
+          beside it, for the diagram as it is stored now */}
+      <ConfirmDialog
+        open={confirmOpenWithout && overLimit !== null}
+        title={t('recovery.overLimit.confirm.title')}
+        body={t('recovery.overLimit.confirm.body', { max: DI_TABLES_MAX })}
+        confirmLabel={t('recovery.overLimit.confirm.confirm')}
+        onConfirm={doOpenWithout}
+        onCancel={() => setConfirmOpenWithout(false)}
+        extraAction={{ label: t('recovery.download'), onClick: download }}
+        details={overLimit ? <OverLimitLists over={overLimit} /> : null}
       />
     </main>
   )

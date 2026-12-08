@@ -214,6 +214,8 @@ const dataImport = {
   'import.menu.manage': 'Geïmporteerde tabellen vernieuwen of beheren…',
   'import.menu.guide': 'Een spreadsheet voorbereiden…',
   'import.refresh.manageTitle': 'Spreadsheetkoppelingen beheren',
+  'import.refresh.orphans': 'Parameters die verwijzen naar een tabel die niet in dit document zit: {count}',
+  'import.refresh.orphansNote': 'Ze houden hun waarden. Niets koppelt ze aan een later geïmporteerde tabel, ook niet aan een met dezelfde naam.',
   'import.refresh.noBindings': 'Er zijn nog geen spreadsheettabellen gekoppeld.',
   'import.refresh.rowCount': '{n, plural, one {# rij} other {# rijen}}',
   'import.refresh.renameLabel': 'Tabelnaam',

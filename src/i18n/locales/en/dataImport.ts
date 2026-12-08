@@ -208,6 +208,8 @@ const dataImport = {
   'import.menu.manage': 'Refresh or manage imported tables…',
   'import.menu.guide': 'How to prepare a spreadsheet…',
   'import.refresh.manageTitle': 'Manage spreadsheet bindings',
+  'import.refresh.orphans': 'Parameters that refer to a table not in this document: {count}',
+  'import.refresh.orphansNote': 'They keep their values. Nothing links them to a table imported later, even one with the same name.',
   'import.refresh.noBindings': 'No spreadsheet tables are bound yet.',
   'import.refresh.rowCount': '{n, plural, one {# row} other {# rows}}',
   'import.refresh.renameLabel': 'Table name',

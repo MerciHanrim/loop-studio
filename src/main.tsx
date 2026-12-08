@@ -61,7 +61,7 @@ if (__PWA_ENABLED__) {
  */
 async function recoverIfUnreadable(): Promise<void> {
   if (storageSession.mode() !== 'personal') return
-  const { readStoredRecord } = await import('./model/serialize')
+  const { acceptOverLimitRecord, readStoredRecord } = await import('./model/serialize')
   const first = readStoredRecord()
   if (first.kind === 'ok' || first.kind === 'none') return
   storageSession.holdWork()
@@ -91,6 +91,15 @@ async function recoverIfUnreadable(): Promise<void> {
             // #818 part C — `false`: another tab reset or deleted meanwhile;
             // nothing was removed here, and this page is about to reload
             return storageSession.discardHeldWork() ? null : now
+          }}
+          openWithoutExtraIfUnchanged={(expected) => {
+            // #823 — the confirmation was for the record as it was shown: read
+            // again, and accept that text only. Nothing is written here; the
+            // app then starts with it, without the tables past the limit.
+            const now = readStoredRecord()
+            if (now.kind !== 'unreadable' || now.text !== expected || !now.overLimit) return now
+            acceptOverLimitRecord(expected)
+            return null
           }}
           onDone={done}
         />

@@ -251,6 +251,8 @@ const dataImport = {
   'import.menu.manage': 'Actualiser ou gérer les tableaux importés…',
   'import.menu.guide': 'Comment préparer une feuille de calcul…',
   'import.refresh.manageTitle': 'Gérer les liaisons de feuille de calcul',
+  'import.refresh.orphans': 'Paramètres renvoyant à un tableau absent de ce document : {count}',
+  'import.refresh.orphansNote': 'Leurs valeurs sont conservées. Rien ne les relie à un tableau importé plus tard, même s’il porte le même nom.',
   'import.refresh.noBindings': 'Aucun tableau de feuille de calcul n’est encore lié.',
   'import.refresh.rowCount': '{n, plural, one {# ligne} other {# lignes}}',
   'import.refresh.renameLabel': 'Nom du tableau',

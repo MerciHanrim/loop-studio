@@ -26,7 +26,7 @@ import { create } from 'zustand'
 import { deserialize, GraphFileError } from '../model/serialize'
 import { type FragmentKind, shareCompressionAvailable } from '../model/share'
 import { ProtectedShareError, openProtectedBytes, protectedShareAvailable, readProtectedPayload } from '../model/shareProtected'
-import { type SharedGraph, applySharedGraph, replaceConfirmed } from './shareApply'
+import { type SharedGraph, applySharedGraph, openConfirmed } from './shareApply'
 
 export type ProtectedNotice =
   | 'damaged' // not a well-formed protected link; no password was asked for
@@ -238,7 +238,8 @@ export async function submitProtectedPassword(password: string): Promise<void> {
       if (edge) return showNotice('state-mode', edge)
       return showNotice('content')
     }
-    if (!replaceConfirmed(confirmReplace)) return end({ kind: 'cancelled' })
+    // #823 — over the table limit: asked about first, then the replace question
+    if (!openConfirmed(parsed, confirmReplace)) return end({ kind: 'cancelled' })
     try {
       applySharedGraph(parsed)
     } catch {

@@ -220,6 +220,8 @@ const dataImport = {
   'import.menu.manage': 'Aggiorna o gestisci le tabelle importate…',
   'import.menu.guide': 'Come preparare un foglio di calcolo…',
   'import.refresh.manageTitle': 'Gestisci i collegamenti ai fogli di calcolo',
+  'import.refresh.orphans': 'Parametri che fanno riferimento a una tabella non presente in questo documento: {count}',
+  'import.refresh.orphansNote': 'Mantengono i loro valori. Nulla li collega a una tabella importata in seguito, nemmeno con lo stesso nome.',
   'import.refresh.noBindings': 'Non è ancora collegata alcuna tabella di foglio di calcolo.',
   'import.refresh.rowCount': '{n, plural, one {# riga} many {# righe} other {# righe}}',
   'import.refresh.renameLabel': 'Nome della tabella',

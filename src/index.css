@@ -9419,6 +9419,46 @@ input[type='number']::-webkit-inner-spin-button {
   line-height: 1.45;
   color: var(--ink-1);
 }
+/* #823 — the tables a diagram would open without and the Parameters made from
+   them: on the recovery screen, in its confirmation, and (the Parameters whose
+   table is not in the document) in the Manage dialog. A list scrolls in its own
+   box, which takes the keyboard's focus. */
+.overlimit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.overlimit__head {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink-1);
+}
+.overlimit__list {
+  margin: 0;
+  padding: 6px 10px;
+  padding-inline-start: 26px;
+  max-height: 132px;
+  overflow-y: auto;
+  border: 1px solid var(--line-control);
+  border-radius: var(--control-radius);
+  background: var(--bg-field);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-1);
+  overflow-wrap: anywhere;
+}
+.overlimit__list:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.overlimit__note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
 .gate__choices {
   display: grid;
   /* two columns on a desktop, one on a phone, without a media query of its own

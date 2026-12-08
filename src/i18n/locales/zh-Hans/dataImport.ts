@@ -214,6 +214,8 @@ const dataImport = {
   'import.menu.manage': '刷新或管理已导入的表…',
   'import.menu.guide': '如何准备电子表格…',
   'import.refresh.manageTitle': '管理电子表格绑定',
+  'import.refresh.orphans': '指向不在此文档中的表的参数：{count} 个',
+  'import.refresh.orphansNote': '它们的数值保持不变。它们不会与之后导入的表关联，即使名称相同。',
   'import.refresh.noBindings': '还没有绑定任何电子表格。',
   'import.refresh.rowCount': '{n, plural, other {# 行}}',
   'import.refresh.renameLabel': '表名称',

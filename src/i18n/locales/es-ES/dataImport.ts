@@ -221,6 +221,8 @@ const dataImport = {
   'import.menu.manage': 'Actualizar o administrar las tablas importadas…',
   'import.menu.guide': 'Cómo preparar una hoja de cálculo…',
   'import.refresh.manageTitle': 'Administrar los vínculos con hojas de cálculo',
+  'import.refresh.orphans': 'Parámetros que hacen referencia a una tabla que no está en este documento: {count}',
+  'import.refresh.orphansNote': 'Conservan sus valores. Nada los vincula a una tabla importada más adelante, aunque tenga el mismo nombre.',
   'import.refresh.noBindings': 'Todavía no hay tablas de hojas de cálculo vinculadas.',
   'import.refresh.rowCount': '{n, plural, one {# fila} many {# filas} other {# filas}}',
   'import.refresh.renameLabel': 'Nombre de la tabla',

@@ -44,6 +44,7 @@ import { canonicalDocTime, readDocTime, type DocTime } from './units'
 import { anyFieldUnit, stripFieldUnits } from './engineValues'
 import { canonicalTimetable, readTimetables, type Timetable } from './timetable'
 import { canonicalPhase, readPhases, type DocPhase } from './phases'
+import { parametersFromTables, type ParameterRef } from './dataImportOrphans'
 export type { DocPhase } from './phases'
 export type { ModelSemanticsVersion } from './modelVersion'
 export type { ResourceKindDecl } from './kinds'
@@ -405,6 +406,41 @@ export function keepDataImportTables<T>(raw: unknown, readOne: (entry: unknown) 
     if (seenTableIds.has(id)) continue
     seenTableIds.add(id)
     out.push(t)
+  }
+  return out
+}
+
+/** issue #823 — a table that a read leaves out because of `DI_TABLES_MAX` alone */
+export type LeftOutTable = { readonly sourceTableId: string; readonly label: string }
+
+/**
+ * issue #823 — the tables of a RAW `dataImports` value that {@link readDataImports}
+ * leaves out for the table limit alone: every entry that would be read on its own
+ * (an object with a usable `sourceTableId`, the first of its id) after the first
+ * `DI_TABLES_MAX` such entries, in file order, with its id and its label as a read
+ * would hold it. `[]` for a value inside the limit.
+ *
+ * A read used to stop at the limit without a word, and nothing could tell a
+ * document of 64 tables from one cut down to 64. Only the id and the label of an
+ * entry past the limit are looked at, never its columns or rows, so a file with
+ * very many tables costs one pass over the list.
+ */
+export function dataImportTablesLeftOut(raw: unknown): LeftOutTable[] {
+  if (!Array.isArray(raw)) return []
+  const out: LeftOutTable[] = []
+  const seenTableIds = new Set<string>()
+  for (const entry of raw) {
+    // the two rules an entry is dropped by on its own (`readDataImportTable`) ...
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue
+    const e = entry as Record<string, unknown>
+    const id = typeof e.sourceTableId === 'string' ? e.sourceTableId : ''
+    if (!isValidSourceId(id)) continue
+    // ... and the one that looks across tables (`keepDataImportTables`)
+    if (seenTableIds.has(id)) continue
+    seenTableIds.add(id)
+    if (seenTableIds.size <= DI_TABLES_MAX) continue
+    const label = typeof e.label === 'string' ? e.label : e.label == null ? '' : String(e.label)
+    out.push({ sourceTableId: id, label: label.length > DI_LABEL_MAX ? label.slice(0, DI_LABEL_MAX) : label })
   }
   return out
 }
@@ -936,6 +972,10 @@ export function deserialize(text: string): {
   /** `loop-revision/8` — the saved data-import source records, already run
    *  through `readDataImports`. `[]` when the file has none. */
   dataImports: ImportSourceTable[]
+  /** issue #823 — the tables this read left out for the table limit alone
+   *  (`dataImportTablesLeftOut`); `[]` for a document inside the limit. Whoever
+   *  opens the document says so before anything is replaced. */
+  dataImportsLeftOut: LeftOutTable[]
   /** loop-model/3 — the kinds table (§M3-1), already run through `readKinds`;
    *  `[]` when absent, and always `[]` for a document before `/graph/3`. */
   kinds: ResourceKindDecl[]
@@ -1044,6 +1084,7 @@ export function deserialize(text: string): {
     layoutVersion: Number.isInteger(obj.layoutVersion) && (obj.layoutVersion as number) >= 0 ? (obj.layoutVersion as number) : 0,
     frames: readSavedFrames(obj.frames), // §R5-1.1 — [] when absent / all-bad
     dataImports: readDataImports(obj.dataImports), // §R8-1.1 — [] when absent / all-bad
+    dataImportsLeftOut: dataImportTablesLeftOut(obj.dataImports), // #823 — [] inside the limit
     kinds: hasKindsTable(modelVersion) ? readKindsAt(obj.kinds, modelVersion) : [], // §M3-1 — never from an earlier schema
     ...(time !== undefined ? { time } : {}),
     timetables: tables.tables,
@@ -1197,8 +1238,46 @@ export function loadFromStorage():
 export type StoredRecordRead =
   | { kind: 'none' }
   | { kind: 'ok'; doc: ReturnType<typeof deserialize> }
-  | { kind: 'unreadable'; text: string; reason: GraphFileErrorCode; newer: boolean }
+  | { kind: 'unreadable'; text: string; reason: GraphFileErrorCode | 'too-many-tables'; newer: boolean; overLimit?: OverLimitRead }
   | { kind: 'read-failed' }
+
+/** issue #823 — a record that reads, but holds more imported tables than a read
+ *  keeps: how many it holds, the ones a read would leave out, and the Parameters
+ *  that came from those. */
+export type OverLimitRead = { total: number; tables: LeftOutTable[]; parameters: ParameterRef[] }
+
+/** issue #823 — the same for a document just read (`null` inside the limit) */
+export function overLimitOf(doc: Pick<ReturnType<typeof deserialize>, 'nodes' | 'dataImports' | 'dataImportsLeftOut'>): OverLimitRead | null {
+  if (doc.dataImportsLeftOut.length === 0) return null
+  return {
+    total: doc.dataImports.length + doc.dataImportsLeftOut.length,
+    tables: doc.dataImportsLeftOut,
+    parameters: parametersFromTables(doc.nodes, new Set(doc.dataImportsLeftOut.map((t) => t.sourceTableId))),
+  }
+}
+
+/** issue #823 — the same for a file's or a link's text, before it is opened.
+ *  `null` also for a text that does not read: the open that follows says why. */
+export function overLimitOfText(text: string): OverLimitRead | null {
+  try {
+    return overLimitOf(deserialize(text))
+  } catch {
+    return null
+  }
+}
+
+/** issue #823 — the one over-limit record text the person chose, on the recovery
+ *  screen and after its confirmation, to open without the tables past the limit.
+ *  Kept in memory only: after a reload the record is asked about again for as
+ *  long as it still holds them. */
+let acceptedOverLimitText: string | null = null
+
+/** issue #823 — open THIS record text without the tables past the limit. The
+ *  record itself is not written here; the first save after the app starts
+ *  replaces it, as any save does. */
+export function acceptOverLimitRecord(text: string): void {
+  acceptedOverLimitText = text
+}
 
 /** #420 — classify a work-record text (store-free; also used on the browser's
  *  record from a temporary session, before switching back to personal) */
@@ -1207,7 +1286,14 @@ export function classifyStoredText(text: string | null): Exclude<StoredRecordRea
   // this build cannot read, and is protected like any other (#420 review)
   if (text === null) return { kind: 'none' }
   try {
-    return { kind: 'ok', doc: deserialize(text) }
+    const doc = deserialize(text)
+    // #823 — a record with more imported tables than a read keeps is not opened
+    // as if it were whole: it is held like a record that cannot be read, until
+    // the person chooses. Opened as it was, the first save removed the tables
+    // past the limit from the browser without a word.
+    const overLimit = text === acceptedOverLimitText ? null : overLimitOf(doc)
+    if (overLimit) return { kind: 'unreadable', text, reason: 'too-many-tables', newer: false, overLimit }
+    return { kind: 'ok', doc }
   } catch (e) {
     const reason: GraphFileErrorCode = e instanceof GraphFileError ? e.code : 'unexpected'
     let newer = false

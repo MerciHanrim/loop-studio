@@ -207,6 +207,8 @@ const dataImport = {
   'import.menu.manage': 'Atualizar ou gerenciar tabelas importadas…',
   'import.menu.guide': 'Como preparar uma planilha…',
   'import.refresh.manageTitle': 'Gerenciar vínculos de planilha',
+  'import.refresh.orphans': 'Parâmetros que se referem a uma tabela que não está neste documento: {count}',
+  'import.refresh.orphansNote': 'Os valores são mantidos. Nada os liga a uma tabela importada depois, mesmo que tenha o mesmo nome.',
   'import.refresh.noBindings': 'Nenhuma tabela de planilha está vinculada ainda.',
   'import.refresh.rowCount': '{n, plural, one {# linha} many {# de linhas} other {# linhas}}',
   'import.refresh.renameLabel': 'Nome da tabela',

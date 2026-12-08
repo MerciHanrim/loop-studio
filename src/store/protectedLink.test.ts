@@ -3,6 +3,8 @@ import { serialize } from '../model/serialize'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { encodeShareText } from '../model/share'
 import { sealShareText } from '../model/shareProtected'
+import { overLimitDocText, tableName } from '../../test/over-limit.fixture'
+import { useDataImportStore } from './dataImportStore'
 import { useGraphStore } from './graphStore'
 import { useMcStore } from './mcStore'
 import {
@@ -167,6 +169,33 @@ describe('a well-formed protected link', () => {
     expect(await done).toEqual({ kind: 'loaded' })
     expect(useSimStore.getState().status).not.toBe('running') // pause() + loadDoc reset
     expect(rev()).toBe(before + 1)
+  })
+
+  // #823 — a protected link is the same document behind a password: past the
+  // table limit it is asked about first, like a plain link (`openConfirmed`)
+  it('a document past the table limit is asked about first: No keeps everything, and the replace question is not asked', async () => {
+    const before = { ids: nodeIds(), rev: rev() }
+    const asked: string[] = []
+    const { done } = start(await protectedHash(overLimitDocText(65)), (m) => (asked.push(m), false))
+    await tick()
+    await submitProtectedPassword(PASSWORD)
+    expect(await done).toEqual({ kind: 'cancelled' })
+    expect(asked).toHaveLength(1)
+    expect(asked[0]).toContain('This shared diagram holds 65 imported tables')
+    expect(asked[0]).toContain(tableName(65))
+    expect({ ids: nodeIds(), rev: rev() }).toEqual(before)
+  })
+
+  it('a document past the table limit, Yes twice ⇒ one load, with the first 64 tables', async () => {
+    const asked: string[] = []
+    const { done } = start(await protectedHash(overLimitDocText(65)), (m) => (asked.push(m), true))
+    await tick()
+    const before = rev()
+    await submitProtectedPassword(PASSWORD)
+    expect(await done).toEqual({ kind: 'loaded' })
+    expect(asked).toHaveLength(2) // the table limit, then the replace question
+    expect(rev()).toBe(before + 1)
+    expect(useDataImportStore.getState().tables).toHaveLength(64)
   })
 })
 

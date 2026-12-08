@@ -5,9 +5,10 @@
 // Kept apart from `shareLink.ts` so the plain (`g1`) and the protected (`p1`)
 // paths call the same code and neither imports the other.
 
-import type { deserialize } from '../model/serialize'
+import { overLimitOf, type deserialize } from '../model/serialize'
 import { t } from '../i18n'
 import { useGraphStore } from './graphStore'
+import { overLimitPrompt } from '../ui/overLimitPrompt'
 import { useMcStore } from './mcStore'
 import { useSimStore } from './simStore'
 
@@ -25,10 +26,26 @@ export const replacePrompt = (): string => t('share.replacePrompt')
  * first-boot sample is replaced without asking; anything else asks once.
  * `confirm` defaults to `window.confirm`.
  */
-export function replaceConfirmed(confirm?: (message: string) => boolean): boolean {
+function replaceConfirmed(confirm?: (message: string) => boolean): boolean {
   if (useGraphStore.getState().pristineSample) return true
   const ask = confirm ?? (typeof window !== 'undefined' ? window.confirm : () => true)
   return ask(replacePrompt())
+}
+
+/**
+ * issue #823 - the questions before a shared document is opened, in order. A
+ * document with more imported tables than a document keeps is asked about
+ * first, and always (also over the untouched sample): what would be left out is
+ * said before anything is opened. Then the replace confirmation, as before.
+ * `false` from either: nothing is opened, and the link itself is not changed.
+ */
+export function openConfirmed(parsed: SharedGraph, confirm?: (message: string) => boolean): boolean {
+  const over = overLimitOf(parsed)
+  if (over) {
+    const ask = confirm ?? (typeof window !== 'undefined' ? window.confirm : () => true)
+    if (!ask(overLimitPrompt(over, 'link'))) return false
+  }
+  return replaceConfirmed(confirm)
 }
 
 /** SS U5.5 - stop any run, then exactly one `loadDoc`. `parsed` has been

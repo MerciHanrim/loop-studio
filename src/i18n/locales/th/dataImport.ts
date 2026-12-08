@@ -212,6 +212,8 @@ const dataImport = {
   'import.menu.manage': 'รีเฟรชหรือจัดการตารางที่นำเข้าไว้…',
   'import.menu.guide': 'วิธีเตรียมตาราง…',
   'import.refresh.manageTitle': 'จัดการการเชื่อมกับตาราง',
+  'import.refresh.orphans': 'พารามิเตอร์ที่อ้างถึงตารางซึ่งไม่มีในเอกสารนี้: {count}',
+  'import.refresh.orphansNote': 'ค่าของพารามิเตอร์เหล่านี้ยังคงเดิม และจะไม่ถูกเชื่อมกับตารางที่นำเข้าภายหลัง แม้จะมีชื่อเดียวกัน',
   'import.refresh.noBindings': 'ยังไม่มีตารางใดถูกเชื่อมไว้',
   'import.refresh.rowCount': '{n, plural, other {# แถว}}',
   'import.refresh.renameLabel': 'ชื่อตาราง',

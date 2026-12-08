@@ -253,6 +253,8 @@ const dataImport = {
   'import.menu.manage': 'تحديث الجداول المستوردة أو إدارتها…',
   'import.menu.guide': 'كيفية تجهيز جدول بيانات…',
   'import.refresh.manageTitle': 'إدارة روابط جداول البيانات',
+  'import.refresh.orphans': 'المُعامِلات التي تشير إلى جدول غير موجود في هذا المستند: {count}',
+  'import.refresh.orphansNote': 'تحتفظ بقيمها. ولا يربطها شيء بجدول يُستورد لاحقًا، حتى لو كان بالاسم نفسه.',
   'import.refresh.noBindings': 'لا جداول بيانات مربوطة بعد.',
   'import.refresh.rowCount':
     '{n, plural, zero {لا صفوف} one {صف واحد} two {صفان} few {# صفوف} many {# صفًا} other {# صف}}',
