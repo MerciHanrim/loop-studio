@@ -254,6 +254,7 @@ const ui = {
   'recovery.overLimit.confirm.title': 'Open without these tables?',
   'recovery.overLimit.confirm.body': 'The diagram opens with its first {max} imported tables. The diagram saved in this browser is then replaced by the one without the tables listed below. Download it first if you want to keep them.',
   'recovery.overLimit.confirm.confirm': 'Open without them',
+  'recovery.overLimit.changed': 'The saved diagram changed while this page was open, perhaps saved by another tab. Nothing was deleted. Check what is shown now.',
   'overLimit.prompt.file': 'This file holds {total} imported tables, and this version opens at most {max} in one diagram. The file itself will not be changed. Open it without the tables listed below?',
   'overLimit.prompt.link': 'This shared diagram holds {total} imported tables, and this version opens at most {max} in one diagram. The link itself will not be changed. Open it without the tables listed below?',
   'overLimit.prompt.more': '… and {count} more',

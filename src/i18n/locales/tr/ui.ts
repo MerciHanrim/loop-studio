@@ -251,6 +251,7 @@ const ui = {
   'recovery.overLimit.confirm.title': 'Bu tablolar olmadan açılsın mı?',
   'recovery.overLimit.confirm.body': 'Diyagram, içe aktarılmış ilk {max} tablosuyla açılır. Ardından bu tarayıcıda kayıtlı diyagramın yerini, aşağıda listelenen tabloları içermeyen diyagram alır. Onları saklamak istiyorsanız önce indirin.',
   'recovery.overLimit.confirm.confirm': 'Onlar olmadan aç',
+  'recovery.overLimit.changed': 'Bu ekran açıkken kayıtlı diyagram değişti; başka bir sekme kaydetmiş olabilir. Hiçbir şey silinmedi. Şu an gösterileni kontrol edin.',
   'overLimit.prompt.file': 'Bu dosyada {total} içe aktarılmış tablo var ve bu sürüm bir diyagramda en çok {max} tablo açar. Dosyanın kendisi değiştirilmeyecek. Aşağıda listelenen tablolar olmadan açılsın mı?',
   'overLimit.prompt.link': 'Bu paylaşılan diyagramda {total} içe aktarılmış tablo var ve bu sürüm bir diyagramda en çok {max} tablo açar. Bağlantının kendisi değiştirilmeyecek. Aşağıda listelenen tablolar olmadan açılsın mı?',
   'overLimit.prompt.more': '… ve {count} tane daha',

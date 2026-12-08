@@ -248,6 +248,7 @@ const ui = {
   'recovery.overLimit.confirm.title': '不含這些表格開啟嗎？',
   'recovery.overLimit.confirm.body': '圖表將以前 {max} 個匯入的表格開啟。之後，這個瀏覽器中儲存的圖表會被不含下列表格的版本取代。想保留就先下載。',
   'recovery.overLimit.confirm.confirm': '不含這些表格開啟',
+  'recovery.overLimit.changed': '這個畫面開啟期間，已儲存的圖表有了變化，可能是另一個分頁儲存的。沒有刪除任何內容。請查看現在顯示的狀態。',
   'overLimit.prompt.file': '這個檔案有 {total} 個匯入的表格，而這個版本在一個圖表中最多開啟 {max} 個。檔案本身不會被變更。要不含下列表格開啟嗎？',
   'overLimit.prompt.link': '分享的圖有 {total} 個匯入的表格，而這個版本在一個圖表中最多開啟 {max} 個。連結本身不會被變更。要不含下列表格開啟嗎？',
   'overLimit.prompt.more': '… 以及另外 {count} 個',

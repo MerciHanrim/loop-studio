@@ -264,6 +264,7 @@ const ui = {
   'recovery.overLimit.confirm.title': 'Ohne diese Tabellen öffnen?',
   'recovery.overLimit.confirm.body': 'Das Diagramm wird mit seinen ersten {max} importierten Tabellen geöffnet. Das in diesem Browser gespeicherte Diagramm wird danach durch das Diagramm ohne die unten aufgeführten Tabellen ersetzt. Laden Sie es zuerst herunter, wenn Sie sie behalten möchten.',
   'recovery.overLimit.confirm.confirm': 'Ohne sie öffnen',
+  'recovery.overLimit.changed': 'Das gespeicherte Diagramm hat sich geändert, während dieser Bildschirm offen war, vielleicht hat ein anderer Tab es gespeichert. Es wurde nichts gelöscht. Prüfen Sie, was jetzt angezeigt wird.',
   'overLimit.prompt.file': 'Diese Datei enthält {total} importierte Tabellen, und diese Version öffnet höchstens {max} in einem Diagramm. Die Datei selbst wird nicht geändert. Ohne die unten aufgeführten Tabellen öffnen?',
   'overLimit.prompt.link': 'Dieses geteilte Diagramm enthält {total} importierte Tabellen, und diese Version öffnet höchstens {max} in einem Diagramm. Der Link selbst wird nicht geändert. Ohne die unten aufgeführten Tabellen öffnen?',
   'overLimit.prompt.more': '… und {count} weitere',

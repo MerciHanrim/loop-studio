@@ -245,6 +245,7 @@ const ui = {
   'recovery.overLimit.confirm.title': 'Openen zonder deze tabellen?',
   'recovery.overLimit.confirm.body': 'Het diagram wordt geopend met de eerste {max} geïmporteerde tabellen. Daarna wordt het diagram dat in deze browser is opgeslagen vervangen door het diagram zonder de tabellen hieronder. Bewaar het eerst als bestand als je ze wilt houden.',
   'recovery.overLimit.confirm.confirm': 'Zonder deze openen',
+  'recovery.overLimit.changed': 'Het opgeslagen diagram is veranderd terwijl dit scherm openstond, misschien heeft een ander tabblad het opgeslagen. Er is niets verwijderd. Controleer wat nu wordt getoond.',
   'overLimit.prompt.file': 'Dit bestand bevat {total} geïmporteerde tabellen, en deze versie opent er hoogstens {max} in één diagram. Het bestand zelf wordt niet gewijzigd. Openen zonder de tabellen hieronder?',
   'overLimit.prompt.link': 'Dit gedeelde diagram bevat {total} geïmporteerde tabellen, en deze versie opent er hoogstens {max} in één diagram. De link zelf wordt niet gewijzigd. Openen zonder de tabellen hieronder?',
   'overLimit.prompt.more': '… en nog {count}',

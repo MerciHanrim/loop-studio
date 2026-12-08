@@ -251,6 +251,7 @@ const ui = {
   'recovery.overLimit.confirm.title': 'Mở mà không có các bảng này?',
   'recovery.overLimit.confirm.body': 'Sơ đồ sẽ mở với {max} bảng đã nhập đầu tiên. Sau đó, sơ đồ đã lưu trong trình duyệt này sẽ được thay bằng sơ đồ không có các bảng liệt kê bên dưới. Hãy tải xuống trước nếu bạn muốn giữ chúng.',
   'recovery.overLimit.confirm.confirm': 'Mở mà không có chúng',
+  'recovery.overLimit.changed': 'Sơ đồ đã lưu đã thay đổi trong lúc màn hình này đang mở, có thể một thẻ khác đã lưu nó. Chưa có gì bị xóa. Hãy kiểm tra những gì đang hiển thị.',
   'overLimit.prompt.file': 'Tệp này có {total} bảng đã nhập, còn phiên bản này mở tối đa {max} bảng trong một sơ đồ. Bản thân tệp sẽ không bị thay đổi. Mở mà không có các bảng liệt kê bên dưới?',
   'overLimit.prompt.link': 'Sơ đồ được chia sẻ này có {total} bảng đã nhập, còn phiên bản này mở tối đa {max} bảng trong một sơ đồ. Bản thân liên kết sẽ không bị thay đổi. Mở mà không có các bảng liệt kê bên dưới?',
   'overLimit.prompt.more': '… và {count} mục khác',

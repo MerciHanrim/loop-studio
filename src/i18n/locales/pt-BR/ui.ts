@@ -248,6 +248,7 @@ const ui = {
   'recovery.overLimit.confirm.title': 'Abrir sem estas tabelas?',
   'recovery.overLimit.confirm.body': 'O diagrama abre com as primeiras {max} tabelas importadas. Depois, o diagrama salvo neste navegador é substituído pelo que não tem as tabelas listadas abaixo. Baixe-o primeiro se quiser mantê-las.',
   'recovery.overLimit.confirm.confirm': 'Abrir sem elas',
+  'recovery.overLimit.changed': 'O diagrama salvo mudou enquanto esta página estava aberta; outra aba pode tê-lo salvado. Nada foi excluído. Verifique o que aparece agora.',
   'overLimit.prompt.file': 'Este arquivo tem {total} tabelas importadas, e esta versão abre no máximo {max} em um diagrama. O arquivo em si não será alterado. Abrir sem as tabelas listadas abaixo?',
   'overLimit.prompt.link': 'Este diagrama compartilhado tem {total} tabelas importadas, e esta versão abre no máximo {max} em um diagrama. O link em si não será alterado. Abrir sem as tabelas listadas abaixo?',
   'overLimit.prompt.more': '… e mais {count}',

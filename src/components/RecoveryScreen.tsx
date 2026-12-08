@@ -206,7 +206,8 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
         ) : null}
         {changed ? (
           <p className="gate__note" role="status" data-recovery-note="changed">
-            {t('recovery.changed')}
+            {/* #823 review — the over-limit screen has no Try again, so its note does not name one */}
+            {t(overLimit ? 'recovery.overLimit.changed' : 'recovery.changed')}
           </p>
         ) : null}
         {discardFailed ? (

@@ -256,6 +256,7 @@ const ui = {
   'recovery.overLimit.confirm.title': 'Ouvrir sans ces tableaux',
   'recovery.overLimit.confirm.body': 'Le schéma s’ouvre avec ses {max} premiers tableaux importés. Le schéma enregistré dans ce navigateur est ensuite remplacé par celui sans les tableaux listés ci-dessous. Téléchargez-le d’abord si vous voulez les conserver.',
   'recovery.overLimit.confirm.confirm': 'Ouvrir sans eux',
+  'recovery.overLimit.changed': 'Le schéma enregistré a changé pendant que cet écran était ouvert, peut-être enregistré par un autre onglet. Rien n’a été supprimé. Vérifiez ce qui est affiché maintenant.',
   'overLimit.prompt.file': 'Ce fichier contient {total} tableaux importés, et cette version en ouvre au plus {max} par schéma. Le fichier lui-même ne sera pas modifié. Confirmez pour l’ouvrir sans les tableaux listés ci-dessous.',
   'overLimit.prompt.link': 'Ce schéma partagé contient {total} tableaux importés, et cette version en ouvre au plus {max} par schéma. Le lien lui-même ne sera pas modifié. Confirmez pour l’ouvrir sans les tableaux listés ci-dessous.',
   'overLimit.prompt.more': '… et {count} de plus',

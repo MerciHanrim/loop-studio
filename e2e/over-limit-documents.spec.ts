@@ -21,6 +21,7 @@ import { expect, openApp, resetAll, seedPersonalBrowser, test } from './support/
 
 const WORK_KEY = 'loop-studio:graph:v1'
 const OVER = overLimitDocText(65) // T01 ... T65; Parameters from T01, T64 and T65
+const CHANGED_NOTE = 'The saved diagram changed while this page was open, perhaps saved by another tab. Nothing was deleted. Check what is shown now.'
 const T65 = tableName(65)
 const P65 = parameterName(65)
 
@@ -183,8 +184,41 @@ test.describe('#823 — a saved diagram with more imported tables than a documen
     await expect(confirmDialog(page)).toBeHidden()
     await expect(page.locator('.react-flow')).toHaveCount(0)
     await expect(screen(page).locator('[data-name-list-count="tables"]')).toHaveText('Tables that would be left out: 2')
-    await expect(screen(page).locator('[data-recovery-note="changed"]')).toBeVisible()
+    await expect(screen(page).locator('[data-recovery-note="changed"]')).toHaveText(CHANGED_NOTE)
     expect(await record(page)).toBe(other)
+  })
+
+  // review (Lumi, 2026-12-08) — this screen has no Try again, so the note about
+  // a record that changed must not name one; the unreadable screen, which has
+  // the button, keeps its own note
+  test('another tab writing another over-limit record: the screen follows it, and its note names no Try again', async ({ page }) => {
+    await seedRecord(page, OVER)
+    await page.goto('/')
+    await expect(screen(page)).toBeVisible()
+    const other = await page.context().newPage()
+    await other.goto('about:blank')
+    await other.goto(page.url())
+    const more = overLimitDocText(66)
+    await other.evaluate(([k, v]) => localStorage.setItem(k, v), [WORK_KEY, more] as const)
+    await expect(screen(page).locator('[data-name-list-count="tables"]')).toHaveText('Tables that would be left out: 2')
+    const note = screen(page).locator('[data-recovery-note="changed"]')
+    await expect(note).toHaveText(CHANGED_NOTE)
+    expect((await note.innerText()).toLowerCase()).not.toContain('try again')
+    await expect(screen(page).getByRole('button', { name: 'Try again' })).toHaveCount(0)
+
+    // the other way round: a record that cannot be read at all gets the screen
+    // with Try again, and there the note may name it
+    await other.evaluate(([k, v]) => localStorage.setItem(k, v), [WORK_KEY, '{ "nodes": [ this is not JSON'] as const)
+    const unreadable = page.locator('[data-recovery="unreadable"]')
+    await expect(unreadable).toBeVisible()
+    await expect(unreadable.getByRole('button', { name: 'Try again' })).toBeVisible()
+    await expect(unreadable.locator('[data-recovery-note="changed"]')).toContainText('or try again to open it')
+
+    // and back to an over-limit record: the note without it again
+    await other.evaluate(([k, v]) => localStorage.setItem(k, v), [WORK_KEY, OVER] as const)
+    await expect(screen(page)).toBeVisible()
+    await expect(screen(page).locator('[data-recovery-note="changed"]')).toHaveText(CHANGED_NOTE)
+    await other.close()
   })
 
   test('Continue in a temporary session: the app works in memory and the record never changes', async ({ page }) => {

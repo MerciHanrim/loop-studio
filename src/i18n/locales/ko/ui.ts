@@ -250,6 +250,7 @@ const ui = {
   'recovery.overLimit.confirm.title': '이 테이블들 없이 열까요?',
   'recovery.overLimit.confirm.body': '다이어그램은 처음 {max}개의 가져온 테이블로 열립니다. 그 뒤 이 브라우저에 저장된 다이어그램은 아래 테이블이 빠진 것으로 대체됩니다. 남겨 두려면 먼저 내려받으세요.',
   'recovery.overLimit.confirm.confirm': '이 테이블들 없이 열기',
+  'recovery.overLimit.changed': '이 화면을 띄운 사이 저장된 다이어그램이 바뀌었습니다. 다른 탭에서 저장했을 수 있습니다. 아무것도 삭제하지 않았습니다. 지금 보이는 상태를 확인해 주세요.',
   'overLimit.prompt.file': '이 파일에는 가져온 테이블이 {total}개 있는데, 이 버전은 다이어그램 하나에서 최대 {max}개까지 엽니다. 파일 자체는 바뀌지 않습니다. 아래 테이블 없이 열까요?',
   'overLimit.prompt.link': '공유된 다이어그램에는 가져온 테이블이 {total}개 있는데, 이 버전은 다이어그램 하나에서 최대 {max}개까지 엽니다. 링크 자체는 바뀌지 않습니다. 아래 테이블 없이 열까요?',
   'overLimit.prompt.more': '… 외 {count}개',

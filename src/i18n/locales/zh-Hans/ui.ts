@@ -242,6 +242,7 @@ const ui = {
   'recovery.overLimit.confirm.title': '不含这些表打开吗？',
   'recovery.overLimit.confirm.body': '图表将以前 {max} 个导入的表打开。之后，此浏览器中保存的图表会被不含下列表的版本替换。想保留就先下载。',
   'recovery.overLimit.confirm.confirm': '不含这些表打开',
+  'recovery.overLimit.changed': '此界面打开期间，已保存的图表发生了变化，可能是另一个标签页保存的。没有删除任何内容。请查看现在显示的状态。',
   'overLimit.prompt.file': '此文件有 {total} 个导入的表，而此版本在一个图表中最多打开 {max} 个。文件本身不会被更改。要不含下列表打开吗？',
   'overLimit.prompt.link': '分享的图有 {total} 个导入的表，而此版本在一个图表中最多打开 {max} 个。链接本身不会被更改。要不含下列表打开吗？',
   'overLimit.prompt.more': '… 以及另外 {count} 个',
