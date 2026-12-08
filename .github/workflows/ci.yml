@@ -215,10 +215,23 @@ jobs:
       # issue #789 (diagnostic): the dev server records its own state (listening, restarts,
       # connections, HMR upgrades, page loads; times on the JSON report's clock) to a file
       # outside the repo (e2e/support/vite.record.config.mjs); uploaded below
+      # issue #789 (third diagnostic): every browser of the job writes Chromium's own network
+      # log into E2E_NET_LOG_DIR, from its start (playwright.config.ts). That folder holds
+      # every URL of the job and is never uploaded: no upload step below may name it
+      # (scripts/net-log-connects.test.mjs reads this file to check that)
       - name: E2E (dev server + portable file://)
         run: node scripts/e2e-shards.mjs run ${{ matrix.shard }}/10
         env:
           E2E_DEV_SERVER_RECORD: ${{ runner.temp }}/e2e-dev-server-record.jsonl
+          E2E_NET_LOG_DIR: ${{ runner.temp }}/e2e-net-log
+      # issue #789 (third diagnostic): what is kept of the network logs - per WebSocket
+      # request the connect attempts (loopback address or `other`, time, error), and the
+      # failed TCP connects; no URL, token or header (scripts/net-log-connects.mjs). The
+      # step also prints the logs' sizes and the free disk. It never fails the job
+      - name: Extract the WebSocket connects from the network logs
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/e2e-net-log-extract.mjs "${{ runner.temp }}/e2e-net-log" "${{ runner.temp }}/e2e-net-connects.jsonl"
       # the JSON report is the timing sample `scripts/e2e-shard-weights.mjs`
       # reads to refresh the weights; small, kept for two weeks, uploaded always
       - name: Upload the timing report
@@ -237,6 +250,15 @@ jobs:
         with:
           name: e2e-dev-server-record-shard-${{ matrix.shard }}
           path: ${{ runner.temp }}/e2e-dev-server-record.jsonl
+          retention-days: 14
+          if-no-files-found: ignore
+      # issue #789 (third diagnostic): the extract only, uploaded always like the record
+      - name: Upload the network connect extract
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-net-connects-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/e2e-net-connects.jsonl
           retention-days: 14
           if-no-files-found: ignore
       - name: Upload Playwright artifacts

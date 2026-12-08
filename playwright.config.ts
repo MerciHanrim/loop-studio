@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 import { SNAPSHOT_FALLBACK_RATIO } from './e2e/support/snapshot-policy'
 
@@ -9,6 +11,20 @@ import { SNAPSHOT_FALLBACK_RATIO } from './e2e/support/snapshot-policy'
 
 const PORT = 5173
 const BASE_URL = `http://localhost:${PORT}`
+
+// issue #789 (diagnostic) - with E2E_NET_LOG_DIR set (CI's e2e shard jobs set it), every
+// browser of the run writes Chromium's own network log into that folder, from its start.
+// The log names the address of each connect attempt, which neither the console nor the
+// dev server's record can. This file is evaluated in every worker process, so the name
+// carries that process's id and start time: the new worker that follows a failed test
+// writes a log of its own and leaves the failed attempt's log as it is. The log holds
+// every URL of the run and is large; only what scripts/e2e-net-log-extract.mjs keeps of
+// it is uploaded. Unset (a local run, every other job), nothing here changes the launch.
+const NET_LOG_DIR = process.env.E2E_NET_LOG_DIR
+if (NET_LOG_DIR) mkdirSync(NET_LOG_DIR, { recursive: true })
+const NET_LOG_LAUNCH = NET_LOG_DIR
+  ? { launchOptions: { args: [`--log-net-log=${join(NET_LOG_DIR, `net-log-${process.pid}-${Date.now()}.json`)}`] } }
+  : {}
 
 export default defineConfig({
   testDir: './e2e',
@@ -39,6 +55,7 @@ export default defineConfig({
     colorScheme: 'light',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
+    ...NET_LOG_LAUNCH,
   },
   projects: [
     {
