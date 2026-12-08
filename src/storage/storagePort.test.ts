@@ -94,10 +94,13 @@ describe('storagePort — the key registry', () => {
   // removed in one call by `probeRoom`), so "Reset all" removes it too
   // #471 (b): sixteen, was fifteen — the Kinds panel's open/folded choice joins
   // v0.30.0: fifteen, was sixteen — the minimap's choice is a retired key now
-  it('lists the seventeen keys Loop Studio uses, by kind', () => {
+  // #818 part C: eighteen, was seventeen — the session mark, which only
+  // `storageSession` reads and writes, and which "Reset all" keeps (as the mark)
+  it('lists the eighteen keys Loop Studio uses, by kind', () => {
     const byKind: Record<string, string[]> = {}
     for (const [key, kind] of Object.entries(STORAGE_KEYS)) (byKind[kind] ??= []).push(key)
-    expect(Object.keys(STORAGE_KEYS)).toHaveLength(17)
+    expect(Object.keys(STORAGE_KEYS)).toHaveLength(18)
+    expect(byKind.session).toEqual(['loop-studio:session'])
     expect(byKind.probe).toEqual(['loop-studio:capacity-probe'])
     expect(CAPACITY_PROBE_KEY).toBe('loop-studio:capacity-probe')
     // issue #297 - the one key read before the gate and written by a temporary session
@@ -107,7 +110,7 @@ describe('storagePort — the key registry', () => {
     expect(byKind.personal).toEqual(['loop-studio:author'])
     expect(byKind.preference).toHaveLength(10) // #471 (b): +1 (loop-studio:kinds-panel)
     expect(byKind.onboarding).toEqual(['loop-studio/guided-tour/1', 'loop-studio/contextual-help/1', 'loop-studio/import-quickstart/1'])
-    expect(Object.keys(byKind).sort()).toEqual(['mode', 'onboarding', 'personal', 'preference', 'probe', 'work'])
+    expect(Object.keys(byKind).sort()).toEqual(['mode', 'onboarding', 'personal', 'preference', 'probe', 'session', 'work'])
   })
 
   // 2026-10 - the in-app release notes (issue #296) were removed; their two keys
@@ -136,6 +139,7 @@ describe('storagePort — the key registry', () => {
         'loop-studio:inputs-panel',
         'loop-studio:kinds-panel',
         'loop-studio:recent-accents',
+        'loop-studio:session',
         'loop-studio:summary-panel',
         'loop-studio:theme',
       ].sort(),
@@ -227,12 +231,14 @@ describe('storageSession — the two doors', () => {
     expect(() => storagePort.setItem('loop-studio:graph:v1', 'x'.repeat(10_000))).not.toThrow()
   })
 
-  it('removeFromBrowser removes from localStorage whatever door is open', () => {
+  // #818 part C — was `removeFromBrowser`: the browser's record is replaced by
+  // an emptied one, never absent (more in sessionMark.test.ts)
+  it('emptyBrowserWork replaces the record in localStorage whatever door is open', () => {
     mem.m.set('loop-studio:graph:v1', '{}')
     storageSession.use('temporary')
     storagePort.setItem('loop-studio:graph:v1', '{"mine":true}')
-    storageSession.removeFromBrowser('loop-studio:graph:v1')
-    expect(mem.m.has('loop-studio:graph:v1')).toBe(false)
+    storageSession.emptyBrowserWork('{"nodes":[]}')
+    expect(mem.m.get('loop-studio:graph:v1')).toBe('{"nodes":[]}')
     expect(storagePort.getItem('loop-studio:graph:v1')).toBe('{"mine":true}') // the temporary one stays
   })
 })
@@ -240,14 +246,19 @@ describe('storageSession — the two doors', () => {
 describe('storageSession — reset all', () => {
   beforeEach(() => storageSession.__resetForTests())
 
-  it('removes every registered and every retired key from localStorage, empties memory, and closes the port until a reload', () => {
-    const all = [...Object.keys(STORAGE_KEYS), ...RETIRED_STORAGE_KEYS]
+  // #818 part C — every key but the session mark, which stays as the mark of
+  // the reset (sessionMark.test.ts)
+  it('removes every registered and every retired key but the session mark from localStorage, empties memory, and closes the port until a reload', () => {
+    const all = [...Object.keys(STORAGE_KEYS).filter((k) => k !== 'loop-studio:session'), ...RETIRED_STORAGE_KEYS]
     for (const key of all) mem.m.set(key, 'v')
     mem.m.set('someone-elses-key', 'kept')
     storageSession.use('personal')
     const removed = storageSession.resetAll()
     expect(removed.sort()).toEqual(all.sort())
-    expect([...mem.m.entries()]).toEqual([['someone-elses-key', 'kept']])
+    expect([...mem.m.entries()]).toEqual([
+      ['someone-elses-key', 'kept'],
+      ['loop-studio:session', expect.stringMatching(/^clean:[a-z0-9]{10}$/)],
+    ])
     expect(storageSession.state()).toBe('closed')
     expect(storageSession.mode()).toBeNull()
     // the flush on the way out finds a closed door: nothing is stored again

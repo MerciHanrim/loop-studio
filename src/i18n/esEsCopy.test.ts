@@ -141,6 +141,17 @@ describe('es-ES — the region audit, as a contract', () => {
         'storage.delete.allFailed', // #423 — `Inténtelo`, `borre`, `ajustes`, `No se ha podido`
         'import.fileReadFailed', // #423 — `Vuelva`, `pegue`, `No se ha podido`
         'storage.delete.workKeepsTemporary',
+        // #818 part C — the waits and notices of Reset / Delete against other
+        // tabs: `usted` (`Siga`, `cancele`, `Cierre`, `recárguela`), the perfect
+        // (`se ha eliminado`, `se ha vaciado`), `ajustes`
+        'storage.delete.waiting',
+        'storage.delete.waitingLong',
+        'storage.delete.noLocks',
+        'storage.delete.workUnmarked',
+        // #818 part C, review — the screen of a reset that could not be
+        // finished: the perfect (`no se ha podido`), `usted` (`Inténtelo`,
+        // `borre`), `ajustes`
+        'storage.unfinished.body',
         'storage.mode.temporary',
         // issue #300 - the password dialogs: `usted` where es-419 says `tú`
         // (`Envíe`, `Introduzca`, `Compruebe`, `Pida`, `Actualice`), and

@@ -64,7 +64,6 @@ describe('the hold on the browser work record', () => {
     port.storageSession.holdWork()
     expect(() => port.storagePort.setItem(STORAGE_KEY, 'x')).toThrow(port.StorageHeldError)
     expect(() => port.storagePort.removeItem(STORAGE_KEY)).toThrow(port.StorageHeldError)
-    expect(() => port.storageSession.removeFromBrowser(STORAGE_KEY)).toThrow(port.StorageHeldError)
     port.storagePort.setItem('loop-studio:theme' as never, 'dark') // any other key goes on
     expect(mem.getItem('loop-studio:theme')).toBe('dark')
     expect(mem.getItem(STORAGE_KEY)).toBe(BROKEN)
@@ -96,12 +95,12 @@ describe('a temporary session with an unreadable browser record', () => {
     g.useGraphStore.getState().newGraph()
     g.useGraphStore.getState().addNodeAt('source', { x: 0, y: 0 })
     const ids = g.useGraphStore.getState().nodes.map((n) => n.id)
-    expect(actions.switchToPersonal()).toEqual({ ok: false, reason: 'unreadable' })
+    expect(await actions.switchToPersonal()).toEqual({ ok: false, reason: 'unreadable' })
     expect(port.storageSession.mode()).toBe('temporary')
     expect(mem.getItem(STORAGE_KEY)).toBe(BROKEN)
     expect(g.useGraphStore.getState().nodes.map((n) => n.id)).toEqual(ids)
     mem.setItem(STORAGE_KEY, READABLE)
-    expect(actions.switchToPersonal()).toEqual({ ok: true })
+    expect(await actions.switchToPersonal()).toEqual({ ok: true })
     expect(port.storageSession.mode()).toBe('personal')
   })
 

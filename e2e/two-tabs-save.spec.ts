@@ -16,13 +16,21 @@ import { expect, openApp, test, waitForAppReady } from './support/loop'
 // stored the deleted diagram again. Each "was:" below is that pinned result.
 //
 // Now (parts A and B of the fix): a tab with nothing of its own to save writes nothing; a tab
-// with changes of its own is refused, says so, and the person chooses. What is NOT in this
-// change: after a reset the other tab is still open with its document on screen, and is only
-// kept from saving (part C).
+// with changes of its own is refused, says so, and the person chooses.
+//
+// Part C: before "Delete work data" or "Reset all Loop Studio data" changes anything, the other
+// tabs are stopped, and afterwards a personal tab is reloaded, onto the emptied diagram or into
+// the gate. The last two groups here are the same three situations the first commit pinned, with
+// what part C does in them; the wait itself, Cancel, a temporary session, a reset cut short and
+// the rest are in reset-delete-other-tabs.spec.ts.
 
 const WORK = 'loop-studio:graph:v1'
 const MODE = 'loop-studio:storage-mode'
 type Bridge = { __loop: { graph: { getState: () => { nodes: unknown[] } } } }
+type Reloading = { __loop?: unknown; __old?: boolean }
+/** has `page` reloaded since `markOld`, and is the app up again? */
+const markOld = (page: Page) => page.evaluate(() => void ((window as unknown as Reloading).__old = true))
+const reloadedApp = (page: Page) => page.waitForFunction(() => !(window as unknown as Reloading).__old && Boolean((window as unknown as Reloading).__loop))
 
 /** the stored record's node count; null = no record */
 const storedNodes = (page: Page) =>
@@ -381,27 +389,33 @@ test.describe('"Delete work data" in tab A, with another tab open', () => {
     await openApp(page)
   })
 
-  test('a click in the other tab stores nothing; an edit there is refused, and the emptied record stays', async ({ page, context }) => {
+  test('the other tab is reloaded onto the emptied diagram: the deleted one is on no screen, and an edit there is an ordinary save', async ({ page, context }) => {
     await addNode(page)
     const older = await shown(page)
     await expect.poll(() => storedNodes(page)).toBe(older)
     const b = await context.newPage()
     await openApp(b)
     await settle(b)
+    expect(await shown(b)).toBe(older)
+    await markOld(b)
     await confirmStorageAction(page, 'delete-work')
     await expect(storageDialog(page).locator('[data-storage-notice="done"]')).toBeVisible()
-    await expect.poll(() => storedNodes(page)).toBe(0) // the emptied canvas, autosaved
+    // the emptied record, in the deletion's own write (no autosave to wait for)
+    expect(await storedNodes(page)).toBe(0)
     const emptied = await storedText(page)
-    await b.locator('.react-flow__node').first().click()
-    await settle(b)
-    // was: one click in the other tab stored the deleted diagram again
-    expect(await storedText(page)).toBe(emptied)
+    // was (main): the other tab kept the deleted diagram, and one click there stored it again
+    // was (parts A and B): it kept the diagram on screen, and was refused the save
+    // now: it was stopped before the deletion and reloaded after it
+    await reloadedApp(b)
+    await expect(b.locator('.react-flow__node')).toHaveCount(0)
+    expect(await shown(b)).toBe(0)
     await expect(notice(b)).toHaveCount(0)
-    // an edit there is this tab's own change: refused, with the choices (the record A left is a diagram, an empty one)
-    await addNode(b)
-    await expect(notice(b)).toHaveAttribute('data-reason', 'changed')
     await settle(b)
     expect(await storedText(page)).toBe(emptied)
+    // an edit there is an edit of the emptied diagram, in a tab that opened on it: saved, unasked
+    await addNode(b)
+    await expect.poll(() => storedNodes(page)).toBe(1)
+    await expect(notice(b)).toHaveCount(0)
   })
 })
 
@@ -423,31 +437,23 @@ test.describe('"Reset all Loop Studio data" in tab A, with another tab open', ()
   }
   const modeKey = (page: Page) => page.evaluate((key) => localStorage.getItem(key), MODE)
 
-  test('a click in the other tab afterwards stores nothing; an edit there is refused, and nothing comes back', async ({ page, context }) => {
-    const n = await startBehindTheGate(page)
+  test('the other tab is reloaded into the gate: the reset diagram is on no screen, and nothing comes back', async ({ page, context }) => {
+    await startBehindTheGate(page)
     const b = await context.newPage()
     await openApp(b)
     await settle(b)
     await confirmStorageAction(page, 'reset-all')
     await expect(page.locator('.gate')).toBeVisible()
     expect(await storedNodes(page)).toBeNull()
-    await b.locator('.react-flow__node').first().click()
-    await expect(b.locator('.react-flow__node.selected')).toHaveCount(1)
+    // was (main): one click in the other tab stored the reset diagram again
+    // was (parts A and B): it kept the diagram on screen, and an edit there was refused
+    // now: it was stopped before the reset and reloaded after it, into the gate
+    await expect(b.locator('.gate')).toBeVisible()
+    await expect(b.locator('.react-flow__node')).toHaveCount(0)
+    await expect(b.locator('.toolbar')).toHaveCount(0)
     await settle(b)
-    // was: the reset diagram was in the browser's storage again
     expect(await storedNodes(page)).toBeNull()
     expect(await modeKey(page)).toBeNull()
-    await expect(notice(b)).toHaveCount(0)
-    // an edit there: refused, with the export as the one thing to do, and the record stays absent
-    await addNode(b)
-    await expect(notice(b)).toHaveAttribute('data-reason', 'removed')
-    await expect(notice(b)).toContainText('was deleted from another tab')
-    await expect(notice(b).locator('button')).toHaveText(['Export Graph JSON'])
-    await settle(b)
-    expect(await storedNodes(page)).toBeNull()
-    const file = await downloaded(b, () => notice(b).getByRole('button').click())
-    expect(file).toMatchObject({ name: 'loop-studio-graph.json', nodes: n + 1 })
-    expect(await storedNodes(page)).toBeNull()
   })
 
   test('an edit pending in the other tab at the moment of the reset is not stored', async ({ page, context }) => {
@@ -465,9 +471,11 @@ test.describe('"Reset all Loop Studio data" in tab A, with another tab open', ()
     await storageDialog(page).locator('[data-storage-confirm]').click()
     expect(Date.now() - t0).toBeLessThan(400)
     await expect(page.locator('.gate')).toBeVisible()
+    // was (main): B's pending save ran after the reset, and stored the diagram again
+    // now: the save waited with the tab, and was dropped when the tab was reloaded into the gate
+    await expect(b.locator('.gate')).toBeVisible()
     await settle(b)
-    // was: B's pending save ran after the reset, and stored the diagram again
     expect(await storedNodes(page)).toBeNull()
-    await expect(notice(b)).toHaveAttribute('data-reason', 'removed')
+    expect(await modeKey(page)).toBeNull()
   })
 })

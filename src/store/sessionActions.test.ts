@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { STORAGE_KEYS, STORAGE_MODE_KEY, UNSAVED_NOTE_KEY, WORK_KEY, storagePort, storageSession } from '../storage/storagePort'
+import { sessionLock } from '../storage/sessionLock'
+import { SESSION_KEY, STORAGE_KEYS, STORAGE_MODE_KEY, UNSAVED_NOTE_KEY, WORK_KEY, storagePort, storageSession } from '../storage/storagePort'
+import { FakeChannel, FakeLocks, holdAsOtherTab, settle } from '../test/fakeLocks'
 import { useAutosaveStore } from './autosaveStore'
-import { useGraphStore } from './graphStore'
+import { emptyRecordText, useGraphStore } from './graphStore'
 import {
   deleteWorkData,
   installLossWarning,
+  installOtherTabChanges,
   installUnsavedNote,
   resetAllData,
   sessionHasWork,
@@ -26,10 +29,14 @@ class MemStorage {
   removeItem(k: string) { this.m.delete(k) }
 }
 let mem: MemStorage
+/** #818 part C — the browser's lock manager: this tab is the module under test,
+ *  another tab is the test asking the same manager (`src/test/fakeLocks.ts`) */
+let locks: FakeLocks
+const LOCK = 'loop-studio:session'
 const entries = () => [...mem.m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))
 const graph = () => useGraphStore.getState()
 
-beforeEach(() => {
+beforeEach(async () => {
   mem = new MemStorage()
   vi.stubGlobal('localStorage', mem)
   vi.useFakeTimers()
@@ -40,8 +47,17 @@ beforeEach(() => {
   // another tab does; the door opened anew is a page that has read nothing yet
   storageSession.use('personal')
   useSessionStore.getState().sync()
+  // #818 part C — and the tab has come in among the browser's tabs, as the boot
+  // does it: a reset or a deletion runs only with the lock
+  locks = new FakeLocks()
+  vi.stubGlobal('navigator', { locks })
+  vi.stubGlobal('BroadcastChannel', FakeChannel)
+  sessionLock.__resetForTests()
+  await sessionLock.start()
 })
 afterEach(() => {
+  sessionLock.__resetForTests()
+  FakeChannel.closeAll()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -94,7 +110,7 @@ describe('personal → temporary', () => {
 })
 
 describe('temporary → personal', () => {
-  it('the first write happens at the switch: the open diagram replaces the stored one', () => {
+  it('the first write happens at the switch: the open diagram replaces the stored one', async () => {
     // a READABLE previous diagram: since #420 a record that cannot be read is
     // never replaced by this switch (src/storage/unreadableRecord.test.ts)
     const previous = JSON.stringify({ schema: 'loop-studio/graph', version: 1, nodes: [{ id: 'previous', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'Previous' } }], edges: [] })
@@ -103,103 +119,382 @@ describe('temporary → personal', () => {
     useSessionStore.getState().sync()
     makeWork()
     expect(mem.m.get(WORK_KEY)).toBe(previous) // nothing written yet
-    switchToPersonal()
+    expect(await switchToPersonal()).toEqual({ ok: true })
     expect(storageSession.mode()).toBe('personal')
     expect(useSessionStore.getState().mode).toBe('personal')
     const stored = JSON.parse(mem.m.get(WORK_KEY)!)
     expect(stored.nodes.map((n: { id: string }) => n.id)).toEqual(graph().nodes.map((n) => n.id))
+    // #818 part C — from here this tab is a personal one for every other tab:
+    // the browser has an id, and the tab goes by it
+    expect(mem.m.get(SESSION_KEY)).toMatch(/^id:[a-z0-9]{13}$/)
+    expect(storageSession.sessionMark()).toBe(mem.m.get(SESSION_KEY))
+  })
+
+  // #818 part C (T1) — a temporary session that stayed open through another
+  // tab's reset keeps its diagram, and "Keep in this browser" afterwards is a
+  // new save under a new id
+  it('after another tab’s reset, the temporary session’s diagram is saved under a new id', async () => {
+    storageSession.use('temporary')
+    useSessionStore.getState().sync()
+    makeWork()
+    const mine = graph().nodes.map((n) => n.id)
+    mem.m.clear()
+    mem.m.set(SESSION_KEY, 'clean:abcdefghij') // the other tab's reset, complete
+    expect(await switchToPersonal()).toEqual({ ok: true })
+    expect(JSON.parse(mem.m.get(WORK_KEY)!).nodes.map((n: { id: string }) => n.id)).toEqual(mine)
+    expect(mem.m.get(SESSION_KEY)).toMatch(/^id:/)
+    expect(graph().nodes.map((n) => n.id)).toEqual(mine)
+  })
+
+  // Lumi's review, 2026-12-08 — a reset that another tab began and did not
+  // finish is finished first, with the storage to this tab alone; the save is
+  // then a new one, like after a reset that went through
+  it('a reset another tab left unfinished is finished first, and the diagram is then saved under a new id', async () => {
+    storageSession.use('temporary')
+    useSessionStore.getState().sync()
+    makeWork()
+    const mine = graph().nodes.map((n) => n.id)
+    mem.m.clear()
+    mem.m.set(SESSION_KEY, 'reset:abcdefghij')
+    mem.m.set('loop-studio:theme', 'dark') // what that reset had not removed yet
+    expect(await switchToPersonal()).toEqual({ ok: true })
+    expect(mem.m.has('loop-studio:theme')).toBe(false)
+    expect(JSON.parse(mem.m.get(WORK_KEY)!).nodes.map((n: { id: string }) => n.id)).toEqual(mine)
+    expect(mem.m.get(SESSION_KEY)).toMatch(/^id:/)
+    expect(storageSession.mode()).toBe('personal')
+  })
+
+  it('where that reset cannot be finished, nothing is saved, the answer says so, and the temporary session goes on', async () => {
+    storageSession.use('temporary')
+    useSessionStore.getState().sync()
+    makeWork()
+    const mine = graph().nodes.map((n) => n.id)
+    mem.m.clear()
+    mem.m.set(SESSION_KEY, 'reset:abcdefghij')
+    mem.m.set('loop-studio:theme', 'dark')
+    mem.removeItem = () => {
+      throw new Error('denied')
+    }
+    const before = entries()
+    expect(await switchToPersonal()).toEqual({ ok: false, reason: 'reset-unfinished' })
+    expect(entries()).toEqual(before)
+    expect(storageSession.mode()).toBe('temporary')
+    expect(graph().nodes.map((n) => n.id)).toEqual(mine)
   })
 })
 
+// #818 part C — the record is emptied in one write, never removed: a record
+// that is absent even for a moment lets another tab start on "no record" and
+// store the sample over the deletion
 describe('Delete work data', () => {
-  it('personal: the record goes and the canvas is emptied; every other key stays', () => {
+  it('personal: the record is replaced by an empty diagram in one write and the canvas is emptied; every other key stays', async () => {
     makeWork()
     mem.m.set('loop-studio:author', '{"name":"me"}')
     mem.m.set('loop-studio:theme', 'dark')
-    deleteWorkData()
-    expect(mem.m.has(WORK_KEY)).toBe(false)
+    const workWrites: string[] = []
+    const removals: string[] = []
+    const set = mem.setItem.bind(mem)
+    mem.setItem = (k: string, v: string) => {
+      if (k === WORK_KEY) workWrites.push(v)
+      set(k, v)
+    }
+    const remove = mem.removeItem.bind(mem)
+    mem.removeItem = (k: string) => {
+      removals.push(k)
+      remove(k)
+    }
+    expect(await deleteWorkData().outcome).toBe('done')
+    expect(workWrites).toEqual([emptyRecordText()])
+    expect(JSON.parse(mem.m.get(WORK_KEY)!).nodes).toEqual([])
     expect(graph().nodes).toHaveLength(0)
     expect(mem.m.get('loop-studio:author')).toBe('{"name":"me"}')
     expect(mem.m.get('loop-studio:theme')).toBe('dark')
-    // the autosave that follows holds an empty diagram, never the old one
+    // a new id tells the other tabs
+    expect(mem.m.get(SESSION_KEY)).toMatch(/^id:[a-z0-9]{13}$/)
+    // the autosave of the emptied canvas finds its own record: no second write, and never a removal
+    await settle()
     vi.runAllTimers()
-    expect(JSON.parse(mem.m.get(WORK_KEY) ?? '{"nodes":[]}').nodes).toEqual([])
+    expect(workWrites).toEqual([emptyRecordText()])
+    expect(removals).toEqual([])
+    expect(useAutosaveStore.getState().failed).toBe(false)
   })
 
-  it("temporary: the BROWSER's record goes; the session's own diagram stays", () => {
+  it("temporary: the BROWSER's record is emptied; the session's own diagram stays", async () => {
     mem.m.set(WORK_KEY, '{"previous":true}')
     mem.m.set('loop-studio:author', '{"name":"them"}')
     storageSession.use('temporary')
     useSessionStore.getState().sync()
     makeWork()
     const mine = graph().nodes.map((n) => n.id)
-    deleteWorkData()
-    expect(mem.m.has(WORK_KEY)).toBe(false)
+    expect(await deleteWorkData().outcome).toBe('done')
+    expect(mem.m.get(WORK_KEY)).toBe(emptyRecordText())
     expect(mem.m.get('loop-studio:author')).toBe('{"name":"them"}')
     expect(graph().nodes.map((n) => n.id)).toEqual(mine)
     expect(storagePort.getItem(WORK_KEY)).not.toBeNull()
+    expect(storageSession.mode()).toBe('temporary')
+  })
+
+  it('temporary, with no work stored in the browser: nothing is written', async () => {
+    mem.m.set('loop-studio:author', '{"name":"them"}')
+    storageSession.use('temporary')
+    useSessionStore.getState().sync()
+    makeWork()
+    expect(await deleteWorkData().outcome).toBe('done')
+    expect(entries()).toEqual([['loop-studio:author', '{"name":"them"}']])
+  })
+
+  it('personal: after a successful delete the stored record is an empty document, never the old one', async () => {
+    graph().addNodeAt('pool', { x: 0, y: 0 })
+    graph().updateNodeData(graph().nodes[graph().nodes.length - 1]!.id, { label: 'SensitiveLabel' })
+    vi.runAllTimers()
+    expect(mem.m.get(WORK_KEY)).toContain('SensitiveLabel')
+    expect(await deleteWorkData().outcome).toBe('done')
+    await settle()
+    vi.runAllTimers()
+    const raw = mem.m.get(WORK_KEY)!
+    expect(raw).not.toContain('SensitiveLabel')
+    expect(JSON.parse(raw).nodes).toEqual([])
   })
 })
 
 describe('Delete work data — a deletion that fails is a failure, not a success', () => {
-  // the dialog reports the throw as "could not be removed, may still be there";
-  // these pin that the action THROWS and leaves everything as it was
-  it('personal: a browser that refuses the remove throws, and the canvas and the record stay', () => {
+  // the dialog reports the rejection as "could not be removed, may still be
+  // there"; these pin that the action REJECTS and leaves everything as it was
+  it('personal: a browser that refuses the write rejects, and the canvas, the record and the mark stay', async () => {
     makeWork()
+    mem.m.set(SESSION_KEY, 'id:aaaaaaaaaaaaa')
+    storageSession.enterSession()
     const before = entries()
     const nodes = graph().nodes.map((n) => n.id)
     const denied = new Error('denied')
-    mem.removeItem = () => {
-      throw denied
+    const set = mem.setItem.bind(mem)
+    mem.setItem = (k: string, v: string) => {
+      if (k === WORK_KEY) throw denied
+      set(k, v)
     }
-    expect(() => deleteWorkData()).toThrow(denied)
+    await expect(deleteWorkData().outcome).rejects.toBe(denied)
     expect(entries()).toEqual(before)
     expect(graph().nodes.map((n) => n.id)).toEqual(nodes)
+    expect(storageSession.state()).toBe('browser')
   })
 
-  it("temporary: a browser that refuses the remove throws, and the browser's record stays", () => {
+  it("temporary: a browser that refuses the write rejects, and the browser's record stays", async () => {
     mem.m.set(WORK_KEY, '{"previous":true}')
     storageSession.use('temporary')
     useSessionStore.getState().sync()
     makeWork()
     const mine = graph().nodes.map((n) => n.id)
-    mem.removeItem = () => {
+    mem.setItem = () => {
       throw new Error('denied')
     }
-    expect(() => deleteWorkData()).toThrow('denied')
-    expect(mem.m.get(WORK_KEY)).toBe('{"previous":true}')
+    await expect(deleteWorkData().outcome).rejects.toThrow('denied')
+    expect(entries()).toEqual([[WORK_KEY, '{"previous":true}']])
     expect(graph().nodes.map((n) => n.id)).toEqual(mine)
   })
 
-  it('personal: after a successful delete the autosave holds an empty document, never the old one', () => {
-    graph().addNodeAt('pool', { x: 0, y: 0 })
-    graph().updateNodeData(graph().nodes[graph().nodes.length - 1]!.id, { label: 'SensitiveLabel' })
-    vi.runAllTimers()
-    expect(mem.m.get(WORK_KEY)).toContain('SensitiveLabel')
-    deleteWorkData()
-    vi.runAllTimers()
-    const raw = mem.m.get(WORK_KEY)
-    expect(raw === undefined || !raw.includes('SensitiveLabel')).toBe(true)
-    if (raw) expect(JSON.parse(raw).nodes).toEqual([])
+  it('no room for the mark that tells other tabs: the work is emptied, and the outcome says "unmarked", not "done"', async () => {
+    makeWork()
+    const set = mem.setItem.bind(mem)
+    mem.setItem = (k: string, v: string) => {
+      if (k === SESSION_KEY) throw new DOMException('full', 'QuotaExceededError')
+      set(k, v)
+    }
+    expect(await deleteWorkData().outcome).toBe('unmarked')
+    expect(mem.m.get(WORK_KEY)).toBe(emptyRecordText())
+    expect(mem.m.has(SESSION_KEY)).toBe(false)
+    expect(graph().nodes).toHaveLength(0)
   })
 })
 
 describe('Reset all Loop Studio data', () => {
-  it('removes every registered key, the mode key included, and closes the port', () => {
-    for (const k of Object.keys(STORAGE_KEYS)) mem.m.set(k, 'v')
+  it('removes every registered key but the session mark, the mode key included, and closes the port', async () => {
+    for (const k of Object.keys(STORAGE_KEYS)) if (k !== SESSION_KEY) mem.m.set(k, 'v')
     mem.m.set('not-ours', 'kept')
     storageSession.remember('personal')
     useSessionStore.getState().sync()
     expect(useSessionStore.getState().remembered).toBe('personal')
-    const removed = resetAllData(false)
-    expect(removed.sort()).toEqual(Object.keys(STORAGE_KEYS).sort())
-    expect(entries()).toEqual([['not-ours', 'kept']])
+    expect(await resetAllData(false).outcome).toBe('done')
+    // what is left: the mark that a reset took place (no name, nothing of the work)
+    const left = [
+      [SESSION_KEY, expect.stringMatching(/^clean:[a-z0-9]{10}$/)],
+      ['not-ours', 'kept'],
+    ]
+    expect(entries()).toEqual(left)
     expect(mem.m.has(STORAGE_MODE_KEY)).toBe(false)
     expect(storageSession.state()).toBe('closed')
     // a flush on the way out stores nothing
     graph().addNodeAt('pool', { x: 0, y: 0 })
+    await settle()
     vi.runAllTimers()
-    expect(entries()).toEqual([['not-ours', 'kept']])
+    expect(entries()).toEqual(left)
+  })
+
+  it('a removal the browser refuses rejects: the reset has begun, the mark says so, and this page stores nothing more', async () => {
+    makeWork()
+    mem.m.set('loop-studio:theme', 'dark')
+    const denied = new Error('denied')
+    mem.removeItem = () => {
+      throw denied
+    }
+    await expect(resetAllData(false).outcome).rejects.toBe(denied)
+    expect(mem.m.get(SESSION_KEY)).toMatch(/^reset:[a-z0-9]{10}$/)
+    expect(mem.m.get('loop-studio:theme')).toBe('dark')
+    expect(storageSession.state()).toBe('closed')
+    const record = mem.m.get(WORK_KEY)
+    graph().addNodeAt('pool', { x: 0, y: 0 })
+    await settle()
+    vi.runAllTimers()
+    expect(mem.m.get(WORK_KEY)).toBe(record)
+  })
+
+  // Lumi's review, 2026-12-08 — a reset that cannot place its mark must not
+  // start removing: cut short, it would leave nothing to finish it by
+  it('no room for the mark and no work record to put it in: it rejects, nothing is removed, and the session goes on', async () => {
+    mem.m.set('loop-studio:theme', 'dark')
+    mem.m.set(STORAGE_MODE_KEY, 'personal')
+    const set = mem.setItem.bind(mem)
+    mem.setItem = (k: string, v: string) => {
+      if (k === SESSION_KEY) throw new DOMException('full', 'QuotaExceededError')
+      set(k, v)
+    }
+    const removed = vi.spyOn(mem, 'removeItem')
+    const before = entries()
+    await expect(resetAllData(false).outcome).rejects.toMatchObject({ name: 'QuotaExceededError' })
+    expect(removed).not.toHaveBeenCalled()
+    expect(entries()).toEqual(before)
+    expect(storageSession.state()).toBe('browser')
+    // the session goes on: a later edit is saved as ever
+    await settle()
+    makeWork()
+    expect(JSON.parse(mem.m.get(WORK_KEY)!).nodes).toHaveLength(1)
+  })
+})
+
+// #818 part C — nothing is changed before every other tab has let go of the
+// storage, and nothing at all where no other tab can be held back
+describe('Reset and Delete against other open tabs', () => {
+  const cases = [
+    ['Delete work data', () => deleteWorkData()],
+    ['Reset all Loop Studio data', () => resetAllData(false)],
+  ] as const
+
+  for (const [name, act] of cases) {
+    it(`${name}: while another tab has not let go, nothing is changed; Cancel leaves everything as it was, and a save that waited is stored`, async () => {
+      makeWork()
+      mem.m.set('loop-studio:theme', 'dark')
+      const otherTab = holdAsOtherTab(locks, LOCK, 'shared')
+      await otherTab.granted
+      const before = entries()
+      const nodes = graph().nodes.map((n) => n.id)
+      const off = installOtherTabChanges({ location: { reload: () => {} } } as unknown as Window, new EventTarget() as unknown as Document)
+      const deletion = act()
+      await settle()
+      expect(entries()).toEqual(before)
+      // an edit made during the wait is not stored yet, and not lost
+      graph().addNodeAt('source', { x: 300, y: 0 })
+      vi.advanceTimersByTime(1_000)
+      expect(entries()).toEqual(before)
+      deletion.cancel()
+      expect(await deletion.outcome).toBe('cancelled')
+      await settle()
+      expect(graph().nodes).toHaveLength(nodes.length + 1)
+      expect(JSON.parse(mem.m.get(WORK_KEY)!).nodes).toHaveLength(nodes.length + 1)
+      expect(mem.m.get('loop-studio:theme')).toBe('dark')
+      expect(storageSession.state()).toBe('browser')
+      expect(useAutosaveStore.getState().failed).toBe(false)
+      off()
+      otherTab.release()
+    })
+
+    it(`${name}: where no other tab can be held back, nothing is done`, async () => {
+      vi.stubGlobal('navigator', {})
+      sessionLock.__resetForTests()
+      await sessionLock.start()
+      makeWork()
+      mem.m.set(STORAGE_MODE_KEY, 'personal')
+      const before = entries()
+      const nodes = graph().nodes.map((n) => n.id)
+      expect(await act().outcome).toBe('no-locks')
+      expect(entries()).toEqual(before)
+      expect(graph().nodes.map((n) => n.id)).toEqual(nodes)
+      expect(storageSession.state()).toBe('browser')
+    })
+
+    it(`${name}: served after another tab’s deletion, it runs nothing`, async () => {
+      makeWork()
+      void locks.request(LOCK, { mode: 'exclusive' }, () => {
+        mem.m.set(SESSION_KEY, 'id:zzzzzzzzzzzzz')
+        mem.m.set(WORK_KEY, emptyRecordText())
+      })
+      sessionLock.setHandlers({ leave: () => {} })
+      expect(await act().outcome).toBe('overtaken')
+      expect(mem.m.get(SESSION_KEY)).toBe('id:zzzzzzzzzzzzz')
+      expect(mem.m.get(WORK_KEY)).toBe(emptyRecordText())
+    })
+  }
+})
+
+// #818 part C (R4) — the browser had no room for a session mark, so another
+// tab's deletion cannot be told from the mark. This tab's diagram is NOT
+// dropped: it stops saving and says so, with the Export.
+describe('a personal tab with no session mark, and another tab’s deletion', () => {
+  const install = () => {
+    const win = new EventTarget()
+    vi.stubGlobal('window', win)
+    const reload = vi.fn()
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+    const off = installOtherTabChanges({ location: { reload } } as unknown as Window, doc as unknown as Document)
+    const otherTabWrote = () => win.dispatchEvent(Object.assign(new Event('storage'), { key: WORK_KEY }))
+    return { reload, doc, off, otherTabWrote }
+  }
+
+  it('the emptied record is noticed: no reload, the save is refused from then on, the record stays emptied, and the diagram stays open', () => {
+    const { reload, off, otherTabWrote } = install()
+    makeWork()
+    const nodes = graph().nodes.map((n) => n.id)
+    expect(storageSession.sessionMark()).toBeNull()
+    mem.m.set(WORK_KEY, emptyRecordText()) // the other tab's deletion, unmarked
+    otherTabWrote()
+    expect(useAutosaveStore.getState()).toMatchObject({ failed: true, reason: 'changed' })
+    expect(reload).not.toHaveBeenCalled()
+    expect(graph().nodes.map((n) => n.id)).toEqual(nodes)
+    // an edit afterwards is not stored over the deletion
+    graph().addNodeAt('source', { x: 300, y: 0 })
+    vi.runAllTimers()
+    expect(mem.m.get(WORK_KEY)).toBe(emptyRecordText())
+    expect(useAutosaveStore.getState()).toMatchObject({ failed: true, reason: 'changed' })
+    off()
+  })
+
+  it('is noticed when the tab is shown again too', () => {
+    const { doc, off } = install()
+    makeWork()
+    mem.m.set(WORK_KEY, emptyRecordText())
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(useAutosaveStore.getState()).toMatchObject({ failed: true, reason: 'changed' })
+    off()
+  })
+
+  it('an emptied record this tab stored itself is nothing to report', () => {
+    const { off, otherTabWrote } = install()
+    graph().newGraph()
+    vi.runAllTimers()
+    expect(mem.m.get(WORK_KEY)).toBe(emptyRecordText())
+    otherTabWrote()
+    expect(useAutosaveStore.getState().failed).toBe(false)
+    off()
+  })
+
+  it('a tab that goes by a mark does not take this path: the mark tells', () => {
+    const { off, otherTabWrote } = install()
+    mem.m.set(SESSION_KEY, 'id:aaaaaaaaaaaaa')
+    storageSession.enterSession()
+    makeWork()
+    const record = mem.m.get(WORK_KEY)
+    otherTabWrote()
+    expect(useAutosaveStore.getState().failed).toBe(false)
+    expect(mem.m.get(WORK_KEY)).toBe(record)
+    off()
   })
 })
 
@@ -383,9 +678,9 @@ describe('#795 — a personal browser whose autosave is refused', () => {
     off()
   })
 
-  it('Reset all removes the tab note too', () => {
+  it('Reset all removes the tab note too', async () => {
     tab.setItem(UNSAVED_NOTE_KEY, 'quota')
-    resetAllData(false)
+    expect(await resetAllData(false).outcome).toBe('done')
     expect([...tab.m.keys()]).toEqual([])
   })
 })

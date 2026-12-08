@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { STORAGE_KEY } from '../model/serialize'
+import { FakeChannel, FakeLocks } from '../test/fakeLocks'
 
 // Issue #818 — two tabs of one personal browser share one work record. Until
 // this change a tab that still showed an older document wrote it over the
@@ -380,13 +381,23 @@ describe('"Open the saved diagram": the page reloads, and this tab\'s changes ar
 })
 
 describe('this tab\'s own deletion and its own switch are not "another tab"', () => {
-  it('"Delete work data" in a stale tab removes the record, and the empty document that follows is saved', async () => {
+  // #818 part C — the deletion runs with the lock (a fake manager here; tab A
+  // has not come in among the tabs, so nothing holds it up), and empties the
+  // record in one write instead of removing it
+  it('"Delete work data" in a stale tab empties the record, and the empty document that follows is its own', async () => {
+    vi.stubGlobal('navigator', { locks: new FakeLocks() })
+    vi.stubGlobal('BroadcastChannel', FakeChannel)
     const { b } = await staleTab()
-    b.s.deleteWorkData()
-    expect(stored()).toBeNull()
+    const { sessionLock } = await import('../storage/sessionLock') // tab B's own
+    await sessionLock.start()
+    expect(await b.s.deleteWorkData().outcome).toBe('done')
+    expect(storedNodes()).toBe(0)
     b.g.flushAutosave()
     expect(b.autosave().failed).toBe(false)
     expect(storedNodes()).toBe(0)
+    sessionLock.__resetForTests()
+    FakeChannel.closeAll()
+    vi.unstubAllGlobals()
   })
 
   it('a temporary session saved to this browser replaces the record it read at the switch, as confirmed', async () => {
@@ -394,7 +405,7 @@ describe('this tab\'s own deletion and its own switch are not "another tab"', ()
     b.s.switchToTemporary(true)
     b.edit(900)
     expect(storedNodes()).toBe(3) // the browser's record: untouched by a temporary session
-    expect(b.s.switchToPersonal()).toEqual({ ok: true })
+    expect(await b.s.switchToPersonal()).toEqual({ ok: true })
     expect(storedNodes()).toBe(2)
     expect(b.autosave().failed).toBe(false)
   })

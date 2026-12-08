@@ -24,7 +24,7 @@ import { useSimStore } from './store/simStore'
 import { useTourStore } from './store/tourStore'
 import { useUiStore } from './store/uiStore'
 import * as workspaceIO from './store/workspaceIO'
-import { installLossWarning, installUnsavedNote, takeUnsavedNote } from './store/sessionActions'
+import { installLossWarning, installOtherTabChanges, installUnsavedNote, takeUnsavedNote } from './store/sessionActions'
 import { storageSession } from './storage/storagePort'
 import { applyStoredTheme } from './theme/theme'
 
@@ -162,4 +162,8 @@ export async function startApp(): Promise<void> {
   // leaves itself a note for its next load
   installLossWarning()
   installUnsavedNote()
+  // issue #818 part C — what this tab does when another tab resets or deletes
+  // what the browser stores: a personal session leaves its document, a
+  // temporary one keeps running
+  installOtherTabChanges()
 }

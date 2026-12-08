@@ -9,10 +9,16 @@ import { buildKind } from './buildKind'
 //   gate      the page has started and nobody has said yet whether this is a
 //             personal browser or a shared one. EVERY call throws. Nothing is
 //             read, nothing is written, until the gate is answered. The only
-//             thing that may be read before that is the one non-sensitive mode
-//             key, through `storageSession.readRemembered()`, and the only
-//             thing that may be written is that same key, through
-//             `storageSession.remember()`.
+//             things that may be read before that are the one non-sensitive
+//             mode key, through `storageSession.readRemembered()`, and the
+//             session mark (#818 part C), through `storageSession.enterSession()`;
+//             the only thing that may be written is the mode key, through
+//             `storageSession.remember()`. One exception, which reads no
+//             value: a reset that the person confirmed and that was cut short
+//             is finished there, with the storage to this tab alone
+//             (`finishUnfinishedReset`, called by `sessionLock` under the
+//             exclusive lock); where it cannot be finished, the page stops
+//             before the gate and reads nothing more.
 //   browser   a personal browser: the port is a straight pass-through to
 //             `localStorage` - same keys, same values, same exceptions.
 //   memory    a temporary session: the same keys and values, held in a Map that
@@ -21,7 +27,9 @@ import { buildKind } from './buildKind'
 //             needs no clean-up step, because nothing was ever stored.
 //   closed    after "Reset all Loop Studio data", until the page reloads: reads
 //             find nothing and writes are dropped, so the autosave flush that
-//             runs on `pagehide` cannot store the document again.
+//             runs on `pagehide` cannot store the document again. Also, since
+//             #818 part C, in a tab that another tab's reset or deletion
+//             overtook, until that tab reloads.
 //
 // The rule is enforced, not requested: `npm run check:storage-port` fails on any
 // use of `localStorage`, `sessionStorage`, `indexedDB` or `document.cookie`
@@ -53,6 +61,11 @@ import { buildKind } from './buildKind'
  *   probe       never kept: written and removed in the same call by
  *               `storagePort.probeRoom`, the only door to it (it is not a
  *               `StorageKey`), to learn whether the browser has room
+ *   session     the session mark (issue #818, part C): which reset or deletion
+ *               the stored data last went through. A random id, or the mark a
+ *               reset leaves; it names nobody and holds nothing of the work.
+ *               Not a `StorageKey` either: only `storageSession` reads and
+ *               writes it, and "Reset all" keeps it (as the mark).
  *
  * The keys earlier versions wrote and nothing reads or writes any more are in
  * `RETIRED_STORAGE_KEYS`, outside this registry and its type.
@@ -75,14 +88,51 @@ export const STORAGE_KEYS = {
   'loop-studio/contextual-help/1': 'onboarding',
   'loop-studio/import-quickstart/1': 'onboarding',
   'loop-studio:capacity-probe': 'probe',
+  'loop-studio:session': 'session',
 } as const
 
 /** #795 — the probe key: "Reset all" removes it with the others, and only
  *  `storagePort.probeRoom` writes it */
 export const CAPACITY_PROBE_KEY = 'loop-studio:capacity-probe' satisfies keyof typeof STORAGE_KEYS
 
-/** a key the port's `getItem` / `setItem` / `removeItem` take: every registered key but the probe */
-export type StorageKey = Exclude<keyof typeof STORAGE_KEYS, typeof CAPACITY_PROBE_KEY>
+/**
+ * #818 part C — the session mark. Every tab goes by the mark it found when it
+ * came in; a tab whose mark is no longer the stored one has been overtaken by a
+ * reset or a deletion in another tab, and stores nothing more.
+ *
+ *   id:<13>     set when a personal session starts on no mark or on a reset
+ *               mark, and replaced by a new one at every "Delete work data"
+ *   reset:<10>  "Reset all" began: everything else Loop Studio stores is to be
+ *               removed. A tab that finds it finishes the removal.
+ *   clean:<10>  that removal is complete. Kept, so that a tab which was open
+ *               during the reset can tell that it happened.
+ *
+ * All three are 16 units long: one replaces another in a storage that has no
+ * room left (measured 2026-12-07, Chromium: a same-length replacement is taken
+ * where a new key is refused).
+ */
+export const SESSION_KEY = 'loop-studio:session' satisfies keyof typeof STORAGE_KEYS
+const MARK_ID = 'id:'
+const MARK_RESETTING = 'reset:'
+const MARK_RESET_DONE = 'clean:'
+const MARK_LENGTH = 16
+const MARK_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789'
+/** not a secret and not an identity: only unlikely to be made twice, which
+ *  `Math.random` is enough for (the secure source is kept to the share
+ *  encryption and the revision ids: `check:share-crypto`) */
+function randomTail(length: number): string {
+  let out = ''
+  for (let i = 0; i < length; i++) out += MARK_ALPHABET[Math.floor(Math.random() * MARK_ALPHABET.length)]
+  return out
+}
+const newIdMark = () => MARK_ID + randomTail(MARK_LENGTH - MARK_ID.length)
+const isUnfinishedReset = (mark: string | null | undefined): mark is string => typeof mark === 'string' && mark.startsWith(MARK_RESETTING)
+/** #818 part C — is this mark the one a reset leaves (begun or complete)? */
+export const isResetMark = (mark: string | null | undefined): boolean =>
+  typeof mark === 'string' && (mark.startsWith(MARK_RESETTING) || mark.startsWith(MARK_RESET_DONE))
+
+/** a key the port's `getItem` / `setItem` / `removeItem` take: every registered key but the probe and the session mark */
+export type StorageKey = Exclude<keyof typeof STORAGE_KEYS, typeof CAPACITY_PROBE_KEY | typeof SESSION_KEY>
 
 /**
  * Keys an earlier version stored and no code reads or writes any more. They are
@@ -154,10 +204,139 @@ export class StorageHeldError extends Error {
   }
 }
 
+/** #818 part C — thrown by a write or removal of the browser's work record while
+ *  this page's writes are held back (`storageSession.holdWrites`): another tab
+ *  is about to reset or delete. The autosave does not come this far: it waits
+ *  (`writeAutosaveNow` in `graphStore`) and runs its own check afterwards. */
+export class StorageWaitError extends Error {
+  constructor(op: string) {
+    super(`Loop Studio: another tab is resetting or deleting stored data; storage ${op} of the work record waits`)
+    this.name = 'StorageWaitError'
+  }
+}
+
 let state: StorageSessionState = 'gate'
 /** #420 — the browser's work record is held (see `StorageHeldError`). Applies to
  *  the BROWSER record only: a temporary session's in-memory writes go on. */
 let workHeld = false
+/** #818 part C — the session mark this page goes by; `undefined` until it came
+ *  in (`storageSession.enterSession`), and in the unit tests that open the door
+ *  directly: then no write is checked against it. */
+let myMark: string | null | undefined
+/** #818 part C — this page's writes to the browser wait (see `holdWrites`) */
+let writesHeld = false
+/** the writes that waited: key → text, or null for a removal. Never the work record. */
+let heldWrites = new Map<StorageKey, string | null>()
+/** a start-up choice (`storageSession.remember`) that waited with them */
+let heldRemember: { mode: StorageMode | null } | null = null
+/** called (in a task of its own) after a write found another tab's mark */
+let onOvertaken: (() => void) | null = null
+
+/**
+ * The stored session mark. `withWork`: where there is no mark of its own, also
+ * look at the work record's key, where a reset that found no room for a mark
+ * wrote it (`placeResetMark`). The work record is the person's document, so
+ * this is asked only where the document may be read: a personal session.
+ */
+function readMark(withWork: boolean): string | null {
+  const own = localStorage.getItem(SESSION_KEY)
+  if (own !== null || !withWork) return own
+  const work = localStorage.getItem(WORK_KEY)
+  return work !== null && work.length === MARK_LENGTH && isUnfinishedReset(work) ? work : null
+}
+
+/**
+ * Every key but the mark leaves the browser's storage; `present`: the keys that
+ * were there. `markInWork`: the reset's mark is in the work record's key and
+ * nowhere else (`placeResetMark`). That key then goes LAST: the others first
+ * (which makes the room), then the mark under its own key, and only then the
+ * work record's key, so that a removal cut short at any point leaves a mark to
+ * finish it by.
+ */
+function removeAllButMark(present?: string[], markInWork?: string): void {
+  for (const key of [...Object.keys(STORAGE_KEYS), ...RETIRED_STORAGE_KEYS]) {
+    if (key === SESSION_KEY || (markInWork !== undefined && key === WORK_KEY)) continue
+    if (present && localStorage.getItem(key) !== null) present.push(key)
+    localStorage.removeItem(key)
+  }
+  if (markInWork === undefined) return
+  localStorage.setItem(SESSION_KEY, markInWork)
+  present?.push(WORK_KEY)
+  localStorage.removeItem(WORK_KEY)
+}
+
+/** a reset that began (`mark`) and did not finish: the removal is made again
+ *  from the start, without reading a value, and the mark says so. `inWork`: the
+ *  mark is in the work record's key only. Returns the mark that is stored
+ *  afterwards. Throws what the browser throws; the mark then still says
+ *  "began". The caller has the storage to itself (`finishUnfinishedReset`). */
+function finishReset(mark: string, inWork: boolean): string {
+  removeAllButMark(undefined, inWork ? mark : undefined)
+  const done = MARK_RESET_DONE + mark.slice(MARK_RESETTING.length)
+  localStorage.setItem(SESSION_KEY, done)
+  return done
+}
+
+/**
+ * The first step of a reset: the mark, before anything is removed, so that a
+ * reset cut short (the tab closed, the browser killed) can be finished by the
+ * next tab that comes in. Two places, in this order:
+ *   - the mark's own key: taken whenever a mark is there (same length) or the
+ *     storage has room. Answer `own`.
+ *   - no mark and no room: the work record's own key. A shorter value in a key
+ *     that is there is always taken (measured 2026-12-07), the record is what a
+ *     reset removes anyway, and the room it frees takes the mark under its own
+ *     key right after (`own`); where even that is refused the mark stays in the
+ *     work record's key (`work`) until the removal has made the room.
+ * With neither (no room, no mark, no work record) there is nowhere to say that
+ * the reset began, and a reset that cannot say so does not begin: a removal cut
+ * short would leave nothing to finish it by. The browser's refusal is thrown,
+ * and nothing was changed. So is what the browser throws when storage cannot be
+ * written at all.
+ */
+function placeResetMark(mark: string): 'own' | 'work' {
+  let noRoom: unknown
+  try {
+    localStorage.setItem(SESSION_KEY, mark)
+    return 'own'
+  } catch (e) {
+    if (!isQuotaError(e)) throw e
+    noRoom = e
+  }
+  if (localStorage.getItem(WORK_KEY) === null) throw noRoom
+  localStorage.setItem(WORK_KEY, mark)
+  try {
+    localStorage.setItem(SESSION_KEY, mark)
+    return 'own'
+  } catch {
+    return 'work'
+  }
+}
+
+/** #818 part C — a personal session's page: is the stored mark still the one it
+ *  goes by? When it is not, another tab reset or deleted without this page
+ *  having been told to stop (the second line of defence; the first is the
+ *  lock): the port closes, nothing more of this page is stored, and the page is
+ *  told in a task of its own. */
+function stillMine(): boolean {
+  if (myMark === undefined || readMark(true) === myMark) return true
+  state = 'closed'
+  const told = onOvertaken
+  if (told) setTimeout(told, 0)
+  return false
+}
+
+/** #818 part C — may this write to the browser go through now? `false`: it was
+ *  kept for later, or dropped because another tab's reset or deletion overtook
+ *  this page. */
+function mayWriteNow(key: StorageKey, value: string | null, op: string): boolean {
+  if (writesHeld) {
+    if (key === WORK_KEY) throw new StorageWaitError(op)
+    heldWrites.set(key, value)
+    return false
+  }
+  return stillMine()
+}
 /** #818 — counts `storageSession.use` calls (see `storageSession.opening`) */
 let opening = 0
 const refuseHeld = (key: StorageKey, op: string) => {
@@ -189,6 +368,8 @@ export const storagePort = {
       case 'gate':
         throw new StorageGateError('read', key)
       case 'browser':
+        // #818 part C — a write of this page that is waiting reads as written
+        if (writesHeld && heldWrites.has(key)) return heldWrites.get(key) ?? null
         return localStorage.getItem(key)
       case 'memory':
         return memory.get(key) ?? null
@@ -204,6 +385,7 @@ export const storagePort = {
         throw new StorageGateError('write', key)
       case 'browser':
         refuseHeld(key, 'write')
+        if (!mayWriteNow(key, String(value), 'write')) return
         localStorage.setItem(key, value)
         return
       case 'memory':
@@ -220,6 +402,7 @@ export const storagePort = {
         throw new StorageGateError('remove', key)
       case 'browser':
         refuseHeld(key, 'removal')
+        if (!mayWriteNow(key, null, 'removal')) return
         localStorage.removeItem(key)
         return
       case 'memory':
@@ -258,6 +441,10 @@ export const storagePort = {
     if (state !== 'browser') return 'unknown'
     const valueLength = units - CAPACITY_PROBE_KEY.length
     if (!Number.isInteger(valueLength) || valueLength < 0) return 'unknown'
+    // #818 part C — the probe is a write and a removal: while this page's writes
+    // wait for another tab, and after another tab's reset or deletion overtook
+    // it, nothing is written and nothing is learned
+    if (writesHeld || !stillMine()) return 'unknown'
     let verdict: RoomProbe = 'unknown'
     try {
       localStorage.setItem(CAPACITY_PROBE_KEY, 'x'.repeat(valueLength))
@@ -348,6 +535,9 @@ export const storageSession = {
    */
   readRemembered(): StorageMode | null {
     if (buildKind() === 'portable') return (rememberedCache = null)
+    // #818 part C — this page goes by a reset that began and is not finished:
+    // the choice is one of the keys that reset removes, and is not read
+    if (isUnfinishedReset(myMark)) return (rememberedCache = null)
     try {
       const v = localStorage.getItem(STORAGE_MODE_KEY)
       return (rememberedCache = isStorageMode(v) ? v : null)
@@ -375,6 +565,28 @@ export const storageSession = {
    */
   remember(mode: StorageMode | null): void {
     if (buildKind() === 'portable') return
+    // #818 part C — the mode key is one of "every key" a reset removes, so this
+    // write follows the same two rules as a write through the port:
+    //   - while this page's writes wait for another tab, the choice waits with
+    //     them (`heldRemember`): it is written when nothing happened, and
+    //     dropped when a reset or a deletion did (`releaseWrites`). It was made
+    //     before that reset, and must not come back after it.
+    //   - a personal session that another tab's reset or deletion overtook
+    //     writes nothing more (`stillMine`).
+    // A page with no personal session (the gate, a temporary session) goes by
+    // no stored data, so nothing overtakes it: a choice made there after
+    // another tab's reset is a new choice, and is written.
+    //   - a page that goes by a reset which began and is not finished stores no
+    //     choice: finishing that reset removes every key, this one included.
+    if (writesHeld) {
+      heldRemember = { mode }
+      return
+    }
+    if (isUnfinishedReset(myMark)) {
+      rememberedCache = null
+      return
+    }
+    if (state === 'browser' && !stillMine()) return
     try {
       if (mode === null) localStorage.removeItem(STORAGE_MODE_KEY)
       else localStorage.setItem(STORAGE_MODE_KEY, mode)
@@ -383,16 +595,6 @@ export const storageSession = {
       /* unwritable storage: nothing is remembered, the gate returns */
       rememberedCache = null
     }
-  },
-
-  /**
-   * Remove ONE record from the browser's storage, whatever session is running:
-   * "Delete work data" from a temporary session removes the document the
-   * browser holds, not the temporary one. Throws what the browser throws.
-   */
-  removeFromBrowser(key: StorageKey): void {
-    refuseHeld(key, 'removal')
-    localStorage.removeItem(key)
   },
 
   /** #420 — hold the browser's work record: every write and removal of it is
@@ -407,12 +609,20 @@ export const storageSession = {
   isWorkHeld(): boolean {
     return workHeld
   },
-  /** #420 — the person confirmed Discard (or Delete work data): the held record
+  /** #420 — the person confirmed Discard on the recovery screen: the held record
    *  leaves the browser's storage, and the hold ends. Throws what the browser
-   *  throws, before the hold ends. */
-  discardHeldWork(): void {
+   *  throws, before the hold ends.
+   *  #818 part C — a removal like any other: while this page's writes wait for
+   *  another tab it throws `StorageWaitError` and removes nothing; after
+   *  another tab's reset or deletion overtook this page it removes nothing,
+   *  the port closes and the answer is `false` (the hold stays: that record is
+   *  no longer this page's to remove). `true`: removed. */
+  discardHeldWork(): boolean {
+    if (writesHeld) throw new StorageWaitError('removal')
+    if (!stillMine()) return false
     localStorage.removeItem(WORK_KEY)
     workHeld = false
+    return true
   },
   /** #420 review — call `fn` when ANOTHER tab of this origin changes the
    *  browser's work record (or clears storage): the browser's `storage` event,
@@ -432,19 +642,241 @@ export const storageSession = {
     return localStorage.getItem(WORK_KEY)
   },
 
+  // ── #818 part C: the session mark, and what a page does around another tab's
+  //    reset or deletion. The lock and the messages between tabs are in
+  //    `sessionLock.ts`; everything that touches storage is here.
+
+  /** the mark this page goes by; `undefined` before it came in */
+  sessionMark(): string | null | undefined {
+    return myMark
+  },
+  /** the mark the browser holds right now. Storage that cannot be read tells
+   *  nothing: the answer is then the mark this page goes by. */
+  readSessionMark(): string | null {
+    try {
+      return readMark(state === 'browser')
+    } catch {
+      return myMark ?? null
+    }
+  },
   /**
-   * "Reset all Loop Studio data": every registered key, and every retired one,
-   * is removed from the browser's storage (the mode key included, so the gate
-   * is shown again), this tab's notes are removed from `sessionStorage`, the
-   * temporary store is emptied, and the port closes until the page reloads, so
-   * that no flush on the way out can store anything again. Returns the keys
-   * that were present. Throws what the browser throws, before anything closes.
+   * The page comes in (it holds the shared lock, or there are no locks), or it
+   * takes up the mark another tab left: from here it goes by the mark that is
+   * stored. Before the gate this reads the mark's own key and no other, and it
+   * changes nothing.
+   *
+   * `true`: that mark is a reset that began and did not finish. Nothing is
+   * removed here: other tabs may hold the shared lock too, and a removal is
+   * made with the storage to one tab alone, like the reset it belongs to. The
+   * caller (`sessionLock`) asks for the exclusive lock and finishes there
+   * (`finishUnfinishedReset`); until then the page reads nothing stored.
+   */
+  enterSession(): boolean {
+    try {
+      const mark = readMark(state === 'browser')
+      myMark = mark
+      return isUnfinishedReset(mark)
+    } catch {
+      /* storage cannot be read: no mark to go by, as before part C */
+    }
+    return false
+  },
+  /**
+   * A reset that began and did not finish is finished: every key but the mark
+   * is removed again, without reading a value, and the mark turns to
+   * "complete". ONLY with the storage to this page alone (the exclusive lock:
+   * `sessionLock`), so that no other tab writes while keys are removed.
+   * `withWork`: the work record's key may be looked at for the mark (a personal
+   * session is opening or open); before the gate only the mark's own key is.
+   *
+   * `true`: finished here. `false`: no reset is unfinished (another tab
+   * finished it first), and nothing was changed. Throws what the browser throws
+   * when it refuses a removal: the mark then still says "began", and the caller
+   * must not let the page go on to the gate or the app.
+   */
+  finishUnfinishedReset(withWork: boolean): boolean {
+    const own = localStorage.getItem(SESSION_KEY)
+    if (isUnfinishedReset(own)) {
+      myMark = finishReset(own, false)
+      return true
+    }
+    if (own !== null || !withWork) return false
+    const mark = readMark(true)
+    if (!isUnfinishedReset(mark)) return false
+    myMark = finishReset(mark, true)
+    return true
+  },
+  /**
+   * A personal session is about to open (the caller holds the lock that keeps
+   * two tabs from doing this at once): the browser gets an id where it has no
+   * mark or a finished reset's, and this page goes by it. With no room for one,
+   * the page goes by what is there.
+   *
+   * `true`: a reset that began and did not finish is stored, under the mark's
+   * own key or in the work record's key (which may be looked at now). Nothing
+   * is claimed and nothing is removed; the caller finishes that reset with the
+   * storage to itself first (`sessionLock.personal`).
+   */
+  claimSession(): boolean {
+    try {
+      const mark = readMark(true)
+      if (isUnfinishedReset(mark)) return true
+      myMark = mark
+      if (mark === null || isResetMark(mark)) {
+        const id = newIdMark()
+        localStorage.setItem(SESSION_KEY, id)
+        myMark = id
+      }
+    } catch {
+      /* no room for an id, or storage cannot be used: the page goes by what it read */
+    }
+    return false
+  },
+  /** call `fn` after a write of this page found another tab's mark and the port
+   *  closed (the second line of defence, behind the lock) */
+  onOvertaken(fn: (() => void) | null): void {
+    onOvertaken = fn
+  },
+  /** call `fn` when ANOTHER tab changes the session mark (or clears storage, or
+   *  writes a reset mark into the work record's key). Returns the unsubscribe. */
+  onOtherTabMarkChange(fn: () => void): () => void {
+    if (typeof window === 'undefined') return () => {}
+    const onEvent = (e: StorageEvent) => {
+      if (e.key === SESSION_KEY || e.key === null || (e.key === WORK_KEY && isUnfinishedReset(e.newValue))) fn()
+    }
+    window.addEventListener('storage', onEvent)
+    return () => window.removeEventListener('storage', onEvent)
+  },
+
+  /**
+   * This page's writes to the browser wait: another tab asked for the storage
+   * to itself (a reset or a deletion), or this page did. A write of any key but
+   * the work record is kept and reads back as written; a write of the work
+   * record throws `StorageWaitError` (the autosave waits by itself, before it
+   * gets here). A temporary session's writes go to memory and never wait.
+   */
+  holdWrites(): void {
+    writesHeld = true
+  },
+  /** The wait is over. `store`: nothing happened meanwhile, and what waited is
+   *  written now, as it would have been; otherwise it is dropped. */
+  releaseWrites(store: boolean): void {
+    writesHeld = false
+    const held = heldWrites
+    const choice = heldRemember
+    heldWrites = new Map()
+    heldRemember = null
+    // (a closed port: this page reset, or was overtaken; nothing of it is stored)
+    if (!store || state === 'closed') return
+    // the start-up choice is written from any session (a temporary one may
+    // store it); the rest belongs to a personal session only
+    if (choice) this.remember(choice.mode)
+    if (state !== 'browser') return
+    for (const [key, value] of held) {
+      try {
+        if (value === null) localStorage.removeItem(key)
+        else localStorage.setItem(key, value)
+      } catch {
+        /* refused now, as it could have been then */
+      }
+    }
+  },
+  /** do this page's writes to the browser wait right now? */
+  writesHeld(): boolean {
+    return writesHeld && state === 'browser'
+  },
+  /** the port closes until the page reloads: this page was overtaken by another
+   *  tab's reset or deletion, and nothing more of it is stored */
+  close(): void {
+    state = 'closed'
+  },
+
+  /**
+   * "Delete work data", with the storage to this page alone (the exclusive
+   * lock, where there are locks): a new id first, so that every other tab can
+   * tell, then the browser's work record is replaced by `emptied` in ONE write.
+   * The record is never absent in between, so no other tab starts on "no
+   * record" and stores a sample over the deletion. With no mark and no room for
+   * one, the write comes first (it frees the room) and the id after it;
+   * `marked` is false when there was no room even then, and the caller must
+   * not report the deletion as complete. A record this build could not read
+   * (#420) is replaced like any other, and the hold ends. Throws what the
+   * browser throws; the mark is then put back as it was.
+   */
+  emptyBrowserWork(emptied: string): { marked: boolean } {
+    const before = localStorage.getItem(SESSION_KEY)
+    const id = newIdMark()
+    let marked = false
+    try {
+      localStorage.setItem(SESSION_KEY, id)
+      marked = true
+    } catch (e) {
+      if (!isQuotaError(e)) throw e
+    }
+    try {
+      localStorage.setItem(WORK_KEY, emptied)
+    } catch (e) {
+      if (marked) {
+        try {
+          if (before === null) localStorage.removeItem(SESSION_KEY)
+          else localStorage.setItem(SESSION_KEY, before)
+        } catch {
+          /* the new id stays: other tabs open the record again, which is as it was */
+        }
+      }
+      throw e
+    }
+    workHeld = false
+    if (!marked) {
+      try {
+        localStorage.setItem(SESSION_KEY, id)
+        marked = true
+      } catch {
+        /* no room for a mark even now */
+      }
+    }
+    if (marked) myMark = id
+    return { marked }
+  },
+
+  /**
+   * "Reset all Loop Studio data", with the storage to this page alone (the
+   * exclusive lock, where there are locks). The reset mark goes in first
+   * (`placeResetMark`); then every registered key but the mark, and every
+   * retired one, is removed from the browser's storage (the mode key included,
+   * so the gate is shown again), this tab's notes are removed from
+   * `sessionStorage`, the mark is turned into "complete", the temporary store
+   * is emptied, and the port closes until the page reloads, so that no flush on
+   * the way out can store anything again. The mark stays: a tab that was open
+   * during the reset tells from it that the reset happened. Returns the keys
+   * that were present.
+   *
+   * Throws what the browser throws. When that is the mark itself (storage
+   * cannot be written at all, or it has no room for the mark and no work
+   * record to put it in), the reset did not begin: nothing was changed and the
+   * session goes on. A reset that cannot say that it began removes nothing.
+   * When it is a removal, the reset HAS begun, whether that was the first key
+   * or a later one: keys that went cannot be put back, so the mark stays as
+   * "began", this page's port closes like after a reset that went through, and
+   * the next tab that comes in finishes the removal, with the storage to
+   * itself (`finishUnfinishedReset`). The caller reports the failure (#423);
+   * pressing Confirm again starts over.
    */
   resetAll(): string[] {
     const removed: string[] = []
-    for (const key of [...Object.keys(STORAGE_KEYS), ...RETIRED_STORAGE_KEYS]) {
-      if (localStorage.getItem(key) !== null) removed.push(key)
-      localStorage.removeItem(key)
+    const mark = MARK_RESETTING + randomTail(MARK_LENGTH - MARK_RESETTING.length)
+    const where = placeResetMark(mark)
+    // from here the reset has begun: nothing more of this page is stored
+    myMark = mark
+    memory = new Map()
+    state = 'closed'
+    removeAllButMark(removed, where === 'work' ? mark : undefined)
+    try {
+      const done = MARK_RESET_DONE + mark.slice(MARK_RESETTING.length)
+      localStorage.setItem(SESSION_KEY, done)
+      myMark = done
+    } catch {
+      /* the mark still says "began": the next tab that comes in removes again, and finds nothing */
     }
     // #795 — and this tab's notes: nothing of Loop Studio's is left in the tab
     // either. Best effort: where the tab's storage cannot be reached, no note
@@ -454,8 +886,6 @@ export const storageSession = {
     } catch {
       /* no tab storage: nothing to remove */
     }
-    memory = new Map()
-    state = 'closed'
     return removed
   },
 
@@ -464,5 +894,10 @@ export const storageSession = {
     memory = new Map()
     state = 'gate'
     rememberedCache = undefined
+    myMark = undefined
+    writesHeld = false
+    heldWrites = new Map()
+    heldRemember = null
+    onOvertaken = null
   },
 }

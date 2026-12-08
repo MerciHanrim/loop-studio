@@ -1,7 +1,8 @@
-import { classifyStoredText, noteStoredWorkText } from '../model/serialize'
-import { UNSAVED_NOTE_KEY, WORK_KEY, storagePort, storageSession, tabPort } from '../storage/storagePort'
+import { classifyStoredText, markStoredWorkEmptiedElsewhere, noteStoredWorkText } from '../model/serialize'
+import { ResetUnfinishedError, sessionLock } from '../storage/sessionLock'
+import { UNSAVED_NOTE_KEY, storageSession, tabPort } from '../storage/storagePort'
 import { useAutosaveStore } from './autosaveStore'
-import { flushAutosave, persistNow, useGraphStore } from './graphStore'
+import { emptyRecordText, flushAutosave, persistNow, resumeAutosave, useGraphStore } from './graphStore'
 import { recommendedRunConfigForExport } from './mcStore'
 import { useSessionStore } from './sessionStore'
 
@@ -43,76 +44,191 @@ export function switchToTemporary(carryDocument: boolean): void {
  * document the browser held. Settings made during the session are written
  * as they next change, like any other preference.
  */
-export function switchToPersonal(): { ok: true } | { ok: false; reason: 'unreadable' | 'read-failed' } {
-  // #420 — the read check again: the browser may hold a record this build
-  // cannot read (the person chose a temporary session on the recovery screen,
-  // or it was written since). The confirmation said "replace the stored
-  // diagram"; it was never meant to replace one that could not be opened.
-  // Checked before the switch, so a refusal leaves the temporary session —
-  // and its in-memory work — exactly as it was.
-  let text: string | null
+export async function switchToPersonal(): Promise<{ ok: true } | { ok: false; reason: 'unreadable' | 'read-failed' | 'reset-unfinished' }> {
   try {
-    text = storageSession.peekBrowserWork()
-  } catch {
-    return { ok: false, reason: 'read-failed' }
+    return await openPersonalHere()
+  } catch (e) {
+    // a reset that another tab began is stored and could not be finished:
+    // nothing is saved over it, and the temporary session goes on as it was
+    if (e instanceof ResetUnfinishedError) return { ok: false, reason: 'reset-unfinished' }
+    throw e
   }
-  if (classifyStoredText(text).kind === 'unreadable') {
-    storageSession.holdWork()
-    return { ok: false, reason: 'unreadable' }
-  }
-  storageSession.releaseWork()
-  storageSession.use('personal')
-  // #818 — the record just read is the one the confirmation was about: the
-  // save below replaces THAT record, and is not taken for a change another tab
-  // made since this page last knew the record
-  noteStoredWorkText(text)
-  persistNow()
-  useSessionStore.getState().sync()
-  return { ok: true }
+}
+
+function openPersonalHere(): Promise<{ ok: true } | { ok: false; reason: 'unreadable' | 'read-failed' }> {
+  // #818 part C — with the shared lock held and the browser's id taken or made
+  // (`sessionLock.personal`): from the save below on, this tab is a personal
+  // one for every other tab, and a later reset or deletion elsewhere reaches
+  // it. "Save in this browser" after another tab's reset is a new save: it
+  // gets a new id. A reset left unfinished is finished first, with the storage
+  // to this tab alone.
+  return sessionLock.personal(() => {
+    // #420 — the read check again: the browser may hold a record this build
+    // cannot read (the person chose a temporary session on the recovery screen,
+    // or it was written since). The confirmation said "replace the stored
+    // diagram"; it was never meant to replace one that could not be opened.
+    // Checked before the switch, so a refusal leaves the temporary session —
+    // and its in-memory work — exactly as it was.
+    let text: string | null
+    try {
+      text = storageSession.peekBrowserWork()
+    } catch {
+      return { ok: false, reason: 'read-failed' }
+    }
+    if (classifyStoredText(text).kind === 'unreadable') {
+      storageSession.holdWork()
+      return { ok: false, reason: 'unreadable' }
+    }
+    storageSession.releaseWork()
+    storageSession.use('personal')
+    // #818 — the record just read is the one the confirmation was about: the
+    // save below replaces THAT record, and is not taken for a change another tab
+    // made since this page last knew the record
+    noteStoredWorkText(text)
+    persistNow()
+    useSessionStore.getState().sync()
+    return { ok: true }
+  })
 }
 
 /**
- * "Delete work data": the document record only. In a personal browser the
- * record is removed and the open diagram is emptied (the autosave then holds
- * an empty diagram, not the old one). In a temporary session the browser's
- * stored record is removed and the temporary diagram is left alone: what is
- * being deleted is the previous person's exposure, not this session's work.
- * Throws what the browser throws, so the caller can say it failed.
+ * How a confirmed reset or deletion ended.
+ *   done        made, with every other tab of this build held back meanwhile
+ *   cancelled   the wait for the other tabs was called off: nothing changed
+ *   no-locks    NOT made, nothing changed: nothing here can hold another tab
+ *               back (no Web Locks), and a tab that is not held back can store
+ *               the deleted data again (measured 2026-12-07: a tab inside a
+ *               long task answered no roll call and stored its diagram after
+ *               the deletion). The caller tells the person to close the other
+ *               tabs and to use the browser's own deletion of the site's data.
+ *   unmarked    "Delete work data" only: the stored work was emptied, but the
+ *               browser had no room for the mark that tells other tabs
+ *   overtaken   another tab reset or deleted first; this tab is leaving
  */
-export function deleteWorkData(): void {
-  // #420 — a held record (one this build could not read) is removed only here
-  // and on the recovery screen's Discard, both behind their own confirmation;
-  // `discardHeldWork` removes it and ends the hold
-  // #818 — in a personal session this page then knows the record to be absent
-  // (`noteStoredWorkText`): the autosave of the emptied canvas is its own next
-  // write, not a removal another tab made
-  if (storageSession.isWorkHeld()) {
-    storageSession.discardHeldWork()
-    noteStoredWorkText(null)
-    if (storageSession.mode() === 'personal') useGraphStore.getState().newGraph()
-    return
-  }
-  if (storageSession.mode() === 'personal') {
-    storagePort.removeItem(WORK_KEY)
-    noteStoredWorkText(null)
+export type DeletionOutcome = 'done' | 'cancelled' | 'no-locks' | 'unmarked' | 'overtaken'
+/** a reset or deletion under way: `outcome` rejects with what the browser threw */
+export type Deletion = { outcome: Promise<DeletionOutcome>; cancel: () => void }
+
+/** the deletion itself, with the storage to this tab alone; `false`: emptied, but not marked */
+function emptyStoredWork(): boolean {
+  const personal = storageSession.mode() === 'personal'
+  // a temporary session with nothing stored in the browser has nothing to empty
+  if (!personal && !storageSession.isWorkHeld() && storageSession.peekBrowserWork() === null) return true
+  const emptied = emptyRecordText()
+  // #420 — a held record (one this build could not read) is replaced only here
+  // and removed on the recovery screen's Discard, both behind their own
+  // confirmation; the hold ends with it
+  const { marked } = storageSession.emptyBrowserWork(emptied)
+  if (personal) {
+    // #818 — this page knows what the record now is (`noteStoredWorkText`): the
+    // autosave of the emptied canvas is its own next save, not another tab's change
+    noteStoredWorkText(emptied)
     useGraphStore.getState().newGraph()
-  } else {
-    storageSession.removeFromBrowser(WORK_KEY)
+  }
+  return marked
+}
+
+/**
+ * "Delete work data": the document record only, emptied, not removed. The
+ * browser's record is replaced in one write by an empty diagram (#818 part C:
+ * a record that is absent even for a moment lets another tab start on "no
+ * record" and store the sample). In a personal browser the open diagram is
+ * emptied too. In a temporary session the temporary diagram is left alone:
+ * what is being deleted is the previous person's exposure, not this session's
+ * work.
+ *
+ * The other tabs are told to stop first, and nothing is changed until they
+ * have (`sessionLock.exclusive`): until then `cancel` leaves everything as it
+ * was. Where no other tab can be held back, nothing is done (`no-locks`).
+ */
+export function deleteWorkData(): Deletion {
+  const wait = sessionLock.exclusive(emptyStoredWork)
+  return {
+    cancel: wait.cancel,
+    outcome: wait.result.then((r) => (r.ok ? (r.value ? 'done' : 'unmarked') : r.reason)),
   }
 }
 
 /**
- * "Reset all Loop Studio data": every registered key leaves the browser's
- * storage, the port closes so that the flush on the way out stores nothing,
- * and the page reloads into the gate. Returns the keys that were present,
- * for the caller's record; the reload follows unless `reload` is false (the
- * unit tests). Throws what the browser throws, before anything closes.
+ * "Reset all Loop Studio data": every registered key but the session mark
+ * leaves the browser's storage, the port closes so that the flush on the way
+ * out stores nothing, and the page reloads into the gate; the reload follows
+ * unless `reload` is false (the unit tests). The other tabs are told to stop
+ * first, and nothing is changed until they have: until then `cancel` leaves
+ * everything as it was. Where no other tab can be held back, nothing is done
+ * (`no-locks`). A removal the browser refuses rejects `outcome`: the reset has
+ * begun then, this page stores nothing more, and the next start finishes it
+ * (`storageSession.resetAll`). A reset that cannot place its mark (no room for
+ * it) rejects too, and has changed nothing: the session goes on.
  */
-export function resetAllData(reload = true): string[] {
-  const removed = storageSession.resetAll()
-  useSessionStore.getState().sync()
-  if (reload) window.location.reload()
-  return removed
+export function resetAllData(reload = true): Deletion {
+  const wait = sessionLock.exclusive(() => {
+    try {
+      storageSession.resetAll()
+    } finally {
+      useSessionStore.getState().sync()
+    }
+  })
+  return {
+    cancel: wait.cancel,
+    outcome: wait.result.then((r) => {
+      if (!r.ok) return r.reason
+      if (reload) window.location.reload()
+      return 'done'
+    }),
+  }
+}
+
+/**
+ * #818 part C — what this tab does when another tab's reset or deletion reaches
+ * it. Installed once by `startApp`.
+ *
+ * A personal session drops its document and reloads (`leave`): after a reset
+ * the start-up choice is gone and the gate is shown; after a deletion the
+ * emptied record is opened. The reload is not questioned and leaves no note,
+ * like "Open the saved diagram": the person asked for this, in the other tab.
+ * A temporary session keeps running; only what the Storage area shows about
+ * the start-up choice is read again (`adopt`).
+ *
+ * A personal session with NO session mark (the browser had no room for one)
+ * cannot tell a deletion from the mark. It looks at the record instead: when
+ * the shared lock is back, when another tab changes the record, and when the
+ * tab is shown again. A record that now is exactly the emptied one, and that
+ * this page did not read or write as such, is a deletion or another tab's New:
+ * the two cannot be told apart, so this tab's document is NOT dropped. The tab
+ * stops saving and says so, with the choices of any save refused over another
+ * tab's record (the Export first): `markStoredWorkEmptiedElsewhere`.
+ */
+export function installOtherTabChanges(target: Window = window, doc: Document = document): () => void {
+  const leave = () => {
+    droppingThisTabsChanges = true
+    storageSession.close()
+    target.location.reload()
+  }
+  const emptiedElsewhere = (): void => {
+    if (storageSession.mode() !== 'personal' || storageSession.sessionMark() != null) return
+    if (markStoredWorkEmptiedElsewhere(emptyRecordText())) useAutosaveStore.getState().report({ ok: false, reason: 'changed' })
+  }
+  sessionLock.setHandlers({
+    leave,
+    adopt: () => {
+      storageSession.readRemembered()
+      useSessionStore.getState().sync()
+    },
+    resume: () => {
+      emptiedElsewhere()
+      resumeAutosave()
+    },
+  })
+  const offWork = storageSession.onOtherTabWorkChange(emptiedElsewhere)
+  const onVisible = () => {
+    if (doc.visibilityState === 'visible') emptiedElsewhere()
+  }
+  doc.addEventListener('visibilitychange', onVisible)
+  return () => {
+    offWork()
+    doc.removeEventListener('visibilitychange', onVisible)
+  }
 }
 
 /**

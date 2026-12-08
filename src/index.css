@@ -208,6 +208,9 @@
      too: above the canvas and its rail, BELOW every sheet, which covers it. */
   --z-selpanel: 38;
   --z-mc-dialog: 50;
+  /* issue #818 part C — a tab that waits for another tab's reset or deletion:
+     over every dialog */
+  --z-storage-wait: 60;
   --z-pwa-update: 46;
   /* docs/guided-tour.md §GT4 — the tour layer is above the Canvas / Toolbar /
      Timeline / run bar / sheets / PWA bar but BELOW ConfirmDialog and every
@@ -9597,6 +9600,40 @@ input[type='number']::-webkit-inner-spin-button {
   margin: 0;
   font-size: 11.5px;
   color: var(--ok);
+}
+/* a reset or deletion that waits for the other tabs: what the step says meanwhile */
+.storage__wait {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-1);
+}
+/* ── issue #818 part C — a tab that waits for another tab's reset or deletion.
+   The layer is there at once and takes the pointer; it is SEEN only when the
+   wait lasts (300 ms, `STORAGE_WAIT_SHOW_MS`): such a wait is usually over
+   within a few milliseconds, and a card that flashed would say nothing. The
+   card is the gate's. */
+.storage-wait {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-storage-wait);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--bg-app) 62%, transparent);
+  color: var(--ink-1);
+  font-family: var(--font-sans);
+  animation: storage-wait-in 1ms linear 300ms both;
+}
+@keyframes storage-wait-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 /* a deletion that failed: on the step it failed on, in the error colour */
 .storage__failed {
