@@ -758,16 +758,24 @@ export function normalizeGraph(g: { nodes: LoopNode[]; edges: LoopEdge[] }): {
  * letting it through makes the same graph export to different bytes on different
  * machines and even on the same machine before vs. after the first layout pass
  * (it broke the "a locale switch changes no exported byte" invariant the moment
- * RF finished measuring). `serialize()` is the single write boundary for every
- * persisted / exported form — Graph JSON, Share, Workspace, autosave — so the
- * projection to the schema shape (types.ts `LoopNode` / `LoopEdge`) happens here
- * once. Key order matches the committed example files.
+ * RF finished measuring). `serialize()` is the write boundary for Graph JSON,
+ * Share, Workspace and the autosave, so the projection to the schema shape
+ * (types.ts `LoopNode` / `LoopEdge`) happens here once. Key order matches the
+ * committed example files.
+ *
+ * #827 — the two other places a document crosses a file use the same pair.
+ * The revision and proposal writer (`buildFile` in revision.ts) wrote the
+ * store's objects as given: one unchanged revision came out with different
+ * bytes as the selection moved, and across a reload. And `deserialize()` took
+ * each object whole, so a `selected` written into a file (every revision and
+ * proposal file from v0.5.0 on has it) became the selection of whoever opened
+ * it, and their Delete key removed it.
  */
-function toDocNode(n: LoopNode): LoopNode {
+export function toDocNode(n: LoopNode): LoopNode {
   return { id: n.id, type: n.type, position: n.position, data: n.data } as LoopNode
 }
 
-function toDocEdge(e: LoopEdge): LoopEdge {
+export function toDocEdge(e: LoopEdge): LoopEdge {
   return {
     id: e.id,
     source: e.source,
@@ -1045,7 +1053,10 @@ export function deserialize(text: string): {
     hasRawDataImportTableSignal(obj.dataImports) || hasRawParameterProvenanceKeys(obj.nodes)
   // §M4-1 — a field's `unit` key, the unit lists and `time` are read only from
   // a `/graph/4` document; on an earlier schema the number is the base unit
-  const graph = normalizeGraph({ nodes: obj.nodes as LoopNode[], edges: obj.edges as LoopEdge[] })
+  // #827 — only the document's own fields of a node and a connection are read,
+  // the same ones `serialize()` writes: a file's `selected`, `dragging`,
+  // `measured` (or any other key beside them) never reaches the open document
+  const graph = normalizeGraph({ nodes: (obj.nodes as LoopNode[]).map(toDocNode), edges: (obj.edges as LoopEdge[]).map(toDocEdge) })
   // #645 (reviewer's decision, 2026-12-02) — a node left with no `data` once it is normalized refuses the
   // document. Normalizing fills a flow kind's defaults from its `type`, so this is a node with `data` missing or
   // `null` and no `type` that fills it (none, an unknown one, or a parameter / register, whose reader does not

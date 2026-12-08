@@ -324,6 +324,62 @@ describe('planRevisionExport (§R2.1 / R2.2 / R14.2 / R14.16)', () => {
   })
 })
 
+// #827 — the store's nodes and connections are the objects the canvas works on:
+// it writes `measured` onto every node, `selected` onto whatever was clicked
+// (kept as `false` afterwards), `dragging` onto whatever was dragged, and a
+// connection can come in another key order than the document's. A revision and a
+// proposal wrote them as given, so one unchanged revision was a different file
+// from one export to the next (§R2.2), and the file carried the selection.
+describe('#827 — a revision and a proposal hold the document, not the canvas state', () => {
+  const g = doc([pool('p1', { initial: 3 }), pool('p2')], [rEdge('e1', 'p1', 'p2')])
+  const onCanvas = (selectedNode: string | null, selectedEdge: string | null) =>
+    doc(
+      g.nodes.map((n) => ({ ...n, measured: { width: 56, height: 56 }, ...(n.id === 'p1' ? { dragging: false } : {}), selected: n.id === selectedNode }) as unknown as LoopNode),
+      g.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, data: e.data, type: e.type, sourceHandle: e.sourceHandle, targetHandle: e.targetHandle, selected: e.id === selectedEdge }) as unknown as LoopEdge),
+    )
+  const states = [onCanvas('p1', null), onCanvas('p2', null), onCanvas(null, null), onCanvas(null, 'e1')]
+  const NODE_KEYS = ['id', 'type', 'position', 'data']
+  const EDGE_KEYS = ['id', 'source', 'target', 'sourceHandle', 'targetHandle', 'type', 'data']
+  const expectDocumentOnly = (text: string) => {
+    const file = JSON.parse(text) as { nodes: object[]; edges: object[] }
+    for (const n of file.nodes) expect(Object.keys(n)).toEqual(NODE_KEYS)
+    for (const e of file.edges) expect(Object.keys(e)).toEqual(EDGE_KEYS)
+    expect(file.nodes).toEqual(g.nodes)
+    expect(file.edges).toEqual(g.edges)
+  }
+
+  it('an unchanged revision is one text, whatever is selected, dragged or measured, with its id and digest', () => {
+    const project = { projectId: FAKE_PROJ, revisionId: FAKE_REV, parentId: null as string | null, lineage: [] as string[] }
+    const meta = { createdAt: '2026-01-01T00:00:00Z', title: 'T' }
+    const plain = planRevisionExport({ doc: g, project, dirty: false, meta, now: 'n', mint: seqMint })
+    if (!plain.ok) throw new Error('plan')
+    expectDocumentOnly(plain.text)
+    for (const state of states) {
+      const p = planRevisionExport({ doc: state, project, dirty: false, meta, now: 'n', mint: seqMint })
+      if (!p.ok) throw new Error('plan')
+      expect(p.text).toBe(plain.text)
+      expect(p.pendingHeader.revisionId).toBe(FAKE_REV)
+      expect(p.pendingHeader.baselineDigest).toBe(plain.pendingHeader.baselineDigest)
+    }
+  })
+
+  it('a proposal is one text too, and its digest and base are those of the document', () => {
+    const project = { projectId: FAKE_PROJ, revisionId: FAKE_REV, lineage: [] as string[] }
+    const plan = (d: typeof g) => planProposalExport({ doc: d, project, dirty: false, meta: {}, now: '2026-09-09T00:00:00Z', mint: () => FAKE_REV_2 })
+    const plain = plan(g)
+    if (!plain.ok) throw new Error('plan')
+    expectDocumentOnly(plain.text)
+    for (const state of states) {
+      const p = plan(state)
+      if (!p.ok) throw new Error('plan')
+      expect(p.text).toBe(plain.text)
+    }
+    const file = JSON.parse(plain.text) as { project: { contentDigest: string; base: { contentDigest: string } } }
+    expect(file.project.contentDigest).toBe(digestOfCanonical(canonicalContent(g)))
+    expect(file.project.base.contentDigest).toBe(file.project.contentDigest)
+  })
+})
+
 describe('planProposalExport (§R6 / R14.5)', () => {
   const g = doc([pool('p1', { capacity: 7 }), gate('g1')], [rEdge('e1', 'p1', 'g1')])
   const project = { projectId: FAKE_PROJ, revisionId: FAKE_REV, lineage: [] as string[] }

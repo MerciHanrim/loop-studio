@@ -16,7 +16,7 @@ import {
   readParameterData,
   readRegisterData,
 } from './model'
-import { keepDataImportTables, normalizeGraph, readDataImportTable, readDataImports, readSavedFrames, schemaForModelVersion } from './serialize'
+import { keepDataImportTables, normalizeGraph, readDataImportTable, readDataImports, readSavedFrames, schemaForModelVersion, toDocEdge, toDocNode } from './serialize'
 import type { ImportSourceTable, RecommendedRunConfig, SavedFrame } from './serialize'
 import type { FlowNodeKind, LoopEdge, LoopNode } from './types'
 import { hasKindsTable, hasModelLayer, hasTableMeaning, hasTimetables, hasUnits, isModelSemanticsLabel, modelSemanticsLabel, type ModelSemanticsLabel, type ModelSemanticsVersion } from './modelVersion'
@@ -2911,8 +2911,13 @@ function buildFile(
   const file: Record<string, unknown> = {
     schema: schemaForModelVersion(modelVersion),
     version: 1,
-    nodes: doc.nodes,
-    edges: doc.edges,
+    // #827 — the document's own fields in the document's key order, as a Graph
+    // JSON holds them (`serialize()`): the store's objects also carry what the
+    // canvas wrote onto them (`selected`, `dragging`, `measured`) and come in
+    // whatever key order they were made with, and written as given they made
+    // one unchanged revision differ in bytes from one export to the next
+    nodes: doc.nodes.map(toDocNode),
+    edges: doc.edges.map(toDocEdge),
   }
   if (doc.recommendedRunConfig && typeof doc.recommendedRunConfig === 'object') {
     file.recommendedRunConfig = doc.recommendedRunConfig
