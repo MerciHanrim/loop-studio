@@ -1,4 +1,4 @@
-import { GraphFileError, type GraphFileErrorCode } from '../model/serialize'
+import { GraphFileError, type BadPoolNumber, type GraphFileErrorCode } from '../model/serialize'
 import type { MessageKey } from '../i18n'
 import { isolateAuto } from '../i18n/bidiIsolate'
 
@@ -17,6 +17,15 @@ const KEY: Record<GraphFileErrorCode, MessageKey> = {
   'bad-timetable': 'import.error.badTimetable',
   'bad-run-rule': 'import.error.badRunRule',
   'bad-state-mode': 'import.error.badStateMode',
+  // always thrown with its Pool and field (`badPoolNumberMessage` below); this is the table's entry only
+  'bad-number': 'content.problem.nonFiniteNodeInitial',
+}
+
+/** #829 — a Pool's starting amount or capacity that is not a finite number: the
+ *  sentence a revision export already uses for the same value, with the label
+ *  the file gives the Pool (its id when it has none), isolated as free text. */
+export function badPoolNumberMessage(n: BadPoolNumber, t: (key: MessageKey, params?: Record<string, string | number>) => string): string {
+  return t(n.field === 'initial' ? 'content.problem.nonFiniteNodeInitial' : 'content.problem.nonFiniteNodeCapacity', { node: isolateAuto(n.label.trim() !== '' ? n.label : n.id) })
 }
 
 /** #645 — a state connection in a mode this version does not read: the
@@ -33,6 +42,7 @@ export function importErrorMessage(err: unknown, t: (key: MessageKey, params?: R
   }
   if (err instanceof GraphFileError && err.stage !== undefined) return t('import.error.badRunRule', { node: isolateAuto(err.stage) })
   if (err instanceof GraphFileError && err.edge) return badStateModeMessage(err.edge, t)
+  if (err instanceof GraphFileError && err.number) return badPoolNumberMessage(err.number, t)
   if (err instanceof GraphFileError) return t(KEY[err.code])
   if (err instanceof Error && err.message) return err.message
   return t('import.readError')
