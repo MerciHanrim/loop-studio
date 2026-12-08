@@ -348,37 +348,80 @@ test.describe('#823, review — a table that stays and refers to a table left ou
     await expectManageNamesTheColumns(page)
   })
 
-  test('a refresh of that table: refused while a row refers to the missing table, in words that say the table is not in the document; with the cells empty it goes through', async ({ page }) => {
+  // Lumi, 2026-12-08 — the refusal names the way through without promising what
+  // it does to the reference: with the cell empty the refresh goes on, and the
+  // reference STAYS unless the person accepts the empty one before the commit
+  // (the choice offered first is to keep it). Both choices are followed here.
+  test('a refresh of that table: refused while a row refers to the missing table, in words that say so; with the cell empty it goes on, the reference kept by the choice offered first and removed only by accepting the empty one', async ({ page }) => {
     await seedRecord(page, OVER_REFS)
     await page.goto('/')
     await screen(page).getByRole('button', { name: 'Open without the last tables (1)…' }).click()
     await confirmDialog(page).getByRole('button', { name: 'Open without them' }).click()
     await appReady(page)
+    const REFUSAL = `The table this column refers to is not in this document, so the key "${iso('a')}" cannot be checked. The refresh can go on with this cell left empty. A reference the row already holds is then kept, unless you choose to accept the new, empty reference before you commit the refresh.`
+    const SAME_SHEET = 'k,n,customer,payer\na,64,a,'
+    const CELL_EMPTY = 'k,n,customer,payer\na,64,,'
+    const errors = refreshDialog(page).locator('ul.import__error li')
+    const commit = refreshDialog(page).getByRole('button', { name: 'Commit refresh' })
+    const keep = refreshDialog(page).getByLabel(`Keep the old reference (${iso('a')})`)
+    const accept = refreshDialog(page).getByLabel('Accept the new reference ()') // the new reference is empty
+    const closeDialogs = async () => {
+      for (const dialog of [refreshDialog(page), manageDialog(page)]) {
+        if (await dialog.isVisible()) await page.keyboard.press('Escape')
+        await expect(dialog).toBeHidden()
+      }
+    }
     const refresh64 = async (text: string) => {
+      await closeDialogs()
       await openManage(page)
       // a table's name sits in an input, so its row is taken by place: T64 is the 64th
       await manageDialog(page).locator('.import__binding').nth(63).getByRole('button', { name: 'Refresh…' }).click()
       await refreshDialog(page).getByPlaceholder('Paste CSV or TSV text here').fill(text)
       await refreshDialog(page).getByRole('button', { name: 'Next' }).click()
     }
+    const reference64 = async () => ((await table64(page))!.rows as { foreignKey: Record<string, string> }[])[0].foreignKey
+
     // the same sheet: the row still refers to T65
-    await refresh64('k,n,customer,payer\na,64,a,')
-    const errors = refreshDialog(page).locator('ul.import__error li')
+    await refresh64(SAME_SHEET)
     await expect(errors).toHaveCount(1)
-    await expect(errors).toContainText(`The table this column refers to is not in this document, so the key "${iso('a')}" cannot be checked. Leave this cell empty to refresh the table.`)
+    await expect(errors).toContainText(REFUSAL)
     await expect(errors).not.toContainText('No row in the target table')
-    await expect(refreshDialog(page).getByRole('button', { name: 'Commit refresh' })).toHaveCount(0)
+    await expect(commit).toHaveCount(0)
     expect(await table64(page)).toEqual(T64_AS_READ) // nothing was changed by the refusal
-    await page.keyboard.press('Escape')
+
+    // the cell empty: nothing is refused, and the reference is asked about, with Keep offered
+    await refresh64(CELL_EMPTY)
+    await expect(errors).toHaveCount(0)
+    await expect(refreshDialog(page)).toContainText('1 foreign key changed')
+    await expect(keep).toBeChecked()
+    await expect(accept).not.toBeChecked()
+    await commit.click()
     await expect(refreshDialog(page)).toBeHidden()
-    if (await manageDialog(page).isVisible()) {
-      await page.keyboard.press('Escape')
-      await expect(manageDialog(page)).toBeHidden()
-    }
-    // the reference cells empty: nothing to refuse
-    await refresh64('k,n,customer,payer\na,64,,')
-    await expect(refreshDialog(page).getByRole('button', { name: 'Commit refresh' })).toBeVisible()
-    await expect(refreshDialog(page).locator('ul.import__error li')).toHaveCount(0)
+    // committed as offered: the row still holds its reference, and the columns are as they were
+    expect(await table64(page)).toEqual(T64_AS_READ)
+    await closeDialogs()
+    await expectManageNamesTheColumns(page)
+
+    // the same sheet again, now accepting the empty reference: only this removes it
+    await refresh64(CELL_EMPTY)
+    await expect(keep).toBeChecked()
+    await accept.check()
+    await commit.click()
+    await expect(refreshDialog(page)).toBeHidden()
+    expect(await reference64()).toEqual({})
+    expect((await table64(page))!.columns).toEqual(T64_AS_READ.columns) // the columns still refer to T65
+    await closeDialogs()
+    await expectManageNamesTheColumns(page) // so Manage still names them
+
+    // with the reference gone, the empty cell changes nothing and nothing is asked
+    await refresh64(CELL_EMPTY)
+    await expect(errors).toHaveCount(0)
+    await expect(refreshDialog(page).locator('input[type=radio]')).toHaveCount(0)
+    // and a sheet that names the key again is refused again, in the same words
+    await refresh64(SAME_SHEET)
+    await expect(errors).toHaveCount(1)
+    await expect(errors).toContainText(REFUSAL)
+    expect(await reference64()).toEqual({})
   })
 
   test('a file: the question names each column too, and after OK Manage names them', async ({ page }) => {

@@ -153,7 +153,7 @@ const dataImport = {
   'import.issue.invalid-number': '“{value}”不是数字。请去掉千位分隔符、货币符号和 %，例如写成 4900。',
   'import.refresh.missingRefs': '指向不在此文档中的表的引用：{count} 个',
   'import.refresh.missingRef.line': '{table}，列 {header}',
-  'import.issue.missing-foreign-key-table': '此列指向的表不在此文档中，因此无法核对主键“{value}”。要刷新该表，请将此单元格留空。',
+  'import.issue.missing-foreign-key-table': '此列指向的表不在此文档中，因此无法核对主键“{value}”。将此单元格留空即可继续刷新。此时该行已有的引用会保留，除非在提交刷新前选择接受新的（空）引用。',
   'import.issue.orphan-foreign-key': '目标表中没有主键为“{value}”的行。',
   'import.issue.missing-fk-target': '这个外键列还没有目标表。请在列标题下选择它引用的表。',
   'import.issue.invalid-fk-target': '这个外键的目标表已不存在。',

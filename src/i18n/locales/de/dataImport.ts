@@ -175,7 +175,7 @@ const dataImport = {
     '"{value}" ist keine Zahl. Entfernen Sie Tausendertrennzeichen, Währungssymbole und %, zum Beispiel 4900.',
   'import.refresh.missingRefs': 'Verweise auf eine Tabelle, die nicht in diesem Dokument ist: {count}',
   'import.refresh.missingRef.line': '{table}, Spalte {header}',
-  'import.issue.missing-foreign-key-table': 'Die Tabelle, auf die diese Spalte verweist, ist nicht in diesem Dokument, daher kann der Schlüssel "{value}" nicht geprüft werden. Lassen Sie diese Zelle leer, um die Tabelle zu aktualisieren.',
+  'import.issue.missing-foreign-key-table': 'Die Tabelle, auf die diese Spalte verweist, ist nicht in diesem Dokument, daher kann der Schlüssel "{value}" nicht geprüft werden. Mit leerer Zelle kann die Aktualisierung fortgesetzt werden. Eine Referenz, die die Zeile bereits hat, bleibt dann erhalten, außer Sie entscheiden sich vor dem Übernehmen der Aktualisierung dafür, die neue, leere Referenz zu übernehmen.',
   'import.issue.orphan-foreign-key':
     'Keine Zeile in der Zieltabelle hat den Schlüssel "{value}".',
   'import.issue.missing-fk-target':

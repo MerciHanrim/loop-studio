@@ -153,7 +153,7 @@ const dataImport = {
   'import.issue.invalid-number': '"{value}" is geen getal. Verwijder duizendtalscheidingstekens, valutasymbolen en %, bijvoorbeeld 4900.',
   'import.refresh.missingRefs': 'Verwijzingen naar een tabel die niet in dit document zit: {count}',
   'import.refresh.missingRef.line': '{table}, kolom {header}',
-  'import.issue.missing-foreign-key-table': 'De tabel waarnaar deze kolom verwijst, zit niet in dit document, dus de sleutel "{value}" kan niet worden gecontroleerd. Laat deze cel leeg om de tabel te vernieuwen.',
+  'import.issue.missing-foreign-key-table': 'De tabel waarnaar deze kolom verwijst, zit niet in dit document, dus de sleutel "{value}" kan niet worden gecontroleerd. Met deze cel leeg kan het vernieuwen doorgaan. Een verwijzing die de rij al heeft, blijft dan behouden, tenzij je ervoor kiest de nieuwe, lege verwijzing te accepteren voordat je het vernieuwen doorvoert.',
   'import.issue.orphan-foreign-key': 'Geen enkele rij in de doeltabel heeft de sleutel "{value}".',
   'import.issue.missing-fk-target': 'Deze kolom met een Externe sleutel heeft geen doeltabel. Kies onder de kolomkop naar welke tabel hij verwijst.',
   'import.issue.invalid-fk-target': 'De doeltabel voor deze externe sleutel bestaat niet meer.',

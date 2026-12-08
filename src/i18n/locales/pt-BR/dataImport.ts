@@ -149,7 +149,7 @@ const dataImport = {
   'import.issue.invalid-number': '"{value}" não é um número. Remova separadores de milhar, símbolos de moeda e %, por exemplo 4900.',
   'import.refresh.missingRefs': 'Referências a uma tabela que não está neste documento: {count}',
   'import.refresh.missingRef.line': '{table}, coluna {header}',
-  'import.issue.missing-foreign-key-table': 'A tabela a que esta coluna se refere não está neste documento, por isso a chave "{value}" não pode ser verificada. Deixe esta célula vazia para atualizar a tabela.',
+  'import.issue.missing-foreign-key-table': 'A tabela a que esta coluna se refere não está neste documento, por isso a chave "{value}" não pode ser verificada. A atualização pode continuar com esta célula vazia. Uma referência que a linha já tem é então mantida, a não ser que escolha aceitar a nova referência, vazia, antes de confirmar a atualização.',
   'import.issue.orphan-foreign-key': 'Nenhuma linha da tabela de destino tem a chave "{value}".',
   'import.issue.missing-fk-target': 'Esta coluna de Chave estrangeira não tem tabela de destino. Escolha a tabela a que ela se refere sob o cabeçalho da coluna.',
   'import.issue.invalid-fk-target': 'A tabela de destino desta chave estrangeira não existe mais.',

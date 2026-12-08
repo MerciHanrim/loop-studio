@@ -133,7 +133,7 @@ const dataImport = {
   'import.issue.invalid-number': '"{value}" 값은 숫자가 아닙니다. 천 단위 구분 기호, 통화 기호, %를 빼고 4900처럼 입력하세요.',
   'import.refresh.missingRefs': '이 문서에 없는 테이블을 가리키는 참조: {count}개',
   'import.refresh.missingRef.line': '{table}, 열 {header}',
-  'import.issue.missing-foreign-key-table': '이 열이 가리키는 테이블이 이 문서에 없어 키 "{value}"를 확인할 수 없습니다. 테이블을 새로고침하려면 이 칸을 비워 두세요.',
+  'import.issue.missing-foreign-key-table': '이 열이 가리키는 테이블이 이 문서에 없어 키 "{value}"를 확인할 수 없습니다. 이 칸을 비워 두면 새로고침을 진행할 수 있습니다. 그때 행에 이미 있는 참조는 그대로 남으며, 새로고침을 적용하기 전에 새(빈) 참조 수락을 선택해야 제거됩니다.',
   'import.issue.orphan-foreign-key': '대상 테이블에 키 "{value}"를 가진 행이 없습니다.',
   'import.issue.missing-fk-target': '이 외래 키 열에 대상 테이블이 없습니다. 열 헤더 아래에서 참조할 테이블을 고르세요.',
   'import.issue.invalid-fk-target': '이 외래 키의 대상 테이블이 더 이상 존재하지 않습니다.',

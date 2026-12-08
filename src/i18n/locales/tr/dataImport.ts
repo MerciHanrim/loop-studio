@@ -152,7 +152,7 @@ const dataImport = {
     '«{value}» bir sayı değil. Binlik ayırıcıları, para birimi simgelerini ve % işaretini kaldırın, örneğin 4900.',
   'import.refresh.missingRefs': 'Bu belgede olmayan bir tabloya başvurular: {count}',
   'import.refresh.missingRef.line': '{table}, {header} sütunu',
-  'import.issue.missing-foreign-key-table': 'Bu sütunun başvurduğu tablo bu belgede yok; bu yüzden «{value}» anahtarı denetlenemiyor. Tabloyu yenilemek için bu hücreyi boş bırakın.',
+  'import.issue.missing-foreign-key-table': 'Bu sütunun başvurduğu tablo bu belgede yok; bu yüzden «{value}» anahtarı denetlenemiyor. Bu hücre boş bırakılırsa yenileme sürdürülebilir. Satırın zaten taşıdığı başvuru o durumda korunur; yenilemeyi uygulamadan önce yeni, boş başvuruyu kabul etmeyi seçerseniz kaldırılır.',
   'import.issue.orphan-foreign-key': 'Hedef tablodaki hiçbir satırda «{value}» anahtarı yok.',
   'import.issue.missing-fk-target':
     'Bu Dış anahtar sütununun hedef tablosu yok. Sütun başlığının altından başvurduğu tabloyu seçin.',

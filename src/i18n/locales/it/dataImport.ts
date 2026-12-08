@@ -162,7 +162,7 @@ const dataImport = {
   'import.issue.invalid-number': '"{value}" non è un numero. Togli i separatori delle migliaia, i simboli di valuta e il %, ad esempio 4900.',
   'import.refresh.missingRefs': 'Riferimenti a una tabella non presente in questo documento: {count}',
   'import.refresh.missingRef.line': '{table}, colonna {header}',
-  'import.issue.missing-foreign-key-table': 'La tabella a cui fa riferimento questa colonna non è presente in questo documento, quindi la chiave "{value}" non può essere verificata. Lascia vuota questa cella per aggiornare la tabella.',
+  'import.issue.missing-foreign-key-table': 'La tabella a cui fa riferimento questa colonna non è presente in questo documento, quindi la chiave "{value}" non può essere verificata. L’aggiornamento può proseguire lasciando vuota questa cella. Un riferimento che la riga ha già viene allora mantenuto, a meno che tu non scelga di accettare il nuovo riferimento, vuoto, prima di applicare l’aggiornamento.',
   'import.issue.orphan-foreign-key': 'Nessuna riga della tabella di destinazione ha la chiave "{value}".',
   'import.issue.missing-fk-target': 'Questa colonna Chiave esterna non ha una tabella di destinazione. Scegli la tabella a cui si riferisce sotto l’intestazione della colonna.',
   'import.issue.invalid-fk-target': 'La tabella di destinazione di questa chiave esterna non esiste più.',

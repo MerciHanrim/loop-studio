@@ -160,7 +160,7 @@ const dataImport = {
   'import.issue.invalid-number': '「{value}」不是數字。請去掉千位分隔符號、貨幣符號和 %，例如寫成 4900。',
   'import.refresh.missingRefs': '指向不在這份文件中的表格的參照：{count} 個',
   'import.refresh.missingRef.line': '{table}，欄 {header}',
-  'import.issue.missing-foreign-key-table': '此欄指向的表格不在這份文件中，因此無法核對主鍵「{value}」。要重新整理該表格，請將此儲存格留空。',
+  'import.issue.missing-foreign-key-table': '此欄指向的表格不在這份文件中，因此無法核對主鍵「{value}」。將此儲存格留空即可繼續重新整理。此時該列已有的引用會保留，除非在送出重新整理前選擇接受新的（空）引用。',
   'import.issue.orphan-foreign-key': '目標表格中沒有主鍵為「{value}」的列。',
   'import.issue.missing-fk-target': '這個外鍵欄還沒有目標表格。請在欄標題下方選擇它引用的表格。',
   'import.issue.invalid-fk-target': '這個外鍵的目標表格已經不存在。',

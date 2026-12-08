@@ -147,7 +147,7 @@ const dataImport = {
   'import.issue.invalid-number': '"{value}" không phải là số. Hãy bỏ dấu phân cách hàng nghìn, ký hiệu tiền tệ và %, ví dụ 4900.',
   'import.refresh.missingRefs': 'Tham chiếu đến một bảng không có trong tài liệu này: {count}',
   'import.refresh.missingRef.line': '{table}, cột {header}',
-  'import.issue.missing-foreign-key-table': 'Bảng mà cột này trỏ đến không có trong tài liệu này, nên không thể kiểm tra khóa "{value}". Hãy để trống ô này để làm mới bảng.',
+  'import.issue.missing-foreign-key-table': 'Bảng mà cột này trỏ đến không có trong tài liệu này, nên không thể kiểm tra khóa "{value}". Nếu để trống ô này, việc làm mới có thể tiếp tục. Khi đó tham chiếu mà dòng đang có vẫn được giữ, trừ khi bạn chọn chấp nhận tham chiếu mới (trống) trước khi xác nhận làm mới.',
   'import.issue.orphan-foreign-key': 'Không dòng nào ở bảng đích có khóa "{value}".',
   'import.issue.missing-fk-target': 'Cột Khóa ngoại này chưa có bảng đích. Hãy chọn bảng mà nó tham chiếu tới, ngay dưới tiêu đề cột.',
   'import.issue.invalid-fk-target': 'Bảng đích của khóa ngoại này không còn tồn tại.',

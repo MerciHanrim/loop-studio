@@ -133,7 +133,7 @@ const dataImport = {
   'import.issue.invalid-number': '「{value}」は数値ではありません。桁区切り、通貨記号、%を取り除き、4900のように入力してください。',
   'import.refresh.missingRefs': 'このドキュメントにないテーブルへの参照: {count}件',
   'import.refresh.missingRef.line': '{table}、列 {header}',
-  'import.issue.missing-foreign-key-table': 'この列が参照するテーブルはこのドキュメントにないため、キー「{value}」を確認できません。テーブルを更新するには、このセルを空にしてください。',
+  'import.issue.missing-foreign-key-table': 'この列が参照するテーブルはこのドキュメントにないため、キー「{value}」を確認できません。このセルを空にすると更新を進められます。その場合、行が既に持っている参照はそのまま残り、更新を確定する前に新しい（空の）参照を受け入れることを選んだときだけ削除されます。',
   'import.issue.orphan-foreign-key': '対象テーブルにキー「{value}」を持つ行がありません。',
   'import.issue.missing-fk-target': 'この外部キー列に対象テーブルがありません。列ヘッダーの下で参照先テーブルを選んでください。',
   'import.issue.invalid-fk-target': 'この外部キーの対象テーブルはもう存在しません。',

@@ -116,7 +116,12 @@ describe('validateRefreshSnapshot -- per-cell rules reused from validateDrafts',
       expect(r.errors[0]).toMatchObject({ rowIndex: 0, sourceColumnId: 'col_fk', incomingColumnIndex: 1, detail: { value: 'itm_a', header: 'item_key' } })
       expect(r.errors[1]).toMatchObject({ rowIndex: 2, detail: { value: 'itm_b' } })
       const text = t('import.issue.missing-foreign-key-table' as MessageKey, { value: 'itm_a' })
-      expect(text).toBe('The table this column refers to is not in this document, so the key "itm_a" cannot be checked. Leave this cell empty to refresh the table.')
+      // the way through is said without promising what it does to the reference:
+      // with the cell empty the reference stays unless the person accepts the
+      // empty one (Lumi, 2026-12-08; the e2e test follows both choices)
+      expect(text).toBe(
+        'The table this column refers to is not in this document, so the key "itm_a" cannot be checked. The refresh can go on with this cell left empty. A reference the row already holds is then kept, unless you choose to accept the new, empty reference before you commit the refresh.',
+      )
     })
 
     it('every cell of the column empty: the refresh is not refused for it', () => {
