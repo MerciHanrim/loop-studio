@@ -7,6 +7,7 @@
 import { nextId } from './factory'
 import {
   composeFullRowLabel,
+  overDocumentTableLimit,
   resolveForeignKeyLabelTerm,
   type ValidatedImportPlan,
   type ValidatedRow,
@@ -17,7 +18,7 @@ import { ImportTableLookup } from './dataImportIndex'
 /** #423 — the batch's tables, or one lookup over them built for the operation */
 type TableSet = readonly ValidatedTable[] | ImportTableLookup<ValidatedTable>
 import { validateResultGraph } from './revision'
-import type { ImportSourceTable, SavedFrame } from './serialize'
+import { DI_TABLES_MAX, type ImportSourceTable, type SavedFrame } from './serialize'
 import type { LoopEdge, LoopNode } from './types'
 import { snapNodePosition, snapRectOutward } from './layout/grid'
 
@@ -30,6 +31,7 @@ export type PlacementChoice =
  *  into EN/KO/JA; `detail` carries the values a translated message
  *  interpolates (a table label, a frame id, and so on). */
 export type CommitFailureCode =
+  | 'document-table-limit-exceeded'
   | 'source-table-id-collision'
   | 'parameter-id-collision'
   | 'frame-placement-failed'
@@ -282,6 +284,18 @@ export function buildImportCommit(
   existingFrames: readonly SavedFrame[],
   existingTables: readonly ImportSourceTable[],
 ): ImportCommitResult {
+  // issue #823 — the document's table limit, at the commit itself. The wizard
+  // says it earlier (`validateDrafts`), but the tables held can change between
+  // that check and this press, and nothing else stands between a 65th table
+  // and a load that drops it.
+  if (overDocumentTableLimit(existingTables.length, plan.tables.length)) {
+    return {
+      ok: false,
+      reason: 'document-table-limit-exceeded',
+      detail: { existing: existingTables.length, count: plan.tables.length, max: DI_TABLES_MAX },
+    }
+  }
+
   // -- pre-commit collision gate (defense in depth, not an expected path) --
   const existingSourceTableIds = new Set(existingTables.map((t) => t.sourceTableId))
   for (const t of plan.tables) {

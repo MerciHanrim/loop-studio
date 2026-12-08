@@ -130,6 +130,7 @@ export type ValidatedImportPlan = {
 
 export type IssueCode =
   | 'table-limit-exceeded'
+  | 'document-table-limit-exceeded'
   | 'column-limit-exceeded'
   | 'row-limit-exceeded'
   | 'invalid-header-row'
@@ -340,14 +341,27 @@ export function formatCellValueForDisplay(raw: string): string {
 
 // -- validateDrafts ----------------------------------------------------------
 
+/** issue #823 — would `added` more tables take a document that holds `existing`
+ *  past `DI_TABLES_MAX`? One rule for the wizard's early notice, `validateDrafts`
+ *  and the commit (`buildImportCommit`). */
+export function overDocumentTableLimit(existing: number, added: number): boolean {
+  return existing + added > DI_TABLES_MAX
+}
+
 export function validateDrafts(
   drafts: TableDraft[],
+  /** issue #823 — the tables the document already holds. The limit is on the
+   *  document: counted over this import alone, a document that held 64 took one
+   *  more, and the next load dropped it without a word. */
+  existingTableCount = 0,
 ): { ok: true; plan: ValidatedImportPlan; warnings: Issue[] } | { ok: false; errors: Issue[]; warnings: Issue[] } {
   const errors: Issue[] = []
   const warnings: Issue[] = []
 
   if (drafts.length > DI_TABLES_MAX) {
     errors.push({ code: 'table-limit-exceeded', tableIndex: -1, detail: { count: drafts.length, max: DI_TABLES_MAX } })
+  } else if (overDocumentTableLimit(existingTableCount, drafts.length)) {
+    errors.push({ code: 'document-table-limit-exceeded', tableIndex: -1, detail: { existing: existingTableCount, count: drafts.length, max: DI_TABLES_MAX } })
   }
 
   // A batch-wide id-uniqueness check, up front — `sourceTableId`s are minted

@@ -142,6 +142,7 @@ const dataImport = {
   'import.loc.tableRowColumnHeader': 'Tabelle {table}, Zeile {row}, Spalte {column} ({header})',
   'import.loc.tableColumnHeader': 'Tabelle {table}, Spalte {column} ({header})',
   'import.issue.table-limit-exceeded': 'Zu viele Tabellen ({count}, Höchstzahl {max}).',
+  'import.issue.document-table-limit-exceeded': 'Zu viele Tabellen für dieses Dokument ({existing} bereits importiert, {count} in diesem Import, Höchstzahl {max}).',
   'import.issue.column-limit-exceeded':
     'Zu viele zugeordnete Spalten ({count}, Höchstzahl {max}).',
   'import.issue.row-limit-exceeded': 'Zu viele Zeilen ({count}, Höchstzahl {max}).',

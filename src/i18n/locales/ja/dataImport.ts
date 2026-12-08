@@ -111,6 +111,7 @@ const dataImport = {
   'import.loc.tableColumnHeader': 'テーブル{table}、{column}列目 ({header})',
 
   'import.issue.table-limit-exceeded': 'テーブルが多すぎます({count}件、上限{max}件)。',
+  'import.issue.document-table-limit-exceeded': 'このドキュメントにはテーブルが多すぎます(読み込み済み{existing}件、今回の読み込み{count}件、上限{max}件)。',
   'import.issue.column-limit-exceeded': 'マッピングされた列が多すぎます({count}件、上限{max}件)。',
   'import.issue.row-limit-exceeded': '行が多すぎます({count}件、上限{max}件)。',
   'import.issue.invalid-header-row': 'ヘッダー行は1以上の整数である必要があります。',

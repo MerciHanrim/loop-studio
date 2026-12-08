@@ -125,6 +125,7 @@ const dataImport = {
   'import.loc.tableColumnHeader': 'Bảng {table}, cột {column} ({header})',
 
   'import.issue.table-limit-exceeded': 'Quá nhiều bảng ({count}, tối đa {max}).',
+  'import.issue.document-table-limit-exceeded': 'Quá nhiều bảng cho tài liệu này (đã nhập {existing}, lần nhập này {count}, tối đa {max}).',
   'import.issue.column-limit-exceeded': 'Quá nhiều cột được ánh xạ ({count}, tối đa {max}).',
   'import.issue.row-limit-exceeded': 'Quá nhiều dòng ({count}, tối đa {max}).',
   'import.issue.invalid-header-row': 'Dòng tiêu đề phải là số nguyên từ 1 trở lên.',

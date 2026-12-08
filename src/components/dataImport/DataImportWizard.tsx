@@ -7,6 +7,7 @@ import {
   createTableDraft,
   formatCellValueForDisplay,
   previewDraftCounts,
+  overDocumentTableLimit,
   setColumnRole,
   withValidGroupBy,
   validateDrafts,
@@ -25,6 +26,7 @@ import {
   type PlacementChoice,
 } from '../../model/dataImportCommit'
 import { DI_COLUMNS_MAX, DI_ROWS_MAX, DI_TABLES_MAX } from '../../model/serialize'
+import { useDataImportStore } from '../../store/dataImportStore'
 import { useFrameStore } from '../../store/frameStore'
 import { importStorageShort, useGraphStore } from '../../store/graphStore'
 import { useUiStore } from '../../store/uiStore'
@@ -47,6 +49,7 @@ import { ArrowIcon, Icon } from '../../ui/icons'
 // `ThemeToggle.tsx`'s `LABEL_KEY` uses), never a computed key.
 const ISSUE_KEY: Record<IssueCode, MessageKey> = {
   'table-limit-exceeded': 'import.issue.table-limit-exceeded',
+  'document-table-limit-exceeded': 'import.issue.document-table-limit-exceeded',
   'column-limit-exceeded': 'import.issue.column-limit-exceeded',
   'row-limit-exceeded': 'import.issue.row-limit-exceeded',
   'invalid-header-row': 'import.issue.invalid-header-row',
@@ -74,7 +77,9 @@ const ISSUE_KEY: Record<IssueCode, MessageKey> = {
   'round-trip-mismatch': 'import.issue.round-trip-mismatch',
   'label-fallback': 'import.issue.label-fallback',
 }
-const COMMIT_ERROR_KEY: Record<CommitFailureCode, MessageKey> = {
+// #823 — `document-table-limit-exceeded` is not in this map: it is said with the
+// sentence of the wizard's own check (`documentLimitText`), which takes numbers
+const COMMIT_ERROR_KEY: Record<Exclude<CommitFailureCode, 'document-table-limit-exceeded'>, MessageKey> = {
   'source-table-id-collision': 'import.commitError.source-table-id-collision',
   'parameter-id-collision': 'import.commitError.parameter-id-collision',
   'frame-placement-failed': 'import.commitError.frame-placement-failed',
@@ -291,6 +296,8 @@ export function DataImportWizard({
     return problem ? t('import.commitError.openDiagram', { problem }) : t('import.commitError.invalid-result-graph')
   }
   const commitDataImport = useGraphStore((s) => s.commitDataImport)
+  // #823 — the tables the document already holds count towards its limit
+  const storedTableCount = useDataImportStore((s) => s.tables.length)
 
   // §DI17 -- quick start open/closed. `forceQuickStart` is a per-open
   // override that never writes the persisted state.
@@ -470,9 +477,16 @@ export function DataImportWizard({
   // it yet.
   const hasIncompleteTable = tables.some((ui) => nameEmpty(ui) || dataEmpty(ui))
 
+  // #823 — the limit is on the document: the tables it already holds count. Said
+  // as soon as the cards here would take it past the limit, before anything is
+  // typed into them, and checked again by `validateDrafts` and by the commit.
+  const overDocumentLimit = tables.length <= DI_TABLES_MAX && overDocumentTableLimit(storedTableCount, tables.length)
+  const documentLimitText = (existing: number, count: number): string =>
+    t('import.issue.document-table-limit-exceeded', { existing, count, max: DI_TABLES_MAX })
+
   const runValidate = () => {
     if (hasParseError || hasIncompleteTable) return
-    const result = validateDrafts(tables.map((ui) => ui.draft))
+    const result = validateDrafts(tables.map((ui) => ui.draft), storedTableCount)
     setValidation(result)
     setValidatedIds(tables.map((ui) => ui.draft.sourceTableId))
     setValidationStale(false)
@@ -721,6 +735,12 @@ export function DataImportWizard({
                     </ul>
                   )}
                 </div>
+              )}
+
+              {overDocumentLimit && (
+                <p className="import__error" role="status" data-import-notice="document-table-limit">
+                  {documentLimitText(storedTableCount, tables.length)}
+                </p>
               )}
 
               {tables.map((ui, ti) => {
@@ -1091,7 +1111,9 @@ export function DataImportWizard({
                       checker could read */}
                   {commitError.code === 'invalid-result-graph'
                     ? openDiagramProblemText(commitError.detail)
-                    : t(COMMIT_ERROR_KEY[commitError.code], {
+                    : commitError.code === 'document-table-limit-exceeded'
+                      ? documentLimitText(Number(commitError.detail?.existing ?? 0), Number(commitError.detail?.count ?? 0))
+                      : t(COMMIT_ERROR_KEY[commitError.code], {
                         table: isolateAuto(String(commitError.detail?.table ?? '')),
                         frame: isolateAuto(commitErrorFrameName(commitError.detail)),
                       })}

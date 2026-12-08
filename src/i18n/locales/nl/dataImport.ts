@@ -131,6 +131,7 @@ const dataImport = {
   // (table/row/column) is composed separately via `import.loc.*` above, so
   // these never repeat it.
   'import.issue.table-limit-exceeded': 'Te veel tabellen ({count}, maximaal {max}).',
+  'import.issue.document-table-limit-exceeded': 'Te veel tabellen voor dit document ({existing} al geïmporteerd, {count} in deze import, maximaal {max}).',
   'import.issue.column-limit-exceeded': 'Te veel toegewezen kolommen ({count}, maximaal {max}).',
   'import.issue.row-limit-exceeded': 'Te veel rijen ({count}, maximaal {max}).',
   'import.issue.invalid-header-row': 'De koprij moet een geheel getal van 1 of hoger zijn.',

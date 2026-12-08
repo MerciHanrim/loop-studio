@@ -181,11 +181,11 @@
       "file": "src/components/dataImport/DataImportWizard.tsx",
       "enclosing": "DataImportWizard>issueText",
       "carries": "a USER CELL, display-formatted",
-      "note": "THREE recorded rows, ONE producer: `issueText` is called at three render sites and holds one catalog call. The key is not written in the source at all — it is `ISSUE_KEY[issue.code]`, which `resolveKeys` resolves to the map’s 27 values, and the ARGUMENT is prepared before the call rather than written in an object literal, so the wrap is asserted over the assignment.",
+      "note": "THREE recorded rows, ONE producer: `issueText` is called at three render sites and holds one catalog call. The key is not written in the source at all — it is `ISSUE_KEY[issue.code]`, which `resolveKeys` resolves to the map’s 28 values (27 until #823 added `document-table-limit-exceeded`, whose arguments are three numbers), and the ARGUMENT is prepared before the call rather than written in an object literal, so the wrap is asserted over the assignment.",
       "shape": "producer",
       "sites": [
         {
-          "keyCount": 27,
+          "keyCount": 28,
           "producerAssignment": "detail.value",
           "producerArg": "value",
           "kind": "auto"

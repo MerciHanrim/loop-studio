@@ -127,6 +127,7 @@ const dataImport = {
   'import.loc.tableRowColumnHeader': 'ตาราง {table} แถว {row} คอลัมน์ {column} ({header})',
   'import.loc.tableColumnHeader': 'ตาราง {table} คอลัมน์ {column} ({header})',
   'import.issue.table-limit-exceeded': 'ตารางมากเกินไป ({count} สูงสุด {max})',
+  'import.issue.document-table-limit-exceeded': 'ตารางมากเกินไปสำหรับเอกสารนี้ (นำเข้าแล้ว {existing} การนำเข้าครั้งนี้ {count} สูงสุด {max})',
   'import.issue.column-limit-exceeded': 'คอลัมน์ที่จับคู่มากเกินไป ({count} สูงสุด {max})',
   'import.issue.row-limit-exceeded': 'แถวมากเกินไป ({count} สูงสุด {max})',
   'import.issue.invalid-header-row': 'แถวหัวตารางต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป',

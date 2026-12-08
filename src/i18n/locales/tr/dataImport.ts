@@ -122,6 +122,7 @@ const dataImport = {
   'import.loc.tableRowColumnHeader': 'Tablo {table}, satır {row}, sütun {column} ({header})',
   'import.loc.tableColumnHeader': 'Tablo {table}, sütun {column} ({header})',
   'import.issue.table-limit-exceeded': 'Fazla tablo var ({count}, en çok {max}).',
+  'import.issue.document-table-limit-exceeded': 'Bu belge için fazla tablo var (önceden içe aktarılan {existing}, bu içe aktarmada {count}, en çok {max}).',
   'import.issue.column-limit-exceeded': 'Fazla eşlenmiş sütun var ({count}, en çok {max}).',
   'import.issue.row-limit-exceeded': 'Fazla satır var ({count}, en çok {max}).',
   'import.issue.invalid-header-row': 'Başlık satırı 1 ya da daha büyük bir tam sayı olmalı.',

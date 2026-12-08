@@ -137,6 +137,7 @@ const dataImport = {
 
   // one description per `IssueCode` (dataImportValidate.ts)
   'import.issue.table-limit-exceeded': '表格太多（{count} 個，上限 {max} 個）。',
+  'import.issue.document-table-limit-exceeded': '這份文件中的表格太多（已匯入 {existing} 個，本次匯入 {count} 個，上限 {max} 個）。',
   'import.issue.column-limit-exceeded': '對應的欄太多（{count} 欄，上限 {max} 欄）。',
   'import.issue.row-limit-exceeded': '列太多（{count} 列，上限 {max} 列）。',
   'import.issue.invalid-header-row': '標題列必須是 1 或更大的整數。',

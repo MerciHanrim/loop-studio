@@ -137,6 +137,7 @@ const dataImport = {
   'import.loc.tableColumnHeader': 'Таблица {table}, столбец {column} ({header})',
 
   'import.issue.table-limit-exceeded': 'Слишком много таблиц ({count}, максимум {max}).',
+  'import.issue.document-table-limit-exceeded': 'Слишком много таблиц для этого документа (уже импортировано: {existing}, в этом импорте: {count}, максимум {max}).',
   'import.issue.column-limit-exceeded': 'Слишком много сопоставленных столбцов ({count}, максимум {max}).',
   'import.issue.row-limit-exceeded': 'Слишком много строк ({count}, максимум {max}).',
   'import.issue.invalid-header-row': 'Строка заголовков должна быть целым числом от 1.',

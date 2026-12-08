@@ -148,6 +148,7 @@ const dataImport = {
 
   // one description per `IssueCode` (dataImportValidate.ts)
   'import.issue.table-limit-exceeded': 'Trop de tableaux ({count}, maximum {max}).',
+  'import.issue.document-table-limit-exceeded': 'Trop de tableaux pour ce document ({existing} déjà importés, {count} dans cette importation, maximum {max}).',
   'import.issue.column-limit-exceeded': 'Trop de colonnes associées ({count}, maximum {max}).',
   'import.issue.row-limit-exceeded': 'Trop de lignes ({count}, maximum {max}).',
   'import.issue.invalid-header-row': 'La ligne d’en-tête doit être un entier supérieur ou égal à 1.',
