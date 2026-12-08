@@ -140,6 +140,7 @@ const dataImport = {
   'import.loc.tableColumnHeader': 'Tabella {table}, colonna {column} ({header})',
 
   'import.issue.table-limit-exceeded': 'Troppe tabelle ({count}, massimo {max}).',
+  'import.issue.document-table-limit-exceeded': 'Troppe tabelle per questo documento ({existing} già importate, {count} in questa importazione, massimo {max}).',
   'import.issue.column-limit-exceeded': 'Troppe colonne mappate ({count}, massimo {max}).',
   'import.issue.row-limit-exceeded': 'Troppe righe ({count}, massimo {max}).',
   'import.issue.invalid-header-row': 'La riga di intestazione deve essere un numero intero maggiore o uguale a 1.',

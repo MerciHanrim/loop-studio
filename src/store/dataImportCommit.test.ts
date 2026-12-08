@@ -90,3 +90,62 @@ describe('commitDataImport -- one atomic transaction', () => {
     expect(useDataImportStore.getState().tables).toHaveLength(tablesBefore)
   })
 })
+
+// issue #823 — the 64-table limit is the DOCUMENT's. It was counted over one
+// import's own tables, so a document that held 64 took a 65th, every refresh
+// was then refused, and the next load dropped the 65th table without a word.
+describe('the table limit counts the tables the document already holds (#823)', () => {
+  const one = (label: string) => draftFrom(['k', 'n'], [['a', '1']], ['key', 'number'], label)
+  /** `n` one-row tables in the document, from one valid import */
+  const hold = (n: number) => {
+    const v = validateDrafts(Array.from({ length: n }, (_, i) => one(`T${i + 1}`)))
+    if (!v.ok) throw new Error('expected the batch to be valid')
+    const r = g().commitDataImport(v.plan, { kind: 'none', origin: { x: 0, y: 0 } })
+    if (!r.ok) throw new Error('expected the batch to be committed')
+  }
+  const held = () => useDataImportStore.getState().tables.length
+
+  it('validateDrafts refuses the table that would be the 65th, and says the three numbers', () => {
+    const v = validateDrafts([one('T65')], 64)
+    expect(v.ok).toBe(false)
+    if (v.ok) return
+    expect(v.errors).toEqual([{ code: 'document-table-limit-exceeded', tableIndex: -1, detail: { existing: 64, count: 1, max: 64 } }])
+  })
+
+  it('validateDrafts passes what still fits: 63 held and one more, 60 held and four more', () => {
+    expect(validateDrafts([one('A')], 63).ok).toBe(true)
+    expect(validateDrafts([one('A'), one('B'), one('C'), one('D')], 60).ok).toBe(true)
+    expect(validateDrafts([one('A'), one('B'), one('C'), one('D'), one('E')], 60).ok).toBe(false)
+  })
+
+  it('with nothing held the import’s own limit is unchanged: 64 pass, 65 are refused under the old code', () => {
+    expect(validateDrafts(Array.from({ length: 64 }, (_, i) => one(`T${i + 1}`))).ok).toBe(true)
+    const v = validateDrafts(Array.from({ length: 65 }, (_, i) => one(`T${i + 1}`)))
+    expect(v.ok).toBe(false)
+    if (v.ok) return
+    expect(v.errors.map((e) => e.code)).toEqual(['table-limit-exceeded'])
+  })
+
+  it('the commit refuses a plan that was valid for fewer tables, and nothing changes', () => {
+    hold(64)
+    // valid on its own: the check the wizard ran did not know of the 64
+    const v = validateDrafts([one('T65')])
+    if (!v.ok) throw new Error('expected the draft to be valid on its own')
+    const pastBefore = g().past.length
+    const nodesBefore = g().nodes.length
+
+    const r = g().commitDataImport(v.plan, { kind: 'none', origin: { x: 400, y: 400 } })
+    expect(r).toEqual({ ok: false, reason: 'document-table-limit-exceeded', detail: { existing: 64, count: 1, max: 64 } })
+    expect(held()).toBe(64)
+    expect(g().nodes.length).toBe(nodesBefore)
+    expect(g().past.length).toBe(pastBefore)
+  })
+
+  it('the 64th table is still taken: 63 held and one more', () => {
+    hold(63)
+    const v = validateDrafts([one('T64')], held())
+    if (!v.ok) throw new Error('expected the 64th to be valid')
+    expect(g().commitDataImport(v.plan, { kind: 'none', origin: { x: 400, y: 400 } }).ok).toBe(true)
+    expect(held()).toBe(64)
+  })
+})

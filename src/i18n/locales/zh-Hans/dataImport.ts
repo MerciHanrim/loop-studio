@@ -131,6 +131,7 @@ const dataImport = {
   // (table/row/column) is composed separately via `import.loc.*` above, so
   // these never repeat it.
   'import.issue.table-limit-exceeded': '表太多（{count} 个，上限 {max} 个）。',
+  'import.issue.document-table-limit-exceeded': '此文档中的表太多（已导入 {existing} 个，本次导入 {count} 个，上限 {max} 个）。',
   'import.issue.column-limit-exceeded': '映射的列太多（{count} 列，上限 {max} 列）。',
   'import.issue.row-limit-exceeded': '行太多（{count} 行，上限 {max} 行）。',
   'import.issue.invalid-header-row': '表头行必须是 1 或更大的整数。',

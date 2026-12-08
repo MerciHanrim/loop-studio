@@ -736,3 +736,52 @@ test('Undo removes the whole imported batch in one step; Redo restores it', asyn
   await expect.poll(async () => (await gs(page)).nodes.length).toBe(1)
   expect(await dataImportTables(page)).toHaveLength(1)
 })
+
+// Issue #823 — the 64-table limit is the document's. Counted over one import's
+// own tables, a document that held 64 took a 65th with no warning; while it
+// held 65 every refresh was refused, and the next load dropped the 65th table
+// without a word.
+test('a document that holds 64 imported tables takes no 65th: said as the wizard opens, refused at Next, and a reload still holds the 64 (#823)', async ({ page }) => {
+  const fillCard = async (index: number, name: string, value: number) => {
+    if (index > 0) await dialog(page).getByRole('button', { name: 'Add another table' }).click()
+    const card = dialog(page).locator('.import__table').nth(index)
+    await card.getByLabel('Table name').fill(name)
+    await card.getByPlaceholder('Paste CSV or TSV text here').fill(`k,n\na,${value}`)
+    const head = card.locator('.import__preview thead tr').first()
+    await head.locator('select').nth(0).selectOption('key')
+    await head.locator('select').nth(1).selectOption('number')
+  }
+  const notice = dialog(page).locator('[data-import-notice="document-table-limit"]')
+  const SAID = 'Too many tables for this document (64 already imported, 1 in this import, maximum 64).'
+
+  // 64 one-row tables in one import: the most a document holds, and no notice
+  await openWizard(page)
+  for (let i = 0; i < 64; i++) await fillCard(i, `T${String(i + 1).padStart(2, '0')}`, i + 1)
+  await expect(notice).toHaveCount(0)
+  await dialog(page).getByRole('button', { name: 'Next' }).click()
+  await dialog(page).getByRole('button', { name: 'Next' }).click()
+  await dialog(page).getByRole('button', { name: 'Import' }).click()
+  await expect(dialog(page)).toBeHidden()
+  expect(await dataImportTables(page)).toHaveLength(64)
+
+  // one more: said as the wizard opens, before anything is typed into it
+  await openWizard(page)
+  await expect(notice).toHaveText(SAID)
+  await fillCard(0, 'T65', 65)
+  await dialog(page).getByRole('button', { name: 'Next' }).click()
+  await expect(dialog(page).locator('.import__issueSummary[role="alert"]')).toContainText(SAID)
+  // still the input step: no placement, no Import
+  await expect(dialog(page).getByPlaceholder('Paste CSV or TSV text here')).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: 'Import', exact: true })).toHaveCount(0)
+  await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(dialog(page)).toBeHidden()
+  expect(await dataImportTables(page)).toHaveLength(64)
+  expect((await gs(page)).nodes).toHaveLength(64)
+
+  // and what is held is what a load returns: nothing to drop
+  await page.waitForTimeout(600) // past the 400 ms autosave
+  await page.reload()
+  await page.waitForFunction(() => Boolean((window as unknown as { __loop?: unknown }).__loop))
+  await expect.poll(async () => (await dataImportTables(page)).length).toBe(64)
+  expect((await gs(page)).nodes.map((n) => n.data?.label)).toContain('T64 · a · n')
+})

@@ -111,6 +111,7 @@ const dataImport = {
   'import.loc.tableColumnHeader': '테이블 {table}, {column}열 ({header})',
 
   'import.issue.table-limit-exceeded': '테이블이 너무 많습니다 ({count}개, 최대 {max}개).',
+  'import.issue.document-table-limit-exceeded': '이 문서에 테이블이 너무 많습니다 (이미 가져온 {existing}개, 이번 가져오기 {count}개, 최대 {max}개).',
   'import.issue.column-limit-exceeded': '매핑된 컬럼이 너무 많습니다 ({count}개, 최대 {max}개).',
   'import.issue.row-limit-exceeded': '행이 너무 많습니다 ({count}개, 최대 {max}개).',
   'import.issue.invalid-header-row': '헤더 행은 1 이상의 정수여야 합니다.',

@@ -127,6 +127,7 @@ const dataImport = {
   'import.loc.tableColumnHeader': 'Tabela {table}, coluna {column} ({header})',
 
   'import.issue.table-limit-exceeded': 'Tabelas demais ({count}, máximo {max}).',
+  'import.issue.document-table-limit-exceeded': 'Tabelas demais para este documento ({existing} já importadas, {count} nesta importação, máximo {max}).',
   'import.issue.column-limit-exceeded': 'Colunas mapeadas demais ({count}, máximo {max}).',
   'import.issue.row-limit-exceeded': 'Linhas demais ({count}, máximo {max}).',
   'import.issue.invalid-header-row': 'A linha de cabeçalho precisa ser um número inteiro igual ou maior que 1.',
