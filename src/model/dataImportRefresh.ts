@@ -600,7 +600,13 @@ export function buildRefreshCommit(
       }
       // doc's own explicit default for "not yet decided": reject (base stays put)
       const choice = resolution.fkRepointChoices.get(pairKey(row.sourceKey, col.sourceColumnId)) ?? 'reject'
-      foreignKey[col.sourceColumnId] = choice === 'accept' ? change.incoming : change.base
+      // issue #822 - an empty side of the change is a cell with NO reference, and no
+      // entry is stored for it, the way the snapshot readers and `readDataImports`
+      // hold an empty cell. Written as an empty text, the tables held here differed
+      // from what a load returns, and the batch-wide round-trip gate then refused
+      // the refresh of every OTHER table until a reload.
+      const kept = choice === 'accept' ? change.incoming : change.base
+      if (kept !== '') foreignKey[col.sourceColumnId] = kept
     }
 
     const label: Record<string, string> = {}

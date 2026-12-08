@@ -770,3 +770,83 @@ describe('buildRefreshCommit -- an undecided missing row keeps only the columns 
     }
   })
 })
+
+// Issue #822 — a foreign-key change one side of which is EMPTY (a cell with no
+// reference). The commit wrote that side as it was, an empty text, where every
+// reader stores no entry for an empty cell: the tables held then differed from
+// what a load returns, and the batch-wide gate refused the refresh of every
+// OTHER table until a reload. Both choices and both directions are pinned, with
+// the refresh of another table as the thing that must go on working.
+describe('buildRefreshCommit -- a foreign-key change with an empty side stores no reference (#822)', () => {
+  const items = (): ImportSourceTable =>
+    itemsTable({ rows: [...itemsTable().rows, { sourceKey: 'itm_b', number: { col_weight: 3 }, label: { col_name: 'Iron Charm' }, foreignKey: {} }] })
+
+  /** refresh Pool: `ppe_a` holds `base` ('' = no reference) and the sheet says `incoming`; nothing else changes */
+  function refresh(base: string, incoming: string, choice?: 'accept' | 'reject') {
+    const pool = poolTable({ rows: [{ sourceKey: 'ppe_a', number: { col_share: 5 }, label: {}, foreignKey: base === '' ? {} : { col_item: base } }] })
+    const tables = [items(), pool]
+    const snapshot = snapshotFor(tables, pool.sourceTableId, [['ppe_a', incoming, '5']])
+    const d = diffRefresh(tables, pool.sourceTableId, [], snapshot)
+    if (!d.ok) throw new Error('diff refused')
+    const row = d.plan.rows.find((r) => r.sourceKey === 'ppe_a')
+    // the change is the one under test: surfaced, with the empty side as an empty text
+    expect(row?.kind === 'present' && row.fkChanges).toEqual([{ sourceColumnId: 'col_item', base, incoming }])
+    const resolution: RefreshResolution = { ...NO_RESOLUTION, fkRepointChoices: new Map(choice ? [[cellResolutionKey('ppe_a', 'col_item'), choice]] : []) }
+    const result = buildRefreshCommit(tables, d.plan, resolution, EMPTY_HOST, 2, { x: 0, y: 0 }, [])
+    if (!result.ok) throw new Error('commit refused')
+    const stored = tables.map((t) => result.updatedTables.find((u) => u.sourceTableId === t.sourceTableId) ?? t)
+    return { stored, ppeA: stored[1].rows.find((r) => r.sourceKey === 'ppe_a') }
+  }
+  /** a refresh of Items with its own unchanged data -- only the batch-wide gate can refuse it */
+  const refreshItems = (stored: ImportSourceTable[]) => {
+    const r = validateRefreshSnapshot(stored, 'srctable_items', [['item_key', 'display_name', 'weight'], ['itm_a', 'Ember Blade', '10'], ['itm_b', 'Iron Charm', '3']], 1, 0, [])
+    return r.ok ? 'ok' : r.errors.map((e) => e.code).join(',')
+  }
+  /** what a save and a load make of the stored tables */
+  const reopened = (stored: ImportSourceTable[]) => deserialize(serialize({ nodes: [], edges: [], modelVersion: 2, frames: [], dataImports: stored })).dataImports
+
+  it('empty → filled, the old (empty) reference kept by default: no entry is stored, and a refresh of another table passes', () => {
+    const { stored, ppeA } = refresh('', 'itm_a')
+    expect.soft(ppeA).toEqual({ sourceKey: 'ppe_a', number: { col_share: 5 }, label: {}, foreignKey: {} })
+    expect.soft(readDataImports(stored)).toEqual(stored)
+    expect(refreshItems(stored)).toBe('ok')
+  })
+
+  it('empty → filled, the old (empty) reference kept by choice: the same', () => {
+    const { stored, ppeA } = refresh('', 'itm_a', 'reject')
+    expect.soft(ppeA?.foreignKey).toEqual({})
+    expect.soft(readDataImports(stored)).toEqual(stored)
+    expect(refreshItems(stored)).toBe('ok')
+  })
+
+  it('filled → empty, the new (empty) reference accepted: the entry goes, and a refresh of another table passes', () => {
+    const { stored, ppeA } = refresh('itm_a', '', 'accept')
+    expect.soft(ppeA).toEqual({ sourceKey: 'ppe_a', number: { col_share: 5 }, label: {}, foreignKey: {} })
+    expect.soft(readDataImports(stored)).toEqual(stored)
+    expect(refreshItems(stored)).toBe('ok')
+  })
+
+  it('the kept reference is offered again on the next refresh, as an undecided change is', () => {
+    const { stored } = refresh('', 'itm_a')
+    const again = diffRefresh(stored, 'srctable_pool', [], snapshotFor(stored, 'srctable_pool', [['ppe_a', 'itm_a', '5']]))
+    if (!again.ok) throw new Error('diff refused')
+    const row = again.plan.rows.find((r) => r.sourceKey === 'ppe_a')
+    expect(row?.kind === 'present' && row.fkChanges).toEqual([{ sourceColumnId: 'col_item', base: '', incoming: 'itm_a' }])
+  })
+
+  it('saved and read back, the row is the row that was stored', () => {
+    for (const [base, incoming, choice] of [['', 'itm_a', 'reject'], ['itm_a', '', 'accept']] as const) {
+      const { stored } = refresh(base, incoming, choice)
+      expect(reopened(stored)).toEqual(stored)
+    }
+  })
+
+  it('control: the side that holds a reference is stored as before, in both directions', () => {
+    expect(refresh('', 'itm_a', 'accept').ppeA?.foreignKey).toEqual({ col_item: 'itm_a' })
+    expect(refresh('itm_a', '', 'reject').ppeA?.foreignKey).toEqual({ col_item: 'itm_a' })
+    expect(refresh('itm_a', '').ppeA?.foreignKey).toEqual({ col_item: 'itm_a' })
+    expect(refresh('itm_a', 'itm_b', 'accept').ppeA?.foreignKey).toEqual({ col_item: 'itm_b' })
+    expect(refresh('itm_a', 'itm_b', 'reject').ppeA?.foreignKey).toEqual({ col_item: 'itm_a' })
+    for (const [base, incoming, choice] of [['', 'itm_a', 'accept'], ['itm_a', '', 'reject'], ['itm_a', 'itm_b', 'accept']] as const) expect(refreshItems(refresh(base, incoming, choice).stored)).toBe('ok')
+  })
+})
