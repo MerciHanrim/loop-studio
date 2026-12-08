@@ -403,6 +403,50 @@ describe('React Flow renderer state never reaches the document', () => {
       data: { kind: 'pool', label: 'p' },
     })
   })
+
+  // #827 — the read side of the same boundary. A file can hold these keys: every
+  // revision and proposal file from v0.5.0 until the fix does, a Graph JSON of
+  // before v0.8.0 can, and so can one written by hand. `deserialize()` took each
+  // object whole, so the file's `selected` became the selection of whoever
+  // opened it, and their Delete key removed it.
+  const fileWith = (nodes: unknown[], edges: unknown[]) => JSON.stringify({ schema: 'loop-studio/graph', version: 1, nodes, edges })
+  const cleanEdge = () => {
+    const { selected: _selected, ...edge } = dirtyEdge() as unknown as Record<string, unknown>
+    return edge
+  }
+
+  it('deserialize reads the document fields of a node and a connection, and nothing else of them', () => {
+    const read = deserialize(fileWith([dirtyNode()], [{ ...dirtyEdge(), markerEnd: { type: 'arrowclosed' }, zIndex: 3 }]))
+    expect(Object.keys(read.nodes[0])).toEqual(['id', 'type', 'position', 'data'])
+    expect(Object.keys(read.edges[0])).toEqual(['id', 'source', 'target', 'sourceHandle', 'targetHandle', 'type', 'data'])
+    expect(read.nodes.some((node) => node.selected)).toBe(false)
+    expect(read.edges.some((edge) => edge.selected)).toBe(false)
+  })
+
+  it('a file with the canvas state reads as the same file without it', () => {
+    const withState = deserialize(fileWith([dirtyNode()], [dirtyEdge()]))
+    const without = deserialize(fileWith([n('p', 'pool')], [cleanEdge()]))
+    expect(withState.nodes).toEqual(without.nodes)
+    expect(withState.edges).toEqual(without.edges)
+    // the authored payload is whole: the routing intent and the model tag
+    expect(withState.edges[0].data).toEqual({ kind: 'resource', flow: '1', resourceType: 'gold', route: 'orthogonal', waypoints: [{ x: 10, y: 20 }] })
+    expect(withState.nodes[0].position).toEqual({ x: 0, y: 0 })
+  })
+
+  it('a connection written in another key order reads in the document’s order, with the same fields', () => {
+    const e = cleanEdge()
+    const reordered = { data: e.data, targetHandle: e.targetHandle, type: e.type, target: e.target, sourceHandle: e.sourceHandle, source: e.source, id: e.id }
+    const read = deserialize(fileWith([n('p', 'pool')], [reordered]))
+    expect(Object.keys(read.edges[0])).toEqual(['id', 'source', 'target', 'sourceHandle', 'targetHandle', 'type', 'data'])
+    expect(read.edges).toEqual(deserialize(fileWith([n('p', 'pool')], [e])).edges)
+  })
+
+  it('a node with no `type` and a connection with no handles are still filled in as before', () => {
+    const { type: _type, ...untyped } = n('p', 'pool') as unknown as Record<string, unknown>
+    const read = deserialize(fileWith([untyped], [{ id: 'e', source: 'p', target: 'p', data: { kind: 'resource', flow: '2' } }]))
+    expect(read.nodes[0].type).toBe('pool')
+    expect(read.edges[0]).toMatchObject({ type: 'loop', sourceHandle: 'out', targetHandle: 'in', data: { kind: 'resource', flow: '2' } })
+  })
 })
 
 beforeEach(() => {

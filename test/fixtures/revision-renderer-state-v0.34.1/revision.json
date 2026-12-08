@@ -1,0 +1,106 @@
+{
+  "schema": "loop-studio/graph",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "sample-source",
+      "type": "source",
+      "position": {
+        "x": 80,
+        "y": 276
+      },
+      "data": {
+        "kind": "source",
+        "label": "Faucet",
+        "activation": "automatic",
+        "mode": "pushAny"
+      },
+      "measured": {
+        "width": 56,
+        "height": 56
+      },
+      "selected": true,
+      "dragging": false
+    },
+    {
+      "id": "sample-pool",
+      "type": "pool",
+      "position": {
+        "x": 300,
+        "y": 130
+      },
+      "data": {
+        "kind": "pool",
+        "label": "Gold",
+        "activation": "passive",
+        "initial": 5,
+        "capacity": null,
+        "mode": "pullAny"
+      },
+      "measured": {
+        "width": 56,
+        "height": 56
+      }
+    },
+    {
+      "id": "sample-drain",
+      "type": "drain",
+      "position": {
+        "x": 560,
+        "y": 150
+      },
+      "data": {
+        "kind": "drain",
+        "label": "Upkeep",
+        "activation": "automatic",
+        "mode": "pullAny"
+      },
+      "measured": {
+        "width": 56,
+        "height": 56
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "sample-e1",
+      "source": "sample-source",
+      "target": "sample-pool",
+      "type": "loop",
+      "data": {
+        "kind": "resource",
+        "flow": "2"
+      },
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "selected": true
+    },
+    {
+      "id": "sample-e2",
+      "source": "sample-pool",
+      "target": "sample-drain",
+      "type": "loop",
+      "data": {
+        "kind": "resource",
+        "flow": "1"
+      },
+      "sourceHandle": "out",
+      "targetHandle": "in"
+    }
+  ],
+  "project": {
+    "schema": "loop-revision/1",
+    "version": 1,
+    "projectId": "proj_Q2S9AATGFVRPHMJ2X6G4BX9YR6",
+    "revisionId": "rev_WTQFHFHBMF7XJ3WESBJDJ041SQ",
+    "parentId": null,
+    "role": "revision",
+    "contentDigest": "4bf86e89e9258e3013b6ca1f601c0fd847130f1483df1417500301f055142d77",
+    "lineage": [],
+    "meta": {
+      "createdAt": "2026-12-08T12:40:59.593Z",
+      "tool": "loop-studio/0.34.1"
+    },
+    "semantics": "loop-revision/15"
+  }
+}

@@ -52,30 +52,24 @@
       "id": "e_sp",
       "source": "n_src",
       "target": "n_pool",
-      "type": "loop",
       "sourceHandle": "out",
       "targetHandle": "in",
+      "type": "loop",
       "data": {
         "kind": "resource",
         "flow": "2"
-      },
-      "markerEnd": {
-        "type": "arrowclosed"
       }
     },
     {
       "id": "e_gd",
       "source": "n_pool",
       "target": "n_drain",
-      "type": "loop",
       "sourceHandle": "out",
       "targetHandle": "in",
+      "type": "loop",
       "data": {
         "kind": "resource",
         "flow": "1"
-      },
-      "markerEnd": {
-        "type": "arrowclosed"
       }
     }
   ],

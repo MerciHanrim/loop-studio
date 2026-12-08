@@ -1311,3 +1311,163 @@ test.describe('#625 — Review follows the content it is judged against', () => 
     expect(ids).toEqual(expect.arrayContaining(['p_new_a', 'p_new_b']))
   })
 })
+
+// ── #827 — a revision and a proposal hold the document, not the canvas state.
+//    The two files are v0.34.1's own output (File ▸ Export of the starting
+//    document, its first node dragged and selected, its first connection
+//    selected): three nodes, two connections, `selected: true` on `sample-source`
+//    and on `sample-e1`. Until the fix, whoever opened such a file got that
+//    selection, and the Delete key removed it with nothing clicked. Everything
+//    here goes through the file input, real clicks, the keyboard and File ▸
+//    Export; the store is only read. ──────────────────────────────────────────
+test.describe('#827 — the canvas state stays out of a revision file and out of a document opened from one', () => {
+  const OLD_DIR = new URL('../test/fixtures/revision-renderer-state-v0.34.1/', import.meta.url)
+  const old = (name: string) => readFileSync(new URL(name, OLD_DIR), 'utf8')
+  const REVISION = old('revision.json')
+  const PROPOSAL = old('proposal.json')
+  const header = (text: string) => JSON.parse(text).project as { revisionId: string; contentDigest: string }
+
+  type Canvas = {
+    nodes: number
+    edges: number
+    /** what the store's objects say, what is drawn, and what Properties shows */
+    selected: { nodeFlags: string[]; edgeFlags: string[]; drawnNodes: number; drawnEdges: number; nodeId: string | null; edgeId: string | null }
+    /** every node has been measured: the canvas has drawn this document */
+    drawn: boolean
+    canUndo: boolean
+    revisionId: string | null
+    dirty: boolean
+  }
+  const canvas = (page: Page): Promise<Canvas> =>
+    page.evaluate(() => {
+      const L = (window as unknown as { __loop: Record<string, { getState: () => any }> }).__loop
+      const g = L.graph.getState()
+      const p = L.project.getState()
+      return {
+        nodes: g.nodes.length,
+        edges: g.edges.length,
+        selected: {
+          nodeFlags: g.nodes.filter((n: { selected?: boolean }) => n.selected).map((n: { id: string }) => n.id),
+          edgeFlags: g.edges.filter((e: { selected?: boolean }) => e.selected).map((e: { id: string }) => e.id),
+          drawnNodes: document.querySelectorAll('.react-flow__node.selected').length,
+          drawnEdges: document.querySelectorAll('.react-flow__edge.selected').length,
+          nodeId: g.selectedNodeId ?? null,
+          edgeId: g.selectedEdgeId ?? null,
+        },
+        drawn: g.nodes.length > 0 && g.nodes.every((n: { measured?: { width?: number } }) => typeof n.measured?.width === 'number'),
+        canUndo: g.canUndo,
+        revisionId: p.open?.revisionId ?? null,
+        dirty: p.dirty,
+      }
+    })
+  const NOTHING_SELECTED = { nodeFlags: [], edgeFlags: [], drawnNodes: 0, drawnEdges: 0, nodeId: null, edgeId: null }
+  const node = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="${id}"]`)
+
+  /** the document is on the canvas (every node measured), and nothing in it is selected */
+  async function expectOpenedWithNothingSelected(page: Page): Promise<void> {
+    await expect(page.locator('.react-flow__node')).toHaveCount(3)
+    await expect.poll(async () => (await canvas(page)).drawn, { message: 'the canvas has measured every node of the opened document' }).toBe(true)
+    const c = await canvas(page)
+    expect(c.selected).toEqual(NOTHING_SELECTED)
+    expect({ nodes: c.nodes, edges: c.edges }).toEqual({ nodes: 3, edges: 2 })
+  }
+  /** the Delete key, nothing clicked since the open: nothing is removed and there is nothing to undo. Then the
+   *  same key after a click on a node removes that node, so the key did reach the canvas. */
+  async function expectDeleteRemovesNothing(page: Page): Promise<void> {
+    const before = await canvas(page)
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('Backspace')
+    await expect(page.locator('.react-flow__node')).toHaveCount(3)
+    const after = await canvas(page)
+    expect({ nodes: after.nodes, edges: after.edges, canUndo: after.canUndo }).toEqual({ nodes: 3, edges: 2, canUndo: before.canUndo })
+    await node(page, 'sample-drain').click()
+    await expect.poll(async () => (await canvas(page)).selected.nodeFlags).toEqual(['sample-drain'])
+    await page.keyboard.press('Delete')
+    await expect(page.locator('.react-flow__node')).toHaveCount(2)
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await openApp(page)
+    await resetAll(page)
+    await page.evaluate(() => {
+      const L = (window as unknown as { __loop: Record<string, { getState: () => any }> }).__loop
+      L.project.getState().clear()
+      L.review.getState().close()
+    })
+    page.on('dialog', (d) => {
+      d.accept().catch(() => {})
+    })
+  })
+
+  test('a revision file written before the fix opens as its project with nothing selected, and the Delete key removes nothing', async ({ page }) => {
+    await setFile(page, 'revision.json', REVISION)
+    await expectOpenedWithNothingSelected(page)
+    // its digest was verified: the project is open on the file's revision, unchanged
+    const c = await canvas(page)
+    expect(c.revisionId).toBe(header(REVISION).revisionId)
+    expect(c.dirty).toBe(false)
+    await expect(page.locator('.rev-chip')).toContainText('rev ')
+    await expectDeleteRemovesNothing(page)
+  })
+
+  test('a proposal written before the fix is reviewed and applied, and nothing is selected after the Apply', async ({ page }) => {
+    await setFile(page, 'revision.json', REVISION)
+    await expectOpenedWithNothingSelected(page)
+    await setFile(page, 'proposal.json', PROPOSAL)
+    await expect(page.locator('.review')).toBeVisible()
+    await expect(page.locator('.review')).toContainText('exactly the base')
+    expect((await canvas(page)).selected).toEqual(NOTHING_SELECTED)
+    await page.locator('.review__actions button', { hasText: 'Apply proposal' }).click()
+    await expect(page.locator('.review')).toBeHidden()
+    const applied = await snap(page)
+    expect(applied.open!.parentId).toBe(header(REVISION).revisionId)
+    expect(applied.open!.applied!.proposalId).toBe(header(PROPOSAL).revisionId)
+    await expectOpenedWithNothingSelected(page)
+    await expectDeleteRemovesNothing(page)
+  })
+
+  test('a Graph JSON with the canvas state written into it by hand opens with nothing selected, and the Delete key removes nothing', async ({ page }) => {
+    const doc = JSON.parse(REVISION) as Record<string, unknown>
+    delete doc.project
+    expect(JSON.stringify(doc)).toContain('"selected":true')
+    await setFile(page, 'graph.json', JSON.stringify(doc))
+    await expectOpenedWithNothingSelected(page)
+    expect((await canvas(page)).revisionId).toBeNull()
+    await expectDeleteRemovesNothing(page)
+  })
+
+  test('an unchanged revision is the same file with a node selected, another, two, none, a connection, and after a reload', async ({ page }) => {
+    await setFile(page, 'revision.json', REVISION)
+    await expectOpenedWithNothingSelected(page)
+    const first = await textOf((await exportVia(page, /Project revision/))!)
+    // the file's own revision and digest, and the document's fields only
+    expect(header(first)).toMatchObject({ revisionId: header(REVISION).revisionId, contentDigest: header(REVISION).contentDigest })
+    const written = JSON.parse(first) as { nodes: object[]; edges: object[] }
+    for (const n of written.nodes) expect(Object.keys(n)).toEqual(['id', 'type', 'position', 'data'])
+    for (const e of written.edges) expect(Object.keys(e)).toEqual(['id', 'source', 'target', 'sourceHandle', 'targetHandle', 'type', 'data'])
+
+    const sameFileWith = async (state: { nodeFlags: string[]; edgeFlags: string[] }) => {
+      await expect.poll(async () => { const s = (await canvas(page)).selected; return { nodeFlags: s.nodeFlags, edgeFlags: s.edgeFlags } }, { message: 'the selection this export is made with' }).toEqual(state)
+      expect(await textOf((await exportVia(page, /Project revision/))!)).toBe(first)
+      const c = await canvas(page)
+      expect({ revisionId: c.revisionId, dirty: c.dirty }).toEqual({ revisionId: header(REVISION).revisionId, dirty: false })
+    }
+    await node(page, 'sample-source').click()
+    await sameFileWith({ nodeFlags: ['sample-source'], edgeFlags: [] })
+    await node(page, 'sample-pool').click()
+    await sameFileWith({ nodeFlags: ['sample-pool'], edgeFlags: [] })
+    await node(page, 'sample-drain').click({ modifiers: ['Control'] })
+    await sameFileWith({ nodeFlags: ['sample-pool', 'sample-drain'], edgeFlags: [] })
+    await page.locator('.react-flow__pane').click({ position: { x: 12, y: 12 } })
+    await sameFileWith({ nodeFlags: [], edgeFlags: [] })
+    await page.locator('.react-flow__edge[data-id="sample-e1"]').locator('.react-flow__edge-interaction, .react-flow__edge-path').first().click({ force: true })
+    await sameFileWith({ nodeFlags: [], edgeFlags: ['sample-e1'] })
+
+    // a reload: the stored record brings the same revision back
+    await expect.poll(async () => (await snap(page)).headerRevisionId).toBe(header(REVISION).revisionId)
+    await page.reload()
+    await page.waitForFunction(() => Boolean((window as unknown as { __loop?: unknown }).__loop))
+    await expectOpenedWithNothingSelected(page)
+    await sameFileWith({ nodeFlags: [], edgeFlags: [] })
+  })
+})
