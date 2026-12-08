@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  DIAGNOSTIC_ALLOWANCE_SECONDS,
   JOB_LIMIT_SECONDS,
   JOB_OVERHEAD_SECONDS,
   compareMultisets,
@@ -12,6 +15,7 @@ import {
   shardCountFromWorkflow,
   splitFiles,
   weigh,
+  workflowLimitProblem,
 } from './e2e-shards.mjs'
 
 // Issue #311 — the split and its checks, on made-up suites. The command that
@@ -166,6 +170,27 @@ describe('arguments and the workflow', () => {
     const yaml = 'matrix:\n  shard: [1, 2, 3, 4]\n  run: node scripts/e2e-shards.mjs run ${{ matrix.shard }}/4\n'
     expect(shardCountFromWorkflow(yaml)).toEqual({ matrix: [1, 2, 3, 4], passed: 4 })
     expect(shardCountFromWorkflow('nothing here')).toEqual({ matrix: [], passed: null })
+  })
+
+  // issue #789 - the shard job's limit is the planned 20 minutes plus the network log's 5, and only that job's
+  it('accepts 25 minutes on the shard job and nothing else, whatever the other jobs say', () => {
+    expect(JOB_LIMIT_SECONDS).toBe(1200)
+    expect(DIAGNOSTIC_ALLOWANCE_SECONDS).toBe(300)
+    const workflow = (minutes) => `jobs:\n  checks:\n    timeout-minutes: 15\n  e2e-shard:\n    # timeout-minutes: 99 in a comment\n    runs-on: windows-latest\n${minutes}  e2e-dist:\n    timeout-minutes: 20\n`
+    expect(workflowLimitProblem(workflow('    timeout-minutes: 25\n'))).toBeNull()
+    expect(workflowLimitProblem(workflow('    timeout-minutes: 25\r\n'))).toBeNull()
+    expect(workflowLimitProblem(workflow('    timeout-minutes: 20\n'))).toMatch(/timeout-minutes is 20, this check expects 25/)
+    expect(workflowLimitProblem(workflow('    timeout-minutes: 30\n'))).toMatch(/timeout-minutes is 30, this check expects 25/)
+    // without a limit of its own the shard job must not borrow the next job's
+    expect(workflowLimitProblem(workflow(''))).toMatch(/could not read/)
+    expect(workflowLimitProblem('nothing here')).toMatch(/could not read/)
+  })
+
+  it('the real workflow gives the shard job that limit and leaves the other e2e jobs at 20', () => {
+    const yaml = readFileSync(resolve(import.meta.dirname, '..', '.github/workflows/ci.yml'), 'utf8')
+    expect(workflowLimitProblem(yaml)).toBeNull()
+    const limitOf = (job) => /^\s*timeout-minutes:\s*(\d+)\s*$/m.exec(yaml.split(new RegExp(`^ {2}${job}:\\s*$`, 'm'))[1] ?? '')?.[1]
+    expect(['e2e-shard', 'e2e-dist', 'e2e-pwa', 'e2e-first-try'].map(limitOf)).toEqual(['25', '20', '20', '20'])
   })
 })
 

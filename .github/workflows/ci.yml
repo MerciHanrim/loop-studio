@@ -196,7 +196,13 @@ jobs:
     # Windows so the committed visual baselines (`*-win32.png`) match; public
     # repo ⇒ Actions minutes are free.
     runs-on: windows-latest
-    timeout-minutes: 20
+    # 25, not 20, while the browsers write the network log (issue #789, the
+    # third diagnostic below): on the first run with the log two shard jobs
+    # ended 29 s and 56 s before a 20-minute limit, and a job stopped at the
+    # limit loses its results and its extract. The five minutes are room for
+    # the diagnostic only: `check:e2e-shards` still plans the split against
+    # 20 minutes (18 with its margin) and requires exactly 25 here.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

@@ -69,8 +69,14 @@ export const HOST_FILE = 'portable-file.spec.ts'
 // 12 to 44 s, the dev server up and the first test running 9 to 27 s after the
 // E2E step starts, teardown 2 to 6 s. 120 s covers the slow end of each.
 export const JOB_OVERHEAD_SECONDS = 120
-/** `timeout-minutes` of the shard job in ci.yml, in seconds */
+/** the job limit the split is planned against, in seconds: the budget is this less the margin */
 export const JOB_LIMIT_SECONDS = 20 * 60
+// issue #789 - while the shard jobs write the browser's network log (a diagnostic), ci.yml gives them
+// this much on top: `timeout-minutes` of the shard job is the limit above PLUS this. It is room for the
+// log's cost on a slow runner and no part of the budget, so a longer suite still means another shard.
+// MEASURED on the first run with the log (PR #821, run 47984730459): two shard jobs took 19 min 31 s
+// and 19 min 4 s, against 16 min 46 s at most in the four PR runs before it.
+export const DIAGNOSTIC_ALLOWANCE_SECONDS = 5 * 60
 /** how far under the limit the slowest-sample prediction has to stay */
 export const MARGIN_SECONDS = 120
 
@@ -205,6 +211,19 @@ export function shardCountFromWorkflow(yaml) {
   return { matrix: list, passed: run ? Number(run[1]) : null }
 }
 
+/**
+ * what is wrong with the shard job's `timeout-minutes` in the workflow, or null: it has to be the planned
+ * limit plus the diagnostic's allowance, no more (a longer suite needs a shard, not a longer limit) and no less
+ */
+export function workflowLimitProblem(yaml) {
+  const limit = /^\s*timeout-minutes:\s*(\d+)\s*$/m.exec(yaml.split(/^ {2}e2e-shard:\s*$/m)[1]?.split(/^ {2}[\w-]+:\s*$/m)[0] ?? '')
+  const expected = (JOB_LIMIT_SECONDS + DIAGNOSTIC_ALLOWANCE_SECONDS) / 60
+  if (!limit) return `could not read the shard job's timeout-minutes; this check expects ${expected}`
+  if (Number(limit[1]) !== expected)
+    return `the shard job's timeout-minutes is ${limit[1]}, this check expects ${expected} (${JOB_LIMIT_SECONDS / 60} the split is planned against, plus ${DIAGNOSTIC_ALLOWANCE_SECONDS / 60} for the #789 network log)`
+  return null
+}
+
 /** every key of `whole` exactly once across `parts`; returns the problems */
 export function compareMultisets(whole, parts) {
   const count = (keys) => {
@@ -240,7 +259,7 @@ function describe(shards) {
   shards.forEach((s, i) => {
     const job = predictedJobSeconds(s)
     lines.push(
-      `shard ${i + 1}/${shards.length}: ${s.files.length} files, ${s.tests} tests, median ${Math.round(s.median)} s, slowest samples ${Math.round(s.slowest)} s, predicted job ${fmt(job)} (${fmt(JOB_LIMIT_SECONDS - job)} under the limit)`,
+      `shard ${i + 1}/${shards.length}: ${s.files.length} files, ${s.tests} tests, median ${Math.round(s.median)} s, slowest samples ${Math.round(s.slowest)} s, predicted job ${fmt(job)} (${fmt(JOB_LIMIT_SECONDS - job)} under the planned ${fmt(JOB_LIMIT_SECONDS)} limit)`,
     )
   })
   return lines
@@ -288,8 +307,8 @@ function cmdCheck() {
   const n = wf.passed ?? wf.matrix.length
   if (!wf.matrix.length || wf.passed === null) problems.push(`${WORKFLOW_FILE}: could not read the shard matrix and the count passed to "e2e-shards.mjs run"`)
   else if (wf.matrix.length !== wf.passed || wf.matrix.some((v, k) => v !== k + 1)) problems.push(`${WORKFLOW_FILE}: the matrix enumerates [${wf.matrix.join(', ')}] but the run step says ${wf.passed} shards`)
-  const limit = /timeout-minutes:\s*(\d+)/.exec(yaml.split('e2e-shard:')[1] ?? '')
-  if (limit && Number(limit[1]) * 60 !== JOB_LIMIT_SECONDS) problems.push(`${WORKFLOW_FILE}: the shard job's timeout-minutes is ${limit[1]}, this check assumes ${JOB_LIMIT_SECONDS / 60}`)
+  const problem = workflowLimitProblem(yaml)
+  if (problem) problems.push(`${WORKFLOW_FILE}: ${problem}`)
 
   const p = planFor(n || 1)
   notes.push(`${p.tests.length} tests in ${p.counts.size} spec files, ${n} shards, weights from ${WEIGHTS_FILE}`)
