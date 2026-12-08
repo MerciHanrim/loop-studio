@@ -76,7 +76,7 @@ async function importItemsTable(page: Page): Promise<void> {
 /** Import `Items` (key/label/number) AND `GachaPoolEntries` (key/foreignKey
  *  -> Items/number) in one atomic batch, mirroring the existing Phase 1B
  *  "2-table FK import" e2e test's own UI flow. `ppe_a` points at `itm_a`. */
-async function importItemsAndPoolTables(page: Page): Promise<void> {
+async function importItemsAndPoolTables(page: Page, poolCsv = 'pool_entry_key,item_key,weight\nppe_a,itm_a,5'): Promise<void> {
   await menuButton(page).click()
   await page.getByRole('menuitem', { name: 'Import spreadsheet values as Parameters…' }).click()
   await expect(wizardDialog(page)).toBeVisible()
@@ -93,7 +93,7 @@ async function importItemsAndPoolTables(page: Page): Promise<void> {
   await wizardDialog(page).getByRole('button', { name: 'Add another table' }).click()
   const poolTable = wizardDialog(page).locator('.import__table').nth(1)
   await poolTable.getByLabel('Table name').fill('GachaPoolEntries')
-  await poolTable.getByPlaceholder('Paste CSV or TSV text here').fill('pool_entry_key,item_key,weight\nppe_a,itm_a,5')
+  await poolTable.getByPlaceholder('Paste CSV or TSV text here').fill(poolCsv)
   const poolHeader = poolTable.locator('.import__preview thead tr').first()
   await poolHeader.locator('th').nth(0).locator('select').selectOption('key')
   const fkTh = poolHeader.locator('th').nth(1)
@@ -522,6 +522,56 @@ test('an FK re-point can be accepted or rejected; a rejected re-point reappears 
 
   expect(await poolFkFor('ppe_a')).toBe('itm_b') // accepted -- base moves
 })
+
+// Issue #822 — a foreign-key change one side of which is an EMPTY cell. The
+// commit stored that side as an empty text; a load stores nothing for an empty
+// cell, so the tables held then differed from what a load returns and the
+// refresh of every OTHER table was refused ("This data could not be stored
+// safely…") until a reload. Both directions, on the real wizards, with the
+// refresh of the other table carried to its commit and no reload in between.
+for (const direction of [
+  {
+    name: 'an empty reference filled in the sheet and KEPT (the default choice)',
+    imported: 'pool_entry_key,item_key,weight\nppe_a,,5',
+    refreshed: 'pool_entry_key,item_key,weight\nppe_a,itm_a,5',
+    choose: null,
+  },
+  {
+    name: 'a reference emptied in the sheet and ACCEPTED',
+    imported: 'pool_entry_key,item_key,weight\nppe_a,itm_a,5',
+    refreshed: 'pool_entry_key,item_key,weight\nppe_a,,5',
+    choose: /Accept the new reference/,
+  },
+] as const) {
+  test(`${direction.name} stores no reference, and another table still refreshes without a reload (#822)`, async ({ page }) => {
+    await importItemsAndPoolTables(page, direction.imported)
+    await openManage(page)
+    const poolFk = async () => (await dataImportTables(page)).find((t) => t.label === 'GachaPoolEntries')!.rows.find((r) => r.sourceKey === 'ppe_a')!.foreignKey
+
+    // the change under test is on screen, with Keep as the choice nobody made
+    await manageDialog(page).locator('.import__binding').nth(1).getByRole('button', { name: 'Refresh…' }).click()
+    await refreshDialog(page).getByPlaceholder('Paste CSV or TSV text here').fill(direction.refreshed)
+    await refreshDialog(page).getByRole('button', { name: 'Next' }).click()
+    await expect(refreshDialog(page).getByText('1 foreign key changed')).toBeVisible()
+    await expect(refreshDialog(page).getByLabel(/Keep the old reference/)).toBeChecked()
+    if (direction.choose) await refreshDialog(page).getByLabel(direction.choose).check()
+    await refreshDialog(page).getByRole('button', { name: 'Commit refresh' }).click()
+    await expect(refreshDialog(page)).toBeHidden()
+
+    // the OTHER table refreshes, to its commit, with no reload
+    await manageDialog(page).locator('.import__binding').nth(0).getByRole('button', { name: 'Refresh…' }).click()
+    await refreshDialog(page).getByPlaceholder('Paste CSV or TSV text here').fill('item_key,display_name,weight\nitm_a,Ember Blade,25\nitm_b,Iron Charm,3')
+    await refreshDialog(page).getByRole('button', { name: 'Next' }).click()
+    await expect(refreshDialog(page).getByText('1 value will update automatically')).toBeVisible()
+    await expect(refreshDialog(page).getByText(/could not be stored safely/)).toHaveCount(0)
+    await refreshDialog(page).getByRole('button', { name: 'Commit refresh' }).click()
+    await expect(refreshDialog(page)).toBeHidden()
+    expect((await gs(page)).nodes.find((n) => n.data?.label === 'Items · Ember Blade · weight')?.data?.value).toBe(25)
+
+    // and no reference is held for the row: no entry, not an empty text
+    expect(await poolFk()).toEqual({})
+  })
+}
 
 // #615 follow-up — Back → Next keeps what was chosen while its input is the same.
 // Column changes: kept while the incoming header row is cell for cell the same (the
