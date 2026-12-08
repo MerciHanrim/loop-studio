@@ -15,6 +15,7 @@ import { PwaUpdateBar } from './components/PwaUpdateBar'
 import { ReviewOverlay } from './components/ReviewOverlay'
 import { ShareLoader } from './components/ShareLoader'
 import { Shortcuts } from './components/Shortcuts'
+import { StorageWaitOverlay } from './components/StorageWait'
 import { TimelineChart } from './components/TimelineChart'
 import { Toolbar } from './components/Toolbar'
 import { LeftPanel } from './components/workbench/LeftPanel'
@@ -84,6 +85,9 @@ export default function App() {
       <PlaybackAnnouncer />
       <ProtectedLinkDialog />
       <GuidedTour />
+      {/* issue #818 part C — while another tab resets or deletes what the browser
+          stores, this tab waits: over everything, the dialogs included */}
+      <StorageWaitOverlay />
     </ReactFlowProvider>
   )
 }

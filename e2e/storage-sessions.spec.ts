@@ -315,7 +315,10 @@ test.describe('the two deletions', () => {
     expect(await storedWorkRaw(page)).toContain('SensitiveLabel')
   }
 
-  test('personal: Delete work data removes the document record; the author record and the preferences stay; the canvas is emptied and what is autosaved afterwards holds none of the old diagram', async ({ page }) => {
+  // #818 part C — the record is EMPTIED, in one write, not removed: it is never
+  // absent, so no other tab starts on "no record" and stores a sample over the
+  // deletion (the two-tab side is in reset-delete-other-tabs.spec.ts)
+  test('personal: Delete work data empties the document record; the author record and the preferences stay; the canvas is emptied and what is stored afterwards holds none of the old diagram', async ({ page }) => {
     await openWithOneNode(page)
     await labelTheWork(page)
     // the author record and a preference, to prove they stay. (#334 — the
@@ -335,19 +338,20 @@ test.describe('the two deletions', () => {
     await expect(dialog(page).locator('[data-storage-notice="done"]')).toBeVisible()
     await expect(dialog(page).locator('[data-storage-notice="failed"]')).toHaveCount(0)
     expect(await nodeCount(page)).toBe(0)
-    await page.waitForTimeout(600) // the autosave of the emptied canvas
+    // the record is the emptied canvas already, before any autosave
+    const emptied = await storedWorkRaw(page)
+    expect(emptied).not.toBeNull()
+    expect(emptied).not.toContain('SensitiveLabel')
+    expect(JSON.parse(emptied!).nodes).toEqual([])
+    await page.waitForTimeout(600) // the autosave of the emptied canvas finds its own record
     const after = Object.fromEntries((await stored(page)) as [string, string][])
     expect(after['loop-studio:author']).toBe(JSON.stringify({ name: 'Keep Me' }))
     expect(after['loop-studio:focus-mode']).toBe('1')
     expect(after[MODE]).toBe('personal')
-    // the record is gone, or it is the emptied canvas: in neither case does any
-    // of the old diagram survive - the key may come back, the data may not
-    const raw = await storedWorkRaw(page)
-    expect(raw === null || !raw.includes('SensitiveLabel')).toBe(true)
-    if (raw) expect(JSON.parse(raw).nodes).toEqual([])
+    expect(await storedWorkRaw(page)).toBe(emptied)
   })
 
-  test("temporary: Delete work data removes the browser's stored document and keeps the temporary work open", async ({ page }) => {
+  test("temporary: Delete work data empties the browser's stored document and keeps the temporary work open", async ({ page }) => {
     await openWithOneNode(page)
     await labelTheWork(page)
     await openStorageArea(page)
@@ -358,25 +362,37 @@ test.describe('the two deletions', () => {
     await expect(dialog(page)).toContainText('Your current temporary work stays open')
     await dialog(page).locator('[data-storage-confirm]').click()
     await expect(dialog(page).locator('[data-storage-notice="done"]')).toBeVisible()
-    expect(await storedWorkRaw(page)).toBeNull()
+    // the browser's record is the emptied one (a temporary session's deletion
+    // leaves it too: #818 part C), with nothing of the old diagram in it
+    const emptied = await storedWorkRaw(page)
+    expect(emptied).not.toBeNull()
+    expect(emptied).not.toContain('SensitiveLabel')
+    expect(JSON.parse(emptied!).nodes).toEqual([])
     expect(await nodeCount(page)).toBe(1) // the temporary work, untouched
     expect(await mode(page)).toBe('temporary')
     await page.waitForTimeout(600)
-    expect(await storedWorkRaw(page)).toBeNull() // and the temporary autosave does not bring it back
+    expect(await storedWorkRaw(page)).toBe(emptied) // and the temporary autosave stores nothing over it
   })
 
   test('a deletion the browser refuses is reported as failed, on its step, and nothing is called done', async ({ page }) => {
-    // the mutation: every remove of the document record throws, as a locked-down
-    // or broken storage would; reads and writes still work
+    // the mutation: from the moment the test arms it, every write of the document
+    // record throws, as a locked-down or broken storage would; reads and the
+    // other keys still work. (The deletion is one write of the record since
+    // #818 part C; before, it was a removal, and the mutation refused that.)
     await page.addInitScript((key) => {
-      const orig = Storage.prototype.removeItem
-      Storage.prototype.removeItem = function (this: Storage, k: string) {
-        if (k === key) throw new Error('removal refused by the test')
-        return orig.call(this, k)
+      const orig = Storage.prototype.setItem
+      Storage.prototype.setItem = function (this: Storage, k: string, v: string) {
+        if (k === key && (window as unknown as { __refuseWork?: boolean }).__refuseWork) throw new Error('write refused by the test')
+        return orig.call(this, k, v)
       }
     }, WORK)
     await openWithOneNode(page)
     await labelTheWork(page)
+    const markBefore = await page.evaluate(() => localStorage.getItem('loop-studio:session'))
+    expect(markBefore).toMatch(/^id:[a-z0-9]{13}$/)
+    await page.evaluate(() => {
+      ;(window as unknown as { __refuseWork?: boolean }).__refuseWork = true
+    })
     await openStorageArea(page)
     await dialog(page).locator('[data-storage-action="delete-work"]').click()
     await dialog(page).locator('[data-storage-confirm]').click()
@@ -388,6 +404,8 @@ test.describe('the two deletions', () => {
     await expect(dialog(page).locator('[data-storage-notice="done"]')).toHaveCount(0)
     expect(await storedWorkRaw(page)).toContain('SensitiveLabel')
     expect(await nodeCount(page)).toBe(1)
+    // the session mark is the one from before: another tab does not take this for a deletion
+    expect(await page.evaluate(() => localStorage.getItem('loop-studio:session'))).toBe(markBefore)
     // Cancel goes back to the area without a success notice
     await dialog(page).getByRole('button', { name: 'Cancel' }).click()
     await expect(dialog(page)).toHaveAttribute('data-storage-step', 'menu')
@@ -400,7 +418,7 @@ test.describe('Reset all Loop Studio data', () => {
   // reset the reload really lands on the gate again
   test.use({ storageMode: 'gate' })
 
-  test('removes every key, and the app restarts into the gate', async ({ page }) => {
+  test("removes every key but the reset's own mark, and the app restarts into the gate", async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('.gate')).toBeVisible()
     // no helper answered the gate on the side: the fixture still seeded the tour,
@@ -427,11 +445,13 @@ test.describe('Reset all Loop Studio data', () => {
     await openStorageArea(page)
     await confirmAction(page, 'reset-all')
     await expect(page.locator('.gate')).toBeVisible()
-    // what is left is exactly the fixture's own seed, re-armed on the reload
-    // (the tour key): no document, no author, no mode key, no retired
-    // release-note key, nothing else of the app's
+    // what is left is the fixture's own seed, re-armed on the reload (the tour
+    // key), and the mark that a reset took place (#818 part C; it names nobody
+    // and holds nothing of the work): no document, no author, no mode key, no
+    // retired release-note key, nothing else of the app's
     // the fixture seeds the canvas hints as seen too (support/loop.ts `hintsSeen`), the same way as the tour
-    expect(await storedKeys(page)).toEqual(['loop-studio/contextual-help/1', 'loop-studio/guided-tour/1'])
+    expect(await storedKeys(page)).toEqual(['loop-studio/contextual-help/1', 'loop-studio/guided-tour/1', 'loop-studio:session'])
+    expect(await page.evaluate(() => localStorage.getItem('loop-studio:session'))).toMatch(/^clean:[a-z0-9]{10}$/)
   })
 })
 

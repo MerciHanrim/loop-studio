@@ -780,7 +780,30 @@ export function liveDocument(): LiveDocument {
 function writeAutosaveNow(opts: { after?: AfterDataChange } = {}): void {
   clearTimeout(saveTimer)
   saveTimer = undefined
+  // #818 part C — another tab is about to reset or delete (or this one is, and
+  // waits for the others): nothing is written now. The save is not kept as a
+  // text either: when the wait is over and nothing happened, `resumeAutosave`
+  // writes the document as it is then, through the same check as ever.
+  if (storageSession.writesHeld()) {
+    waitingSave = { ...waitingSave, ...opts }
+    return
+  }
   useAutosaveStore.getState().report(saveToStorage(liveDocument(), autosaveOptions()), opts)
+}
+/** #818 part C — a save that came while this page's writes were held back */
+let waitingSave: { after?: AfterDataChange } | null = null
+/** #818 part C — the wait is over and nothing happened: the save that waited
+ *  is made now. A no-op when none waited, and while writes are still held. */
+export function resumeAutosave(): void {
+  if (waitingSave === null || storageSession.writesHeld()) return
+  const opts = waitingSave
+  waitingSave = null
+  writeAutosaveNow(opts)
+}
+/** #818 part C — the record "Delete work data" leaves in the browser: an empty
+ *  diagram with nothing beside it, written out as the autosave writes one. */
+export function emptyRecordText(): string {
+  return autosaveText({ nodes: [], edges: [], modelVersion: 1, frames: undefined, dataImports: undefined, kinds: [], time: undefined, timetables: [], phases: [] })
 }
 /** the project header and Timeline series the autosave writes beside the document */
 const autosaveOptions = () => ({

@@ -1138,8 +1138,9 @@ export function saveToStorage(
         // change: that first write goes through, as before.)
         if (known !== undefined) {
           // nothing of this page's own to save: the other tab's record stays as
-          // it is, and there is nothing to say
-          if (text === (ownWorkText ?? known)) return { ok: true }
+          // it is, and there is nothing to say (unless the record was emptied
+          // under a page that could not be told by the mark: #818 part C)
+          if (text === (ownWorkText ?? known) && !(staleOnScreen && conflicted())) return { ok: true }
           // this page has changes of its own: they are not written over the
           // other tab's record, and the refusal is reported, for the person to
           // choose (`autosaveStore`, `AutosaveNotice`)
@@ -1247,6 +1248,11 @@ let baselineOpening = -1
  *  (`acceptStoredWorkText`), this page's own deletion or switch
  *  (`noteStoredWorkText`), a new read. Belongs to the same opening as the rest. */
 let conflict = false
+/** #818 part C — the record was emptied in another tab while this page shows
+ *  what it read before (`markStoredWorkEmptiedElsewhere`). While set, a save
+ *  is refused also when the page has nothing of its own in it, so that the
+ *  notice stays. Ends where the conflict ends. */
+let staleOnScreen = false
 
 /** the record as this page last read or wrote it in THIS opening of the door;
  *  `undefined` = not known */
@@ -1261,6 +1267,7 @@ function setKnownWorkText(text: string | null, own: string | undefined): void {
   ownWorkText = own
   baselineOpening = storageSession.opening()
   conflict = false
+  staleOnScreen = false
 }
 
 /** #818 — start-up, personal session, every store in place: the text the
@@ -1278,6 +1285,30 @@ export function noteOwnWorkText(text: string): void {
 export function noteStoredWorkText(text: string | null): void {
   if (storageSession.mode() !== 'personal') return
   setKnownWorkText(text, undefined)
+}
+
+/** #818 part C — a personal session with no session mark (the browser had no
+ *  room for one) cannot tell another tab's "Delete work data" from the mark. It
+ *  asks here instead: does the browser's work record now hold exactly `emptied`
+ *  (the record a deletion leaves), while this page last read or wrote something
+ *  else? That is a deletion, or another tab's New: the two cannot be told
+ *  apart, so nothing of this page is dropped. The page goes into conflict as
+ *  after a refused save, and stays refused also with nothing of its own to
+ *  save (`staleOnScreen`): the diagram it shows is no longer the stored one,
+ *  and the person is told until they choose. `true` when that is so. A read;
+ *  never throws (`false`). */
+export function markStoredWorkEmptiedElsewhere(emptied: string): boolean {
+  try {
+    if (storageSession.mode() !== 'personal') return false
+    const known = knownWorkText()
+    if (known === undefined || known === emptied) return false
+    if (storagePort.getItem(STORAGE_KEY) !== emptied) return false
+    conflict = true
+    staleOnScreen = true
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** #818 — the browser's work record right now, for the person's choice after a

@@ -68,6 +68,11 @@ test('Reset all data: a removal refused after others succeeded keeps the step, s
   expect(before.filter((k) => !after.includes(k)), 'removed').toEqual(['loop-studio:storage-mode'])
   expect(after.filter((k) => !before.includes(k)), 'arrived').toEqual([])
   expect(after).toContain('loop-studio:graph:v1')
+  // #818 part C — the reset HAS begun, and its mark says so: this page stores
+  // nothing more (its port is closed), and the next start finishes the removal
+  // (the removal after a reload is in reset-delete-other-tabs.spec.ts)
+  expect(await page.evaluate(() => localStorage.getItem('loop-studio:session'))).toMatch(/^reset:[a-z0-9]{10}$/)
+  expect(await page.evaluate(() => (window as unknown as { __loop: { storage: { state: () => string } } }).__loop.storage.state())).toBe('closed')
 })
 
 /** every `Blob#text()` (a `File` is a `Blob`) rejects from here on */

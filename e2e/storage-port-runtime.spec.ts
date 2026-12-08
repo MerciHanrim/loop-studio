@@ -10,9 +10,11 @@ import { waitForAppReady, watchPage } from './support/appReady'
 // other side: it traps the browser's storage APIs BEFORE any product code
 // runs, records the call stack of every use, and requires
 //
-//   - before the gate is answered: exactly two reads, both of the mode key
-//     (the boot script in <head>, then the boot module through the port), and
-//     nothing else - no document, no author, no theme, no language;
+//   - before the gate is answered: exactly three reads - the mode key (the
+//     boot script in <head>), the session mark (#818 part C: the boot module
+//     through the port, to learn whether a reset was cut short), the mode key
+//     again (the boot module through the port) - and nothing else: no
+//     document, no author, no theme, no language;
 //   - in a personal browser: every call on every path (start-up, autosave, a
 //     preference, deleting, restoring after a reload, restoring from a share
 //     link) passes through `src/storage/storagePort.ts` or the boot door; the
@@ -20,7 +22,8 @@ import { waitForAppReady, watchPage } from './support/appReady'
 //     (#795), through the port, behind the gate;
 //   - in a temporary session: no call reaches `localStorage` at all, except
 //     the one write of the mode key when the person asked for it, and the
-//     browser's storage is byte for byte what it was before the session.
+//     browser's storage is byte for byte what it was before the session. (A
+//     temporary session makes no session mark: it goes by no stored data.)
 //
 // It uses the bare Playwright `test`, not the shared fixture: the fixture
 // answers the gate and pre-dismisses the guided tour by writing to
@@ -42,6 +45,14 @@ const TOUR = 'loop-studio/guided-tour/1'
 const LOCK = 'loop-studio:canvas-locked'
 const ANNOUNCED = 'loop-studio/whats-new/announced/1'
 const OPENED = 'loop-studio/whats-new/opened/1'
+/** #818 part C — the session mark: which reset or deletion the stored data last went through */
+const SESSION = 'loop-studio:session'
+/** what every page load reads before anything else, gate or not */
+const BEFORE_THE_GATE = [
+  ['getItem', MODE, 'boot'],
+  ['getItem', SESSION, 'port'],
+  ['getItem', MODE, 'port'],
+]
 
 /** Install the trap for every document this page loads, and keep the page on
  *  the local dev server: a generated share link names the PUBLIC address, and
@@ -188,28 +199,39 @@ test.describe('browser storage is reached through the port only, and only behind
     await trap(page, baseURL!)
     const { all, take, inPhase, brief } = phases()
 
-    // 0. the gate of a profile that never answered: on screen, with exactly two
+    // 0. the gate of a profile that never answered: on screen, with exactly three
     //    storage calls behind it - the boot script's read of the mode key, then
-    //    the boot module's read of the same key through the port. No document,
-    //    no author, no theme, no language.
+    //    the boot module's two reads through the port: the session mark (#818
+    //    part C) and the mode key. No document, no author, no theme, no language.
     await page.goto('/')
     await expect(gate(page)).toBeVisible()
     await expect(page.locator('.toolbar')).toHaveCount(0)
     const beforeGate = await take(page, 'gate')
-    expect(beforeGate.map(brief)).toEqual([
-      ['getItem', MODE, 'boot'],
-      ['getItem', MODE, 'port'],
-    ])
+    expect(beforeGate.map(brief)).toEqual(BEFORE_THE_GATE)
     expect(await htmlState(page)).toEqual({ lang: 'en', theme: null })
 
-    // 1. personal browser, remembered: the mode key is written, the stores read
-    //    their keys, and the default document is saved with no action
+    // 1. personal browser, remembered: the session gets its id (#818 part C),
+    //    the mode key is written, the stores read their keys, and the default
+    //    document is saved with no action
     await answerGate(page, 'personal', true)
     await appUp(page)
     await seen(page, 'setItem', GRAPH)
     await take(page, 'start-up')
-    expect(all.filter((c) => c.phase === 'start-up')[0] && brief(all.filter((c) => c.phase === 'start-up')[0]!)).toEqual(['setItem', MODE, 'port'])
+    // the answer's own calls, up to the mode key: no mark is there, nor a reset's
+    // mark in the work record's key (the record may be looked at now: the gate
+    // was answered), so an id is made; then the mode key, written like every
+    // write of a personal session after a look that the mark is still this page's
+    const startUp = all.filter((c) => c.phase === 'start-up')
+    const modeWrite = startUp.findIndex((c) => c.op === 'setItem' && c.key === MODE)
+    expect(startUp.slice(0, modeWrite + 1).map(brief)).toEqual([
+      ['getItem', SESSION, 'port'],
+      ['getItem', GRAPH, 'port'],
+      ['setItem', SESSION, 'port'],
+      ['getItem', SESSION, 'port'],
+      ['setItem', MODE, 'port'],
+    ])
     expect(inPhase('start-up', 'setItem', MODE)).toBe(1)
+    expect(inPhase('start-up', 'setItem', SESSION)).toBe(1)
     expect(inPhase('start-up', 'getItem', GRAPH)).toBeGreaterThan(0)
     expect(inPhase('start-up', 'setItem', GRAPH)).toBeGreaterThan(0)
     // 2026-10 - the in-app release notes were removed: their two keys are
@@ -364,8 +386,8 @@ test.describe('browser storage is reached through the port only, and only behind
     }, previous)
 
     // 0. the gate: in the BROWSER's language and the SYSTEM theme, not the
-    //    previous person's, with their label nowhere on the page, and two mode
-    //    reads behind it
+    //    previous person's, with their label nowhere on the page, and the two
+    //    mode reads and the session mark's read behind it
     await page.goto('/')
     await expect(gate(page)).toBeVisible()
     const before = await stored(page)
@@ -374,12 +396,10 @@ test.describe('browser storage is reached through the port only, and only behind
     await expect(page.locator('body')).not.toContainText('PreviousPersonWork')
     await expect(page.locator('body')).not.toContainText('Previous Person')
     // the seed's own writes and the `stored()` read above are the test's, not
-    // the app's: everything a module or the boot door did is the mode key
+    // the app's: everything a module or the boot door did is the mode key and
+    // the session mark (which this profile does not have)
     const appCalls = (await take(page, 'gate')).filter((c) => c.viaPort || c.viaBoot)
-    expect(appCalls.map(brief)).toEqual([
-      ['getItem', MODE, 'boot'],
-      ['getItem', MODE, 'port'],
-    ])
+    expect(appCalls.map(brief)).toEqual(BEFORE_THE_GATE)
 
     // 1. temporary, remembered: the app starts from nothing - English, the
     //    system theme, the sample document, an empty author - and the one write
@@ -425,10 +445,7 @@ test.describe('browser storage is reached through the port only, and only behind
     await expect.poll(() => page.evaluate(() => location.hash)).toBe('')
     await page.waitForTimeout(700)
     const shared = (await take(page, 'share')).filter((c) => c.viaPort || c.viaBoot)
-    expect(shared.map(brief)).toEqual([
-      ['getItem', MODE, 'boot'],
-      ['getItem', MODE, 'port'],
-    ])
+    expect(shared.map(brief)).toEqual(BEFORE_THE_GATE)
     expect(await stored(page)).toEqual([...before, [MODE, 'temporary']].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)))
 
     // 4. a reload keeps nothing of the session and reads nothing of the previous person
@@ -439,10 +456,7 @@ test.describe('browser storage is reached through the port only, and only behind
     await expect(page.locator('body')).not.toContainText('PreviousPersonWork')
     expect(await htmlState(page)).toEqual({ lang: 'en', theme: null })
     const reload = (await take(page, 'reload')).filter((c) => c.viaPort || c.viaBoot)
-    expect(reload.map(brief)).toEqual([
-      ['getItem', MODE, 'boot'],
-      ['getItem', MODE, 'port'],
-    ])
+    expect(reload.map(brief)).toEqual(BEFORE_THE_GATE)
 
     // nothing was ever anything but localStorage, and no call from the app's
     // own code (a module frame) bypassed the port: the direct calls on record
