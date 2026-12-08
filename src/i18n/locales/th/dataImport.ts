@@ -150,6 +150,9 @@ const dataImport = {
   'import.issue.empty-number': 'เซลล์นี้ว่างเปล่า ใส่ตัวเลข หรือตั้งคอลัมน์นี้เป็น ข้าม',
   'import.issue.invalid-number':
     '“{value}” ไม่ใช่ตัวเลข ลบตัวคั่นหลักพัน สัญลักษณ์สกุลเงิน และเครื่องหมาย % ออก เช่น 4900',
+  'import.refresh.missingRefs': 'การอ้างถึงตารางซึ่งไม่มีในเอกสารนี้: {count}',
+  'import.refresh.missingRef.line': '{table} คอลัมน์ {header}',
+  'import.issue.missing-foreign-key-table': 'ตารางที่คอลัมน์นี้อ้างถึงไม่มีในเอกสารนี้ จึงตรวจสอบคีย์ “{value}” ไม่ได้ เว้นเซลล์นี้ว่างไว้เพื่อรีเฟรชตาราง',
   'import.issue.orphan-foreign-key': 'ไม่มีแถวใดในตารางปลายทางที่มีคีย์ “{value}”',
   'import.issue.missing-fk-target':
     'คอลัมน์คีย์นอกนี้ยังไม่มีตารางปลายทาง เลือกตารางที่อ้างถึงได้ใต้หัวคอลัมน์',

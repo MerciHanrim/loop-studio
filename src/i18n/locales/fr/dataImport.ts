@@ -178,6 +178,9 @@ const dataImport = {
     'Cette cellule est vide. Saisissez un nombre, ou réglez la colonne sur « Ignorer ».',
   'import.issue.invalid-number':
     '« {value} » n’est pas un nombre. Retirez les séparateurs de milliers, les symboles monétaires et %, par exemple 4900.',
+  'import.refresh.missingRefs': 'Références à un tableau absent de ce document : {count}',
+  'import.refresh.missingRef.line': '{table}, colonne {header}',
+  'import.issue.missing-foreign-key-table': 'Le tableau auquel cette colonne renvoie est absent de ce document : la clé {value} ne peut donc pas être vérifiée. Laissez cette cellule vide pour actualiser le tableau.',
   'import.issue.orphan-foreign-key':
     'Aucune ligne du tableau cible n’a la clé « {value} ».',
   'import.issue.missing-fk-target':

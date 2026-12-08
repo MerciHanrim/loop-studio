@@ -93,6 +93,44 @@ describe('validateRefreshSnapshot -- per-cell rules reused from validateDrafts',
     const r = validateRefreshSnapshot([items, pool], pool.sourceTableId, [['pool_key', 'item_key'], ['p1', 'itm_NOPE']], 1, 0, [])
     expect(!r.ok && r.errors.some((e) => e.code === 'orphan-foreign-key')).toBe(true)
   })
+
+  // Review of #823 — the table the column refers to is not in the document (a
+  // document opened without the tables past the limit). The cell was refused
+  // with "No row in the target table has the key …", about a table that is not
+  // there. It is refused as before, and the issue now says which of the two it is.
+  describe('a foreign key whose table is not in the document', () => {
+    const pool = table({
+      sourceTableId: 'srctable_pool',
+      label: 'Pool',
+      columns: [
+        { sourceColumnId: 'col_key2', role: 'key', header: 'pool_key' },
+        { sourceColumnId: 'col_fk', role: 'foreignKey', header: 'item_key', refTableId: 'srctable_items' },
+      ],
+      rows: [{ sourceKey: 'p1', number: {}, label: {}, foreignKey: { col_fk: 'itm_a' } }],
+    })
+
+    it('a cell with a value is refused, and the issue says the TABLE is missing, with the cell it is about', () => {
+      const r = validateRefreshSnapshot([pool], pool.sourceTableId, [['pool_key', 'item_key'], ['p1', 'itm_a'], ['p2', ''], ['p3', 'itm_b']], 1, 0, [])
+      if (r.ok) throw new Error('expected a refusal')
+      expect(r.errors.map((e) => e.code)).toEqual(['missing-foreign-key-table', 'missing-foreign-key-table'])
+      expect(r.errors[0]).toMatchObject({ rowIndex: 0, sourceColumnId: 'col_fk', incomingColumnIndex: 1, detail: { value: 'itm_a', header: 'item_key' } })
+      expect(r.errors[1]).toMatchObject({ rowIndex: 2, detail: { value: 'itm_b' } })
+      const text = t('import.issue.missing-foreign-key-table' as MessageKey, { value: 'itm_a' })
+      expect(text).toBe('The table this column refers to is not in this document, so the key "itm_a" cannot be checked. Leave this cell empty to refresh the table.')
+    })
+
+    it('every cell of the column empty: the refresh is not refused for it', () => {
+      const r = validateRefreshSnapshot([pool], pool.sourceTableId, [['pool_key', 'item_key'], ['p1', ''], ['p2', '']], 1, 0, [])
+      expect(r.ok).toBe(true)
+    })
+
+    it('the table is there and the row is not: the other message, as before', () => {
+      const items = table({ sourceTableId: 'srctable_items' })
+      const r = validateRefreshSnapshot([items, pool], pool.sourceTableId, [['pool_key', 'item_key'], ['p1', 'itm_NOPE']], 1, 0, [])
+      if (r.ok) throw new Error('expected a refusal')
+      expect(r.errors.map((e) => e.code)).toEqual(['orphan-foreign-key'])
+    })
+  })
 })
 
 // Review P3 — a refresh issue carries what the wizard needs to say WHICH cell:

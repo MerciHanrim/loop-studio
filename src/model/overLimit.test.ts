@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { overLimitDoc, overLimitDocText, parameterId, parameterName, tableId, tableName } from '../../test/over-limit.fixture'
+import { overLimitDoc, overLimitDocText, parameterId, parameterName, referenceColumnId, tableId, tableName } from '../../test/over-limit.fixture'
 import { storageSession } from '../storage/storagePort'
-import { parametersFromTables, parametersWithoutTable } from './dataImportOrphans'
+import { parametersFromTables, parametersWithoutTable, referencesWithoutTable } from './dataImportOrphans'
 import {
   DI_LABEL_MAX,
   DI_TABLES_MAX,
@@ -16,6 +16,7 @@ import {
   overLimitOfText,
   readStoredRecord,
   saveToStorage,
+  serialize,
 } from './serialize'
 
 // issue #823 — a document with more imported tables than a document keeps (64).
@@ -90,6 +91,7 @@ describe('what a read says about a document past the limit (#823)', () => {
         { id: parameterId(65), label: parameterName(65) },
         { id: parameterId(66), label: parameterName(66) },
       ],
+      references: [],
     })
   })
 
@@ -135,6 +137,68 @@ describe('the Parameters whose table is not in the document (#823)', () => {
   })
 })
 
+// Review of #823 — a table that STAYS can refer to one that is left out: a
+// foreign-key column holds the id of its target table. The table is read as it
+// is, so the read names each such column for the screens to show.
+describe('the columns of tables that stay which refer to a table left out (#823, review)', () => {
+  // T64 refers to T65 twice and to T66 once; T02 refers to T01 (both stay);
+  // T66 refers to T65 (both left out)
+  const REFS = [
+    { from: 64, header: 'customer', to: 65, value: 'a' },
+    { from: 64, header: 'payer', to: 65 },
+    { from: 2, header: 'parent', to: 1, value: 'a' },
+    { from: 3, header: 'region', to: 66, value: 'a' },
+    { from: 66, header: 'inner', to: 65, value: 'a' },
+  ]
+
+  it('each such column is named on its own: its table, its header and the table left out, in table order then column order', () => {
+    const over = overLimitOfText(overLimitDocText(66, [], REFS))!
+    expect(over.references).toEqual([
+      { sourceTableId: tableId(3), table: tableName(3), sourceColumnId: referenceColumnId('region'), column: 'region', refTableId: tableId(66), target: { sourceTableId: tableId(66), label: tableName(66) } },
+      { sourceTableId: tableId(64), table: tableName(64), sourceColumnId: referenceColumnId('customer'), column: 'customer', refTableId: tableId(65), target: { sourceTableId: tableId(65), label: tableName(65) } },
+      { sourceTableId: tableId(64), table: tableName(64), sourceColumnId: referenceColumnId('payer'), column: 'payer', refTableId: tableId(65), target: { sourceTableId: tableId(65), label: tableName(65) } },
+    ])
+  })
+
+  it('a column with no value in any row is still named: the column is what refers to the table', () => {
+    const over = overLimitOfText(overLimitDocText(65, [], [{ from: 1, header: 'owner', to: 65 }]))!
+    expect(over.references.map((r) => [r.table, r.column, r.target.label])).toEqual([[tableName(1), 'owner', tableName(65)]])
+  })
+
+  it('no such column: the list is empty, also when a table that stays refers to another that stays', () => {
+    expect(overLimitOfText(overLimitDocText(65))!.references).toEqual([])
+    expect(overLimitOfText(overLimitDocText(65, [], [{ from: 2, header: 'parent', to: 1, value: 'a' }]))!.references).toEqual([])
+  })
+
+  it('the read changes nothing: the column keeps its target id and the row its reference', () => {
+    const doc = deserialize(overLimitDocText(66, [], REFS))
+    const t64 = doc.dataImports.find((t) => t.sourceTableId === tableId(64))!
+    expect(t64.columns.filter((c) => c.role === 'foreignKey')).toEqual([
+      { sourceColumnId: referenceColumnId('customer'), role: 'foreignKey', header: 'customer', refTableId: tableId(65) },
+      { sourceColumnId: referenceColumnId('payer'), role: 'foreignKey', header: 'payer', refTableId: tableId(65) },
+    ])
+    expect(t64.rows[0].foreignKey).toEqual({ [referenceColumnId('customer')]: 'a' })
+  })
+
+  it('after the open, the document alone still names them: the columns whose table it does not hold', () => {
+    const doc = deserialize(overLimitDocText(66, [], REFS))
+    expect(referencesWithoutTable(doc.dataImports).map((r) => [r.table, r.column, r.refTableId])).toEqual([
+      [tableName(3), 'region', tableId(66)],
+      [tableName(64), 'customer', tableId(65)],
+      [tableName(64), 'payer', tableId(65)],
+    ])
+    // and a document that holds every table it refers to names none
+    expect(referencesWithoutTable(deserialize(overLimitDocText(DI_TABLES_MAX, [], [{ from: 2, header: 'parent', to: 1, value: 'a' }])).dataImports)).toEqual([])
+  })
+
+  it('a text written again from the opened document names the same columns: nothing was taken out on the way', () => {
+    const doc = deserialize(overLimitDocText(66, [], REFS))
+    const again = deserialize(serialize(doc))
+    expect(referencesWithoutTable(again.dataImports)).toEqual(referencesWithoutTable(doc.dataImports))
+    expect(referencesWithoutTable(again.dataImports)).toHaveLength(3)
+  })
+})
+
 describe('a saved diagram past the limit is held until the person chooses (#823)', () => {
   class Mem {
     m = new Map<string, string>()
@@ -164,6 +228,7 @@ describe('a saved diagram past the limit is held until the person chooses (#823)
       total: 65,
       tables: [{ sourceTableId: tableId(65), label: tableName(65) }],
       parameters: [{ id: parameterId(65), label: parameterName(65) }],
+      references: [],
     })
     expect(classifyStoredText(overLimitDocText(DI_TABLES_MAX)).kind).toBe('ok')
   })

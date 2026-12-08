@@ -173,6 +173,9 @@ const dataImport = {
     'Diese Zelle ist leer. Geben Sie eine Zahl ein oder stellen Sie die Spalte auf „Ignorieren“.',
   'import.issue.invalid-number':
     '"{value}" ist keine Zahl. Entfernen Sie Tausendertrennzeichen, Währungssymbole und %, zum Beispiel 4900.',
+  'import.refresh.missingRefs': 'Verweise auf eine Tabelle, die nicht in diesem Dokument ist: {count}',
+  'import.refresh.missingRef.line': '{table}, Spalte {header}',
+  'import.issue.missing-foreign-key-table': 'Die Tabelle, auf die diese Spalte verweist, ist nicht in diesem Dokument, daher kann der Schlüssel "{value}" nicht geprüft werden. Lassen Sie diese Zelle leer, um die Tabelle zu aktualisieren.',
   'import.issue.orphan-foreign-key':
     'Keine Zeile in der Zieltabelle hat den Schlüssel "{value}".',
   'import.issue.missing-fk-target':

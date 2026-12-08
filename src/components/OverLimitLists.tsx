@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { useT } from '../i18n'
 import type { OverLimitRead } from '../model/serialize'
 import { overLimitName } from '../ui/overLimitPrompt'
+import { overLimitReferenceLine } from '../ui/overLimitReferenceLine'
 
 // issue #823 — what a diagram with more imported tables than a document keeps
 // would open without: the tables past the limit and the Parameters made from
@@ -53,6 +54,20 @@ export function OverLimitLists({ over }: { over: OverLimitRead }) {
         items={over.parameters.map((parameter) => ({ key: parameter.id, name: overLimitName(parameter) }))}
       />
       {over.parameters.length > 0 ? <p className="overlimit__note">{t('recovery.overLimit.parametersNote')}</p> : null}
+      {/* review of #823 — a table that STAYS and refers to one left out: each
+          such column, with the three names; shown only when there is one */}
+      {over.references.length > 0 ? (
+        <>
+          <NameList
+            kind="references"
+            head={t('recovery.overLimit.references', { count: over.references.length })}
+            items={over.references.map((reference) => ({ key: `${reference.sourceTableId}/${reference.sourceColumnId}`, name: overLimitReferenceLine(reference) }))}
+          />
+          <p className="overlimit__note" data-over-limit-note="references">
+            {t('overLimit.references.note')}
+          </p>
+        </>
+      ) : null}
     </div>
   )
 }

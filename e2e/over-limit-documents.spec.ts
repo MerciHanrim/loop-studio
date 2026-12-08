@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Browser, Page } from '@playwright/test'
-import { overLimitDocText, parameterId, parameterName, tableId, tableName } from '../test/over-limit.fixture'
+import { overLimitDocText, parameterId, parameterName, referenceColumnId, tableId, tableName } from '../test/over-limit.fixture'
 import { expect, openApp, resetAll, seedPersonalBrowser, test } from './support/loop'
 
 // issue #823 (read side) — a diagram that holds more imported tables than a
@@ -241,6 +241,161 @@ test.describe('#823 — a saved diagram with more imported tables than a documen
     expect(await tableNames(page)).toHaveLength(64)
     await openManage(page)
     await expect(orphans(page)).toHaveCount(0)
+    await expect(manageDialog(page).locator('[data-import-missing-refs]')).toHaveCount(0)
+  })
+})
+
+// Review (Lumi, 2026-12-08) — a table that STAYS can refer to one that is left
+// out: a foreign-key column holds its target table's id. Seen on the real
+// screens with product-made files: the table stays as it is, a refresh of it is
+// refused while a row still holds a reference, and a refresh that changes those
+// references re-makes the labels that took a name from the missing table. So
+// each such column is named, with its table and the table left out, on the
+// recovery screen, in the confirmation, in the question a file or a link asks,
+// and after the open in Manage (there without the missing table's name: the
+// document does not hold it). The refresh's refusal says the table is not in
+// the document. Nothing changes a column or a row.
+test.describe('#823, review — a table that stays and refers to a table left out', () => {
+  // T64 refers to T65 in two columns, one with a value in its row and one
+  // empty; T02 refers to T01 (both stay), which is never said
+  const REFS = [
+    { from: 64, header: 'customer', to: 65, value: 'a' },
+    { from: 64, header: 'payer', to: 65 },
+    { from: 2, header: 'parent', to: 1, value: 'a' },
+  ]
+  const OVER_REFS = overLimitDocText(65, [1, 64, 65], REFS)
+  // a line holds names of the person's own inside one sentence, each isolated
+  const iso = (s: string) => `⁨${s}⁩`
+  const LINES = [
+    `${iso(tableName(64))}, column ${iso('customer')}: refers to ${iso(T65)}`,
+    `${iso(tableName(64))}, column ${iso('payer')}: refers to ${iso(T65)}`,
+  ]
+  const NOTE =
+    'These tables stay as they are. While a row still refers to the missing table, a refresh of the table is refused. A refresh that changes those references can change the labels that were made automatically.'
+  const missingRefs = (page: Page) => manageDialog(page).locator('[data-import-missing-refs]')
+  const refreshDialog = (page: Page) => page.getByRole('dialog', { name: /^Refresh "/ })
+  type Tables = { __loop: { dataImport: { getState: () => { tables: { sourceTableId: string; columns: unknown[]; rows: unknown[] }[] } } } }
+  const table64 = (page: Page) =>
+    page.evaluate((id) => {
+      const held = (window as unknown as Tables).__loop.dataImport.getState().tables.find((t) => t.sourceTableId === id)
+      return held ? { columns: held.columns, rows: held.rows } : null
+    }, tableId(64))
+  /** T64 as it was read: both columns still refer to T65, the row keeps its reference */
+  const T64_AS_READ = {
+    columns: [
+      { sourceColumnId: 'srccol_k', role: 'key', header: 'k' },
+      { sourceColumnId: 'srccol_n', role: 'number', header: 'n' },
+      { sourceColumnId: referenceColumnId('customer'), role: 'foreignKey', header: 'customer', refTableId: tableId(65) },
+      { sourceColumnId: referenceColumnId('payer'), role: 'foreignKey', header: 'payer', refTableId: tableId(65) },
+    ],
+    rows: [{ sourceKey: 'a', number: { srccol_n: 64 }, label: {}, foreignKey: { [referenceColumnId('customer')]: 'a' } }],
+  }
+  /** Manage names the two columns of T64, each on its own line, and what follows */
+  async function expectManageNamesTheColumns(page: Page): Promise<void> {
+    await openManage(page)
+    await expect(missingRefs(page).locator('[data-name-list-count="missing-refs"]')).toHaveText('References to a table not in this document: 2')
+    await expect(missingRefs(page).locator('[data-name-list="missing-refs"] li')).toHaveText([
+      `${iso(tableName(64))}, column ${iso('customer')}`,
+      `${iso(tableName(64))}, column ${iso('payer')}`,
+    ])
+    await expect(missingRefs(page)).toContainText(NOTE)
+    await page.keyboard.press('Escape')
+    await expect(manageDialog(page)).toBeHidden()
+  }
+
+  test('the recovery screen and its confirmation name each column: the table that stays, the column and the table left out', async ({ page }) => {
+    await seedRecord(page, OVER_REFS)
+    await page.goto('/')
+    await expect(screen(page)).toBeVisible()
+    await expect(screen(page).locator('[data-name-list-count="references"]')).toHaveText('References from tables that stay to a table left out: 2')
+    await expect(screen(page).locator('[data-name-list="references"] li')).toHaveText(LINES)
+    await expect(screen(page).locator('[data-over-limit-note="references"]')).toHaveText(NOTE)
+    await screen(page).getByRole('button', { name: 'Open without the last tables (1)…' }).click()
+    const dialog = confirmDialog(page)
+    await expect(dialog.locator('[data-name-list-count="references"]')).toHaveText('References from tables that stay to a table left out: 2')
+    await expect(dialog.locator('[data-name-list="references"] li')).toHaveText(LINES)
+    await expect(dialog.locator('[data-over-limit-note="references"]')).toHaveText(NOTE)
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    expect(await record(page)).toBe(OVER_REFS)
+  })
+
+  test('a diagram with no such column says nothing about references, on the screen and in the confirmation', async ({ page }) => {
+    await seedRecord(page, overLimitDocText(65, [1, 64, 65], [{ from: 2, header: 'parent', to: 1, value: 'a' }]))
+    await page.goto('/')
+    await expect(screen(page).locator('[data-name-list-count="tables"]')).toHaveText('Tables that would be left out: 1')
+    await expect(screen(page).locator('[data-name-list-count="references"]')).toHaveCount(0)
+    await expect(screen(page).locator('[data-over-limit-note="references"]')).toHaveCount(0)
+    await screen(page).getByRole('button', { name: 'Open without the last tables (1)…' }).click()
+    await expect(confirmDialog(page).locator('[data-name-list-count="tables"]')).toBeVisible()
+    await expect(confirmDialog(page).locator('[data-name-list-count="references"]')).toHaveCount(0)
+  })
+
+  test('opened: the table and its references are as they were, and Manage names each column, also after a reload', async ({ page }) => {
+    await seedRecord(page, OVER_REFS)
+    await page.goto('/')
+    await screen(page).getByRole('button', { name: 'Open without the last tables (1)…' }).click()
+    await confirmDialog(page).getByRole('button', { name: 'Open without them' }).click()
+    await appReady(page)
+    await expectOpenedWithout65(page)
+    expect(await table64(page)).toEqual(T64_AS_READ)
+    await expectManageNamesTheColumns(page)
+    await expectManageNamesIt(page) // the Parameters' list is still its own block
+    await expect.poll(() => storedTables(page)).toBe(64)
+    await page.reload()
+    await appReady(page)
+    await expect(page.locator('[data-recovery]')).toHaveCount(0)
+    expect(await table64(page)).toEqual(T64_AS_READ)
+    await expectManageNamesTheColumns(page)
+  })
+
+  test('a refresh of that table: refused while a row refers to the missing table, in words that say the table is not in the document; with the cells empty it goes through', async ({ page }) => {
+    await seedRecord(page, OVER_REFS)
+    await page.goto('/')
+    await screen(page).getByRole('button', { name: 'Open without the last tables (1)…' }).click()
+    await confirmDialog(page).getByRole('button', { name: 'Open without them' }).click()
+    await appReady(page)
+    const refresh64 = async (text: string) => {
+      await openManage(page)
+      // a table's name sits in an input, so its row is taken by place: T64 is the 64th
+      await manageDialog(page).locator('.import__binding').nth(63).getByRole('button', { name: 'Refresh…' }).click()
+      await refreshDialog(page).getByPlaceholder('Paste CSV or TSV text here').fill(text)
+      await refreshDialog(page).getByRole('button', { name: 'Next' }).click()
+    }
+    // the same sheet: the row still refers to T65
+    await refresh64('k,n,customer,payer\na,64,a,')
+    const errors = refreshDialog(page).locator('ul.import__error li')
+    await expect(errors).toHaveCount(1)
+    await expect(errors).toContainText(`The table this column refers to is not in this document, so the key "${iso('a')}" cannot be checked. Leave this cell empty to refresh the table.`)
+    await expect(errors).not.toContainText('No row in the target table')
+    await expect(refreshDialog(page).getByRole('button', { name: 'Commit refresh' })).toHaveCount(0)
+    expect(await table64(page)).toEqual(T64_AS_READ) // nothing was changed by the refusal
+    await page.keyboard.press('Escape')
+    await expect(refreshDialog(page)).toBeHidden()
+    if (await manageDialog(page).isVisible()) {
+      await page.keyboard.press('Escape')
+      await expect(manageDialog(page)).toBeHidden()
+    }
+    // the reference cells empty: nothing to refuse
+    await refresh64('k,n,customer,payer\na,64,,')
+    await expect(refreshDialog(page).getByRole('button', { name: 'Commit refresh' })).toBeVisible()
+    await expect(refreshDialog(page).locator('ul.import__error li')).toHaveCount(0)
+  })
+
+  test('a file: the question names each column too, and after OK Manage names them', async ({ page }) => {
+    await openApp(page)
+    await resetAll(page)
+    const asked = page.waitForEvent('dialog')
+    await page.locator('input[type=file][accept*="json"]').first().setInputFiles({ name: 'over.json', mimeType: 'application/json', buffer: Buffer.from(OVER_REFS, 'utf8') })
+    const dialog = await asked
+    const lines = dialog.message().split('\n')
+    await dialog.accept()
+    const head = lines.indexOf('References from tables that stay to a table left out: 2')
+    expect(head).toBeGreaterThan(-1)
+    expect(lines.slice(head + 1, head + 3)).toEqual(LINES.map((l) => `- ${l}`))
+    expect(lines.at(-1)).toBe(NOTE)
+    await expect.poll(() => tableNames(page).then((n) => n.length)).toBe(64)
+    expect(await table64(page)).toEqual(T64_AS_READ)
+    await expectManageNamesTheColumns(page)
   })
 })
 

@@ -1,7 +1,8 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { useT } from '../../i18n'
 import { buildChangeProposalCsv } from '../../model/dataImportExportCsv'
-import { parametersWithoutTable } from '../../model/dataImportOrphans'
+import { isolateAuto } from '../../i18n/bidiIsolate'
+import { parametersWithoutTable, referencesWithoutTable } from '../../model/dataImportOrphans'
 import { DI_LABEL_MAX } from '../../model/serialize'
 import { useDataImportStore } from '../../store/dataImportStore'
 import { useGraphStore } from '../../store/graphStore'
@@ -98,6 +99,7 @@ export function DataImportRefreshMenu({
   const hostNodes = useGraphStore((s) => s.nodes)
   // #823 — the Parameters that name a table this document does not hold
   const orphans = useMemo(() => (open ? parametersWithoutTable(hostNodes, tables) : []), [open, hostNodes, tables])
+  const missingRefs = useMemo(() => (open ? referencesWithoutTable(tables) : []), [open, tables])
   // #334 — a rename and a refresh change the document; the CSV export does not
   const editLocked = useUiStore((s) => s.canvasLocked)
 
@@ -177,6 +179,26 @@ export function DataImportRefreshMenu({
                 items={orphans.map((parameter) => ({ key: parameter.id, name: overLimitName(parameter) }))}
               />
               <p className="overlimit__note">{t('import.refresh.orphansNote')}</p>
+            </div>
+          ) : null}
+          {/* review of #823 — a table that is here and refers to one that is
+              not: each such column, by table and header. The name of the table
+              it refers to is not in the document any more, so it cannot be
+              shown here. Nothing changes the column or its rows. */}
+          {missingRefs.length > 0 ? (
+            <div className="overlimit" data-import-missing-refs>
+              <NameList
+                kind="missing-refs"
+                head={t('import.refresh.missingRefs', { count: missingRefs.length })}
+                items={missingRefs.map((reference) => ({
+                  key: `${reference.sourceTableId}/${reference.sourceColumnId}`,
+                  name: t('import.refresh.missingRef.line', {
+                    table: isolateAuto(reference.table.trim() !== '' ? reference.table : reference.sourceTableId),
+                    header: isolateAuto(reference.column),
+                  }),
+                }))}
+              />
+              <p className="overlimit__note">{t('overLimit.references.note')}</p>
             </div>
           ) : null}
         </div>

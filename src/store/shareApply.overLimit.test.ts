@@ -64,6 +64,45 @@ describe('the question about a document past the table limit (#823)', () => {
     doc.dataImports[64].label = ''
     expect(overLimitPrompt(overLimitOfText(JSON.stringify(doc))!, 'file').split('\n')).toContain(`- ${iso(tableId(65))}`)
   })
+
+  // review of #823 — a table that stays and refers to one left out
+  it('a table that stays and refers to one left out: each column is a line with the table, the column and the table left out, then what follows from it', () => {
+    const refs = [
+      { from: 64, header: 'customer', to: 65, value: 'a' },
+      { from: 64, header: 'payer', to: 65 },
+      { from: 2, header: 'parent', to: 1, value: 'a' }, // both stay: not said
+    ]
+    const text = overLimitPrompt(overLimitOfText(overLimitDocText(65, [65], refs))!, 'file')
+    const lines = text.split('\n')
+    const head = lines.indexOf('References from tables that stay to a table left out: 2')
+    expect(head).toBeGreaterThan(lines.indexOf('Parameters made from those tables: 1'))
+    expect(lines.slice(head + 1, head + 3)).toEqual([
+      `- ${iso(tableName(64))}, column ${iso('customer')}: refers to ${iso(tableName(65))}`,
+      `- ${iso(tableName(64))}, column ${iso('payer')}: refers to ${iso(tableName(65))}`,
+    ])
+    expect(text).not.toContain('parent')
+    expect(lines.at(-1)).toBe(
+      'These tables stay as they are. While a row still refers to the missing table, a refresh of the table is refused. A refresh that changes those references can change the labels that were made automatically.',
+    )
+  })
+
+  it('no such column: nothing is said about references', () => {
+    const text = overLimitPrompt(overLimitOfText(overLimitDocText(65, [65], [{ from: 2, header: 'parent', to: 1, value: 'a' }]))!, 'file')
+    expect(text).not.toMatch(/References from tables/)
+    expect(text).not.toMatch(/These tables stay as they are/)
+  })
+
+  it('a long list of references names the first few and counts the rest; a table with no name is named by its id', () => {
+    const refs = Array.from({ length: OVER_LIMIT_NAMES_SHOWN + 2 }, (_, k) => ({ from: k + 1, header: `ref${k + 1}`, to: 65 }))
+    const doc = JSON.parse(overLimitDocText(65, [], refs)) as { dataImports: { label: string }[] }
+    doc.dataImports[0].label = ''
+    doc.dataImports[64].label = ''
+    const lines = overLimitPrompt(overLimitOfText(JSON.stringify(doc))!, 'file').split('\n')
+    const head = lines.indexOf(`References from tables that stay to a table left out: ${OVER_LIMIT_NAMES_SHOWN + 2}`)
+    expect(lines[head + 1]).toBe(`- ${iso(tableId(1))}, column ${iso('ref1')}: refers to ${iso(tableId(65))}`)
+    expect(lines.slice(head + 1).filter((l) => l.startsWith('- '))).toHaveLength(OVER_LIMIT_NAMES_SHOWN)
+    expect(lines[head + 1 + OVER_LIMIT_NAMES_SHOWN]).toBe('… and 2 more')
+  })
 })
 
 describe('the questions before a shared document opens, in order (#823)', () => {

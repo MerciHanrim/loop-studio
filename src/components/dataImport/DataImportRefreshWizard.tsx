@@ -67,6 +67,7 @@ const REFRESH_ISSUE_KEY: Record<RefreshIssueCode, MessageKey> = {
   'empty-number': 'import.issue.empty-number',
   'invalid-number': 'import.issue.invalid-number',
   'orphan-foreign-key': 'import.issue.orphan-foreign-key',
+  'missing-foreign-key-table': 'import.issue.missing-foreign-key-table',
   'round-trip-mismatch': 'import.issue.round-trip-mismatch',
 }
 // `Extract<..., {ok:false}>['reason']` (not a hand-typed union) so a new

@@ -44,7 +44,7 @@ import { canonicalDocTime, readDocTime, type DocTime } from './units'
 import { anyFieldUnit, stripFieldUnits } from './engineValues'
 import { canonicalTimetable, readTimetables, type Timetable } from './timetable'
 import { canonicalPhase, readPhases, type DocPhase } from './phases'
-import { parametersFromTables, type ParameterRef } from './dataImportOrphans'
+import { parametersFromTables, referencesToTables, type ParameterRef, type TableReferenceRef } from './dataImportOrphans'
 export type { DocPhase } from './phases'
 export type { ModelSemanticsVersion } from './modelVersion'
 export type { ResourceKindDecl } from './kinds'
@@ -1244,15 +1244,28 @@ export type StoredRecordRead =
 /** issue #823 — a record that reads, but holds more imported tables than a read
  *  keeps: how many it holds, the ones a read would leave out, and the Parameters
  *  that came from those. */
-export type OverLimitRead = { total: number; tables: LeftOutTable[]; parameters: ParameterRef[] }
+export type OverLimitRead = {
+  total: number
+  tables: LeftOutTable[]
+  parameters: ParameterRef[]
+  /** review of #823 — the foreign-key columns of the tables that STAY which
+   *  refer to one of the tables left out, each with that table's name: one
+   *  entry per column */
+  references: OverLimitReference[]
+}
+/** a foreign-key column of a table that stays, and the table left out it refers to */
+export type OverLimitReference = TableReferenceRef & { readonly target: LeftOutTable }
 
 /** issue #823 — the same for a document just read (`null` inside the limit) */
 export function overLimitOf(doc: Pick<ReturnType<typeof deserialize>, 'nodes' | 'dataImports' | 'dataImportsLeftOut'>): OverLimitRead | null {
   if (doc.dataImportsLeftOut.length === 0) return null
+  const leftOut = new Map(doc.dataImportsLeftOut.map((t) => [t.sourceTableId, t]))
+  const leftOutIds = new Set(leftOut.keys())
   return {
     total: doc.dataImports.length + doc.dataImportsLeftOut.length,
     tables: doc.dataImportsLeftOut,
-    parameters: parametersFromTables(doc.nodes, new Set(doc.dataImportsLeftOut.map((t) => t.sourceTableId))),
+    parameters: parametersFromTables(doc.nodes, leftOutIds),
+    references: referencesToTables(doc.dataImports, leftOutIds).map((r) => ({ ...r, target: leftOut.get(r.refTableId)! })),
   }
 }
 

@@ -7,6 +7,10 @@
 // from table `i` is named `T<i> · a · n` and carries that table's id, the row
 // key and the column id, as an import writes them. `Plain` is a Parameter that
 // came from no table.
+//
+// `references` adds foreign-key columns (review of #823): table `from` gets a
+// column headed `header` that refers to table `to`, and its one row holds
+// `value` there, as an import writes it (no `value`: the cell is empty).
 
 const pad = (i: number): string => String(i).padStart(2, '0')
 
@@ -23,8 +27,12 @@ export type OverLimitFixtureDoc = {
   dataImports: { sourceTableId: string; label: string; columns: unknown[]; rows: unknown[] }[]
 }
 
+export type FixtureReference = { from: number; header: string; to: number; value?: string }
+export const referenceColumnId = (header: string): string => `srccol_fk_${header}`
+
 /** the document; `parametersOf` lists the tables that made a Parameter */
-export function overLimitDoc(count: number, parametersOf: readonly number[] = [1, 64, 65]): OverLimitFixtureDoc {
+export function overLimitDoc(count: number, parametersOf: readonly number[] = [1, 64, 65], references: readonly FixtureReference[] = []): OverLimitFixtureDoc {
+  const referencesOf = (i: number) => references.filter((r) => r.from === i)
   return {
     schema: 'loop-studio/graph',
     version: 1,
@@ -47,10 +55,19 @@ export function overLimitDoc(count: number, parametersOf: readonly number[] = [1
       columns: [
         { sourceColumnId: 'srccol_k', role: 'key', header: 'k' },
         { sourceColumnId: 'srccol_n', role: 'number', header: 'n' },
+        ...referencesOf(k + 1).map((r) => ({ sourceColumnId: referenceColumnId(r.header), role: 'foreignKey', header: r.header, refTableId: tableId(r.to) })),
       ],
-      rows: [{ sourceKey: 'a', number: { srccol_n: k + 1 }, label: {}, foreignKey: {} }],
+      rows: [
+        {
+          sourceKey: 'a',
+          number: { srccol_n: k + 1 },
+          label: {},
+          foreignKey: Object.fromEntries(referencesOf(k + 1).flatMap((r) => (r.value === undefined ? [] : [[referenceColumnId(r.header), r.value]]))),
+        },
+      ],
     })),
   }
 }
 
-export const overLimitDocText = (count: number, parametersOf?: readonly number[]): string => JSON.stringify(overLimitDoc(count, parametersOf))
+export const overLimitDocText = (count: number, parametersOf?: readonly number[], references?: readonly FixtureReference[]): string =>
+  JSON.stringify(overLimitDoc(count, parametersOf, references))
