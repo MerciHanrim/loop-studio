@@ -919,7 +919,7 @@ export function serialize(content: SerializeDoc, opts: SerializeOptions = {}): s
 /** why `deserialize` rejected a file — a CODE the UI maps to a localized
  *  message (`import.error.*`). `message` keeps the historical English text
  *  for logs / tests. */
-export type GraphFileErrorCode = 'invalid-json' | 'unexpected' | 'not-loop-studio' | 'missing-nodes-edges' | 'bad-node' | 'bad-timetable' | 'bad-run-rule' | 'bad-state-mode'
+export type GraphFileErrorCode = 'invalid-json' | 'unexpected' | 'not-loop-studio' | 'missing-nodes-edges' | 'bad-node' | 'bad-timetable' | 'bad-run-rule' | 'bad-state-mode' | 'bad-number'
 
 /** the state modes a document may carry (#645: the retired `node` is refused) */
 export const STATE_MODES: readonly StateMode[] = ['trigger', 'activator', 'label']
@@ -955,14 +955,34 @@ export class GraphFileError extends Error {
   stage?: string
   /** `bad-state-mode` — the connection and the mode it carries, for the message */
   edge?: { id: string; mode: string }
-  constructor(code: GraphFileErrorCode, message: string, table?: { id: string | null; row: number | null }, stage?: string, edge?: { id: string; mode: string }) {
+  /** `bad-number` — the Pool (its id and the label the file gives it) and the field, for the message */
+  number?: BadPoolNumber
+  constructor(code: GraphFileErrorCode, message: string, table?: { id: string | null; row: number | null }, stage?: string, edge?: { id: string; mode: string }, number?: BadPoolNumber) {
     super(message)
     this.name = 'GraphFileError'
     this.stage = stage
     this.code = code
     if (table) this.table = table
     if (edge) this.edge = edge
+    if (number) this.number = number
   }
+}
+
+/** #829 — a Pool's number the reader refused: which Pool, and which of its two numbers */
+export type BadPoolNumber = { id: string; label: string; field: 'initial' | 'capacity' }
+
+/** #829 — the first Pool whose starting amount is not a finite number, or whose
+ *  capacity is neither `null` (no limit) nor a finite number. Read AFTER
+ *  `normalizeGraph`, so a file that leaves a field out has the kind's default
+ *  there (`0`, `null`) and reads as it always did. */
+function badPoolNumber(nodes: readonly LoopNode[]): BadPoolNumber | null {
+  for (const n of nodes) {
+    if (n.data?.kind !== 'pool') continue
+    const d = n.data as { label?: unknown; initial?: unknown; capacity?: unknown }
+    const field = !Number.isFinite(d.initial) ? 'initial' : d.capacity != null && !Number.isFinite(d.capacity) ? 'capacity' : null
+    if (field) return { id: n.id, label: typeof d.label === 'string' ? d.label : '', field }
+  }
+  return null
 }
 
 export function deserialize(text: string): {
@@ -1065,6 +1085,20 @@ export function deserialize(text: string): {
   // array, a string) still opens as written: the canvas draws it and the Inspector says it cannot be read.
   if (!graph.nodes.every(hasNodeData)) {
     throw new GraphFileError('bad-node', 'A node in this file has no id, no position or no data.')
+  }
+  // #829 (reviewer's decision, 2026-12-09) — a Pool's starting amount that is
+  // not a finite number (a number written as text, `null`, `1e999`), or a
+  // capacity that is neither `null` nor a finite number, refuses the document
+  // whole, naming the Pool and the field. Such a file used to open: the canvas
+  // failed to draw the Pool and took the whole app off the page, the document
+  // had already replaced the stored one, and every start after that failed the
+  // same way. No value is put in its place: there is no right one for `1e999`,
+  // and a `0` would run as if the author had written it. The stored record
+  // reads through here too, so one that already holds such a value goes to the
+  // recovery screen instead of an empty page.
+  const badNumber = badPoolNumber(graph.nodes)
+  if (badNumber) {
+    throw new GraphFileError('bad-number', `The Pool "${badNumber.id}" has ${badNumber.field === 'initial' ? 'a starting amount' : 'a capacity'} that is not a finite number.`, undefined, undefined, undefined, badNumber)
   }
   // #645 (owner's decision, 2026-12-02) — a state connection in a mode this
   // version does not read (the retired `node`, or anything else) refuses the
