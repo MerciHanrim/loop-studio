@@ -150,6 +150,9 @@ const dataImport = {
   'import.issue.empty-number': 'เซลล์นี้ว่างเปล่า ใส่ตัวเลข หรือตั้งคอลัมน์นี้เป็น ข้าม',
   'import.issue.invalid-number':
     '“{value}” ไม่ใช่ตัวเลข ลบตัวคั่นหลักพัน สัญลักษณ์สกุลเงิน และเครื่องหมาย % ออก เช่น 4900',
+  'import.refresh.missingRefs': 'การอ้างถึงตารางซึ่งไม่มีในเอกสารนี้: {count}',
+  'import.refresh.missingRef.line': '{table} คอลัมน์ {header}',
+  'import.issue.missing-foreign-key-table': 'ตารางที่คอลัมน์นี้อ้างถึงไม่มีในเอกสารนี้ จึงตรวจสอบคีย์ “{value}” ไม่ได้ หากเว้นเซลล์นี้ว่างไว้ การรีเฟรชจะดำเนินต่อได้ การอ้างถึงที่แถวมีอยู่แล้วจะยังคงอยู่ เว้นแต่คุณจะเลือกรับการอ้างถึงใหม่ที่ว่างเปล่าก่อนยืนยันการรีเฟรช',
   'import.issue.orphan-foreign-key': 'ไม่มีแถวใดในตารางปลายทางที่มีคีย์ “{value}”',
   'import.issue.missing-fk-target':
     'คอลัมน์คีย์นอกนี้ยังไม่มีตารางปลายทาง เลือกตารางที่อ้างถึงได้ใต้หัวคอลัมน์',
@@ -212,6 +215,8 @@ const dataImport = {
   'import.menu.manage': 'รีเฟรชหรือจัดการตารางที่นำเข้าไว้…',
   'import.menu.guide': 'วิธีเตรียมตาราง…',
   'import.refresh.manageTitle': 'จัดการการเชื่อมกับตาราง',
+  'import.refresh.orphans': 'พารามิเตอร์ที่อ้างถึงตารางซึ่งไม่มีในเอกสารนี้: {count}',
+  'import.refresh.orphansNote': 'ค่าของพารามิเตอร์เหล่านี้ยังคงเดิม และจะไม่ถูกเชื่อมกับตารางที่นำเข้าภายหลัง แม้จะมีชื่อเดียวกัน',
   'import.refresh.noBindings': 'ยังไม่มีตารางใดถูกเชื่อมไว้',
   'import.refresh.rowCount': '{n, plural, other {# แถว}}',
   'import.refresh.renameLabel': 'ชื่อตาราง',

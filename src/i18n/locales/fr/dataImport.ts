@@ -178,6 +178,9 @@ const dataImport = {
     'Cette cellule est vide. Saisissez un nombre, ou réglez la colonne sur « Ignorer ».',
   'import.issue.invalid-number':
     '« {value} » n’est pas un nombre. Retirez les séparateurs de milliers, les symboles monétaires et %, par exemple 4900.',
+  'import.refresh.missingRefs': 'Références à un tableau absent de ce document : {count}',
+  'import.refresh.missingRef.line': '{table}, colonne {header}',
+  'import.issue.missing-foreign-key-table': 'Le tableau auquel cette colonne renvoie est absent de ce document : la clé {value} ne peut donc pas être vérifiée. L’actualisation peut se poursuivre si cette cellule reste vide. Une référence que la ligne possède déjà est alors conservée, sauf si vous choisissez d’accepter la nouvelle référence, vide, avant de valider l’actualisation.',
   'import.issue.orphan-foreign-key':
     'Aucune ligne du tableau cible n’a la clé « {value} ».',
   'import.issue.missing-fk-target':
@@ -251,6 +254,8 @@ const dataImport = {
   'import.menu.manage': 'Actualiser ou gérer les tableaux importés…',
   'import.menu.guide': 'Comment préparer une feuille de calcul…',
   'import.refresh.manageTitle': 'Gérer les liaisons de feuille de calcul',
+  'import.refresh.orphans': 'Paramètres renvoyant à un tableau absent de ce document : {count}',
+  'import.refresh.orphansNote': 'Leurs valeurs sont conservées. Rien ne les relie à un tableau importé plus tard, même s’il porte le même nom.',
   'import.refresh.noBindings': 'Aucun tableau de feuille de calcul n’est encore lié.',
   'import.refresh.rowCount': '{n, plural, one {# ligne} other {# lignes}}',
   'import.refresh.renameLabel': 'Nom du tableau',

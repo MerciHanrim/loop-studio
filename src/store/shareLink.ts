@@ -26,7 +26,7 @@ import {
   shareCompressionAvailable,
 } from '../model/share'
 import { type ProtectedOutcome, openProtectedLink, openUnavailableShareLink, openUnsupportedModeShareLink } from './protectedLink'
-import { type SharedGraph, applySharedGraph, replaceConfirmed, replacePrompt } from './shareApply'
+import { type SharedGraph, applySharedGraph, openConfirmed, replacePrompt } from './shareApply'
 
 export { replacePrompt }
 
@@ -124,7 +124,9 @@ export async function consumeShareLink(opts: Options = {}): Promise<ShareLoadOut
   }
 
   // ---- replace confirmation (§U5.4) --------------------------------------
-  if (!replaceConfirmed(opts.confirm)) {
+  // #823 — a document with more imported tables than a document keeps is asked
+  // about first (`openConfirmed`): Cancel there opens nothing either
+  if (!openConfirmed(parsed, opts.confirm)) {
     strip() // Cancel: only the fragment goes; no run-stop, no bump
     return { kind: 'cancelled' }
   }

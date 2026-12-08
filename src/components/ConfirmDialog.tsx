@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { useT } from '../i18n'
 import { useDialogFocus } from './useDialogFocus'
 import { DialogScrim } from './DialogScrim'
@@ -39,6 +39,10 @@ type Props = {
    *  pressed more than once; Cancel stays first, so the initial focus is
    *  unchanged. */
   extraAction?: { label: string; onClick: () => void }
+  /** #823 — what the confirmation is about, when one sentence cannot hold it
+   *  (lists of names): drawn under the body, inside the dialog's scrolling part.
+   *  The dialog is still described by `body`. */
+  details?: ReactNode
 }
 
 export function ConfirmDialog({
@@ -50,9 +54,11 @@ export function ConfirmDialog({
   onCancel,
   returnFocusTo,
   extraAction,
+  details,
 }: Props) {
   const t = useT()
   const ref = useRef<HTMLDivElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
   const bodyId = useId()
   // Two clicks landing in the same synchronous tick (a rapid double-click)
@@ -70,7 +76,9 @@ export function ConfirmDialog({
   useEffect(() => {
     if (!open) firedRef.current = false
   }, [open])
-  useDialogFocus(open, ref, onCancel, returnFocusTo)
+  // #823 — Cancel by name, not by being the first control: `details` may hold a
+  // list box that takes focus and sits before the foot
+  useDialogFocus(open, ref, onCancel, returnFocusTo, { initialFocus: () => cancelRef.current })
   if (!open) return null
 
   return (
@@ -91,9 +99,10 @@ export function ConfirmDialog({
           <p id={bodyId} className="mcdlg__note">
             {body}
           </p>
+          {details}
         </div>
         <div className="mcdlg__foot">
-          <button type="button" className="btn" onClick={onCancel}>
+          <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>
             {t('dialog.cancel')}
           </button>
           {extraAction ? (

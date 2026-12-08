@@ -1,12 +1,16 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { useT } from '../../i18n'
 import { buildChangeProposalCsv } from '../../model/dataImportExportCsv'
+import { isolateAuto } from '../../i18n/bidiIsolate'
+import { parametersWithoutTable, referencesWithoutTable } from '../../model/dataImportOrphans'
 import { DI_LABEL_MAX } from '../../model/serialize'
 import { useDataImportStore } from '../../store/dataImportStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useUiStore } from '../../store/uiStore'
 import { downloadCsv } from '../../ui/download'
 import { type DraftRule, escapeCancelsDraft, type FieldRead, useDraftField } from '../../ui/draftField'
+import { overLimitName } from '../../ui/overLimitPrompt'
+import { NameList } from '../OverLimitLists'
 import { useDialogFocus } from '../useDialogFocus'
 import { DataImportRefreshWizard } from './DataImportRefreshWizard'
 import { DialogScrim } from '../DialogScrim'
@@ -93,6 +97,9 @@ export function DataImportRefreshMenu({
 
   const tables = useDataImportStore((s) => s.tables)
   const hostNodes = useGraphStore((s) => s.nodes)
+  // #823 — the Parameters that name a table this document does not hold
+  const orphans = useMemo(() => (open ? parametersWithoutTable(hostNodes, tables) : []), [open, hostNodes, tables])
+  const missingRefs = useMemo(() => (open ? referencesWithoutTable(tables) : []), [open, tables])
   // #334 — a rename and a refresh change the document; the CSV export does not
   const editLocked = useUiStore((s) => s.canvasLocked)
 
@@ -161,6 +168,39 @@ export function DataImportRefreshMenu({
             {t('import.refresh.exportCsv')}
           </button>
           {csvBlocked && <p className="import__error">{t('import.refresh.exportBlockedDuplicate')}</p>}
+          {/* #823 — Parameters whose table is not in this document (a document
+              opened without the tables past the limit): said here, by name.
+              Nothing clears their fields or links them to another table. */}
+          {orphans.length > 0 ? (
+            <div className="overlimit" data-import-orphans>
+              <NameList
+                kind="orphans"
+                head={t('import.refresh.orphans', { count: orphans.length })}
+                items={orphans.map((parameter) => ({ key: parameter.id, name: overLimitName(parameter) }))}
+              />
+              <p className="overlimit__note">{t('import.refresh.orphansNote')}</p>
+            </div>
+          ) : null}
+          {/* review of #823 — a table that is here and refers to one that is
+              not: each such column, by table and header. The name of the table
+              it refers to is not in the document any more, so it cannot be
+              shown here. Nothing changes the column or its rows. */}
+          {missingRefs.length > 0 ? (
+            <div className="overlimit" data-import-missing-refs>
+              <NameList
+                kind="missing-refs"
+                head={t('import.refresh.missingRefs', { count: missingRefs.length })}
+                items={missingRefs.map((reference) => ({
+                  key: `${reference.sourceTableId}/${reference.sourceColumnId}`,
+                  name: t('import.refresh.missingRef.line', {
+                    table: isolateAuto(reference.table.trim() !== '' ? reference.table : reference.sourceTableId),
+                    header: isolateAuto(reference.column),
+                  }),
+                }))}
+              />
+              <p className="overlimit__note">{t('overLimit.references.note')}</p>
+            </div>
+          ) : null}
         </div>
         <div className="mcdlg__foot">
           {/* #615 item 4 — a press on Cancel does not take the focus first: that

@@ -150,6 +150,9 @@ const dataImport = {
   'import.issue.empty-number': 'Bu hücre boş. Bir sayı girin ya da sütunu Yok say yapın.',
   'import.issue.invalid-number':
     '«{value}» bir sayı değil. Binlik ayırıcıları, para birimi simgelerini ve % işaretini kaldırın, örneğin 4900.',
+  'import.refresh.missingRefs': 'Bu belgede olmayan bir tabloya başvurular: {count}',
+  'import.refresh.missingRef.line': '{table}, {header} sütunu',
+  'import.issue.missing-foreign-key-table': 'Bu sütunun başvurduğu tablo bu belgede yok; bu yüzden «{value}» anahtarı denetlenemiyor. Bu hücre boş bırakılırsa yenileme sürdürülebilir. Satırın zaten taşıdığı başvuru o durumda korunur; yenilemeyi uygulamadan önce yeni, boş başvuruyu kabul etmeyi seçerseniz kaldırılır.',
   'import.issue.orphan-foreign-key': 'Hedef tablodaki hiçbir satırda «{value}» anahtarı yok.',
   'import.issue.missing-fk-target':
     'Bu Dış anahtar sütununun hedef tablosu yok. Sütun başlığının altından başvurduğu tabloyu seçin.',
@@ -218,6 +221,8 @@ const dataImport = {
   'import.menu.manage': 'İçe aktarılmış tabloları yenile ya da yönet…',
   'import.menu.guide': 'Bir tablo nasıl hazırlanır…',
   'import.refresh.manageTitle': 'Tablo bağlarını yönet',
+  'import.refresh.orphans': 'Bu belgede olmayan bir tabloya başvuran Parametreler: {count}',
+  'import.refresh.orphansNote': 'Değerleri korunur. Sonradan içe aktarılan bir tabloya, adı aynı olsa bile, bağlanmazlar.',
   'import.refresh.noBindings': 'Henüz bağlı tablo yok.',
   'import.refresh.rowCount': '{n, plural, one {# satır} other {# satır}}',
   'import.refresh.renameLabel': 'Tablo adı',

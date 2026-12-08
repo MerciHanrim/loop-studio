@@ -9,9 +9,11 @@
 
 import type { Viewport } from '@xyflow/react'
 import type { MessageKey } from '../i18n'
+import { overLimitOfText } from '../model/serialize'
 import { useReviewStore } from '../store/reviewStore'
 import { routeImport } from '../store/revisionIO'
 import { importErrorMessage } from './importError'
+import { overLimitPrompt } from './overLimitPrompt'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -19,6 +21,10 @@ type Translate = (key: MessageKey, params?: Record<string, string | number>) => 
  *  alert its warnings or why it could not be opened. Never throws. */
 export async function importDocumentText(text: string, deps: { setViewport: (viewport: Viewport, options: { duration: number }) => unknown; t: Translate }): Promise<void> {
   try {
+    // #823 — a file with more imported tables than a document keeps (a Graph, a Workspace, a revision or a
+    // proposal alike): what would be left out is said first, and Cancel opens nothing. The file is not changed.
+    const over = overLimitOfText(text)
+    if (over && !window.confirm(overLimitPrompt(over, 'file'))) return
     const r = await routeImport(text)
     if (r.kind === 'proposal') {
       useReviewStore.getState().open(r) // §R10.5 — Review only, no mutation

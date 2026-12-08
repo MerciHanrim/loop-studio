@@ -147,6 +147,7 @@ export type RefreshIssueCode =
   | 'empty-number'
   | 'invalid-number'
   | 'orphan-foreign-key'
+  | 'missing-foreign-key-table'
   | 'round-trip-mismatch'
 
 export type RefreshIssue = {
@@ -448,7 +449,11 @@ export function validateRefreshSnapshot(
       if (!targetRow) {
         const idx = indexBySourceColumnId.get(c.sourceColumnId)
         errors.push({
-          code: 'orphan-foreign-key',
+          // review of #823 — when the table the column refers to is not in the
+          // document at all (a document opened without the tables past the
+          // limit), the line says THAT: "no row in the target table has the
+          // key" named a table that is not there. The cell is refused as before.
+          code: target ? 'orphan-foreign-key' : 'missing-foreign-key-table',
           rowIndex: rowAt[ri],
           sourceColumnId: c.sourceColumnId,
           ...(idx !== undefined ? { incomingColumnIndex: idx } : {}),

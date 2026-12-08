@@ -189,6 +189,9 @@ const dataImport = {
     'هذا الصف فيه {actual} خلية؛ والمتوقّع {expected}. تحقّق من فاصلة ناقصة؛ ويمكن إسقاط صفوف الإجماليات عبر "تجاهل آخر N صفًا".',
   'import.issue.empty-number': 'هذه الخلية فارغة. أدخل رقمًا، أو اضبط دور العمود على تجاهل.',
   'import.issue.invalid-number': '"{value}" ليس رقمًا. أزِل فواصل الآلاف ورموز العملة وعلامة النسبة، مثل 4900.',
+  'import.refresh.missingRefs': 'إشارات إلى جدول غير موجود في هذا المستند: {count}',
+  'import.refresh.missingRef.line': '{table}، العمود {header}',
+  'import.issue.missing-foreign-key-table': 'الجدول الذي يشير إليه هذا العمود غير موجود في هذا المستند، لذا لا يمكن التحقق من المفتاح "{value}". يمكن متابعة التحديث إذا تُركت هذه الخلية فارغة. عندئذٍ يبقى المرجع الموجود في الصف كما هو، إلا إذا اخترت قبول المرجع الجديد الفارغ قبل تنفيذ التحديث.',
   'import.issue.orphan-foreign-key': 'لا صف في الجدول الهدف يحمل المفتاح "{value}".',
   'import.issue.missing-fk-target': 'لا جدول هدف لعمود المفتاح الخارجي هذا. اختر الجدول الذي يشير إليه أسفل ترويسة العمود.',
   'import.issue.invalid-fk-target': 'الجدول الهدف لهذا المفتاح الخارجي لم يعد موجودًا.',
@@ -253,6 +256,8 @@ const dataImport = {
   'import.menu.manage': 'تحديث الجداول المستوردة أو إدارتها…',
   'import.menu.guide': 'كيفية تجهيز جدول بيانات…',
   'import.refresh.manageTitle': 'إدارة روابط جداول البيانات',
+  'import.refresh.orphans': 'المُعامِلات التي تشير إلى جدول غير موجود في هذا المستند: {count}',
+  'import.refresh.orphansNote': 'تحتفظ بقيمها. ولا يربطها شيء بجدول يُستورد لاحقًا، حتى لو كان بالاسم نفسه.',
   'import.refresh.noBindings': 'لا جداول بيانات مربوطة بعد.',
   'import.refresh.rowCount':
     '{n, plural, zero {لا صفوف} one {صف واحد} two {صفان} few {# صفوف} many {# صفًا} other {# صف}}',

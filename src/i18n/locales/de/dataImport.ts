@@ -173,6 +173,9 @@ const dataImport = {
     'Diese Zelle ist leer. Geben Sie eine Zahl ein oder stellen Sie die Spalte auf „Ignorieren“.',
   'import.issue.invalid-number':
     '"{value}" ist keine Zahl. Entfernen Sie Tausendertrennzeichen, Währungssymbole und %, zum Beispiel 4900.',
+  'import.refresh.missingRefs': 'Verweise auf eine Tabelle, die nicht in diesem Dokument ist: {count}',
+  'import.refresh.missingRef.line': '{table}, Spalte {header}',
+  'import.issue.missing-foreign-key-table': 'Die Tabelle, auf die diese Spalte verweist, ist nicht in diesem Dokument, daher kann der Schlüssel "{value}" nicht geprüft werden. Mit leerer Zelle kann die Aktualisierung fortgesetzt werden. Eine Referenz, die die Zeile bereits hat, bleibt dann erhalten, außer Sie entscheiden sich vor dem Übernehmen der Aktualisierung dafür, die neue, leere Referenz zu übernehmen.',
   'import.issue.orphan-foreign-key':
     'Keine Zeile in der Zieltabelle hat den Schlüssel "{value}".',
   'import.issue.missing-fk-target':
@@ -243,6 +246,8 @@ const dataImport = {
   'import.menu.manage': 'Importierte Tabellen aktualisieren oder verwalten…',
   'import.menu.guide': 'Ein Tabellenblatt vorbereiten…',
   'import.refresh.manageTitle': 'Verknüpfungen mit Tabellenblättern verwalten',
+  'import.refresh.orphans': 'Parameter, die auf eine Tabelle verweisen, die nicht in diesem Dokument ist: {count}',
+  'import.refresh.orphansNote': 'Ihre Werte bleiben erhalten. Sie werden mit keiner später importierten Tabelle verknüpft, auch nicht mit einer gleichnamigen.',
   'import.refresh.noBindings': 'Noch keine Tabellen aus Tabellenblättern verknüpft.',
   'import.refresh.rowCount': '{n, plural, one {# Zeile} other {# Zeilen}}',
   'import.refresh.renameLabel': 'Tabellenname',
