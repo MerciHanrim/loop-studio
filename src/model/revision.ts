@@ -2725,6 +2725,9 @@ export type RevisionExportPlan = {
     role: 'revision'
     lineage: string[]
     meta: ProjectMeta
+    /** #832 — the Apply provenance of the revision written, when the export
+     *  writes that same revision (an unchanged one); never on a new revision */
+    appliedProposal?: AppliedProposal
     /** digest of the content that was actually written (§R2.1 clarification —
      *  if the live graph changed after this was computed, the caller records
      *  THIS as the baseline and re-marks the document dirty). */
@@ -2745,7 +2748,7 @@ export function planRevisionExport(input: {
   doc: Omit<GraphDocInput, 'schema' | 'version'>
   /** loop-model/2 (SEMANTICS-M2.md §M2-8) — the doc's model-semantics version. */
   modelVersion?: CanonModelVersion
-  project: { projectId: string; revisionId: string; parentId: string | null; lineage: string[] }
+  project: { projectId: string; revisionId: string; parentId: string | null; lineage: string[]; appliedProposal?: AppliedProposal }
   dirty: boolean
   meta: ProjectMeta
   /** wall-clock for a newly-minted revision's `meta.createdAt`; the old
@@ -2772,6 +2775,10 @@ export function planRevisionExport(input: {
     lineage = [input.project.revisionId, ...input.project.lineage].slice(0, LINEAGE_MAX)
     meta = { ...input.meta, createdAt: input.now }
   }
+  // #832 — §R1 "present IFF this revision was produced by Apply": an unchanged
+  // export writes the Apply revision itself, so its provenance goes with it; an
+  // edited one is a new revision made by an export, which carries none
+  const appliedProposal = input.dirty ? undefined : input.project.appliedProposal
 
   const project: ProjectPayload = {
     schema: PROJECT_SCHEMA,
@@ -2780,6 +2787,7 @@ export function planRevisionExport(input: {
     revisionId,
     parentId,
     role: 'revision',
+    ...(appliedProposal ? { appliedProposal: { proposalId: appliedProposal.proposalId, baseId: appliedProposal.baseId, baseDigest: appliedProposal.baseDigest } } : {}),
     contentDigest: baselineDigest, // §R10 integrity — the file's own content
     lineage,
     meta,
@@ -2802,6 +2810,7 @@ export function planRevisionExport(input: {
       role: 'revision',
       lineage,
       meta,
+      ...(project.appliedProposal ? { appliedProposal: project.appliedProposal } : {}),
       baselineDigest,
     },
   }
