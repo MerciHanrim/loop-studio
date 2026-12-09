@@ -30,6 +30,7 @@ const templates = {
   'templates.replace.title': 'Nạp mẫu này?',
   'templates.replace.body': 'Phần đang làm sẽ được thay bằng: {name}',
   'templates.replace.confirm': 'Nạp mẫu',
+  'templates.replace.confirmUnsaved': 'Nạp mẫu mà không xuất',
   'modules.extract': 'Lưu cấu trúc đang chọn…',
   'modules.error.title': 'Không chèn được cấu trúc',
   'modules.promote.title': 'Chuyển thành mô hình điều khiển bằng tham số (v2)?',

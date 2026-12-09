@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import { expect, openApp, resetAll, seedPersonalBrowser, test, waitForAppReady } from './support/loop'
+import { confirmReplace, fileOpenWillAsk } from './support/replaceQuestion'
 
 // Issue #795 — a personal browser whose storage is full. The autosave write is
 // refused and the notice offers an Export; what the person keeps after a
@@ -221,7 +222,12 @@ test('a lookup table with no number column, on an empty canvas: the refused writ
 })
 
 /** open a Graph JSON file the way a person does on the desktop: the toolbar's Import (its file input) */
-const openFile = (page: Page, file: string) => page.setInputFiles('.toolbar__actions input[type=file]', file)
+/** #834 — a file over a diagram holding work is asked about first (here with the autosave refused, the refused question) */
+const openFile = async (page: Page, file: string) => {
+  const asks = await fileOpenWillAsk(page)
+  await page.setInputFiles('.toolbar__actions input[type=file]', file)
+  if (asks) await confirmReplace(page)
+}
 
 test('the Export of the refused write opens again: in this tab after the reload, and in a new browser profile', async ({ page, browser }) => {
   await refusedEdit(page)

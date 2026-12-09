@@ -42,6 +42,7 @@ const templates = {
   'templates.replace.title': 'Caricare questo modello?',
   'templates.replace.body': 'Il lavoro attuale verrà sostituito con: {name}',
   'templates.replace.confirm': 'Carica il modello',
+  'templates.replace.confirmUnsaved': 'Carica il modello senza esportare',
   'modules.extract': 'Salva la struttura selezionata…',
   // 68 characters, in line with the other locales; the 79-character draft
   // wrapped to a third line.

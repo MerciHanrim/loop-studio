@@ -34,6 +34,7 @@ const templates = {
   'templates.replace.title': 'تحميل هذا القالب؟',
   'templates.replace.body': 'سيُستبدل عملك الحالي بـ: {name}',
   'templates.replace.confirm': 'تحميل القالب',
+  'templates.replace.confirmUnsaved': 'تحميل القالب دون تصدير',
   'modules.extract': 'حفظ البنية المحددة…',
   'modules.error.title': 'تعذّر إدراج البنية',
   'modules.promote.title': 'تحويل هذا إلى نموذج مبني على المعاملات (v2)؟',

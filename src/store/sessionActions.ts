@@ -236,7 +236,7 @@ export function installOtherTabChanges(target: Window = window, doc: Document = 
  * pending debounced write is tried first, so an edit made just before (an Undo
  * that makes the document fit again, or one that no longer fits) is counted.
  */
-function personalAutosaveRefused(): boolean {
+export function personalAutosaveRefused(): boolean {
   if (storageSession.state() !== 'browser') return false
   if (droppingThisTabsChanges) return false
   flushAutosave()

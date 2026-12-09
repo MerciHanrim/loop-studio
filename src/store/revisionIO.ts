@@ -70,14 +70,12 @@ function rawProjectOf(text: string): unknown {
 }
 
 /**
- * Route an imported file. Throws only when the *graph* itself is invalid
- * (exactly as `deserialize` does today). A bad `project` payload never blocks
- * the graph (R-INV-10). A proposal is classified but not loaded (R-INV-11).
+ * #834 — the reading half of `routeImport`: it changes nothing, so a surface can
+ * learn before asking anything whether the file can be opened at all and whether
+ * it would replace the open document. Throws exactly where `routeImport` does.
  */
-export async function routeImport(text: string): Promise<RouteResult> {
+function readImport(text: string) {
   const parsed = deserialize(text) // throws on a bad graph
-  // any import invalidates a pending Export plan (§R2.1 / review round 2)
-  useProjectStore.setState({ activePlanId: null })
   const raw = rawProjectOf(text)
 
   // The ONE structural rule shared with whole / selective Apply: no edge may be
@@ -89,18 +87,8 @@ export async function routeImport(text: string): Promise<RouteResult> {
   const structuralWarning = structural.length
     ? t('import.structuralWarning', { detail: structural.join('\n') })
     : undefined
-
-  if (raw === undefined) {
-    const outcome = await importFile(text)
-    useProjectStore.getState().clear()
-    return { kind: outcome.workspace ? 'workspace' : 'graph', outcome, structuralWarning }
-  }
-
-  if (structuralWarning) {
-    const outcome = await importFile(text)
-    useProjectStore.getState().clear()
-    return { kind: 'project-dropped', outcome, warning: structuralWarning }
-  }
+  // a file with no project header, or one whose graph breaks the structural rule, is not read further
+  if (raw === undefined || structuralWarning) return { parsed, raw, structuralWarning, read: null }
 
   // §R2-5 — the ordered pipeline for the file's own graph: normalise →
   // defensive read (structural gate) → version predicate → version-appropriate
@@ -142,6 +130,42 @@ export async function routeImport(text: string): Promise<RouteResult> {
     raw,
     parsed.modelVersion,
   )
+  return { parsed, raw, structuralWarning, read }
+}
+
+/**
+ * #834 — whether opening this file would open Review (a proposal) rather than
+ * replace the open document. Changes nothing; throws when the file cannot be
+ * opened at all, exactly where `routeImport` would.
+ */
+export function importOpensReview(text: string): boolean {
+  const { read } = readImport(text)
+  return read != null && read.ok && read.project.role === 'proposal'
+}
+
+/**
+ * Route an imported file. Throws only when the *graph* itself is invalid
+ * (exactly as `deserialize` does today). A bad `project` payload never blocks
+ * the graph (R-INV-10). A proposal is classified but not loaded (R-INV-11).
+ */
+export async function routeImport(text: string): Promise<RouteResult> {
+  const { raw, structuralWarning, read: readOrNull } = readImport(text) // throws on a bad graph
+  // any import invalidates a pending Export plan (§R2.1 / review round 2)
+  useProjectStore.setState({ activePlanId: null })
+
+  if (raw === undefined) {
+    const outcome = await importFile(text)
+    useProjectStore.getState().clear()
+    return { kind: outcome.workspace ? 'workspace' : 'graph', outcome, structuralWarning }
+  }
+
+  if (structuralWarning) {
+    const outcome = await importFile(text)
+    useProjectStore.getState().clear()
+    return { kind: 'project-dropped', outcome, warning: structuralWarning }
+  }
+
+  const read = readOrNull! // read whenever the file has a header and no structural warning (`readImport`)
   if (!read.ok) {
     const outcome = await importFile(text)
     useProjectStore.getState().clear()

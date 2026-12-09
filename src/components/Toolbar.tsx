@@ -9,8 +9,7 @@ import { useProjectStore } from '../store/projectStore'
 import { useIsMobile } from '../ui/media'
 import { useI18n } from '../i18n/store'
 import { useT, type MessageKey } from '../i18n'
-import { importDocumentText } from '../ui/importAction'
-import { ConfirmDialog } from './ConfirmDialog'
+import { openDocumentText } from '../ui/importAction'
 import { HelpMenu } from './HelpMenu'
 import { Logo } from './Logo'
 import { DataImportMenu } from './dataImport/DataImportMenu'
@@ -20,7 +19,7 @@ import { SessionChip } from './SessionChip'
 import { ShareButton } from './ShareButton'
 import { TemplateMenuItems } from './Templates'
 import { loadTemplate } from './templateActions'
-import { TEMPLATE_KEY } from './templateKeys'
+import { useReplaceQuestion } from './useReplaceQuestion'
 import { ViewMenu } from './workbench/ViewMenu'
 import { EditMenu, InsertMenu, RunMenu } from './workbench/WorkbenchMenus'
 import { activeTool, chooseTool, type CanvasTool } from './workbench/canvasTools'
@@ -98,10 +97,6 @@ const CONNECT_SAMPLE: Record<ConnectKind, { dash?: string; width: number }> = {
 
 export function Toolbar() {
   const fileRef = useRef<HTMLInputElement>(null)
-  const [confirmNew, setConfirmNew] = useState(false)
-  // the workbench: File's Templates section confirms a replacement here, so
-  // the dialog outlives the menu (Templates.tsx `loadTemplate`)
-  const [pendingTemplate, setPendingTemplate] = useState<string | null>(null)
   const hasContent = useGraphStore((s) => s.nodes.length > 0 || s.edges.length > 0)
   // the tool row: the canvas tool set, the connection kind, the edit lock
   const panMode = useUiStore((s) => s.panMode)
@@ -268,6 +263,9 @@ export function Toolbar() {
   const fileMenuRef = useRef<FileMenuHandle>(null)
   const overflowMenuRef = useRef<OverflowMenuHandle>(null)
   const returnFocusElRef = useRef<HTMLElement | null>(null)
+  // #834 — New, File's Templates and a file confirm a replacement here, so the
+  // dialog outlives the menu; the question itself is shared with the phone
+  const replaceQuestion = useReplaceQuestion(() => returnFocusElRef.current)
   const shareAnchorElRef = useRef<HTMLElement | null>(null)
 
   const [activeDialog, setActiveDialog] = useState<ToolbarDialog>(null)
@@ -302,9 +300,9 @@ export function Toolbar() {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    // #627 — the same Import action as the phone's (ui/importAction.ts); the desktop does not ask first
+    // #627 — the same Import action as the phone's (ui/importAction.ts); #834 — and the same question first
     file.text().then(
-      (text) => importDocumentText(text, { setViewport, t }),
+      (text) => openDocumentText(text, { setViewport, t, ask: (run) => replaceQuestion.ask({ kind: 'file' }, run) }),
       () => window.alert(t('import.readError')),
     )
   }
@@ -388,7 +386,7 @@ export function Toolbar() {
       onClick={() => {
         const collapsedNow = captureReturnFocus('file')
         closeAncestors('file', collapsedNow)
-        setConfirmNew(true)
+        replaceQuestion.ask({ kind: 'new' }, () => newGraph())
       }}
     >
       <span className="menu__name">{t('toolbar.new')}</span>
@@ -409,7 +407,7 @@ export function Toolbar() {
                 onPick={(tplId) => {
                   const collapsedNow = captureReturnFocus('file')
                   closeAncestors('file', collapsedNow)
-                  if (hasContent) setPendingTemplate(tplId)
+                  if (hasContent) replaceQuestion.ask({ kind: 'template', id: tplId }, () => loadTemplate(tplId))
                   else loadTemplate(tplId)
                 }}
               />
@@ -710,32 +708,7 @@ export function Toolbar() {
         </span>
       </div>
 
-      <ConfirmDialog
-        open={pendingTemplate != null}
-        title={t('templates.replace.title')}
-        body={t('templates.replace.body', { name: pendingTemplate ? t(TEMPLATE_KEY[pendingTemplate as keyof typeof TEMPLATE_KEY].name) : '' })}
-        confirmLabel={t('templates.replace.confirm')}
-        onConfirm={() => {
-          const id = pendingTemplate
-          setPendingTemplate(null)
-          if (id != null) loadTemplate(id)
-        }}
-        onCancel={() => setPendingTemplate(null)}
-        returnFocusTo={() => returnFocusElRef.current}
-      />
-
-      <ConfirmDialog
-        open={confirmNew}
-        title={t('toolbar.newGraph.title')}
-        body={t('toolbar.newGraph.body')}
-        confirmLabel={t('toolbar.newGraph.confirm')}
-        onConfirm={() => {
-          setConfirmNew(false)
-          newGraph()
-        }}
-        onCancel={() => setConfirmNew(false)}
-        returnFocusTo={() => returnFocusElRef.current}
-      />
+      {replaceQuestion.dialog}
 
       <DialogHost
         activeDialog={activeDialog}

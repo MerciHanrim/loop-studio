@@ -137,6 +137,20 @@ path runs (one `simulationRev` bump). Mobile adds no new replace path — it reu
 the Share-loader / Import machinery already specced in `SEMANTICS-U.md` /
 `SEMANTICS-W.md`.
 
+Since issue #834 the question is one dialog shared with the desktop
+(`src/components/useReplaceQuestion.tsx`), and opening a file asks on both
+surfaces by one rule (`openDocumentText`, `src/ui/importAction.ts`): the file is
+read first, so a file that cannot be opened says why with no question and a
+proposal opens Review with none; a file that would replace a diagram holding work
+(`sessionHasWork`: not the first-run sample, and something on the canvas) is
+asked about. On the phone that is narrower than before only on an empty canvas
+after the sample was left, where nothing is replaced. While the autosave is
+refused, the question for a file, New (desktop) and a Template adds a note that
+the canvas may be the only copy, offers Export Graph JSON, and its confirm says
+the action is taken without exporting until an export has been made. The
+autosave is judged again when the confirm is pressed; a refusal that began while
+the question was open turns it into the refused question instead of replacing.
+
 ### MV3c. Entering mobile never mutates state
 
 Crossing the breakpoint — first load under it, a resize, a rotation — is a

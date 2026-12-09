@@ -282,6 +282,9 @@ const ui = {
   'autosave.failed.unavailable':
     'Automatisches Speichern ist nicht verfügbar: Dieser Browser blockiert den Speicher, Änderungen werden auf diesem Gerät also nicht gesichert. Exportieren Sie eine Datei, um sie zu behalten.',
   'autosave.exportButton': 'Graph JSON exportieren',
+  'autosave.replaceNote': 'Das automatische Speichern hat aufgehört, Ihre letzten Änderungen sind in diesem Browser also nicht gespeichert, und dieses Diagramm ist vielleicht die einzige Kopie. Exportieren Sie zuerst Graph JSON, um es zu behalten.',
+  'toolbar.newGraph.confirmUnsaved': 'Neuer Graph ohne Export',
+  'import.replace.confirmUnsaved': 'Ohne Export ersetzen',
   'bootNotice.proposalReboot':
     'In dieser Sitzung wurde ein Vorschlag bearbeitet. Der Stand, auf dem er beruht, ist auf diesem Gerät nicht gespeichert, daher wurde er als einfacher Graph wieder geöffnet — Ihre Änderungen bleiben erhalten. Importieren Sie die Vorschlagsdatei erneut, um sie zu prüfen oder neu zu exportieren.',
   'revChip.proposal': 'Vorschlag',

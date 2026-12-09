@@ -29,6 +29,7 @@ const templates = {
   'templates.replace.title': '¿Cargar esta plantilla?',
   'templates.replace.body': 'Su trabajo actual se reemplazará por: {name}',
   'templates.replace.confirm': 'Cargar plantilla',
+  'templates.replace.confirmUnsaved': 'Cargar plantilla sin exportar',
   'modules.extract': 'Guardar la estructura seleccionada…',
   'modules.error.title': 'No se pudo insertar la estructura',
   'modules.promote.title': '¿Convertir esto en un modelo con parámetros (v2)?',

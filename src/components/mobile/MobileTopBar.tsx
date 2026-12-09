@@ -1,12 +1,11 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useRef, type ChangeEvent } from 'react'
 import { useReactFlow } from '@xyflow/react'
-import { useGraphStore } from '../../store/graphStore'
 import { selectOverlay, useUiStore } from '../../store/uiStore'
 import { useT } from '../../i18n'
-import { importDocumentText } from '../../ui/importAction'
-import { ConfirmDialog } from '../ConfirmDialog'
+import { openDocumentText } from '../../ui/importAction'
 import { Logo } from '../Logo'
 import { RevisionChip } from '../RevisionChip'
+import { useReplaceQuestion } from '../useReplaceQuestion'
 import { MobileMoreMenu } from './MobileMoreMenu'
 import { MobileOpenFileHint } from './MobileOpenFileHint'
 import { Icon } from '../../ui/icons'
@@ -22,34 +21,21 @@ export function MobileTopBar() {
   const toggleOverlay = useUiStore((s) => s.toggleOverlay)
   const { getViewport, setViewport } = useReactFlow()
   const t = useT()
-  // docs/localization.md Slice 2b — the replace-confirm is an in-app dialog now.
-  // `routeImport` (the actual import) runs ONLY from `doImport`, i.e. only after
-  // Confirm or the no-confirm path; Cancel just drops the pending text.
-  const [pendingImport, setPendingImport] = useState<string | null>(null)
-
-  // #627 — the same Import action as the desktop's (ui/importAction.ts); asking first is the phone's own (below)
-  const doImport = (text: string) => importDocumentText(text, { setViewport, t })
+  // docs/localization.md Slice 2b — the replace-confirm is an in-app dialog; the
+  // import runs only after Confirm or on the no-question path, and Cancel drops
+  // the file's text. #834 — the question and when it is asked are the desktop's
+  // too (`openDocumentText`, `useReplaceQuestion`).
+  const replaceQuestion = useReplaceQuestion(() => moreRef.current)
 
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    file.text().then((text) => {
-      // A proposal never replaces the document (§R10.5), so it needs no
-      // replace-confirm; everything else does (docs/mobile.md §MV3b) unless the
-      // session is still the untouched first-boot sample.
-      let role: unknown
-      try {
-        role = (JSON.parse(text) as { project?: { role?: unknown } }).project?.role
-      } catch {
-        /* not JSON — routeImport will surface the error */
-      }
-      if (role !== 'proposal' && !useGraphStore.getState().pristineSample) {
-        setPendingImport(text)
-      } else {
-        void doImport(text)
-      }
-    }, () => window.alert(t('import.readError')))
+    // #627 — the same Import action as the desktop's (ui/importAction.ts)
+    file.text().then(
+      (text) => openDocumentText(text, { setViewport, t, ask: (run) => replaceQuestion.ask({ kind: 'file' }, run) }),
+      () => window.alert(t('import.readError')),
+    )
   }
 
   return (
@@ -77,19 +63,7 @@ export function MobileTopBar() {
       <MobileOpenFileHint onOpenFile={() => fileRef.current?.click()} />
       <input ref={fileRef} type="file" accept=".json" hidden onChange={onFile} />
 
-      <ConfirmDialog
-        open={pendingImport != null}
-        title={t('import.replace.title')}
-        body={t('import.replace.body')}
-        confirmLabel={t('import.replace.confirm')}
-        onConfirm={() => {
-          const text = pendingImport
-          setPendingImport(null)
-          if (text != null) void doImport(text)
-        }}
-        onCancel={() => setPendingImport(null)}
-        returnFocusTo={() => moreRef.current}
-      />
+      {replaceQuestion.dialog}
     </header>
   )
 }

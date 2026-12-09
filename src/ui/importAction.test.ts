@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import type { Viewport } from '@xyflow/react'
-import { importDocumentText } from './importAction'
+import { importDocumentText, openDocumentText } from './importAction'
 import { useDataImportStore } from '../store/dataImportStore'
 import { useGraphStore } from '../store/graphStore'
 import { useProjectStore } from '../store/projectStore'
@@ -121,5 +121,68 @@ describe('importDocumentText over the table limit (#823)', () => {
     await importDocumentText('{not json', { setViewport, t })
     expect(confirm).not.toHaveBeenCalled()
     expect(alert).toHaveBeenCalledTimes(1)
+  })
+})
+
+// #834 — opening a file on the desktop and the phone alike: a file that would replace a diagram holding the
+// person's work is asked about first, and the file is read before anything is asked or changed, so a file
+// that cannot be opened says why with no question, and a proposal opens Review with none.
+describe('openDocumentText (#834)', () => {
+  const twoPools = JSON.stringify({
+    schema: 'loop-studio/graph',
+    version: 1,
+    layoutVersion: 1,
+    nodes: ['a', 'b'].map((id, i) => ({ id, type: 'pool', position: { x: i * 160, y: 0 }, data: { kind: 'pool', label: id } })),
+    edges: [],
+  })
+  const open = (text: string) => {
+    const ask = vi.fn<(run: () => void) => void>()
+    openDocumentText(text, { setViewport, t, ask })
+    return ask
+  }
+
+  it('a file that would replace the work is asked about, and nothing changes until the answer runs it', async () => {
+    const before = graph()
+    const ask = open(twoPools)
+    expect(ask).toHaveBeenCalledTimes(1)
+    await Promise.resolve()
+    expect(graph()).toBe(before)
+    ask.mock.calls[0][0]()
+    await vi.waitFor(() => expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['a', 'b']))
+    expect(alert).not.toHaveBeenCalled()
+  })
+
+  it('a file that cannot be opened says why, with no question, and changes nothing', async () => {
+    useProjectStore.setState({ activePlanId: 7 })
+    const before = graph()
+    for (const text of ['{not json', JSON.stringify({ schema: 'loop-studio/graph', version: 1, nodes: 'none' })]) {
+      alert.mockClear()
+      const ask = open(text)
+      expect(ask).not.toHaveBeenCalled()
+      await vi.waitFor(() => expect(alert).toHaveBeenCalledTimes(1))
+      expect(graph()).toBe(before)
+      expect(useProjectStore.getState().activePlanId).toBe(7)
+    }
+  })
+
+  it('a proposal opens Review with no question and changes nothing', async () => {
+    const before = graph()
+    const ask = open(JSON.stringify(cleanProposal))
+    expect(ask).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(useReviewStore.getState().pending).not.toBeNull())
+    expect(graph()).toBe(before)
+  })
+
+  it('a file that names itself a proposal but would load as a document is asked about, as it replaces', () => {
+    const broken = { ...cleanProposal, project: { ...cleanProposal.project, contentDigest: '0'.repeat(64) } }
+    expect(open(JSON.stringify(broken))).toHaveBeenCalledTimes(1)
+  })
+
+  it('no question over an empty canvas or the untouched first-run sample', async () => {
+    useGraphStore.getState().newGraph()
+    expect(open(twoPools)).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['a', 'b']))
+    useGraphStore.setState({ pristineSample: true })
+    expect(open(twoPools)).not.toHaveBeenCalled()
   })
 })

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, openApp, resetAll } from './loop'
+import { confirmReplace, fileOpenWillAsk } from './replaceQuestion'
 
 // loop-revision/1 verification fixture (examples/revision/*, generated + guarded
 // by test/revision-fixture.test.ts). This spec replays the real
@@ -32,22 +33,17 @@ const closeReview = (page: Page) =>
 
 async function importFixture(page: Page, kind: 'toolbar' | 'mobile', text: string): Promise<void> {
   const sel = kind === 'mobile' ? '.toolbar--mobile input[type="file"]' : '.toolbar__actions input[type=file]'
-  await page.setInputFiles(sel, { name: 'fx.json', mimeType: 'application/json', buffer: Buffer.from(text) })
-  // docs/localization.md Slice 2b — on mobile a non-proposal import asks to
-  // replace via the in-app ConfirmDialog (a proposal opens Review, no confirm).
+  // docs/localization.md Slice 2b, #834 — on both surfaces a non-proposal file asks
+  // to replace a diagram holding work (a proposal opens Review, no question)
   let role: unknown
   try {
     role = (JSON.parse(text) as { project?: { role?: unknown } }).project?.role
   } catch {
     /* ignore */
   }
-  if (kind === 'mobile' && role !== 'proposal') {
-    const dlg = page.locator('.mcdlg--confirm')
-    if (await dlg.isVisible().catch(() => false)) {
-      await dlg.getByRole('button', { name: /replace|교체/i }).click()
-      await expect(dlg).toHaveCount(0)
-    }
-  }
+  const asks = role !== 'proposal' && (await fileOpenWillAsk(page))
+  await page.setInputFiles(sel, { name: 'fx.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+  if (asks) await confirmReplace(page)
 }
 
 /** apply a named oracle selection through the real store, on the pending proposal */

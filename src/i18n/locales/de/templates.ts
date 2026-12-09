@@ -40,6 +40,7 @@ const templates = {
   'templates.replace.title': 'Diese Vorlage laden?',
   'templates.replace.body': 'Ihre aktuelle Arbeit wird ersetzt durch: {name}',
   'templates.replace.confirm': 'Vorlage laden',
+  'templates.replace.confirmUnsaved': 'Vorlage ohne Export laden',
   'modules.extract': 'Ausgewählte Struktur speichern…',
   // measured: the full sentence needed a third line in a two-line clamp at
   // 232 px (17 px cut). The colon keeps `Belohnungen` and the "adds a loop"

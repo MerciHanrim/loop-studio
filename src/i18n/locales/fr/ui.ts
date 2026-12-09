@@ -274,6 +274,9 @@ const ui = {
   'autosave.failed.unavailable':
     'L’enregistrement automatique est indisponible : ce navigateur bloque le stockage, les modifications ne sont donc pas enregistrées sur cet appareil. Exportez un fichier pour les conserver.',
   'autosave.exportButton': 'Exporter Graph JSON',
+  'autosave.replaceNote': 'L’enregistrement automatique s’est arrêté, vos dernières modifications ne sont donc pas enregistrées dans ce navigateur, et ce diagramme est peut-être la seule copie. Exportez d’abord le Graph JSON pour le conserver.',
+  'toolbar.newGraph.confirmUnsaved': 'Nouveau graphe sans exporter',
+  'import.replace.confirmUnsaved': 'Remplacer sans exporter',
   'bootNotice.proposalReboot':
     'Cette session modifiait une proposition. La base dont elle est issue n’est pas enregistrée sur cet appareil : elle a donc été rouverte comme un graphe ordinaire — vos modifications sont conservées. Réimportez le fichier de proposition pour la relire ou la réexporter.',
   'revChip.proposal': 'proposition',

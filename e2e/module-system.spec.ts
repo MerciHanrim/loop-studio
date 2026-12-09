@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
+import { confirmReplace } from './support/replaceQuestion'
 import {
   INSERT_STRUCTURE as INSERT,
   SAVE_STRUCTURE as SAVE,
@@ -376,10 +377,11 @@ test('Import → Insert saved structure → Import again all work in sequence (o
   await insertFile(page, structureJson, 'm.json')
   await expect.poll(async () => (await gs(page)).nodes.length).toBe(3) // 1 + 2 inserted
 
-  // 3) toolbar Import again — still works, replaces the graph
+  // 3) toolbar Import again — still works, replaces the graph (#834: after the question, as the canvas holds work)
   await page.setInputFiles('.toolbar__actions input[type=file]', {
     name: 'g2.json', mimeType: 'application/json', buffer: Buffer.from(graphJson('Second'), 'utf8'),
   })
+  await confirmReplace(page)
   await expect.poll(async () => (await gs(page)).nodes.length).toBe(1)
   expect((await gs(page)).nodes[0].data?.label).toBe('Second')
 })

@@ -34,6 +34,7 @@ const templates = {
   'templates.replace.title': 'Charger ce modèle ?',
   'templates.replace.body': 'Votre travail actuel sera remplacé par : {name}',
   'templates.replace.confirm': 'Charger le modèle',
+  'templates.replace.confirmUnsaved': 'Charger le modèle sans exporter',
   'modules.extract': 'Enregistrer la structure sélectionnée…',
   'modules.error.title': 'Impossible d’insérer la structure',
   'modules.promote.title': 'Passer à un modèle piloté par paramètres (v2) ?',

@@ -35,6 +35,7 @@ import { loadTemplate } from '../templateActions'
 import { MobileSheet } from './MobileSheet'
 import { ThemeToggle } from '../ThemeToggle'
 import { StoragePrivacyDialog } from '../StoragePrivacyDialog'
+import { useReplaceQuestion } from '../useReplaceQuestion'
 import { ShareCreateDialog } from '../toolbar/ShareCreateDialog'
 import { selectTemporary, useSessionStore } from '../../store/sessionStore'
 import { ArrowIcon, Icon } from '../../ui/icons'
@@ -158,6 +159,8 @@ export function MobileMoreMenu({
   const [timetableHelpOpen, setTimetableHelpOpen] = useState(false)
   const [runRuleOpen, setRunRuleOpen] = useState(false)
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm>(null)
+  // #834 — the question before a Template replaces the diagram, shared with the desktop
+  const replaceQuestion = useReplaceQuestion(backToMore)
 
   // docs/localization.md Slice 2b — the §U4 disclosure is an in-app ConfirmDialog
   // now. `runShare` (export + link build + clipboard) starts only from Confirm.
@@ -204,8 +207,8 @@ export function MobileMoreMenu({
   }
 
   // #627 — the same Template action as the desktop's (`loadTemplate`, templateActions.ts);
-  // the sheet closing is the phone's own. The question before replacing stays per
-  // surface (`pickTemplate` below; the desktop's in Toolbar.tsx).
+  // the sheet closing is the phone's own. When to ask stays per surface (`pickTemplate`
+  // below; the desktop's in Toolbar.tsx); #834 — the question is shared (useReplaceQuestion).
   const doLoadTemplate = (id: string) => {
     loadTemplate(id)
     closeOverlay()
@@ -218,14 +221,7 @@ export function MobileMoreMenu({
       doLoadTemplate(id)
       return
     }
-    setPendingConfirm({
-      title: t('templates.replace.title'),
-      body: t('templates.replace.body', {
-        name: t(TEMPLATE_KEY[id as keyof typeof TEMPLATE_KEY].name),
-      }),
-      confirmLabel: t('templates.replace.confirm'),
-      run: () => doLoadTemplate(id),
-    })
+    replaceQuestion.ask({ kind: 'template', id }, () => doLoadTemplate(id))
   }
 
   const graphJSON = () => {
@@ -503,6 +499,7 @@ export function MobileMoreMenu({
         </MobileSheet>
       )}
       {pendingDlg}
+      {replaceQuestion.dialog}
       </>
     )
   }

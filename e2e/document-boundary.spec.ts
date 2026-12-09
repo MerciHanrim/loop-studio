@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { expect, openApp, resetAll, test } from './support/loop'
+import { confirmReplace, fileOpenWillAsk } from './support/replaceQuestion'
 import { openFileMenu, openTemplateRow, toolButton } from './support/workbenchMenus'
 
 // Issue #334 — every whole-document replacement is a document BOUNDARY, driven
@@ -49,8 +50,10 @@ async function openTemplate(page: Page, name: string): Promise<void> {
   await confirmIfAsked(page)
 }
 async function importFile(page: Page, text: string): Promise<void> {
+  // #834 — a file over a diagram holding work is asked about first; known before the file is chosen
+  const asks = await fileOpenWillAsk(page)
   await page.locator('input[type=file][accept*="json"]').first().setInputFiles({ name: 'g.json', mimeType: 'application/json', buffer: Buffer.from(text, 'utf8') })
-  await confirmIfAsked(page)
+  if (asks) await confirmReplace(page)
 }
 /** a palette click: adds a node only while the canvas is unlocked */
 async function addPool(page: Page): Promise<void> {

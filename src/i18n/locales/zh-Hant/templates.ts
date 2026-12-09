@@ -26,6 +26,7 @@ const templates = {
   'templates.replace.title': '要載入這個範本嗎？',
   'templates.replace.body': '目前的內容將被取代為：{name}',
   'templates.replace.confirm': '載入範本',
+  'templates.replace.confirmUnsaved': '不匯出，直接載入範本',
   'modules.extract': '儲存選取的結構…',
   'modules.error.title': '無法插入這個結構',
   'modules.promote.title': '要轉換成參數驅動（v2）模型嗎？',
