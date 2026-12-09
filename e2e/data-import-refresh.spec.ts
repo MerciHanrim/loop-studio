@@ -435,7 +435,8 @@ test('column events: an explicit rename re-links a renamed header and a new colu
   await refreshDialog(page).getByRole('button', { name: 'Next' }).click()
   await expect(refreshDialog(page).getByText('This column change needs a choice before continuing.')).toBeVisible()
 
-  await refreshDialog(page).locator('li', { hasText: 'weight' }).locator('select').selectOption({ label: 'mass' })
+  // #831: an incoming column is offered with its place and first value
+  await refreshDialog(page).locator('li', { hasText: 'weight' }).locator('select').selectOption({ label: `"${iso('mass')}" (column 3, first value: ${iso('99')})` })
   await refreshDialog(page).getByRole('button', { name: 'Map more columns…' }).click()
   // scoped to the exact "not mapped" phrasing -- the RENAME select's own
   // <option> list (all incoming headers) also contains the literal text
@@ -601,7 +602,7 @@ test.describe('the refresh wizard keeps its choices across Back → Next while t
   }
   /** on Column changes: weight → mass, Map more, cost → Number */
   async function chooseColumns(page: Page): Promise<void> {
-    await weightSelect(page).selectOption({ label: 'mass' })
+    await weightSelect(page).selectOption({ label: `"${iso('mass')}" (column 3, first value: ${iso('99')})` }) // #831: place and first value
     await dlg(page).getByRole('button', { name: 'Map more columns…' }).click()
     await costSelect(page).selectOption('number')
   }

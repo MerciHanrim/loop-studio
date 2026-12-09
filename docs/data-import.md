@@ -1038,6 +1038,35 @@ owns different data and a different downstream effect:
   something the user might have touched" stance this doc keeps throughout
   (GSA4, §DI-D4, §DI-D12).
 
+### A repeated header in the stored table (#831)
+
+The first import accepts two columns of one header. On a refresh, each stored
+column of a repeated header is a column event of its own (`ambiguous-match`),
+even when the sheet has that header once. Such an event is resolved the same
+three ways as a missing header, chosen by the person:
+
+- **paired** with an incoming column of that header (`matched`), or
+- **renamed** to another incoming column (`rename`), for one that was renamed
+  in the sheet, or
+- **Column removed** (`column-removed`), never for the Key, with the
+  per-role defaults above.
+
+A paired or renamed column keeps its `sourceColumnId`, so its Parameters stay
+linked. Nothing is inferred, not even when the counts match: two columns of one
+name may have swapped places in the sheet, and pairing them in order would move
+values and Parameter links between them without a word.
+
+To tell the columns apart, each event names the stored column's place in the
+table and its value in the first stored row (`import.refresh.columnEvents.storedColumn`).
+Each incoming column on offer shows its place and its value in the first data
+row (`import.refresh.columnEvents.incomingOption`).
+
+The offer for every event, missing or repeated, is the same list
+(`pairingOptions`): every incoming column that no column matched on its own and
+that no other choice has taken, including a new column under Map more columns.
+A column taken by an event is not offered under Map more columns either.
+`validateRefreshSnapshot` still refuses any incoming column used twice.
+
 ### A `missing` lookup row still referenced elsewhere refuses unlink/delete (new — Phase 2 implementation-time addendum, approved)
 
 §DI-D9's reference scanner only sees the live GRAPH (expressions and

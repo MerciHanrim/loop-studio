@@ -265,8 +265,9 @@ const dataImport = {
     'Keine Spaltenänderungen — jede Spalte wurde automatisch zugeordnet.',
   'import.refresh.columnEvents.missingHeader':
     'Die Spalte "{header}" ({role}) ist in den neuen Daten nicht mehr enthalten.',
-  'import.refresh.columnEvents.ambiguousMatch':
-    'Die Spalte "{header}" passt auf mehr als eine eingehende Spalte.',
+  'import.refresh.columnEvents.ambiguousMatch': 'Spalten mit dem Namen „{header}“: {count} in dieser Tabelle, {incoming} in den neuen Daten. Wähle, welche eingehende Spalte diese jetzt ist, oder dass sie entfernt wurde.',
+  'import.refresh.columnEvents.storedColumn': 'Diese ist Spalte {position} der Tabelle ({role}); ihr erster Wert: {value}.',
+  'import.refresh.columnEvents.incomingOption': '„{header}“ (Spalte {position}, erster Wert: {value})',
   'import.refresh.columnEvents.unresolved': '— eine auswählen —',
   'import.refresh.columnEvents.removedOption': 'Spalte entfernt',
   'import.refresh.columnEvents.mapMore': 'Weitere Spalten zuordnen…',

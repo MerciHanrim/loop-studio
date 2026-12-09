@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nextId } from './factory'
-import { analyzeRefreshColumns, validateRefreshSnapshot, type ColumnPairing } from './dataImportRefreshValidate'
+import { analyzeRefreshColumns, pairingOptions, validateRefreshSnapshot, type ColumnPairing } from './dataImportRefreshValidate'
 import type { ImportSourceTable } from './serialize'
 import { DI_COLUMNS_MAX } from './serialize'
 import { t, type MessageKey } from '../i18n'
@@ -343,5 +343,119 @@ describe('validateRefreshSnapshot -- resulting-table-record rules (the trust bou
     const r = validateRefreshSnapshot([t], t.sourceTableId, [['item_key', 'weight'], ['itm_a', '10']], 1, 0, [])
     expect(r.ok).toBe(true)
     if (r.ok) expect(Object.getOwnPropertySymbols(r.snapshot).length).toBeGreaterThan(0)
+  })
+})
+
+// #831 — a table with two columns of one header, refreshed from a sheet where the header is once, renamed, or the
+// same. Each stored column of the repeated header can be paired with an incoming column, renamed, or removed.
+describe('a repeated header in the stored table (#831)', () => {
+  const twoV = (overrides: Partial<ImportSourceTable> = {}) =>
+    table({
+      columns: [
+        { sourceColumnId: 'col_key', role: 'key', header: 'k' },
+        { sourceColumnId: 'col_v1', role: 'number', header: 'v' },
+        { sourceColumnId: 'col_v2', role: 'number', header: 'v' },
+      ],
+      rows: [{ sourceKey: 'a', number: { col_v1: 1, col_v2: 2 }, label: {}, foreignKey: {} }],
+      ...overrides,
+    })
+  const resolved = (r: ReturnType<typeof validateRefreshSnapshot>) => (r.ok ? r.snapshot.resolvedColumns.map((c) => `${c.sourceColumnId}:${c.header}`) : r.errors.map((e) => e.code))
+
+  it('the header once (`k,v`): one stored column takes it, the other is removed', () => {
+    const t = twoV()
+    const rows = [['k', 'v'], ['a', '10']]
+    expect(analyzeRefreshColumns(t, rows, 1).events.filter((e) => e.kind === 'ambiguous-match')).toHaveLength(2)
+    const r = validateRefreshSnapshot([t], t.sourceTableId, rows, 1, 0, [
+      { kind: 'matched', sourceColumnId: 'col_v2', incomingColumnIndex: 1 },
+      { kind: 'column-removed', sourceColumnId: 'col_v1' },
+    ])
+    expect(resolved(r)).toEqual(['col_key:k', 'col_v2:v'])
+  })
+
+  it('the second renamed (`k,v,w`): the first takes `v`, the second is renamed to `w` and keeps its id', () => {
+    const t = twoV()
+    const rows = [['k', 'v', 'w'], ['a', '10', '20']]
+    const r = validateRefreshSnapshot([t], t.sourceTableId, rows, 1, 0, [
+      { kind: 'matched', sourceColumnId: 'col_v1', incomingColumnIndex: 1 },
+      { kind: 'rename', sourceColumnId: 'col_v2', incomingColumnIndex: 2 },
+    ])
+    expect(resolved(r)).toEqual(['col_key:k', 'col_v1:v', 'col_v2:w'])
+    if (r.ok) expect(r.snapshot.rows[0].number).toEqual({ col_v1: 10, col_v2: 20 })
+  })
+
+  it('the same sheet (`k,v,v`) in either order the person chooses', () => {
+    const t = twoV()
+    const rows = [['k', 'v', 'v'], ['a', '10', '20']]
+    const swapped = validateRefreshSnapshot([t], t.sourceTableId, rows, 1, 0, [
+      { kind: 'matched', sourceColumnId: 'col_v1', incomingColumnIndex: 2 },
+      { kind: 'matched', sourceColumnId: 'col_v2', incomingColumnIndex: 1 },
+    ])
+    expect(swapped.ok && swapped.snapshot.rows[0].number).toEqual({ col_v1: 20, col_v2: 10 })
+  })
+
+  it('one incoming column is never used twice', () => {
+    const t = twoV()
+    const r = validateRefreshSnapshot([t], t.sourceTableId, [['k', 'v'], ['a', '10']], 1, 0, [
+      { kind: 'matched', sourceColumnId: 'col_v1', incomingColumnIndex: 1 },
+      { kind: 'rename', sourceColumnId: 'col_v2', incomingColumnIndex: 1 },
+    ])
+    expect(resolved(r)).toContain('duplicate-column-pairing')
+  })
+
+  it('both removed leaves no column for `v`; both unresolved is refused', () => {
+    const t = twoV()
+    const rows = [['k', 'v'], ['a', '10']]
+    const both = validateRefreshSnapshot([t], t.sourceTableId, rows, 1, 0, [
+      { kind: 'column-removed', sourceColumnId: 'col_v1' },
+      { kind: 'column-removed', sourceColumnId: 'col_v2' },
+    ])
+    expect(resolved(both)).toEqual(['col_key:k'])
+    const none = validateRefreshSnapshot([t], t.sourceTableId, rows, 1, 0, [])
+    expect(none.ok).toBe(false)
+    if (!none.ok) expect(none.errors.filter((e) => e.code === 'unresolved-column-event').map((e) => e.sourceColumnId)).toEqual(['col_v1', 'col_v2'])
+  })
+
+  it('a repeated Key header cannot be removed', () => {
+    const t = table({
+      columns: [
+        { sourceColumnId: 'col_key', role: 'key', header: 'k' },
+        { sourceColumnId: 'col_k2', role: 'label', header: 'k' },
+      ],
+      rows: [{ sourceKey: 'a', number: {}, label: { col_k2: 'A' }, foreignKey: {} }],
+    })
+    const r = validateRefreshSnapshot([t], t.sourceTableId, [['k'], ['a']], 1, 0, [
+      { kind: 'matched', sourceColumnId: 'col_k2', incomingColumnIndex: 0 },
+      { kind: 'column-removed', sourceColumnId: 'col_key' },
+    ])
+    expect(resolved(r)).toContain('key-column-cannot-be-removed')
+  })
+
+  it('a column that matched on its own still cannot be removed or renamed', () => {
+    const t = twoV({ columns: [...twoV().columns, { sourceColumnId: 'col_u', role: 'number', header: 'u' }] })
+    const rows = [['k', 'v', 'v', 'u', 'x'], ['a', '1', '2', '3', '4']]
+    expect(resolved(validateRefreshSnapshot([t], t.sourceTableId, rows, 1, 0, [{ kind: 'column-removed', sourceColumnId: 'col_u' }]))).toContain('invalid-column-pairing')
+    expect(resolved(validateRefreshSnapshot([t], t.sourceTableId, rows, 1, 0, [{ kind: 'rename', sourceColumnId: 'col_u', incomingColumnIndex: 4 }]))).toContain('invalid-column-pairing')
+  })
+})
+
+describe('pairingOptions (#831)', () => {
+  it('offers every incoming column no column matched on its own and no other choice took', () => {
+    const t = table({
+      columns: [
+        { sourceColumnId: 'col_key', role: 'key', header: 'k' },
+        { sourceColumnId: 'col_v1', role: 'number', header: 'v' },
+        { sourceColumnId: 'col_v2', role: 'number', header: 'v' },
+      ],
+    })
+    const headers = ['k', 'v', 'w']
+    const a = analyzeRefreshColumns(t, [headers], 1)
+    expect(pairingOptions(a, headers.length, new Set())).toEqual([1, 2])
+    expect(pairingOptions(a, headers.length, new Set([1]))).toEqual([2])
+  })
+  it('a missing header is not offered a column that already matched on its own (it was refused as a conflict)', () => {
+    const t = table()
+    const headers = ['item_key', 'mass']
+    const a = analyzeRefreshColumns(t, [headers], 1)
+    expect(pairingOptions(a, headers.length, new Set())).toEqual([1])
   })
 })

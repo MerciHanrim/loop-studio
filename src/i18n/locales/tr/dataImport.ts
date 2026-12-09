@@ -240,8 +240,9 @@ const dataImport = {
     'Sütun değişikliği yok — her sütun kendiliğinden eşleşti.',
   'import.refresh.columnEvents.missingHeader':
     '«{header}» sütunu ({role}) yeni veride artık yok.',
-  'import.refresh.columnEvents.ambiguousMatch':
-    '«{header}» sütunu, gelen birden fazla sütunla eşleşiyor.',
+  'import.refresh.columnEvents.ambiguousMatch': '"{header}" adlı sütunlar: bu tabloda {count}, yeni verilerde {incoming}. Bunun şimdi hangi gelen sütun olduğunu ya da kaldırıldığını seçin.',
+  'import.refresh.columnEvents.storedColumn': 'Bu, tablonun {position}. sütunu ({role}); ilk değeri: {value}.',
+  'import.refresh.columnEvents.incomingOption': '"{header}" ({position}. sütun, ilk değer: {value})',
   'import.refresh.columnEvents.unresolved': '— birini seçin —',
   'import.refresh.columnEvents.removedOption': 'Sütun kaldırıldı',
   'import.refresh.columnEvents.mapMore': 'Daha fazla sütun eşle…',

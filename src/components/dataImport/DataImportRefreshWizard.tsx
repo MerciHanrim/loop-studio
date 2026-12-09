@@ -4,6 +4,7 @@ import { useT, type MessageKey } from '../../i18n'
 import { detectDelimiter, parseDelimitedText, stripBom, type CsvParseError } from '../../model/csv'
 import {
   analyzeRefreshColumns,
+  pairingOptions,
   validateRefreshSnapshot,
   type ColumnAnalysis,
   type ColumnPairing,
@@ -246,7 +247,8 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
       const choice = choices[ev.sourceColumnId]
       if (!choice) continue
       if (choice.kind === 'column-removed') out.push({ kind: 'column-removed', sourceColumnId: ev.sourceColumnId })
-      else out.push({ kind: ev.kind === 'missing-header' ? 'rename' : 'matched', sourceColumnId: ev.sourceColumnId, incomingColumnIndex: choice.incomingColumnIndex })
+      // #831 — the choice says which: a repeated header's column may be `matched` to one of its candidates or `rename`d
+      else out.push({ kind: ev.kind === 'missing-header' ? 'rename' : choice.kind, sourceColumnId: ev.sourceColumnId, incomingColumnIndex: choice.incomingColumnIndex })
     }
     for (const [idx, nc] of Object.entries(newCols)) {
       out.push({ kind: 'new-column', sourceColumnId: nc.sourceColumnId, incomingColumnIndex: Number(idx), role: nc.role, ...(nc.refTableId ? { refTableId: nc.refTableId } : {}) })
@@ -289,6 +291,28 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
   }
 
   const continueFromEvents = () => runValidateAndDiff(analysis!, eventChoices, newColumnChoices)
+
+  // #831 — the incoming columns already chosen: by the other stored columns' events (all of them when `except` is
+  // null) and by the new columns being mapped
+  const takenIncomingIndexes = (except: string | null): Set<number> => {
+    const out = new Set<number>(Object.keys(newColumnChoices).map(Number))
+    for (const [id, c] of Object.entries(eventChoices)) if (id !== except && c.kind !== 'column-removed') out.add(c.incomingColumnIndex)
+    return out
+  }
+  // #831 — what tells two columns of one name apart besides their place: the stored column's value in the first
+  // stored row, the incoming column's in the first data row (shown as text; isolated where the message reads it)
+  const shown = (v: string): string => (v === '' ? '—' : formatCellValueForDisplay(v))
+  const storedFirstValue = (sourceColumnId: string): string => {
+    const col = table.columns.find((c) => c.sourceColumnId === sourceColumnId)
+    const r = table.rows[0]
+    if (!col || !r) return '—'
+    if (col.role === 'key') return shown(r.sourceKey)
+    if (col.role === 'number') return shown(r.number[sourceColumnId] === undefined ? '' : String(r.number[sourceColumnId]))
+    if (col.role === 'label') return shown(r.label[sourceColumnId] ?? '')
+    if (col.role === 'foreignKey') return shown(r.foreignKey[sourceColumnId] ?? '')
+    return '—'
+  }
+  const incomingFirstValue = (idx: number): string => shown(parsedRows[Math.max(0, headerRowIndex - 1) + 1]?.[idx] ?? '')
 
   const setNewColumnRole = (incomingColumnIndex: number, role: NewColumnRole | '') => {
     setNewColumnChoices((prev) => {
@@ -457,13 +481,24 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
                   {analysis.events.map((ev, i) => {
                     if (ev.kind === 'unrecognized-header') return null
                     const choice = eventChoices[ev.sourceColumnId]
-                    const options = ev.kind === 'missing-header' ? headers.map((h, idx) => ({ idx, h })) : ev.candidateIncomingColumnIndexes.map((idx) => ({ idx, h: headers[idx] }))
+                    const position = table.columns.findIndex((c) => c.sourceColumnId === ev.sourceColumnId) + 1
+                    const role = table.columns[position - 1]?.role ?? 'ignored'
+                    // #831 — the incoming columns no other choice has taken, each with its place and first value, so
+                    // two columns of one name can be told apart; a column already in use is not offered
+                    const options = pairingOptions(analysis, headers.length, takenIncomingIndexes(ev.sourceColumnId))
                     return (
                       <li key={i}>
                         <p>{ev.kind === 'missing-header' ? t('import.refresh.columnEvents.missingHeader', {
                                 header: isolateAuto(ev.header),
                                 role: t(ROLE_LABEL_KEY[ev.role]),
-                              }) : t('import.refresh.columnEvents.ambiguousMatch', { header: isolateAuto(ev.header) })}</p>
+                              }) : t('import.refresh.columnEvents.ambiguousMatch', {
+                                header: isolateAuto(ev.header),
+                                count: table.columns.filter((c) => c.header === ev.header).length,
+                                incoming: ev.candidateIncomingColumnIndexes.length,
+                              })}</p>
+                        <p data-stored-column={position}>
+                          {t('import.refresh.columnEvents.storedColumn', { position, role: t(ROLE_LABEL_KEY[role]), value: isolateAuto(storedFirstValue(ev.sourceColumnId)) })}
+                        </p>
                         <select
                           value={choice ? (choice.kind === 'column-removed' ? 'removed' : String(choice.incomingColumnIndex)) : ''}
                           onChange={(e) => {
@@ -472,18 +507,22 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
                               const next = { ...prev }
                               if (v === '') delete next[ev.sourceColumnId]
                               else if (v === 'removed') next[ev.sourceColumnId] = { kind: 'column-removed' }
-                              else next[ev.sourceColumnId] = { kind: ev.kind === 'missing-header' ? 'rename' : 'matched', incomingColumnIndex: Number(v) }
+                              else {
+                                const idx = Number(v)
+                                const matched = ev.kind === 'ambiguous-match' && ev.candidateIncomingColumnIndexes.includes(idx)
+                                next[ev.sourceColumnId] = { kind: matched ? 'matched' : 'rename', incomingColumnIndex: idx }
+                              }
                               return next
                             })
                           }}
                         >
                           <option value="">{t('import.refresh.columnEvents.unresolved')}</option>
-                          {options.map(({ idx, h }) => (
+                          {options.map((idx) => (
                             <option key={idx} value={idx}>
-                              {h}
+                              {t('import.refresh.columnEvents.incomingOption', { header: isolateAuto(headers[idx] ?? ''), position: idx + 1, value: isolateAuto(incomingFirstValue(idx)) })}
                             </option>
                           ))}
-                          {ev.kind === 'missing-header' && ev.role !== 'key' && <option value="removed">{t('import.refresh.columnEvents.removedOption')}</option>}
+                          {role !== 'key' && <option value="removed">{t('import.refresh.columnEvents.removedOption')}</option>}
                         </select>
                       </li>
                     )
@@ -500,6 +539,8 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
                     <ul>
                       {analysis.events.map((ev, i) => {
                         if (ev.kind !== 'unrecognized-header') return null
+                        // #831 — a column chosen above for a stored column is not offered again as a new one
+                        if (takenIncomingIndexes(null).has(ev.incomingColumnIndex) && !newColumnChoices[ev.incomingColumnIndex]) return null
                         const nc = newColumnChoices[ev.incomingColumnIndex]
                         return (
                           <li key={i}>

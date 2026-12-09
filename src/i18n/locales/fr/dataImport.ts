@@ -274,8 +274,9 @@ const dataImport = {
     'Aucun changement de colonne — chaque colonne a été appariée automatiquement.',
   'import.refresh.columnEvents.missingHeader':
     'La colonne « {header} » ({role}) n’est plus dans les nouvelles données.',
-  'import.refresh.columnEvents.ambiguousMatch':
-    'La colonne « {header} » correspond à plusieurs colonnes entrantes.',
+  'import.refresh.columnEvents.ambiguousMatch': 'Colonnes nommées « {header} » : {count} dans ce tableau, {incoming} dans les nouvelles données. Choisissez la colonne entrante qui correspond maintenant à celle-ci, ou indiquez qu’elle a été supprimée.',
+  'import.refresh.columnEvents.storedColumn': 'Celle-ci est la colonne {position} du tableau ({role}) ; sa première valeur : {value}.',
+  'import.refresh.columnEvents.incomingOption': '« {header} » (colonne {position}, première valeur : {value})',
   'import.refresh.columnEvents.unresolved': '— choisissez-en une —',
   'import.refresh.columnEvents.removedOption': 'Colonne retirée',
   'import.refresh.columnEvents.mapMore': 'Associer d’autres colonnes…',

@@ -86,6 +86,7 @@ describe('es-ES — the region audit, as a contract', () => {
         'palette.addAction',
         'import.addTable',
         'import.placement.existingFrame',
+        'import.refresh.columnEvents.ambiguousMatch', // #831 — `Elija`, `se ha eliminado`
         'import.linkTables.body',
         'import.refresh.review.added',
         'import.refresh.review.newColumnValues',
