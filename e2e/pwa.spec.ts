@@ -399,6 +399,89 @@ test('Update ⇒ one reload, new generation only, no stale hashed URLs, stamp ma
   expect(await stamp(page)).toMatch(/pwagenC/) // the served shell is generation C
 })
 
+// #837 — two tabs of generation A, B waiting, both show the bar. Update in tab 1 activates B, which then controls
+// tab 2 too, while tab 2 still runs A's code. Tab 2 keeps A and its bar (nothing reloads it by itself), and its
+// own Update reloads it once into B. Before, its Update only cleared the bar, since no worker was waiting.
+test('two tabs: after Update in tab 1, tab 2 keeps A and the bar, and its own Update reloads it once into B (#837)', async ({
+  context,
+  page,
+}) => {
+  await setGen(page, 'a')
+  await installAndControl(page)
+  const tab2 = await context.newPage()
+  await tab2.goto('/')
+  await expect(tab2.locator('.canvas .react-flow')).toBeVisible()
+  expect(await controller(tab2)).not.toBeNull()
+  await tab2.evaluate(() => ((window as unknown as { __sentinel: boolean }).__sentinel = true))
+  const tab2Loads: number[] = []
+  tab2.on('load', () => tab2Loads.push(1))
+  const questions: string[] = []
+  tab2.on('dialog', (d) => {
+    questions.push(d.type())
+    void d.dismiss()
+  })
+
+  await stageUpdate(page, 'b')
+  await expect(page.locator('.pwa-update')).toBeVisible()
+  await expect(tab2.locator('.pwa-update')).toBeVisible()
+
+  await Promise.all([page.waitForEvent('load'), page.locator('.pwa-update button', { hasText: 'Update' }).click()])
+  await expect(page.locator('.canvas .react-flow')).toBeVisible()
+  expect(await stamp(page)).toMatch(/pwagenB/)
+
+  // tab 2: controlled by B now, still A's code, the bar still up, not reloaded
+  await tab2.waitForFunction(() => navigator.serviceWorker.getRegistration().then((r) => !r?.waiting))
+  await tab2.waitForTimeout(1000)
+  expect(await stamp(tab2)).toMatch(/pwagenA/)
+  expect(await tab2.evaluate(() => (window as unknown as { __sentinel?: boolean }).__sentinel)).toBe(true)
+  await expect(tab2.locator('.pwa-update')).toBeVisible()
+  expect(tab2Loads).toHaveLength(0)
+  // a visibility re-check finds no worker waiting and keeps the bar
+  await tab2.bringToFront()
+  await tab2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await tab2.waitForTimeout(500)
+  await expect(tab2.locator('.pwa-update')).toBeVisible()
+
+  await Promise.all([tab2.waitForEvent('load'), tab2.locator('.pwa-update button', { hasText: 'Update' }).click()])
+  await expect(tab2.locator('.canvas .react-flow')).toBeVisible()
+  expect(await stamp(tab2)).toMatch(/pwagenB/)
+  expect(await tab2.evaluate(() => (window as unknown as { __sentinel?: boolean }).__sentinel)).toBeUndefined()
+  await expect(tab2.locator('.pwa-update')).toHaveCount(0)
+  await tab2.waitForTimeout(1000)
+  expect(tab2Loads).toHaveLength(1) // once
+  expect(questions).toEqual([]) // the diagram is saved: no question
+})
+
+// #837, the control — a page that was NOT controlled when it started (the first visit, which installed the worker)
+// is never served by an older worker. When another tab applies an update it is not taken over (no
+// `clientsClaim`), sees no controllerchange, and shows no bar.
+test('the control: the first-visit page, uncontrolled, is not marked as left on older code when another tab updates (#837)', async ({
+  context,
+  page,
+}) => {
+  await setGen(page, 'a')
+  await page.goto('/')
+  await expect(page.locator('.canvas .react-flow')).toBeVisible()
+  await ready(page)
+  expect(await controller(page)).toBeNull() // the first visit: installed, not controlled
+  const tab2 = await context.newPage()
+  await tab2.goto('/')
+  await expect(tab2.locator('.canvas .react-flow')).toBeVisible()
+  expect(await controller(tab2)).not.toBeNull()
+
+  await stageUpdate(tab2, 'b')
+  await expect(tab2.locator('.pwa-update')).toBeVisible()
+  await expect(page.locator('.pwa-update')).toHaveCount(0)
+  await Promise.all([tab2.waitForEvent('load'), tab2.locator('.pwa-update button', { hasText: 'Update' }).click()])
+  expect(await stamp(tab2)).toMatch(/pwagenB/)
+
+  await page.bringToFront()
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.waitForTimeout(1000)
+  expect(await controller(page)).toBeNull()
+  await expect(page.locator('.pwa-update')).toHaveCount(0)
+})
+
 // docs/mobile.md §MV3a / the Canvas edit-lock (uiStore.canvasLocked) is a
 // safety guard against accidental edits — it must not be silently dropped by
 // a reload the user didn't ask to make, an update-and-reload included. No

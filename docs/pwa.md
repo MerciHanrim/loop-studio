@@ -224,17 +224,31 @@ so a Dismiss is scoped to that exact worker.
 3. `markWaiting(worker)` — **same object ⇒ no change** (any Dismiss survives a
    visibility/hourly re-poll); a **different object ⇒ the bar shows afresh**
    (`dismissed` cleared). The bar renders while `waitingWorker != null &&
-   waitingWorker !== dismissedWorker`.
+   waitingWorker !== dismissedWorker`, or while the page is outdated (step 8).
 4. **First install (no controller) shows nothing.**
 5. **Only on the user's Update click:** re-read `registration.waiting`. If it is
-   gone or no longer `installed`, resync (clear the bar) and do nothing else —
-   no message, no reload. Otherwise register a **one-shot
+   gone or no longer `installed`: an **outdated** page (step 8) reloads once,
+   after the bar's questions, with no message; any other page resyncs (clears
+   the bar) and does nothing else — no message, no reload. Otherwise register a **one-shot
    `controllerchange` listener FIRST**, *then* `postMessage({type:'SKIP_WAITING'})`
    to that worker.
 6. On `controllerchange`, `window.location.reload()` **once** — the listener
    removes itself, so repeated events cause no further reload.
 7. If the user never clicks Update, the new SW activates on the next cold start
    (all tabs closed), as browsers already do.
+8. **A page left on the older code (#837).** `skipWaiting` moves *every* client
+   of the old worker to the new one, so a tab that was controlled when it
+   started also sees a `controllerchange` when another tab applies the update,
+   or when its own reload does not happen (the browser's leave question
+   answered "stay"). Such a page still runs the code it loaded with. It is
+   marked **outdated** (`markOutdated`): the worker it waited for is active now,
+   so it is no longer waiting, and the bar stays (same sentence; a Dismiss of
+   that worker carries over). Its Update goes through the same questions
+   (§P4.2) and then reloads; a reload that does not happen leaves the bar up for
+   the next press. It is never reloaded by itself. A page that started
+   **uncontrolled** (the first visit, which installed the worker) is never
+   marked: no older worker ever served it, and with `clientsClaim: false` it is
+   not taken over.
 
 **No automatic `skipWaiting`. No automatic reload.** `clientsClaim: false` so a
 just-activated SW does not seize control of an open tab.
@@ -628,11 +642,14 @@ responsive layer is optional future backlog.
    the `controllerchange` one-shot is registered **before** `postMessage`, a
    vanished/moved worker resyncs with no message/reload, and repeated
    `controllerchange` reloads exactly once, with `beforeReload` (#835) run once
-   right before it and never without it. `src/pwa/register-sw.test.ts` (12)
-   covers the boundary cases and the origin gate. `main.tsx`:
+   right before it and never without it. A page controlled at start that sees
+   a `controllerchange` is marked outdated, and its Update reloads with no
+   worker waiting (§P4.1 step 8, #837). `src/pwa/register-sw.test.ts` (19)
+   covers the boundary cases, the outdated page and the origin gate. `main.tsx`:
    `if (__PWA_ENABLED__) import('./pwa/register-sw')` (tree-shaken elsewhere).
    `src/components/PwaUpdateBar.tsx` — renders while `waitingWorker != null &&
-   waitingWorker !== dismissedWorker`; the data-loss line; a run in progress
+   waitingWorker !== dismissedWorker`, or while the page is outdated and that
+   was not dismissed (#837); the data-loss line; a run in progress
    asks once more in an in-app ConfirmDialog, decided in the bar itself
    (`e2e/pwa.spec.ts` presses Update with no run, then Cancel and Confirm
    during a run; #643 removed the unused `decideUpdate`).
