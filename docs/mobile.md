@@ -148,8 +148,10 @@ after the sample was left, where nothing is replaced. While the autosave is
 refused, the question for a file, New (desktop) and a Template adds a note that
 the canvas may be the only copy, offers Export Graph JSON, and its confirm says
 the action is taken without exporting until an export has been made. The
-autosave is judged again when the confirm is pressed; a refusal that began while
-the question was open turns it into the refused question instead of replacing.
+autosave is judged when the question opens and again when the confirm is
+pressed, a refused write being tried once more each time: a refusal that began
+while the question was open turns it into the refused question instead of
+replacing, and one that ended goes ahead (the work is saved, then replaced).
 
 ### MV3c. Entering mobile never mutates state
 
