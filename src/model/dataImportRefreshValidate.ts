@@ -102,6 +102,18 @@ export function analyzeRefreshColumns(table: ImportSourceTable, parsedRows: stri
   return computeColumnAnalysis(table.columns, incomingHeaderRow(parsedRows, headerRowIndex))
 }
 
+/** #831 — the incoming columns a stored column's event may be paired with: every incoming column that no column
+ *  matched on its own and that no other choice has taken (`takenByOthers`: the other events' choices and the new
+ *  columns being mapped). The same list for a missing header (a rename) and a repeated one (which incoming column it
+ *  is now, or a rename): offering a column already in use only led to a "conflicts" refusal. Display only —
+ *  `validateRefreshSnapshot` still refuses a column used twice. */
+export function pairingOptions(analysis: ColumnAnalysis, headerCount: number, takenByOthers: ReadonlySet<number>): number[] {
+  const auto = new Set(analysis.autoMatched.map((m) => m.incomingColumnIndex))
+  const out: number[] = []
+  for (let i = 0; i < headerCount; i++) if (!auto.has(i) && !takenByOthers.has(i)) out.push(i)
+  return out
+}
+
 // -- column pairings (the user's resolutions) --------------------------------
 
 /** Only `number | label | foreignKey` are offered for a NEW mapping --
@@ -256,7 +268,8 @@ export function validateRefreshSnapshot(
         continue
       }
       if (p.kind === 'rename') {
-        if (!missingHeaderById.has(p.sourceColumnId)) {
+        // #831 — a column whose header is repeated in the table may have been renamed in the sheet, too
+        if (!missingHeaderById.has(p.sourceColumnId) && !ambiguousById.has(p.sourceColumnId)) {
           errors.push({ code: 'invalid-column-pairing', sourceColumnId: p.sourceColumnId })
           continue
         }
@@ -309,7 +322,8 @@ export function validateRefreshSnapshot(
         errors.push({ code: 'key-column-cannot-be-removed', sourceColumnId: p.sourceColumnId })
         continue
       }
-      if (!missingHeaderById.has(p.sourceColumnId)) {
+      // #831 — or removed: with the header once in the sheet, one of two stored columns of that name is gone
+      if (!missingHeaderById.has(p.sourceColumnId) && !ambiguousById.has(p.sourceColumnId)) {
         errors.push({ code: 'invalid-column-pairing', sourceColumnId: p.sourceColumnId })
         continue
       }

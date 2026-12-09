@@ -1041,20 +1041,18 @@ test.describe('§L9.4 the spreadsheet paths — a user cell and a user header', 
       .getByPlaceholder('Paste CSV or TSV text here')
       .fill(`item_key,${AR_HEADER},${AR_HEADER},${NEW_HEADER}\nitm_a,Ember Blade,Iron Charm,7`)
     await refresh.getByRole('button', { name: 'Next' }).click()
-    const rows = page.locator('.import__issues ul li p')
+    // #831: each stored column's event has a second line (its place and first value); the sentence is the first
+    const SENTENCE = '.import__issues ul li > p:first-child'
+    const rows = page.locator(SENTENCE)
     await expect(rows).toHaveCount(2)
     await refresh.getByRole('button', { name: 'Map more columns…' }).click()
     await expect(rows).toHaveCount(3)
     await setLocale(page, 'ar')
 
-    const measured = [
-      await measure(page, '.import__issues ul li p', 0),
-      await measure(page, '.import__issues ul li p', 1),
-      await measure(page, '.import__issues ul li p', 2),
-    ]
+    const measured = [await measure(page, SENTENCE, 0), await measure(page, SENTENCE, 1), await measure(page, SENTENCE, 2)]
     // the three `import.refresh.columnEvents.*` sentences of the Arabic catalog
     const missing = measured.find((m) => m!.tail.includes('لم يعد في البيانات الجديدة'))!
-    const ambiguous = measured.find((m) => m!.tail.includes('يطابق أكثر من عمود وارد'))!
+    const ambiguous = measured.find((m) => m!.tail.includes('في هذا الجدول'))!
     const unrecognized = measured.find((m) => m!.tail.includes('غير مربوط'))!
     expect(missing, 'the missing-header branch should be on screen').toBeTruthy()
     expect(ambiguous, 'the ambiguous-match branch should be on screen').toBeTruthy()
@@ -1068,9 +1066,9 @@ test.describe('§L9.4 the spreadsheet paths — a user cell and a user header', 
       expect(m.spans.map((s) => s.kind)).toEqual(['FSI'])
       expect(m.spans[0]!.text).toBe(header)
       expect(m.controls).toEqual(['FSI', 'PDI'])
-      expect(m.head).toContain('العمود')
+      expect(m.head).toMatch(/العمود|الأعمدة/) // #831: the repeated-header sentence starts with the plural, "the columns"
       expectRtlSentence(m, `column event ${header}`)
-      await expectOwnOrder(page, '.import__issues ul li p', m, 0, 'auto', measured.indexOf(m))
+      await expectOwnOrder(page, SENTENCE, m, 0, 'auto', measured.indexOf(m))
     }
   })
 
