@@ -262,3 +262,182 @@ describe('an Apply and an export in one history', () => {
     expect(G().nodes.some((n) => n.id === 'p_added')).toBe(true)
   })
 })
+
+// #832 — `appliedProposal` (§R1: "present IFF this revision was produced by Apply") goes where the revision goes:
+// into the file of that same revision, into the session and its record after the export, and back in when that file
+// is opened. A new revision made by an export is not made by Apply and carries none.
+describe('the Apply provenance across an export, a history move and a file open (#832)', () => {
+  /** plan + commit, returning the file's own `project` header */
+  function exportFile(): { text: string; header: Record<string, unknown> } {
+    const p = P().planRevision({ now: `2026-11-15T00:00:${String(clock++).padStart(2, '0')}Z`, mint })
+    if (!p.ok) throw new Error('plan refused')
+    expect(P().commitRevisionExport(p.plan)).toBe('committed')
+    return { text: p.text, header: JSON.parse(p.text).project }
+  }
+  const plan = () => {
+    const p = P().planRevision({ now: '2026-11-15T02:00:00Z', mint })
+    if (!p.ok) throw new Error('plan refused')
+    return p
+  }
+  const applied = () => P().open?.appliedProposal ?? null
+  const stored = () => autosaveHeader()?.appliedProposal ?? null
+  async function appliedRevision() {
+    const r0 = exportRevision()
+    await applyAddedPool()
+    const prov = applied()
+    expect(prov).not.toBeNull()
+    expect(stored()).toEqual(prov)
+    return { r0, rA: P().open!.revisionId, prov: prov! }
+  }
+
+  it('A: an unchanged export of the Apply revision writes it, and the session and its record keep it', async () => {
+    const { r0, rA, prov } = await appliedRevision()
+    const { header } = exportFile()
+    expect(header).toMatchObject({ revisionId: rA, parentId: r0, appliedProposal: prov })
+    expect(Object.keys(header).indexOf('appliedProposal')).toBe(Object.keys(header).indexOf('role') + 1) // §R1 order
+    expect(applied()).toEqual(prov)
+    expect(stored()).toEqual(prov)
+    expect(exportFile().header.appliedProposal, 'and again, unchanged').toEqual(prov)
+  })
+
+  it('B: after that export, Undo leaves the Apply and Redo brings it back with its provenance', async () => {
+    const { r0, rA, prov } = await appliedRevision()
+    exportFile()
+    G().undo()
+    expect(P().open).toMatchObject({ revisionId: r0 })
+    expect(applied()).toBeNull()
+    expect(stored()).toBeNull()
+    G().redo()
+    expect(P().open).toMatchObject({ revisionId: rA })
+    expect(applied()).toEqual(prov)
+    expect(stored()).toEqual(prov)
+  })
+
+  it('C: an edit undone, an unchanged export, then the edit redone and undone: the provenance stays throughout', async () => {
+    const { rA, prov } = await appliedRevision()
+    edit(300)
+    G().undo()
+    exportFile()
+    expect(applied()).toEqual(prov)
+    G().redo()
+    expect(P().open).toMatchObject({ revisionId: rA })
+    expect(applied()).toEqual(prov)
+    G().undo()
+    expect(applied()).toEqual(prov)
+    expect(stored()).toEqual(prov)
+  })
+
+  it('D: an edited export is a new revision: no provenance in its file or the session, and none comes back on Undo', async () => {
+    const { rA } = await appliedRevision()
+    edit(300)
+    const { header } = exportFile()
+    expect(header).toMatchObject({ parentId: rA })
+    expect(header.revisionId).not.toBe(rA)
+    expect('appliedProposal' in header).toBe(false)
+    expect(applied()).toBeNull()
+    expect(stored()).toBeNull()
+    G().undo()
+    G().redo()
+    expect(P().open).toMatchObject({ revisionId: header.revisionId })
+    expect(applied()).toBeNull()
+  })
+
+  it('E: opening the Apply revision file keeps its provenance in the session and the record; its unchanged export writes it again', async () => {
+    const { rA, prov } = await appliedRevision()
+    const { text } = exportFile()
+    G().newGraph()
+    useProjectStore.setState({ open: null })
+    const routed = await routeImport(text)
+    expect(routed.kind).toBe('revision')
+    expect(P().open).toMatchObject({ revisionId: rA })
+    expect(applied()).toEqual(prov)
+    expect(stored()).toEqual(prov)
+    expect(exportFile().header.appliedProposal).toEqual(prov)
+  })
+
+  it('E: a file whose provenance is not valid opens without one', async () => {
+    await appliedRevision()
+    const { text } = exportFile()
+    const f = JSON.parse(text)
+    f.project.appliedProposal = { proposalId: 'not-an-id', baseId: 'rev_x', baseDigest: 7 }
+    G().newGraph()
+    useProjectStore.setState({ open: null })
+    expect((await routeImport(JSON.stringify(f))).kind).toBe('revision')
+    expect(applied()).toBeNull()
+    expect(stored()).toBeNull()
+  })
+
+  it('a plain revision (no Apply) never gains a provenance from an export', () => {
+    exportRevision()
+    expect('appliedProposal' in exportFile().header).toBe(false)
+    expect(applied()).toBeNull()
+  })
+
+  describe('a plan gone stale before its commit leaves the provenance as the session has it', () => {
+    it('superseded by a later plan after an edit: the old plan does nothing, the session keeps it', async () => {
+      const { rA, prov } = await appliedRevision()
+      const first = plan() // the Apply revision, unchanged: it would write the provenance
+      expect(JSON.parse(first.text).project.appliedProposal).toEqual(prov)
+      edit(300)
+      const second = plan() // a new revision: none
+      expect(JSON.parse(second.text).project.appliedProposal).toBeUndefined()
+      expect(P().commitRevisionExport(first.plan)).toBe('stale')
+      expect(P().open).toMatchObject({ revisionId: rA })
+      expect(applied()).toEqual(prov)
+      expect(stored()).toEqual(prov)
+    })
+
+    it('the Apply undone after the plan: the plan is stale, the session is the revision before, with none', async () => {
+      const { r0, rA, prov } = await appliedRevision()
+      const p = plan()
+      G().undo()
+      expect(P().commitRevisionExport(p.plan)).toBe('stale')
+      expect(P().open).toMatchObject({ revisionId: r0 })
+      expect(applied()).toBeNull()
+      expect(stored()).toBeNull()
+      G().redo()
+      expect(P().open).toMatchObject({ revisionId: rA })
+      expect(applied()).toEqual(prov)
+    })
+
+    it('planned before the Apply: the plan is stale and does not take the Apply revision’s provenance away', async () => {
+      const r0 = exportRevision()
+      const p = plan() // r0, no provenance
+      await applyAddedPool()
+      const prov = applied()
+      expect(prov).not.toBeNull()
+      expect(P().commitRevisionExport(p.plan)).toBe('stale')
+      expect(P().open!.revisionId).not.toBe(r0)
+      expect(applied()).toEqual(prov)
+      expect(stored()).toEqual(prov)
+    })
+
+    it('a file opened after the plan: the plan is stale and the opened revision keeps its own provenance', async () => {
+      const { prov } = await appliedRevision()
+      const { text } = exportFile()
+      G().newGraph()
+      useProjectStore.setState({ open: null })
+      exportRevision() // another project, no provenance
+      const p = plan()
+      await routeImport(text)
+      expect(applied()).toEqual(prov)
+      expect(P().commitRevisionExport(p.plan)).toBe('stale')
+      expect(applied()).toEqual(prov)
+      expect(stored()).toEqual(prov)
+    })
+
+    it('edited after an unchanged plan, then committed: the file written is the Apply revision, so the session keeps it and is dirty', async () => {
+      const { rA, prov } = await appliedRevision()
+      const p = plan()
+      edit(300)
+      expect(P().commitRevisionExport(p.plan)).toBe('committed')
+      expect(P().open).toMatchObject({ revisionId: rA })
+      expect(applied()).toEqual(prov)
+      expect(session().dirty).toBe(true)
+      const next = exportFile().header // the edit becomes a new revision: none
+      expect(next.parentId).toBe(rA)
+      expect('appliedProposal' in next).toBe(false)
+      expect(applied()).toBeNull()
+    })
+  })
+})

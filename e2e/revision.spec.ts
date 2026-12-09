@@ -346,6 +346,35 @@ test.describe('loop-revision/1 — Slice 1C', () => {
     expect(after.headerRevisionId).toBe(after.open!.revisionId)
   })
 
+  test('#832: the Apply revision exported unchanged carries its provenance; the session keeps it through a reload, and opening the file brings it', async ({ page }) => {
+    await exportVia(page, /Project revision/)
+    const proposalText = await textOf((await exportVia(page, /Make a proposal/))!)
+    await setFile(page, 'p.json', proposalText)
+    await page.locator('.review__actions button', { hasText: 'Apply proposal' }).click()
+    await expect(page.locator('.review')).toBeHidden()
+    const { open } = await snap(page)
+    expect(open!.applied).not.toBeNull()
+
+    const fileText = await textOf((await exportVia(page, /Project revision/))!)
+    const header = JSON.parse(fileText).project
+    expect(header.revisionId).toBe(open!.revisionId)
+    expect(header.appliedProposal).toEqual(open!.applied)
+    expect((await snap(page)).open!.applied).toEqual(open!.applied)
+
+    await page.reload()
+    await openApp(page)
+    expect((await snap(page)).open).toMatchObject({ revisionId: open!.revisionId, applied: open!.applied })
+
+    await page.evaluate(() => {
+      const L = (window as unknown as { __loop: Record<string, { getState: () => any }> }).__loop
+      L.project.getState().clear()
+      L.graph.getState().newGraph()
+    })
+    await setFile(page, 'rA.json', fileText)
+    await expect.poll(async () => (await snap(page)).open?.revisionId ?? null).toBe(open!.revisionId)
+    expect((await snap(page)).open!.applied).toEqual(open!.applied)
+  })
+
   test('one Undo restores the pre-Apply graph AND the project header together', async ({ page }) => {
     await exportVia(page, /Project revision/)
     const r0 = (await snap(page)).open!.revisionId

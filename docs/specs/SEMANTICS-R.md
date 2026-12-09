@@ -178,13 +178,17 @@ prior step succeeded**:
 - **Session was not dirty** → write the file with the **current**
   `revisionId` / `parentId` / `lineage`; the session baseline is unchanged.
   A second consecutive `Export → Project revision` with no edits in between
-  produces a **byte-identical** file (same ids, same digest).
+  produces a **byte-identical** file (same ids, same digest). A revision made
+  by Apply is written with its `appliedProposal` (§R7.1): the file is that
+  same revision, and the session and its autosaved header keep it.
 - **Session was dirty** → mint **one** new `revisionId` (§R11); `parentId` =
   the pre-export baseline `revisionId`; `role: "revision"`; `lineage` =
   `[parentId, ...oldLineage].slice(0, LINEAGE_MAX)`; write the file; **then
   update the session baseline in one step** to
   `{ revisionId: <new>, parentId, baselineDigest = fullContentDigest(current
-  graph), lineage, meta }`. `dirty` is now `false`.
+  graph), lineage, meta }`. `dirty` is now `false`. The new revision is made
+  by the export, not by Apply: it carries no `appliedProposal`, even when the
+  revision it was derived from does.
   - A subsequent `Export → Project revision` with **no further edits** now takes
     the "not dirty" path and reproduces the **same `revisionId` and digest** —
     two dirty exports in a row cannot yield two different new revisions for one
@@ -208,10 +212,20 @@ prior step succeeded**:
     parent (the next export was a sibling of the file just written). Pinned in
     `src/store/revisionExportUndo.test.ts` and `e2e/revision.spec.ts`.
 - Autosave (`localStorage`) stores the graph **plus the lightweight project
-  header** — `projectId`, `revisionId`, `parentId`, `role`, `lineage`, `meta`
-  — so a reload keeps the session on the same revision. It **never** autosaves
-  `base.content` or `workspace`. On the dirty path the autosaved header is
-  updated to the new revision together with the baseline.
+  header** — `projectId`, `revisionId`, `parentId`, `role`, `lineage`, `meta`,
+  and `appliedProposal` on a revision made by Apply — so a reload keeps the
+  session on the same revision. It **never** autosaves `base.content` or
+  `workspace`. On the dirty path the autosaved header is updated to the new
+  revision together with the baseline. Opening a revision file keeps a valid
+  `appliedProposal` it carries in the session and the autosaved header.
+- **Until #832 (2026-12)** no export wrote `appliedProposal`, though every
+  build since the first has read it: an unchanged export of a revision made by
+  Apply wrote a file without it, and the session and its autosaved header lost
+  it at that export (a reload did not bring it back). Opening a file dropped
+  it as well. A file written then, or a session record that lost it then,
+  stays without it: the proposal's id cannot be recovered from anything else,
+  and nothing restores it. For such files the absence of `appliedProposal`
+  does not show that the revision was not made by Apply.
 - **`Make a proposal` never touches the origin session** — no baseline,
   `revisionId`, `parentId`, `role`, or `dirty` change; it only reads the
   current graph to build the proposal file.

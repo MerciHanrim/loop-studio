@@ -582,7 +582,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         pr = planRevisionExport({
           doc: liveDocument(), // #628 — the whole live document
           modelVersion: g.modelVersion,
-          project: { projectId: o.projectId, revisionId: o.revisionId, parentId: o.parentId, lineage: o.lineage },
+          // #832 — the open revision's Apply provenance: written when the export is that same revision
+          project: { projectId: o.projectId, revisionId: o.revisionId, parentId: o.parentId, lineage: o.lineage, appliedProposal: o.appliedProposal },
           dirty: isDirty,
           meta: authoredMeta(o.meta),
           now,
@@ -640,6 +641,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         lineage: h.lineage,
         meta: h.meta,
         baselineDigest: plan.exportedSnapshotDigest, // the digest of what was WRITTEN
+        // #832 — what the file says: the Apply revision written unchanged keeps its provenance, a new one has none
+        ...(h.appliedProposal ? { appliedProposal: h.appliedProposal } : {}),
       }
       set({ open: next })
       persist(next)
@@ -688,6 +691,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         lineage: project.lineage ?? [],
         meta: project.meta ?? {},
         baselineDigest: graphDigest,
+        // #832 — a valid provenance the reader kept (`isAppliedProposal`) stays with the revision it names
+        ...(project.appliedProposal ? { appliedProposal: project.appliedProposal } : {}),
       }
       set({ open: next, dirty: false, activePlanId: null }) // any pending export plan is now stale
       persist(next)
