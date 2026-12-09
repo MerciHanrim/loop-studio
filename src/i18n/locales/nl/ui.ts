@@ -196,6 +196,8 @@ const ui = {
   'share.panel.copy': 'Kopiëren',
   'share.panel.close': 'Sluiten',
   'pwa.text': 'Er is een nieuwe versie van Loop Studio klaar. Die toepassen herlaadt de app en wist de huidige run en alle niet-opgeslagen resultaten. Je diagram blijft bewaard.',
+  'pwa.textUnsaved': 'Er is een nieuwe versie van Loop Studio klaar. Die toepassen herlaadt de app en wist de huidige run en alle niet-opgeslagen resultaten. Je laatste wijzigingen zijn niet in deze browser bewaard; exporteer eerst een bestand om ze te behouden.',
+  'pwa.unsaved.body': 'Automatisch opslaan is gestopt, dus je laatste wijzigingen zijn niet in deze browser bewaard. Bijwerken herstart de app, en die wijzigingen gaan verloren tenzij je ze eerst exporteert.',
   'pwa.update': 'Bijwerken',
   'pwa.dismiss': 'Sluiten',
   'pwa.running.title': 'Er loopt een run',

@@ -13,8 +13,9 @@ type PwaStore = {
   waitingWorker: ServiceWorker | null
   /** the worker the user dismissed the bar for (bar hidden while this === waitingWorker) */
   dismissedWorker: ServiceWorker | null
-  /** set by register-sw: hand off to the waiting worker + reload on controllerchange */
-  applyFn: (() => void) | null
+  /** set by register-sw: hand off to the waiting worker + reload on controllerchange;
+   *  `beforeReload` (#835) runs right before that reload, and never when there is none */
+  applyFn: ((beforeReload?: () => void) => void) | null
 
   /** a worker is waiting. Same object ⇒ keep any Dismiss; a new object ⇒ show afresh. */
   markWaiting: (worker: ServiceWorker) => void
@@ -22,9 +23,9 @@ type PwaStore = {
   clearWaiting: () => void
   /** hide the bar for the CURRENT waiting worker; a later deploy re-shows it */
   dismiss: () => void
-  /** Update clicked */
-  apply: () => void
-  setApplyFn: (fn: () => void) => void
+  /** Update clicked (and confirmed, where the bar asks first) */
+  apply: (beforeReload?: () => void) => void
+  setApplyFn: (fn: (beforeReload?: () => void) => void) => void
 }
 
 export const usePwaStore = create<PwaStore>((set, get) => ({
@@ -40,7 +41,7 @@ export const usePwaStore = create<PwaStore>((set, get) => ({
     ),
   clearWaiting: () => set({ waitingWorker: null }),
   dismiss: () => set((s) => ({ dismissedWorker: s.waitingWorker })),
-  apply: () => get().applyFn?.(),
+  apply: (beforeReload) => get().applyFn?.(beforeReload),
   setApplyFn: (fn) => set({ applyFn: fn }),
 }))
 

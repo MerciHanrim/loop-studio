@@ -260,6 +260,50 @@ export function openSavedDiagram(reload: () => void = () => window.location.relo
   reload()
 }
 
+/** #835 — what applying an update would lose, asked about in the app first:
+ *  the diagram of a temporary session with work, or the changes a personal
+ *  browser could not save since its autosave was refused. */
+export type UpdateLoss = 'temporary' | 'unsaved'
+
+/**
+ * #835 — what applying an update would lose right now, judged when Update is
+ * pressed and again when the question is confirmed. The pending autosave is
+ * tried first (`personalAutosaveRefused`), as the leave question does.
+ */
+export function updateLossNow(): UpdateLoss | null {
+  const mode = useSessionStore.getState().mode
+  if (mode === 'temporary') return sessionHasWork() ? 'temporary' : null
+  return mode === 'personal' && personalAutosaveRefused() ? 'unsaved' : null
+}
+
+/** #835 — how long the reload an update starts may take to begin before it is
+ *  taken as failed, and the leave question and the note come back */
+export const UPDATE_RELOAD_MS = 10_000
+
+/** #835 — the one reload an update starts after the person confirmed, in the
+ *  app, what it loses: `passed` once the leave question was let through for it;
+ *  `keepNote` false when the unsaved changes were confirmed lost without an
+ *  Export, so the next start does not say it again. */
+let updateReload: { passed: boolean; keepNote: boolean; timer: ReturnType<typeof setTimeout> } | null = null
+
+/**
+ * #835 — called by the update path right before it reloads the page, and only
+ * when the person confirmed the loss in the app: that reload is not asked about
+ * a second time by the browser. It covers that one reload only: the first leave
+ * question after it is let through, and if the page is still here after
+ * `UPDATE_RELOAD_MS` (the reload did not happen), everything is as before. The
+ * "left while not saved" note is skipped only for unsaved changes confirmed
+ * lost without an Export; after an Export the note stays, since it says to open
+ * the exported file.
+ */
+export function startUpdateReload(loss: UpdateLoss, exported: boolean): void {
+  if (updateReload) clearTimeout(updateReload.timer)
+  const timer = setTimeout(() => {
+    updateReload = null
+  }, UPDATE_RELOAD_MS)
+  updateReload = { passed: false, keepNote: loss !== 'unsaved' || exported, timer }
+}
+
 /**
  * The loss warning: a reload or a close would lose work, and the browser's own
  * "leave this page?" dialog is the only thing that can still stop it at that
@@ -272,6 +316,12 @@ export function openSavedDiagram(reload: () => void = () => window.location.relo
  */
 export function installLossWarning(target: Window = window): () => void {
   const onBeforeUnload = (e: BeforeUnloadEvent) => {
+    // #835 — the reload of an update whose loss was confirmed in the app: asked
+    // once already, so the browser does not ask again, for that reload only
+    if (updateReload && !updateReload.passed) {
+      updateReload.passed = true
+      return
+    }
     const mode = useSessionStore.getState().mode
     // a refused write in a personal browser asks whatever the document holds:
     // the record is older than the document, and a document with no node or
@@ -302,7 +352,9 @@ export function installLossWarning(target: Window = window): () => void {
 export function installUnsavedNote(target: Window = window, doc: Document = document): () => void {
   let noted = false
   const check = () => {
-    const refused = personalAutosaveRefused()
+    // #835 — unsaved changes confirmed lost in the update question, with no
+    // Export: the reload it starts leaves no note (one left earlier is taken back)
+    const refused = personalAutosaveRefused() && (updateReload === null || updateReload.keepNote)
     if (refused === noted) return
     try {
       if (refused) tabPort.setItem(UNSAVED_NOTE_KEY, useAutosaveStore.getState().reason ?? '')

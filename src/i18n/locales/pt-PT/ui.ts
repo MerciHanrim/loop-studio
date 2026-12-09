@@ -213,6 +213,8 @@ const ui = {
   'share.panel.copy': 'Copiar',
   'share.panel.close': 'Fechar',
   'pwa.text': 'Uma nova versão do Loop Studio está pronta. Aplicá-la recarrega a aplicação e reinicia a execução atual e os resultados não guardados. O seu diagrama está guardado.',
+  'pwa.textUnsaved': 'Uma nova versão do Loop Studio está pronta. Aplicá-la recarrega a aplicação e reinicia a execução atual e os resultados não guardados. As suas últimas alterações não estão guardadas neste navegador; exporte primeiro um ficheiro para as manter.',
+  'pwa.unsaved.body': 'A gravação automática parou, por isso as suas últimas alterações não estão guardadas neste navegador. Atualizar reinicia a aplicação, e essas alterações perdem-se a menos que as exporte antes.',
   'pwa.update': 'Atualizar',
   'pwa.dismiss': 'Dispensar',
   'pwa.running.title': 'Há uma execução em andamento',

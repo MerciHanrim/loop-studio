@@ -200,6 +200,10 @@ const ui = {
   'share.panel.close': 'Kapat',
   'pwa.text':
     'Loop Studio’nun yeni bir sürümü hazır. Uygulamak sayfayı yeniden yükler, o anki çalıştırmayı ve kaydedilmemiş sonuçları sıfırlar. Diyagramınız saklanır.',
+  'pwa.textUnsaved':
+    'Loop Studio’nun yeni bir sürümü hazır. Uygulamak sayfayı yeniden yükler, o anki çalıştırmayı ve kaydedilmemiş sonuçları sıfırlar. Son değişiklikleriniz bu tarayıcıda kayıtlı değil; saklamak için önce bir dosya dışa aktarın.',
+  'pwa.unsaved.body':
+    'Otomatik kaydetme durdu, bu yüzden son değişiklikleriniz bu tarayıcıda kayıtlı değil. Güncelleme uygulamayı yeniden başlatır ve önce dışa aktarmazsanız bu değişiklikler kaybolur.',
   'pwa.update': 'Güncelle',
   'pwa.dismiss': 'Kapat',
   'pwa.running.title': 'Bir çalıştırma sürüyor',

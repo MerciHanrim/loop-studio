@@ -205,6 +205,10 @@ const ui = {
   'share.panel.close': 'Fermer',
   'pwa.text':
     'Une nouvelle version de Loop Studio est prête. L’appliquer recharge l’application et réinitialise l’exécution en cours ainsi que tout résultat non enregistré. Votre schéma est enregistré.',
+  'pwa.textUnsaved':
+    'Une nouvelle version de Loop Studio est prête. L’appliquer recharge l’application et réinitialise l’exécution en cours ainsi que tout résultat non enregistré. Vos dernières modifications ne sont pas enregistrées dans ce navigateur. Exportez d’abord un fichier pour les conserver.',
+  'pwa.unsaved.body':
+    'L’enregistrement automatique s’est arrêté, vos dernières modifications ne sont donc pas enregistrées dans ce navigateur. La mise à jour redémarre l’application, et ces modifications sont perdues si vous ne les exportez pas d’abord.',
   'pwa.update': 'Mettre à jour',
   'pwa.dismiss': 'Ignorer',
   'pwa.running.title': 'Une exécution est en cours',
