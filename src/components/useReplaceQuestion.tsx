@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useT, type MessageKey } from '../i18n'
-import { exportableDocument, personalAutosaveRefused } from '../store/sessionActions'
+import { autosaveRefusedNow, exportableDocument } from '../store/sessionActions'
 import { downloadText } from '../ui/download'
 import { ConfirmDialog } from './ConfirmDialog'
 import { TEMPLATE_KEY } from './templateKeys'
@@ -14,8 +14,9 @@ import { TEMPLATE_KEY } from './templateKeys'
 // refused, a note that the canvas may be the only copy, an Export Graph JSON
 // button, and a confirm that says it replaces without exporting until an
 // export has been made. The autosave is judged when the question opens and
-// again when its confirm is pressed: a refusal that began while it was open
-// turns it into the refused question instead of replacing.
+// again when its confirm is pressed (`autosaveRefusedNow`, which tries a
+// refused write once more): a refusal that began while it was open turns it
+// into the refused question instead of replacing; one that ended goes ahead.
 
 export type ReplaceAction = { kind: 'new' } | { kind: 'template'; id: string } | { kind: 'file' }
 
@@ -32,7 +33,7 @@ export function useReplaceQuestion(returnFocusTo?: () => HTMLElement | null | un
   const [pending, setPending] = useState<Pending | null>(null)
 
   /** ask before `run` replaces the open diagram */
-  const ask = (action: ReplaceAction, run: () => void) => setPending({ action, run, unsaved: personalAutosaveRefused(), exported: false })
+  const ask = (action: ReplaceAction, run: () => void) => setPending({ action, run, unsaved: autosaveRefusedNow(), exported: false })
 
   const keys = pending ? KEYS[pending.action.kind] : null
   const body =
@@ -65,7 +66,11 @@ export function useReplaceQuestion(returnFocusTo?: () => HTMLElement | null | un
       onConfirm={() => {
         const p = pending
         if (!p) return
-        if (!p.unsaved && personalAutosaveRefused()) {
+        // judged again in both directions: a refusal that began meanwhile asks the
+        // refused question first; one that ended meanwhile (the write is kept now)
+        // goes ahead, as the person confirmed the stronger question
+        const refused = autosaveRefusedNow()
+        if (refused && !p.unsaved) {
           setPending({ ...p, unsaved: true, exported: false })
           return
         }

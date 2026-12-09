@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
-import { fillToTheLimit } from './support/storageRoom'
+import { FILL, fillToTheLimit } from './support/storageRoom'
 import { openFileMenu, openTemplateRow } from './support/workbenchMenus'
 
 const WORK = 'loop-studio:graph:v1'
@@ -139,6 +139,35 @@ test.describe('desktop', () => {
     expect(await labels(page)).toHaveLength(6)
     await confirmBtn(page).click()
     await expect.poll(() => labels(page)).toEqual(['File 1', 'File 2'])
+  })
+
+  test('judged again the other way: room made while the refused question is open, the confirm saves the work and then replaces', async ({ page }) => {
+    await refusedEight(page)
+    await fileInput(page).setInputFiles(graphFile('File', 2))
+    await expect(note(page)).toHaveText(NOTE)
+    await expect(confirmBtn(page)).toHaveText('Replace without exporting')
+    // while the question is open, the filler keys go and every write of the work is recorded from here on
+    await page.evaluate((prefix) => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith(prefix)) localStorage.removeItem(k)
+      const writes: number[] = []
+      ;(window as unknown as { __workWrites: number[] }).__workWrites = writes
+      const put = Storage.prototype.setItem
+      Storage.prototype.setItem = function (key: string, value: string) {
+        put.call(this, key, value)
+        if (key === 'loop-studio:graph:v1') writes.push((JSON.parse(value).nodes as unknown[]).length)
+      }
+    }, FILL)
+    expect(await storedCount(page)).toBe(5)
+    await confirmBtn(page).click()
+    await expect(dlg(page)).toHaveCount(0)
+    await expect.poll(() => labels(page)).toEqual(['File 1', 'File 2'])
+    await expect.poll(() => storedCount(page)).toBe(2)
+    // the confirm found the write kept again: the eight pools were saved before the file replaced them
+    const writes = await page.evaluate(() => (window as unknown as { __workWrites: number[] }).__workWrites)
+    expect(writes[0]).toBe(8)
+    expect(writes.at(-1)).toBe(2)
+    await expect(page.locator('.boot-notice--autosave')).toHaveCount(0)
+    expect(await page.evaluate(() => (window as unknown as { __loop: { autosave: { store: { getState: () => { failed: boolean } } } } }).__loop.autosave.store.getState().failed)).toBe(false)
   })
 
   test('New: the question is unchanged while the autosave works, and says the canvas may be the only copy while it is refused', async ({ page }) => {

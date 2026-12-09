@@ -243,6 +243,18 @@ export function personalAutosaveRefused(): boolean {
   return useAutosaveStore.getState().failed
 }
 
+/**
+ * #834 — the same question, asked so that a refusal that has ended counts: when
+ * the write is refused, it is tried once more (room may have been made since,
+ * and the refused flag clears only on a write that succeeds). False when that
+ * write is kept.
+ */
+export function autosaveRefusedNow(): boolean {
+  if (!personalAutosaveRefused()) return false
+  persistNow()
+  return useAutosaveStore.getState().failed
+}
+
 /** #818 — set by `openSavedDiagram`, for the reload it starts: the person chose,
  *  in a confirmation that offered the export, to drop this tab's changes, so
  *  the leave question and the "left while not saved" note have nothing to add. */
