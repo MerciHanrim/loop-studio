@@ -259,6 +259,9 @@ const ui = {
   'storage.switch.readFailed': 'このブラウザが Loop Studio に保存領域の読み込みを許可しなかったため、何も置き換えず、このセッションは一時セッションのままです。',
   'autosave.failed.unavailable': '自動保存を利用できません: このブラウザが保存領域をブロックしているため、変更はこの端末に保存されません。ファイルにエクスポートして保管してください。',
   'autosave.exportButton': 'グラフ JSON をエクスポート',
+  'autosave.replaceNote': '自動保存が停止しているため、最新の変更はこのブラウザに保存されておらず、このダイアグラムが唯一のコピーかもしれません。残すには、先にグラフ JSON をエクスポートしてください。',
+  'toolbar.newGraph.confirmUnsaved': '書き出さずに新しいグラフ',
+  'import.replace.confirmUnsaved': '書き出さずに置き換える',
   'bootNotice.dismiss': '閉じる',
   'bootNotice.proposalReboot':
     'このセッションは提案を編集していました。作成元のベースがこの端末に保存されていないため、通常のグラフとして開き直しました — 編集内容は保持されています。提案ファイルを再インポートすると、レビューまたは再エクスポートできます。',

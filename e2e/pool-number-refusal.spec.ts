@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, openApp, test } from './support/loop'
+import { confirmReplace } from './support/replaceQuestion'
 
 // #829 — a Graph JSON whose Pool has a starting amount that is not a finite number (a number written as text,
 // `null`, `1e999`), or a capacity that is neither `null` nor a finite number. Before: the file opened with no
@@ -116,6 +117,7 @@ test.describe('#829 — the files that read before still open', () => {
       void d.accept()
     })
     await chooseFile(page, text)
+    await confirmReplace(page) // #834 — a file that opens is asked about over the person's work (a refused one is not)
     await expect.poll(() => drawnIds(page)).toEqual([...ids].sort())
     await expect.poll(async () => (JSON.parse((await record(page))!) as { nodes: { id: string }[] }).nodes.map((n) => n.id).sort()).toEqual([...ids].sort())
     await page.reload()

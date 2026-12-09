@@ -31,6 +31,7 @@ const templates = {
   'templates.replace.title': 'โหลดเทมเพลตนี้หรือไม่',
   'templates.replace.body': 'งานปัจจุบันจะถูกแทนที่ด้วย: {name}',
   'templates.replace.confirm': 'โหลดเทมเพลต',
+  'templates.replace.confirmUnsaved': 'โหลดเทมเพลตโดยไม่ส่งออก',
   'modules.extract': 'บันทึกโครงสร้างที่เลือก…',
   'modules.error.title': 'แทรกโครงสร้างไม่ได้',
   'modules.promote.title': 'เปลี่ยนเอกสารนี้เป็นแบบจำลองที่ขับด้วยพารามิเตอร์ (v2) หรือไม่',

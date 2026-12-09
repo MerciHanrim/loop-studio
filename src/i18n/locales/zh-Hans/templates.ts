@@ -26,6 +26,7 @@ const templates = {
   'templates.replace.title': '加载此模板？',
   'templates.replace.body': '当前内容将被替换为：{name}',
   'templates.replace.confirm': '加载模板',
+  'templates.replace.confirmUnsaved': '不导出，直接加载模板',
   'modules.extract': '保存所选结构…',
   'modules.error.title': '无法插入该结构',
   'modules.promote.title': '转换为参数驱动（v2）模型？',

@@ -22,6 +22,7 @@ const templates = {
   'templates.replace.title': 'Dit sjabloon laden?',
   'templates.replace.body': 'Je huidige werk wordt vervangen door: {name}',
   'templates.replace.confirm': 'Sjabloon laden',
+  'templates.replace.confirmUnsaved': 'Sjabloon laden zonder te exporteren',
   'modules.extract': 'Geselecteerde structuur opslaan…',
   'modules.error.title': 'De structuur kon niet worden ingevoegd',
   'modules.promote.title': 'Hier een parametergestuurd (v2) model van maken?',

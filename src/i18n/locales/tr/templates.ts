@@ -35,6 +35,7 @@ const templates = {
   'templates.replace.title': 'Bu şablon yüklensin mi?',
   'templates.replace.body': 'Şu anki çalışmanızın yerini şu alacak: {name}',
   'templates.replace.confirm': 'Şablonu yükle',
+  'templates.replace.confirmUnsaved': 'Dışa aktarmadan şablonu yükle',
   'modules.extract': 'Seçili yapıyı kaydet…',
   'modules.error.title': 'Yapı eklenemedi',
   'modules.promote.title': 'Bu belge parametre güdümlü (v2) modele dönüşsün mü?',

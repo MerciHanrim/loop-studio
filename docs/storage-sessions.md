@@ -58,6 +58,8 @@ The Export the notice offers opens again through Import, in the same tab and in 
 
 The installed app's update bar (issue #835, `docs/pwa.md` §P4.2) does not say "Your diagram is saved." while the write is refused, and its Update asks first, in the app, with the Export in the question. Confirmed there, the reload of the update is not asked about a second time by the browser and leaves no note, since the person has just confirmed the loss; after an Export from that question the note stays, since it says to open the exported file. Any other way of leaving the page is asked about and noted as above.
 
+Replacing the open diagram inside the page (issue #834) is asked about in the app: opening a file, on the desktop as on the phone, when the canvas holds work and is not the first-run sample; New and a Template as before. While the write is refused, each of these questions adds that the canvas may be the only copy and offers the Export in the question; its confirm says the action is taken without exporting until an export has been made from it (`docs/mobile.md` §MV3b). Opening a file replaces the stored record too once the new document fits, so the question is the only step between the person and the loss: Undo does not cross into the previous document (issue #334).
+
 ### Before and after a spreadsheet Import (issue #795, step 2)
 
 On the way to the Import's review step, a personal browser asks whether it is certain that there is no room for the record the Import would make (`importStorageShort` in `src/store/graphStore.ts`):

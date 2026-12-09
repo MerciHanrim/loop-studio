@@ -44,6 +44,7 @@ const templates = {
   'templates.replace.title': 'Carregar este template?',
   'templates.replace.body': 'Seu trabalho atual será substituído por: {name}',
   'templates.replace.confirm': 'Carregar template',
+  'templates.replace.confirmUnsaved': 'Carregar template sem exportar',
   'modules.extract': 'Salvar a estrutura selecionada…',
   'modules.error.title': 'Não foi possível inserir a estrutura',
   'modules.promote.title': 'Tornar isto um modelo orientado a parâmetros (v2)?',

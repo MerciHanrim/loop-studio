@@ -43,6 +43,9 @@ type Props = {
    *  (lists of names): drawn under the body, inside the dialog's scrolling part.
    *  The dialog is still described by `body`. */
   details?: ReactNode
+  /** #834 — a second paragraph after the body (a warning that holds only now,
+   *  such as a stopped autosave); the dialog is described by both */
+  note?: string
 }
 
 export function ConfirmDialog({
@@ -55,12 +58,14 @@ export function ConfirmDialog({
   returnFocusTo,
   extraAction,
   details,
+  note,
 }: Props) {
   const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
   const bodyId = useId()
+  const noteId = useId()
   // Two clicks landing in the same synchronous tick (a rapid double-click)
   // both close over the same pre-update render — a `useState` busy flag set
   // by the first click's handler hasn't re-rendered yet when the second
@@ -89,7 +94,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={bodyId}
+        aria-describedby={note ? `${bodyId} ${noteId}` : bodyId}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="mcdlg__head">
@@ -99,6 +104,11 @@ export function ConfirmDialog({
           <p id={bodyId} className="mcdlg__note">
             {body}
           </p>
+          {note ? (
+            <p id={noteId} className="mcdlg__note" data-confirm-note>
+              {note}
+            </p>
+          ) : null}
           {details}
         </div>
         <div className="mcdlg__foot">

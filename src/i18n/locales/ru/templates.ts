@@ -33,6 +33,7 @@ const templates = {
   'templates.replace.title': 'Загрузить этот шаблон?',
   'templates.replace.body': 'Текущая работа будет заменена на: {name}',
   'templates.replace.confirm': 'Загрузить шаблон',
+  'templates.replace.confirmUnsaved': 'Загрузить шаблон без экспорта',
   'modules.extract': 'Сохранить выделенную структуру…',
   'modules.error.title': 'Не удалось вставить структуру',
   'modules.promote.title': 'Сделать модель управляемой параметрами (v2)?',

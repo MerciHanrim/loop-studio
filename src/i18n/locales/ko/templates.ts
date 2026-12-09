@@ -27,6 +27,7 @@ const templates = {
   'templates.replace.title': '템플릿을 불러오시겠습니까?',
   'templates.replace.body': '현재 작업을 다음 템플릿으로 바꿉니다: {name}',
   'templates.replace.confirm': '템플릿 불러오기',
+  'templates.replace.confirmUnsaved': '내보내지 않고 템플릿 불러오기',
   'modules.insertSaved': '저장한 구조 삽입…',
   'modules.insertSaved.blurb': '저장해 둔 구조 파일을 지금 문서에 추가합니다.',
   'modules.insertSaved.locked': '편집 잠금 중에는 삽입할 수 없습니다',

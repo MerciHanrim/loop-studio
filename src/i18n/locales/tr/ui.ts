@@ -269,6 +269,9 @@ const ui = {
   'autosave.failed.unavailable':
     'Otomatik kaydetme kullanılamıyor: bu tarayıcı depoyu engelliyor, bu yüzden değişiklikler bu cihazda kaydedilmiyor. Saklamak için bir dosya dışa aktarın.',
   'autosave.exportButton': 'Graph JSON dışa aktar',
+  'autosave.replaceNote': 'Otomatik kaydetme durdu, bu yüzden son değişiklikleriniz bu tarayıcıda kayıtlı değil ve bu diyagram tek kopya olabilir. Saklamak için önce Graph JSON dışa aktarın.',
+  'toolbar.newGraph.confirmUnsaved': 'Dışa aktarmadan yeni grafik',
+  'import.replace.confirmUnsaved': 'Dışa aktarmadan yerine koy',
   'bootNotice.proposalReboot':
     'Bu oturumda bir öneri düzenleniyordu. Önerinin türetildiği temel bu cihazda kayıtlı olmadığı için belge düz bir grafik olarak yeniden açıldı — düzenlemeleriniz duruyor. İncelemek ya da yeniden dışa aktarmak için öneri dosyasını tekrar içe aktarın.',
   'revChip.proposal': 'öneri',

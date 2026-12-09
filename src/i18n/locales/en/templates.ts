@@ -27,6 +27,7 @@ const templates = {
   'templates.replace.title': 'Load this template?',
   'templates.replace.body': 'Your current work will be replaced with: {name}',
   'templates.replace.confirm': 'Load template',
+  'templates.replace.confirmUnsaved': 'Load template without exporting',
   // File menu (2026-10): a saved structure is a selection of nodes and their
   // connections, written to a file and inserted INTO the open document later —
   // not Import, which opens a whole document in place of this one

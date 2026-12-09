@@ -30,6 +30,7 @@ const templates = {
   'templates.replace.title': 'このテンプレートを読み込みますか？',
   'templates.replace.body': '現在の作業を置き換えます。テンプレート：{name}',
   'templates.replace.confirm': 'テンプレートを読み込む',
+  'templates.replace.confirmUnsaved': '書き出さずにテンプレートを読み込む',
   'modules.extract': '選択した構造を保存…',
   'modules.error.title': '構造を挿入できませんでした',
   'modules.promote.title': 'パラメーター駆動（v2）モデルにしますか？',

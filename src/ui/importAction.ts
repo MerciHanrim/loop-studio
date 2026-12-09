@@ -4,14 +4,15 @@
 // nothing (§R10.5); everything else loads, a revision file also adopts its project header, a file that carries
 // a view (a Workspace) restores it, and any warning (a dropped project header, a structural warning, the
 // Workspace's own) is shown in one alert. A file that cannot be opened shows its reason; the open document is
-// kept. Reading the file, and whether to ask before replacing the diagram, stay with each surface: the phone
-// asks (docs/mobile.md §MV3b), the desktop does not.
+// kept. Reading the file stays with each surface. #834 — whether to ask before replacing the diagram is
+// `openDocumentText`'s, the same on both surfaces (it was the phone's alone, docs/mobile.md §MV3b).
 
 import type { Viewport } from '@xyflow/react'
 import type { MessageKey } from '../i18n'
 import { overLimitOfText } from '../model/serialize'
 import { useReviewStore } from '../store/reviewStore'
-import { routeImport } from '../store/revisionIO'
+import { importOpensReview, routeImport } from '../store/revisionIO'
+import { sessionHasWork } from '../store/sessionActions'
 import { importErrorMessage } from './importError'
 import { overLimitPrompt } from './overLimitPrompt'
 
@@ -40,4 +41,20 @@ export async function importDocumentText(text: string, deps: { setViewport: (vie
   } catch (err) {
     window.alert(importErrorMessage(err, deps.t))
   }
+}
+
+/** #834 — open a file's text on the desktop or the phone. A file that would replace a diagram holding the
+ *  person's work (`sessionHasWork`: not the first-run sample, and something on the canvas) is asked about
+ *  first through `ask` (the surface's `useReplaceQuestion`); a proposal opens Review without a question, and
+ *  a file that cannot be opened says why without one — both are known by reading the file before anything
+ *  changes (`importOpensReview`). */
+export function openDocumentText(text: string, deps: Parameters<typeof importDocumentText>[1] & { ask: (run: () => void) => void }): void {
+  let replaces: boolean
+  try {
+    replaces = !importOpensReview(text)
+  } catch {
+    replaces = false // cannot be opened: importDocumentText shows the reason and changes nothing
+  }
+  if (replaces && sessionHasWork()) deps.ask(() => void importDocumentText(text, deps))
+  else void importDocumentText(text, deps)
 }

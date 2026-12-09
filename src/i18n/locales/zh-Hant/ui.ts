@@ -265,6 +265,9 @@ const ui = {
   'autosave.failed.unavailable':
     '自動儲存無法使用：這個瀏覽器封鎖了儲存，變更沒有存在這台裝置上。請匯出檔案以保留它們。',
   'autosave.exportButton': '匯出 Graph JSON',
+  'autosave.replaceNote': '自動儲存已停止，你最近的變更沒有存在這個瀏覽器中，這張圖可能是唯一的副本。若要保留，請先匯出 Graph JSON。',
+  'toolbar.newGraph.confirmUnsaved': '不匯出，直接新增圖',
+  'import.replace.confirmUnsaved': '不匯出，直接取代',
   'bootNotice.proposalReboot':
     '這個工作階段先前在編輯一份提案。它所依據的版本沒有存在這台裝置上，因此以一般的圖重新開啟——你的編輯都還在。若要覆核或重新匯出，請重新匯入提案檔案。',
   'revChip.proposal': '提案',
