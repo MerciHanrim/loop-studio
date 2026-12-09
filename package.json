@@ -21,6 +21,7 @@
     "check:no-pwa": "node scripts/check-no-pwa.mjs",
     "check:no-pseudo-locales": "node scripts/check-no-pseudo-locales.mjs --all",
     "check:pwa-closure": "node scripts/check-pwa-closure.mjs",
+    "check:pwa-closure-mutations": "node scripts/check-pwa-closure-mutations.mjs",
     "check:csv-boundary": "node scripts/check-csv-boundary.mjs",
     "check:form-direction": "node scripts/check-form-direction.mjs",
     "check:direction-props": "node scripts/check-direction-props.mjs",
