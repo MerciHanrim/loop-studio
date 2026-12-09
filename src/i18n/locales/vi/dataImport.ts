@@ -27,6 +27,7 @@ const dataImport = {
   'import.tableNameRequired': 'Nhập tên bảng để tiếp tục.',
   'import.pasteDataRequired': 'Dán hoặc tải lên dữ liệu CSV/TSV để tiếp tục.',
   'import.fileReadFailed': 'Không thể đọc tệp. Hãy chọn lại tệp, hoặc dán nội dung của tệp vào.',
+  'import.fileNotUtf8': 'Tệp này không ở dạng UTF-8 nên không thể đọc đúng chữ trong tệp, và chưa lấy gì từ tệp. Trong Excel, hãy dùng Lưu thành và chọn kiểu tệp CSV UTF-8, hoặc sao chép các ô rồi dán vào đây.',
   'import.uploadFile': 'Tải tệp lên…',
   'import.delimiter': 'Ký tự phân cách',
   'import.delimiterAuto': 'Tự nhận dạng',

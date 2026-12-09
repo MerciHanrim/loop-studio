@@ -61,6 +61,12 @@ the same three lines as a file.
 - **Google Sheets** — `File → Download → Comma-separated values (.csv)` for a
   whole sheet/tab, or select a range and copy it, then paste.
 - **Excel, Numbers, others** — `Save As` / `Export` to CSV, or copy a range.
+  In Excel, choose the file type **CSV UTF-8**: the plain **CSV** type writes
+  your system's older encoding (on a Korean system, CP949), and a file that is
+  not UTF-8 is refused with a note saying so, because its names and keys would
+  come through as the wrong characters. A file that starts with a UTF-16 byte
+  order mark (Excel's **Unicode Text**, tab-separated) is read too. If you
+  cannot save it again, copy the cells and paste them instead.
 - Do **not** use `File → Share → Publish to web` on a private sheet: it makes
   the sheet readable by anyone with the link. A download or a copy keeps it
   private.

@@ -21,6 +21,7 @@ const dataImport = {
   'import.tableNameRequired': 'Voer een tabelnaam in om door te gaan.',
   'import.pasteDataRequired': 'Plak of upload CSV-/TSV-gegevens om door te gaan.',
   'import.fileReadFailed': 'Het bestand kon niet worden gelezen. Kies het opnieuw, of plak in plaats daarvan de inhoud.',
+  'import.fileNotUtf8': 'Dit bestand is niet in UTF-8 opgeslagen, dus de tekst kan niet goed worden gelezen en er is niets uit overgenomen. Kies in Excel Opslaan als en het bestandstype CSV UTF-8, of kopieer de cellen en plak ze hier.',
   'import.uploadFile': 'Bestand uploaden…',
   'import.delimiter': 'Scheidingsteken',
   'import.delimiterAuto': 'Automatisch herkennen',

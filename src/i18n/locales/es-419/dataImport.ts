@@ -29,6 +29,7 @@ const dataImport = {
   'import.tableNameRequired': 'Ingrese un nombre de tabla para continuar.',
   'import.pasteDataRequired': 'Pegue o cargue datos CSV/TSV para continuar.',
   'import.fileReadFailed': 'No se pudo leer el archivo. Vuelve a elegirlo o pega su contenido.',
+  'import.fileNotUtf8': 'Este archivo no está en UTF-8, así que su texto no se puede leer correctamente y no se tomó nada de él. En Excel, usa Guardar como y elige el tipo CSV UTF-8, o copia las celdas y pégalas aquí.',
   'import.uploadFile': 'Cargar un archivo…',
   'import.delimiter': 'Separador',
   'import.delimiterAuto': 'Detectar automáticamente',

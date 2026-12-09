@@ -28,6 +28,7 @@ const dataImport = {
   'import.tableNameRequired': '請填寫表格名稱後再繼續。',
   'import.pasteDataRequired': '請貼上或上傳 CSV/TSV 資料後再繼續。',
   'import.fileReadFailed': '無法讀取該檔案。請重新選擇，或改為貼上其內容。',
+  'import.fileNotUtf8': '這個檔案不是 UTF-8 編碼，無法正確讀取其中的文字，因此沒有匯入任何內容。請在 Excel 中使用「另存新檔」，並將檔案類型選為 CSV UTF-8，或複製儲存格後貼上到這裡。',
   'import.uploadFile': '上傳檔案…',
   'import.delimiter': '分隔符號',
   'import.delimiterAuto': '自動偵測',

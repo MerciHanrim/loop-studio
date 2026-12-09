@@ -36,6 +36,7 @@ const dataImport = {
   'import.tableNameRequired': 'Digite um nome de tabela para continuar.',
   'import.pasteDataRequired': 'Cole ou envie dados CSV/TSV para continuar.',
   'import.fileReadFailed': 'Não foi possível ler o ficheiro. Escolha-o novamente, ou cole o respetivo conteúdo.',
+  'import.fileNotUtf8': 'Este ficheiro não está em UTF-8, por isso o texto não pode ser lido corretamente e nada foi aproveitado. No Excel, utilize Guardar como e escolha o tipo CSV UTF-8, ou copie as células e cole-as aqui.',
   'import.uploadFile': 'Enviar ficheiro…',
   'import.delimiter': 'Delimitador',
   'import.delimiterAuto': 'Detetar automaticamente',

@@ -5,6 +5,7 @@ import type { TimetableAfter, TimetableMeaning, TimetableProblemCode, TimetableR
 import { buildTable, fillGaps, gapChoiceFits, gapRows, parseTableText, pickColumns, proposeEnd, type GapChoice } from '../../model/timetableImport'
 import { useGraphStore } from '../../store/graphStore'
 import { Icon } from '../../ui/icons'
+import { readUploadedText, type UploadProblem } from '../../ui/readUploadedText'
 import { DialogScrim } from '../DialogScrim'
 import { useDialogFocus } from '../useDialogFocus'
 
@@ -70,7 +71,7 @@ function Form({ rootRef, onClose }: { rootRef: React.RefObject<HTMLDivElement | 
   const [text, setText] = useState('')
   // #615 item 5 — the last chosen file could not be read; cleared by the next
   // text, typed or read (the data import wizard's own rule, #423)
-  const [fileReadFailed, setFileReadFailed] = useState(false)
+  const [fileProblem, setFileProblem] = useState<UploadProblem | null>(null)
   const [timeColumn, setTimeColumn] = useState(0)
   const [rateColumn, setRateColumn] = useState(1)
   const [gapChoice, setGapChoice] = useState<GapChoice | null>(null)
@@ -139,13 +140,11 @@ function Form({ rootRef, onClose }: { rootRef: React.RefObject<HTMLDivElement | 
     if (!file) return
     // #615 item 5 — a read the browser refuses is said here, never an
     // unhandled rejection (it left the box empty with no word)
-    try {
-      const read = await file.text()
-      setFileReadFailed(false)
-      setText(read)
-    } catch {
-      setFileReadFailed(true)
-    }
+    // #830 — a file that is not UTF-8 is refused the same way: the text box keeps what it had
+    const read = await readUploadedText(file)
+    if (!read.ok) return setFileProblem(read.problem)
+    setFileProblem(null)
+    setText(read.text)
   }
   const note = (): string => {
     if (gaps.length === 0 || !gapChoice) return ''
@@ -178,7 +177,7 @@ function Form({ rootRef, onClose }: { rootRef: React.RefObject<HTMLDivElement | 
             dir="ltr"
             value={text}
             onChange={(e) => {
-              setFileReadFailed(false)
+              setFileProblem(null)
               setText(e.target.value)
             }}
           />
@@ -187,9 +186,9 @@ function Form({ rootRef, onClose }: { rootRef: React.RefObject<HTMLDivElement | 
           <span>{t('timetable.import.file')}</span>
           <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onChange={pickFile} />
         </label>
-        {fileReadFailed ? (
+        {fileProblem ? (
           <p className="ttable__problem" role="alert">
-            {t('import.fileReadFailed')}
+            {fileProblem === 'read' ? t('import.fileReadFailed') : t('import.fileNotUtf8')}
           </p>
         ) : null}
         {text.trim() !== '' && parsed === null ? <p className="ttable__problem">{t('timetable.import.unreadable')}</p> : null}

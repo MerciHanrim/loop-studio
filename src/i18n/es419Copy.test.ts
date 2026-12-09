@@ -369,7 +369,8 @@ describe('es-419 copy — mechanical review', () => {
       Series: ['timeline.series.trigger', 'timeline.series.title'],
       // third-party application names
       // ... and the release note that says downloaded CSV files open in it (issue #296)
-      Excel: ['import.qs.sources.summary', 'import.qs.sources.excel'],
+      Excel: ['import.qs.sources.summary', 'import.qs.sources.excel', 'import.fileNotUtf8'], // #830: Save As in Excel
+      UTF: ['import.fileNotUtf8'], // #830: the encoding's name, `UTF-8`
       Google: ['import.qs.sources.summary', 'import.qs.sources.sheets'],
       Sheets: ['import.qs.sources.summary', 'import.qs.sources.sheets'],
       Numbers: ['import.qs.sources.excel'],
