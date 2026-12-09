@@ -15,6 +15,7 @@ const dataImport = {
   'import.tableNameRequired': '계속하려면 테이블 이름을 입력하세요.',
   'import.pasteDataRequired': '계속하려면 CSV/TSV 데이터를 붙여넣거나 업로드하세요.',
   'import.fileReadFailed': '파일을 읽지 못했습니다. 다시 선택하거나, 내용을 붙여 넣으세요.',
+  'import.fileNotUtf8': '이 파일은 UTF-8이 아니어서 글자를 올바르게 읽을 수 없으므로 아무것도 가져오지 않았습니다. Excel에서 다른 이름으로 저장을 눌러 파일 형식을 CSV UTF-8로 고르거나, 셀을 복사해 여기에 붙여 넣으세요.',
   'import.uploadFile': '파일 업로드…',
   'import.delimiter': '구분자',
   'import.delimiterAuto': '자동 감지',

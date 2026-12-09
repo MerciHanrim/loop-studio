@@ -28,6 +28,7 @@ import {
 import { DI_COLUMNS_MAX, DI_ROWS_MAX, DI_TABLES_MAX } from '../../model/serialize'
 import { useDataImportStore } from '../../store/dataImportStore'
 import { useFrameStore } from '../../store/frameStore'
+import { readUploadedText, type UploadProblem } from '../../ui/readUploadedText'
 import { importStorageShort, useGraphStore } from '../../store/graphStore'
 import { useUiStore } from '../../store/uiStore'
 import { REPO_URL } from '../AboutDialog'
@@ -116,8 +117,8 @@ type DraftUI = {
   delimiter: ',' | '\t'
   delimiterAuto: boolean
   parseError: CsvParseError | null
-  /** #423 — the last picked file could not be read; cleared by the next text */
-  fileReadFailed?: boolean
+  /** #423 / #830 — the last picked file could not be read, or is not UTF-8; cleared by the next text */
+  fileProblem?: UploadProblem | null
 }
 
 const ROLE_OPTIONS: DraftColumnRole[] = ['ignored', 'key', 'number', 'label', 'foreignKey']
@@ -455,11 +456,11 @@ export function DataImportWizard({
     input.addEventListener('change', () => {
       const file = input.files?.[0]
       input.remove()
-      // #423 — a read the browser refuses is said in the card, never an unhandled rejection
+      // #423 — a read the browser refuses is said in the card, never an unhandled rejection.
+      // #830 — a file that is not UTF-8 is refused the same way: the card keeps its text and its preview.
       if (file)
-        file.text().then(
-          (text) => updateTable(idx, { pasteText: text, fileReadFailed: false }),
-          () => updateTable(idx, { fileReadFailed: true }),
+        void readUploadedText(file).then((read) =>
+          updateTable(idx, read.ok ? { pasteText: read.text, fileProblem: null } : { fileProblem: read.problem }),
         )
     })
     window.addEventListener('focus', () => setTimeout(() => input.remove(), 200), { once: true })
@@ -778,7 +779,7 @@ export function DataImportWizard({
                       placeholder={t('import.pastePlaceholder')}
                       aria-label={t('import.pasteAria')}
                       value={ui.pasteText}
-                      onChange={(e) => updateTable(ti, { pasteText: e.target.value, fileReadFailed: false })}
+                      onChange={(e) => updateTable(ti, { pasteText: e.target.value, fileProblem: null })}
                       rows={4}
                     />
                     {dataEmpty(ui) && <p className="import__error">{t('import.pasteDataRequired')}</p>}
@@ -838,9 +839,9 @@ export function DataImportWizard({
                         />
                       </label>
                     </div>
-                    {ui.fileReadFailed && (
-                      <p className="import__error" role="alert" data-import-file-error>
-                        {t('import.fileReadFailed')}
+                    {ui.fileProblem && (
+                      <p className="import__error" role="alert" data-import-file-error={ui.fileProblem}>
+                        {ui.fileProblem === 'read' ? t('import.fileReadFailed') : t('import.fileNotUtf8')}
                       </p>
                     )}
                     {ui.parseError && (

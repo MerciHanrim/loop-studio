@@ -33,6 +33,10 @@ test.describe('the timetable dialog says when a chosen file cannot be read (#615
       File.prototype.text = function () {
         return Promise.reject(new DOMException('The file could not be read.', 'NotReadableError'))
       }
+      // #830 — the dialog reads the file's bytes
+      File.prototype.arrayBuffer = function () {
+        return Promise.reject(new DOMException('The file could not be read.', 'NotReadableError'))
+      }
     })
     await openTimetable(page)
     await dialog(page).locator('input[type="file"]').setInputFiles(file)

@@ -24,6 +24,7 @@ const dataImport = {
   'import.tableNameRequired': 'ใส่ชื่อตารางเพื่อไปต่อ',
   'import.pasteDataRequired': 'วางหรืออัปโหลดข้อมูล CSV/TSV เพื่อไปต่อ',
   'import.fileReadFailed': 'ไม่สามารถอ่านไฟล์ได้ ลองเลือกไฟล์อีกครั้ง หรือวางเนื้อหาของไฟล์แทน',
+  'import.fileNotUtf8': 'ไฟล์นี้ไม่ได้เป็น UTF-8 จึงอ่านข้อความได้ไม่ถูกต้อง และไม่ได้นำข้อมูลใดเข้ามา ใน Excel ให้ใช้ บันทึกเป็น แล้วเลือกชนิดไฟล์ CSV UTF-8 หรือคัดลอกเซลล์แล้ววางที่นี่',
   'import.uploadFile': 'อัปโหลดไฟล์…',
   'import.delimiter': 'ตัวคั่น',
   'import.delimiterAuto': 'ตรวจหาอัตโนมัติ',

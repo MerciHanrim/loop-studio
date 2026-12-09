@@ -51,6 +51,7 @@ const dataImport = {
   'import.tableNameRequired': 'أدخل اسم الجدول للمتابعة.',
   'import.pasteDataRequired': 'ألصِق بيانات CSV/TSV أو ارفعها للمتابعة.',
   'import.fileReadFailed': 'تعذّرت قراءة الملف. اختره مرة أخرى، أو الصق محتواه بدلًا من ذلك.',
+  'import.fileNotUtf8': 'هذا الملف ليس بترميز UTF-8، لذا لا يمكن قراءة نصه بشكل صحيح ولم يُؤخذ منه شيء. في Excel، استخدم «حفظ باسم» واختر نوع الملف CSV UTF-8، أو انسخ الخلايا والصقها هنا.',
   'import.uploadFile': 'رفع ملف…',
   'import.delimiter': 'الفاصل',
   'import.delimiterAuto': 'كشف تلقائي',

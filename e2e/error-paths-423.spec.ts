@@ -75,10 +75,11 @@ test('Reset all data: a removal refused after others succeeded keeps the step, s
   expect(await page.evaluate(() => (window as unknown as { __loop: { storage: { state: () => string } } }).__loop.storage.state())).toBe('closed')
 })
 
-/** every `Blob#text()` (a `File` is a `Blob`) rejects from here on */
+/** every `Blob#text()` and `Blob#arrayBuffer()` (a `File` is a `Blob`) rejects from here on; #830 reads the bytes */
 const failFileReads = (page: Page) =>
   page.evaluate(() => {
     Blob.prototype.text = () => Promise.reject(new DOMException('read refused by the test', 'NotReadableError'))
+    Blob.prototype.arrayBuffer = () => Promise.reject(new DOMException('read refused by the test', 'NotReadableError'))
   })
 
 async function upload(page: Page, scope: ReturnType<Page['locator']>): Promise<void> {

@@ -17,6 +17,7 @@ import { nextId } from '../../model/factory'
 import type { ImportColumnRole } from '../../model/serialize'
 import { useDataImportStore } from '../../store/dataImportStore'
 import { refreshStorageShort, useGraphStore } from '../../store/graphStore'
+import { readUploadedText, type UploadProblem } from '../../ui/readUploadedText'
 import { useDialogFocus } from '../useDialogFocus'
 import { isolateAuto } from '../../i18n/bidiIsolate'
 import { DialogScrim } from '../DialogScrim'
@@ -105,7 +106,7 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
   const [delimiterAuto, setDelimiterAuto] = useState(true)
   const [parseError, setParseError] = useState<CsvParseError | null>(null)
   /** #423 — the last picked file could not be read; cleared by the next text */
-  const [fileReadFailed, setFileReadFailed] = useState(false)
+  const [fileProblem, setFileProblem] = useState<UploadProblem | null>(null)
   const [parsedRows, setParsedRows] = useState<string[][]>([])
   const [headerRowIndex, setHeaderRowIndex] = useState(1)
   const [ignoreLastNRows, setIgnoreLastNRows] = useState(0)
@@ -196,16 +197,15 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
     input.addEventListener('change', () => {
       const file = input.files?.[0]
       input.remove()
-      // #423 — a read the browser refuses is said here, never an unhandled rejection
+      // #423 — a read the browser refuses is said here, never an unhandled rejection.
+      // #830 — a file that is not UTF-8 is refused the same way: the text box and the plan keep what they had.
       if (file)
-        file.text().then(
-          (text) => {
-            setFileReadFailed(false)
-            setPasteText(text)
-            reparse(text, delimiterAuto, delimiter)
-          },
-          () => setFileReadFailed(true),
-        )
+        void readUploadedText(file).then((read) => {
+          if (!read.ok) return setFileProblem(read.problem)
+          setFileProblem(null)
+          setPasteText(read.text)
+          reparse(read.text, delimiterAuto, delimiter)
+        })
     })
     window.addEventListener('focus', () => setTimeout(() => input.remove(), 200), { once: true })
     document.body.appendChild(input)
@@ -375,15 +375,15 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
                 placeholder={t('import.pastePlaceholder')}
                 value={pasteText}
                 onChange={(e) => {
-                  setFileReadFailed(false)
+                  setFileProblem(null)
                   setPasteText(e.target.value)
                   reparse(e.target.value, delimiterAuto, delimiter)
                 }}
                 rows={6}
               />
-              {fileReadFailed && (
-                <p className="import__error" role="alert" data-import-file-error>
-                  {t('import.fileReadFailed')}
+              {fileProblem && (
+                <p className="import__error" role="alert" data-import-file-error={fileProblem}>
+                  {fileProblem === 'read' ? t('import.fileReadFailed') : t('import.fileNotUtf8')}
                 </p>
               )}
               <div className="import__row">
