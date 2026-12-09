@@ -153,13 +153,16 @@ test('a personal browser, autosave refused, Export then confirmed: the file is d
   const asked = recordLeaveQuestions(page)
   const { saved, drawn } = await refusedWork(page)
   await updateButton(page).click()
+  await expect(question(page).locator('.btn--primary')).toHaveText('Update without exporting')
   const download = page.waitForEvent('download')
   await question(page).getByRole('button', { name: 'Export Graph JSON' }).click()
   const file = await download
   expect(file.suggestedFilename()).toBe('loop-studio-graph.json')
   const exported = JSON.parse(await readFile(await file.path(), 'utf8'))
   expect(exported.nodes).toHaveLength(drawn) // the export holds the changes the browser could not save
-  const reloaded = await pressForReload(page, () => question(page).getByRole('button', { name: 'Update without exporting' }).click())
+  // once exported, the confirm says Update (Lumi's review of #840)
+  await expect(question(page).locator('.btn--primary')).toHaveText('Update')
+  const reloaded = await pressForReload(page, () => question(page).getByRole('button', { name: 'Update', exact: true }).click())
   expect(reloaded).toBe(true)
   expect(asked).toEqual([])
   expect(await stamp(page)).toMatch(/pwagenB/)

@@ -270,7 +270,9 @@ issue #835).
   2. a personal browser whose autosave is refused (the pending write is tried
      first): *"Update now?"* with `pwa.unsaved.body`, the latest changes are
      not saved and are lost unless exported first, and an **Export Graph JSON**
-     button in the question, which does not close it;
+     button in the question, which does not close it; the confirm reads
+     *"Update without exporting"* until an Export is made from that question,
+     then *"Update"* (a new question starts without it);
   3. a run in progress (`sim` playing or `mc.status === 'running'`): *"A run is
      in progress…"*.
 

@@ -45,8 +45,9 @@ export function PwaUpdateBar() {
   const updateBtnRef = useRef<HTMLButtonElement>(null)
   // the loss confirmed before the run question, kept for its Confirm
   const confirmedRef = useRef<Confirmed | null>(null)
-  // an Export was made from the open unsaved-changes question
-  const exportedRef = useRef(false)
+  // an Export was made from the open unsaved-changes question: the confirm no
+  // longer says "without exporting" (Lumi's review of #840)
+  const [exported, setExported] = useState(false)
 
   if (!show && !confirmRunning && !confirmTemporary && !confirmUnsaved) return null
 
@@ -79,7 +80,7 @@ export function PwaUpdateBar() {
       return
     }
     if (loss === 'unsaved') {
-      exportedRef.current = false
+      setExported(false)
       setConfirmUnsaved(true)
       return
     }
@@ -119,17 +120,17 @@ export function PwaUpdateBar() {
         open={confirmUnsaved}
         title={t('session.temporary.updateTitle')}
         body={t('pwa.unsaved.body')}
-        confirmLabel={t('session.temporary.updateConfirm')}
+        confirmLabel={t(exported ? 'pwa.update' : 'session.temporary.updateConfirm')}
         extraAction={{
           label: t('autosave.exportButton'),
           onClick: () => {
-            exportedRef.current = true
+            setExported(true)
             downloadText(exportableDocument(), 'loop-studio-graph.json')
           },
         }}
         onConfirm={() => {
           setConfirmUnsaved(false)
-          confirmLoss(exportedRef.current)
+          confirmLoss(exported)
         }}
         onCancel={() => setConfirmUnsaved(false)}
         returnFocusTo={() => updateBtnRef.current}

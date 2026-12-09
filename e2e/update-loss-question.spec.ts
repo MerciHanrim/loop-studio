@@ -105,6 +105,24 @@ test.describe('a personal browser', () => {
     expect(await leaveAndReadNote(page)).toBe('quota') // and noted for the next start
   })
 
+  test('autosave refused: an Export from a question that was then cancelled does not change the next question', async ({ page }) => {
+    await refusedWork(page)
+    await updateButton(page).click()
+    const download = page.waitForEvent('download')
+    await unsavedQuestion(page).getByRole('button', { name: 'Export Graph JSON' }).click()
+    await download
+    await expect(unsavedQuestion(page).locator('.btn--primary')).toHaveText('Update')
+    await unsavedQuestion(page).getByRole('button', { name: 'Cancel' }).click()
+    await updateButton(page).click()
+    // a new question: the warning and its confirm as before an Export
+    await expect(unsavedQuestion(page)).toContainText('those changes are lost unless you export them first')
+    await expect(unsavedQuestion(page).locator('.btn--primary')).toHaveText('Update without exporting')
+    await unsavedQuestion(page).locator('.btn--primary').click()
+    expect(await applies(page)).toEqual(['with the reload armed'])
+    await reloadBegins(page)
+    expect(await leaveAndReadNote(page)).toBeNull() // confirmed lost without an Export in this question
+  })
+
   test('autosave refused, confirmed: applied with the reload armed; that reload is not asked about and leaves no note', async ({ page }) => {
     await refusedWork(page)
     await updateButton(page).click()
@@ -120,11 +138,16 @@ test.describe('a personal browser', () => {
   test('autosave refused, Export from the question, then confirmed: the reload is not asked about, and the note stays', async ({ page }) => {
     await refusedWork(page)
     await updateButton(page).click()
+    const confirm = unsavedQuestion(page).locator('.btn--primary')
+    await expect(confirm).toHaveText('Update without exporting') // before the Export
     const download = page.waitForEvent('download')
     await unsavedQuestion(page).getByRole('button', { name: 'Export Graph JSON' }).click()
     expect((await download).suggestedFilename()).toBe('loop-studio-graph.json')
     await expect(unsavedQuestion(page)).toBeVisible() // the Export does not close the question
-    await unsavedQuestion(page).getByRole('button', { name: 'Update without exporting' }).click()
+    // Lumi's review of #840: once exported, the confirm no longer says "without exporting"
+    await expect(confirm).toHaveText('Update')
+    await expect(unsavedQuestion(page).getByRole('button', { name: 'Update without exporting' })).toHaveCount(0)
+    await unsavedQuestion(page).getByRole('button', { name: 'Update', exact: true }).click()
     expect(await applies(page)).toEqual(['with the reload armed'])
     await reloadBegins(page)
     expect(await leaveAsks(page)).toBe(false)
