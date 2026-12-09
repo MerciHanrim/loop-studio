@@ -51,7 +51,7 @@ const ready = () => selectUpdateReady(usePwaStore.getState())
 
 let realWindow: unknown
 beforeEach(() => {
-  usePwaStore.setState({ waitingWorker: null, dismissedWorker: null, applyFn: null }, false)
+  usePwaStore.setState({ waitingWorker: null, dismissedWorker: null, outdated: false, outdatedDismissed: false, applyFn: null }, false)
   realWindow = (globalThis as { window?: unknown }).window
   ;(globalThis as { window?: unknown }).window = { location: { reload: vi.fn() } }
 })
@@ -198,6 +198,116 @@ describe('wireRegistration — waiting-worker boundary', () => {
     reg.waiting = null
     usePwaStore.getState().apply(beforeReload) // the worker is gone
     expect(beforeReload).not.toHaveBeenCalled()
+    expect(reloadSpy()).not.toHaveBeenCalled()
+  })
+})
+
+// #837 — the page still runs the code it loaded with, but a newer worker is already active: another tab applied
+// the update, or this page's own reload did not happen. The bar stays and Update reloads; nothing reloads itself.
+describe('wireRegistration — a page left on the older code (#837)', () => {
+  /** a page that started controlled, with B waiting: the bar is up */
+  const controlledWithWaiting = () => {
+    const reg = new FakeReg()
+    const container = new FakeContainer()
+    container.controller = {}
+    reg.waiting = new FakeWorker('installed')
+    const wired = wire(reg, container)
+    expect(ready()).toBe(true)
+    return { reg, container, ...wired }
+  }
+  /** another tab applied the update: the worker this page waited for is active and controls it */
+  const appliedElsewhere = (reg: FakeReg, container: FakeContainer) => {
+    reg.waiting!.state = 'activated'
+    reg.waiting = null
+    container.dispatch('controllerchange')
+  }
+
+  it('another tab applied the update: this page is outdated, keeps the bar, and does not reload by itself', () => {
+    const { reg, container, recheck } = controlledWithWaiting()
+    appliedElsewhere(reg, container)
+    expect(usePwaStore.getState().outdated).toBe(true)
+    expect(usePwaStore.getState().waitingWorker).toBeNull()
+    expect(ready()).toBe(true)
+    recheck() // the visibility check finds no worker waiting: the bar stays
+    expect(ready()).toBe(true)
+    expect(reloadSpy()).not.toHaveBeenCalled()
+  })
+
+  it('its Update reloads once, runs beforeReload right before, and messages no worker', () => {
+    const { reg, container } = controlledWithWaiting()
+    const old = reg.waiting!
+    appliedElsewhere(reg, container)
+    const beforeReload = vi.fn()
+    usePwaStore.getState().apply(beforeReload)
+    expect(beforeReload).toHaveBeenCalledTimes(1)
+    expect(reloadSpy()).toHaveBeenCalledTimes(1)
+    expect(beforeReload.mock.invocationCallOrder[0]).toBeLessThan(reloadSpy().mock.invocationCallOrder[0])
+    expect(old.postMessage).not.toHaveBeenCalled()
+  })
+
+  it('its own reload did not happen (the leave question answered "stay"): the bar stays, and Update tries again', () => {
+    const { reg, container } = controlledWithWaiting()
+    const beforeReload = vi.fn()
+    usePwaStore.getState().apply(beforeReload) // SKIP_WAITING
+    expect(reg.waiting!.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+    appliedElsewhere(reg, container) // the new worker takes over; the reload is called and does not happen here
+    expect(reloadSpy()).toHaveBeenCalledTimes(1)
+    expect(beforeReload).toHaveBeenCalledTimes(1)
+    expect(usePwaStore.getState().outdated).toBe(true)
+    expect(ready()).toBe(true) // the bar is still up, not cleared
+
+    usePwaStore.getState().apply(beforeReload) // pressed again
+    expect(reloadSpy()).toHaveBeenCalledTimes(2)
+    expect(beforeReload).toHaveBeenCalledTimes(2)
+    expect(ready()).toBe(true) // still outdated until a reload really happens
+
+    usePwaStore.getState().apply(beforeReload) // and again: every press tries the reload
+    expect(reloadSpy()).toHaveBeenCalledTimes(3)
+  })
+
+  it('Dismiss hides the outdated bar; a later deploy shows it again, and its Update messages that worker', () => {
+    const { reg, container, recheck } = controlledWithWaiting()
+    appliedElsewhere(reg, container)
+    usePwaStore.getState().dismiss()
+    expect(ready()).toBe(false)
+    recheck()
+    expect(ready()).toBe(false)
+
+    reg.waiting = new FakeWorker('installed') // generation C
+    recheck()
+    expect(ready()).toBe(true)
+    usePwaStore.getState().apply()
+    expect(reg.waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+    expect(reloadSpy()).not.toHaveBeenCalled() // waits for C's controllerchange
+  })
+
+  it('a Dismiss of the waiting worker carries over when that worker becomes active elsewhere', () => {
+    const { reg, container } = controlledWithWaiting()
+    usePwaStore.getState().dismiss()
+    appliedElsewhere(reg, container)
+    expect(usePwaStore.getState().outdated).toBe(true)
+    expect(ready()).toBe(false)
+  })
+
+  it('the control: a page that started UNCONTROLLED (a first install) is never marked outdated', () => {
+    const reg = new FakeReg()
+    const container = new FakeContainer() // no controller at start
+    wire(reg, container)
+    container.controller = {} // it starts being controlled (as a claim would)
+    container.dispatch('controllerchange')
+    expect(usePwaStore.getState().outdated).toBe(false)
+    expect(ready()).toBe(false)
+    usePwaStore.getState().apply()
+    expect(reloadSpy()).not.toHaveBeenCalled()
+  })
+
+  it('the control: a controlled page whose controller never changes is not outdated, and Update with no worker only clears', () => {
+    const reg = new FakeReg()
+    const container = new FakeContainer()
+    container.controller = {}
+    wire(reg, container)
+    expect(usePwaStore.getState().outdated).toBe(false)
+    usePwaStore.getState().apply()
     expect(reloadSpy()).not.toHaveBeenCalled()
   })
 })

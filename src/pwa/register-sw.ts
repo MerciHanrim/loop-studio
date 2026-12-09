@@ -24,7 +24,7 @@ export function isRegistrationAllowed(origin: string): boolean {
 
 type Store = Pick<
   ReturnType<typeof usePwaStore.getState>,
-  'markWaiting' | 'clearWaiting' | 'setApplyFn'
+  'markWaiting' | 'clearWaiting' | 'markOutdated' | 'setApplyFn'
 >
 
 /**
@@ -59,14 +59,35 @@ export function wireRegistration(
     })
   })
 
+  // #837 — a page that was CONTROLLED when it started and sees its controller change runs older code than the
+  // worker now in charge: another tab applied the update (`skipWaiting` moves every client of the old worker),
+  // or this page's own reload did not happen (the browser's leave question answered "stay"). It is marked
+  // outdated, and the bar stays until a reload. A page that started uncontrolled (a first install) is not: it
+  // was never served by an older worker, and with `clientsClaim: false` it is not taken over anyway.
+  // Nothing reloads by itself: the person's Update does (§P4).
+  if (container.controller) {
+    const onControllerChange = (): void => {
+      container.removeEventListener('controllerchange', onControllerChange)
+      store.markOutdated()
+    }
+    container.addEventListener('controllerchange', onControllerChange)
+  }
+
   // Update handler. Re-read `reg.waiting` — it may have changed or vanished.
   // Register the `controllerchange` one-shot listener BEFORE messaging the
   // worker, and reload only once no matter how many times it fires.
   // #835 — `beforeReload` runs right before that reload, and not at all when
   // there is no waiting worker or the controller never changes.
+  // #837 — with no worker waiting, an outdated page reloads at once (after the questions the bar asked): the
+  // new worker is already active, so there is nothing to message and no controllerchange to wait for.
   store.setApplyFn((beforeReload) => {
     const waiting = reg.waiting
     if (!waiting || waiting.state !== 'installed') {
+      if (usePwaStore.getState().outdated) { // read live: `store` is the state when this was wired
+        beforeReload?.()
+        window.location.reload()
+        return
+      }
       store.clearWaiting() // gone / moved on — resync, no message, no reload
       return
     }
