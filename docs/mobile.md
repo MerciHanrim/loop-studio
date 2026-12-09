@@ -142,7 +142,8 @@ Since issue #834 the question is one dialog shared with the desktop
 surfaces by one rule (`openDocumentText`, `src/ui/importAction.ts`): the file is
 read first, so a file that cannot be opened says why with no question and a
 proposal opens Review with none; a file that would replace a diagram holding work
-(`sessionHasWork`: not the first-run sample, and something on the canvas) is
+(`sessionHasWork`: not the first-run sample, and anything a saved file would
+carry, a table or a frame as much as a node, #833) is
 asked about. On the phone that is narrower than before only on an empty canvas
 after the sample was left, where nothing is replaced. While the autosave is
 refused, the question for a file, New (desktop) and a Template adds a note that

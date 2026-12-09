@@ -869,6 +869,28 @@ export type SerializeOptions = {
   project?: unknown
 }
 
+/**
+ * #833 — does this document hold anything the person made? Exactly what `serialize` would write beyond an empty
+ * document: a node or connection, a saved frame, an imported table, a kind, a step length, a timetable or a
+ * phase, each in the form `serialize` writes it (an empty list, an absent step length or a kinds table the read
+ * drops count as nothing). A new document (`newGraph`) holds none of them. The questions before work is lost
+ * (a temporary session's leave and update questions, a file or Template replacing the canvas) ask on this, not
+ * on nodes and connections alone: a document holding only a table or a frame was dropped without a word.
+ */
+export function documentHasContent(content: Omit<SerializeDoc, 'modelVersion'>): boolean {
+  const { nodes, edges, frames, dataImports, kinds, time, timetables, phases } = content
+  return (
+    nodes.length > 0 ||
+    edges.length > 0 ||
+    (Array.isArray(frames) && frames.length > 0) ||
+    (Array.isArray(dataImports) && dataImports.length > 0) ||
+    (Array.isArray(kinds) && canonicalKinds(kinds).length > 0) ||
+    canonicalDocTime(time) !== undefined ||
+    (Array.isArray(timetables) && timetables.length > 0) ||
+    (Array.isArray(phases) && phases.length > 0)
+  )
+}
+
 export function serialize(content: SerializeDoc, opts: SerializeOptions = {}): string {
   const { nodes, edges, modelVersion = 1, frames, dataImports, kinds, time, timetables, phases } = content
   const { recommendedRunConfig, workspace, project } = opts

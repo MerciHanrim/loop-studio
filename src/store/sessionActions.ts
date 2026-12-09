@@ -1,8 +1,8 @@
-import { classifyStoredText, markStoredWorkEmptiedElsewhere, noteStoredWorkText } from '../model/serialize'
+import { classifyStoredText, documentHasContent, markStoredWorkEmptiedElsewhere, noteStoredWorkText } from '../model/serialize'
 import { ResetUnfinishedError, sessionLock } from '../storage/sessionLock'
 import { UNSAVED_NOTE_KEY, storageSession, tabPort } from '../storage/storagePort'
 import { useAutosaveStore } from './autosaveStore'
-import { emptyRecordText, flushAutosave, persistNow, resumeAutosave, useGraphStore } from './graphStore'
+import { emptyRecordText, flushAutosave, liveDocument, persistNow, resumeAutosave, useGraphStore } from './graphStore'
 import { recommendedRunConfigForExport } from './mcStore'
 import { useSessionStore } from './sessionStore'
 
@@ -17,12 +17,20 @@ export function exportableDocument(): string {
   return useGraphStore.getState().exportJSON(recommendedRunConfigForExport())
 }
 
+/** does the open document hold anything the person made (#833: what a saved
+ *  file would carry — a table, a frame, a kind, a step length, a timetable or
+ *  a phase counts as much as a node)? Read when a question is about to be
+ *  asked, since the frames and tables live outside the graph store. */
+export function documentHasContentNow(): boolean {
+  return documentHasContent(liveDocument())
+}
+
 /** does the session hold work worth warning about? The untouched sample and
- *  an empty canvas do not. */
+ *  a document with nothing in it (#833: by `documentHasContent`, not by its
+ *  nodes and connections alone) do not. */
 export function sessionHasWork(): boolean {
-  const g = useGraphStore.getState()
-  if (g.pristineSample) return false
-  return g.nodes.length > 0 || g.edges.length > 0
+  if (useGraphStore.getState().pristineSample) return false
+  return documentHasContentNow()
 }
 
 /**
