@@ -62,7 +62,9 @@ export function wireRegistration(
   // Update handler. Re-read `reg.waiting` — it may have changed or vanished.
   // Register the `controllerchange` one-shot listener BEFORE messaging the
   // worker, and reload only once no matter how many times it fires.
-  store.setApplyFn(() => {
+  // #835 — `beforeReload` runs right before that reload, and not at all when
+  // there is no waiting worker or the controller never changes.
+  store.setApplyFn((beforeReload) => {
     const waiting = reg.waiting
     if (!waiting || waiting.state !== 'installed') {
       store.clearWaiting() // gone / moved on — resync, no message, no reload
@@ -73,6 +75,7 @@ export function wireRegistration(
       if (reloaded) return
       reloaded = true
       container.removeEventListener('controllerchange', onControllerChange)
+      beforeReload?.()
       window.location.reload()
     }
     container.addEventListener('controllerchange', onControllerChange) // FIRST

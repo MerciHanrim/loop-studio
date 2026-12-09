@@ -167,6 +167,39 @@ describe('wireRegistration — waiting-worker boundary', () => {
     expect(reloadSpy()).not.toHaveBeenCalled()
     expect(ready()).toBe(false) // cleared / resynced
   })
+
+  // #835 — what runs right before the reload (the confirmed loss that the
+  // browser does not ask about again) runs only when the reload happens
+  it('7. beforeReload runs once, right before the reload, on the controllerchange', () => {
+    const reg = new FakeReg()
+    const container = new FakeContainer()
+    container.controller = {}
+    reg.waiting = new FakeWorker('installed')
+    wire(reg, container)
+    const beforeReload = vi.fn()
+    usePwaStore.getState().apply(beforeReload)
+    expect(beforeReload).not.toHaveBeenCalled() // the worker was only messaged
+
+    container.dispatch('controllerchange')
+    container.dispatch('controllerchange')
+
+    expect(beforeReload).toHaveBeenCalledTimes(1)
+    expect(beforeReload.mock.invocationCallOrder[0]).toBeLessThan(reloadSpy().mock.invocationCallOrder[0])
+  })
+
+  it('7b. no waiting worker, or no controllerchange: beforeReload never runs', () => {
+    const reg = new FakeReg()
+    const container = new FakeContainer()
+    container.controller = {}
+    reg.waiting = new FakeWorker('installed')
+    wire(reg, container)
+    const beforeReload = vi.fn()
+    usePwaStore.getState().apply(beforeReload) // messaged; the controller never changes
+    reg.waiting = null
+    usePwaStore.getState().apply(beforeReload) // the worker is gone
+    expect(beforeReload).not.toHaveBeenCalled()
+    expect(reloadSpy()).not.toHaveBeenCalled()
+  })
 })
 
 describe('isRegistrationAllowed (§P7 — Production host only)', () => {

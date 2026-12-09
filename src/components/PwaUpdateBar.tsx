@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react'
+import { useAutosaveStore } from '../store/autosaveStore'
 import { useMcStore } from '../store/mcStore'
 import { selectUpdateReady, usePwaStore } from '../store/pwaStore'
-import { sessionHasWork } from '../store/sessionActions'
-import { selectTemporary, useSessionStore } from '../store/sessionStore'
+import { exportableDocument, startUpdateReload, updateLossNow } from '../store/sessionActions'
+import type { UpdateLoss } from '../store/sessionActions'
+import { useSessionStore } from '../store/sessionStore'
 import { useSimStore } from '../store/simStore'
+import { downloadText } from '../ui/download'
 import { useT } from '../i18n'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -17,42 +20,77 @@ import { ConfirmDialog } from './ConfirmDialog'
 // Issue #297 — in a temporary session the reload also loses the diagram, which
 // is saved nowhere. Such a session with work asks first, and says to export;
 // a run in progress is asked about after that, as before.
+//
+// Issue #835 — the bar says the diagram is saved only in a personal browser
+// whose autosave is working; otherwise it says the latest changes are not.
+// A personal browser whose autosave is refused asks first too, with the Export
+// in the question. Each question is judged again when it is confirmed. A
+// confirmed loss is not asked about a second time by the browser, for the one
+// reload the update starts (`startUpdateReload`).
+
+/** a loss the person confirmed in the app, carried to the reload */
+type Confirmed = { loss: UpdateLoss; exported: boolean }
 
 export function PwaUpdateBar() {
   const t = useT()
   const show = usePwaStore(selectUpdateReady)
   const apply = usePwaStore((s) => s.apply)
   const dismiss = usePwaStore((s) => s.dismiss)
-  const temporary = useSessionStore(selectTemporary)
+  const personal = useSessionStore((s) => s.mode === 'personal')
+  const refused = useAutosaveStore((s) => s.failed)
+  const saved = personal && !refused
   const [confirmRunning, setConfirmRunning] = useState(false)
   const [confirmTemporary, setConfirmTemporary] = useState(false)
+  const [confirmUnsaved, setConfirmUnsaved] = useState(false)
   const updateBtnRef = useRef<HTMLButtonElement>(null)
+  // the loss confirmed before the run question, kept for its Confirm
+  const confirmedRef = useRef<Confirmed | null>(null)
+  // an Export was made from the open unsaved-changes question
+  const exportedRef = useRef(false)
 
-  if (!show && !confirmRunning && !confirmTemporary) return null
+  if (!show && !confirmRunning && !confirmTemporary && !confirmUnsaved) return null
 
-  const proceed = () => {
+  const applyNow = (confirmed: Confirmed | null) => {
+    // register-sw messages the waiting worker + reloads once
+    apply(confirmed ? () => startUpdateReload(confirmed.loss, confirmed.exported) : undefined)
+  }
+
+  const proceed = (confirmed: Confirmed | null) => {
     const running =
       useSimStore.getState().status === 'running' || useMcStore.getState().status === 'running'
     if (!running) {
-      apply() // register-sw messages the waiting worker + reloads once
+      applyNow(confirmed)
       return
     }
+    confirmedRef.current = confirmed
     setConfirmRunning(true)
   }
 
+  /** a loss question confirmed: what is lost is judged again now */
+  const confirmLoss = (exported: boolean) => {
+    const loss = updateLossNow()
+    proceed(loss ? { loss, exported } : null)
+  }
+
   const onUpdate = () => {
-    if (temporary && sessionHasWork()) {
+    const loss = updateLossNow()
+    if (loss === 'temporary') {
       setConfirmTemporary(true)
       return
     }
-    proceed()
+    if (loss === 'unsaved') {
+      exportedRef.current = false
+      setConfirmUnsaved(true)
+      return
+    }
+    proceed(null)
   }
 
   return (
     <>
       {show ? (
         <div className="pwa-update" role="status">
-          <span className="pwa-update__text">{t('pwa.text')}</span>
+          <span className="pwa-update__text">{t(saved ? 'pwa.text' : 'pwa.textUnsaved')}</span>
           <span className="pwa-update__actions">
             <button ref={updateBtnRef} type="button" className="btn btn--sm" onClick={onUpdate}>
               {t('pwa.update')}
@@ -71,9 +109,29 @@ export function PwaUpdateBar() {
         confirmLabel={t('session.temporary.updateConfirm')}
         onConfirm={() => {
           setConfirmTemporary(false)
-          proceed()
+          confirmLoss(false)
         }}
         onCancel={() => setConfirmTemporary(false)}
+        returnFocusTo={() => updateBtnRef.current}
+      />
+
+      <ConfirmDialog
+        open={confirmUnsaved}
+        title={t('session.temporary.updateTitle')}
+        body={t('pwa.unsaved.body')}
+        confirmLabel={t('session.temporary.updateConfirm')}
+        extraAction={{
+          label: t('autosave.exportButton'),
+          onClick: () => {
+            exportedRef.current = true
+            downloadText(exportableDocument(), 'loop-studio-graph.json')
+          },
+        }}
+        onConfirm={() => {
+          setConfirmUnsaved(false)
+          confirmLoss(exportedRef.current)
+        }}
+        onCancel={() => setConfirmUnsaved(false)}
         returnFocusTo={() => updateBtnRef.current}
       />
 
@@ -84,9 +142,12 @@ export function PwaUpdateBar() {
         confirmLabel={t('pwa.running.confirm')}
         onConfirm={() => {
           setConfirmRunning(false)
-          apply()
+          applyNow(confirmedRef.current)
         }}
-        onCancel={() => setConfirmRunning(false)}
+        onCancel={() => {
+          confirmedRef.current = null
+          setConfirmRunning(false)
+        }}
         returnFocusTo={() => updateBtnRef.current}
       />
     </>

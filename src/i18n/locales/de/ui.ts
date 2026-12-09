@@ -213,6 +213,10 @@ const ui = {
   'share.panel.close': 'Schließen',
   'pwa.text':
     'Eine neue Version von Loop Studio steht bereit. Beim Anwenden wird die App neu geladen und der aktuelle Lauf samt nicht gespeicherter Ergebnisse zurückgesetzt. Ihr Diagramm bleibt gespeichert.',
+  'pwa.textUnsaved':
+    'Eine neue Version von Loop Studio steht bereit. Beim Anwenden wird die App neu geladen und der aktuelle Lauf samt nicht gespeicherter Ergebnisse zurückgesetzt. Ihre letzten Änderungen sind in diesem Browser nicht gespeichert; exportieren Sie zuerst eine Datei, um sie zu behalten.',
+  'pwa.unsaved.body':
+    'Das automatische Speichern hat aufgehört, Ihre letzten Änderungen sind in diesem Browser also nicht gespeichert. Beim Aktualisieren startet die App neu, und diese Änderungen gehen verloren, wenn Sie sie nicht vorher exportieren.',
   'pwa.update': 'Aktualisieren',
   'pwa.dismiss': 'Später',
   'pwa.running.title': 'Ein Lauf läuft gerade',

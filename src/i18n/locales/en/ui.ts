@@ -203,6 +203,8 @@ const ui = {
   'share.panel.copy': 'Copy',
   'share.panel.close': 'Close',
   'pwa.text': 'A new version of Loop Studio is ready. Applying it reloads the app and resets the current run and any unsaved results. Your diagram is saved.',
+  'pwa.textUnsaved': 'A new version of Loop Studio is ready. Applying it reloads the app and resets the current run and any unsaved results. Your latest changes are not saved in this browser; export a file first to keep them.',
+  'pwa.unsaved.body': 'Autosave has stopped, so your latest changes are not saved in this browser. Updating restarts the app, and those changes are lost unless you export them first.',
   'pwa.update': 'Update',
   'pwa.dismiss': 'Dismiss',
   'pwa.running.title': 'A run is in progress',

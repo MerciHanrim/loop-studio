@@ -257,9 +257,39 @@ result that was never exported. The bar says so:
 > results.** Your diagram is saved.
 > [ Update ] [ Dismiss ]
 
-- **Update** — if a run is in progress (`sim` playing or `mc.status === 'running'`),
-  a second `confirm` first (*"A run is in progress. Apply the update and reload
-  anyway?"*). Otherwise proceed straight to P4.1 step 3.
+"Your diagram is saved." is said only in a personal browser whose autosave is
+working. In a temporary session, and in a personal browser whose autosave is
+refused (issue #795), the last sentence is instead *"Your latest changes are
+not saved in this browser; export a file first to keep them."* (`pwa.textUnsaved`;
+issue #835).
+
+- **Update** — asks first, in the app, when the update would lose work, in
+  this order (issue #835):
+  1. a temporary session with work: *"Update now?"*, the diagram is lost unless
+     exported first (issue #297);
+  2. a personal browser whose autosave is refused (the pending write is tried
+     first): *"Update now?"* with `pwa.unsaved.body`, the latest changes are
+     not saved and are lost unless exported first, and an **Export Graph JSON**
+     button in the question, which does not close it;
+  3. a run in progress (`sim` playing or `mc.status === 'running'`): *"A run is
+     in progress…"*.
+
+  A confirmed question judges the loss and the run again at that moment: a
+  write that landed meanwhile leaves nothing to lose, and a run started or
+  ended meanwhile is asked about, or not, then. Cancel at any question applies
+  nothing. Otherwise proceed to P4.1 step 3.
+
+  A loss confirmed in the app is not asked about again by the browser's own
+  "leave this page?" question (`beforeunload`, issue #795), for the one reload
+  the update starts: register-sw calls `beforeReload` right before that
+  reload (never when there is no waiting worker or the controller never
+  changes), which arms `startUpdateReload`; the first leave question after it
+  is let through, and if the page is still there after `UPDATE_RELOAD_MS`
+  (10 s), everything is as before. Unsaved changes confirmed lost without an
+  Export also leave no "not saved" note for the next start; after an Export
+  from the question the note stays, since it says to open the exported file.
+  Leaving the page any other way is asked about and noted as before. Another
+  open tab of the old version is not covered here (issue #837).
 - **Dismiss** — hides the bar **for this waiting worker only**. When the *next*
   deploy is detected (a new `waiting` SW), the bar shows again.
 
@@ -557,7 +587,7 @@ responsive layer is optional future backlog.
 | **D3** | **Explicit precache allow-list** (§P2): `index.html`, `assets/*.{js,css,woff2}`, `manifest.webmanifest`, `icons/*.png`, `favicon.ico`. `globIgnores` drops `*.map`; `maximumFileSizeToCacheInBytes: 3 MiB`; **`cleanupOutdatedCaches: true`** (explicit — not a Workbox default). No runtime caching. |
 | **D4** | Navigations served from the precached `index.html` (`navigateFallback`); freshness via the §P4 update flow. |
 | **D5** | `registerType: 'prompt'`, `skipWaiting: false`, `clientsClaim: false`. New SW stays **`waiting`**; on **Update** click → post `SKIP_WAITING` → await `controllerchange` → one `reload()`. **No auto `skipWaiting`, no auto reload.** Checks on `visibilitychange` + hourly. |
-| **D5a** | The update bar carries a **data-loss line** ("resets the current run and any unsaved results; your diagram is saved"). **Update** with a run in progress asks once more. **Dismiss** applies to the current waiting worker only; the next deploy re-shows the bar. |
+| **D5a** | The update bar carries a **data-loss line** ("resets the current run and any unsaved results; your diagram is saved", the last part only in a personal browser whose autosave works, otherwise "your latest changes are not saved in this browser", #835). **Update** asks first, in the app, before it loses a temporary session's work or a refused autosave's changes (with the Export), then about a run in progress, each judged again when confirmed; the browser does not ask again for the one reload that follows (§P4.2). **Dismiss** applies to the current waiting worker only; the next deploy re-shows the bar. |
 | **D6** | Format compat is the app readers' job (versioned, defensive). SW scope: **a fresh navigation / reload gets one consistent shell generation** — *not* a claim about multiple tabs open across an update. |
 | **D7** | MC worker is inlined ⇒ **no SW ↔ worker interaction**; portable build registers no SW and emits no manifest link (`MODE !== 'portable'`). |
 | **D8** | Registration needs **both** the `__PWA_ENABLED__` build flag **and** a runtime `location.origin` allow-list check (`https://cozy-loop-studio.pages.dev`, plus the build-define `__PWA_TEST_ORIGIN__` — empty outside the PWA-test build, **not** a `window` global). Preview / localhost / `file://` never register even if the artifact ships the SW. Custom domains join the allow-list later. |
@@ -595,7 +625,8 @@ responsive layer is optional future backlog.
    only `markWaiting(different)` clears it; no controller ⇒ no bar; on Update
    the `controllerchange` one-shot is registered **before** `postMessage`, a
    vanished/moved worker resyncs with no message/reload, and repeated
-   `controllerchange` reloads exactly once. `src/pwa/register-sw.test.ts` (10)
+   `controllerchange` reloads exactly once, with `beforeReload` (#835) run once
+   right before it and never without it. `src/pwa/register-sw.test.ts` (12)
    covers the boundary cases and the origin gate. `main.tsx`:
    `if (__PWA_ENABLED__) import('./pwa/register-sw')` (tree-shaken elsewhere).
    `src/components/PwaUpdateBar.tsx` — renders while `waitingWorker != null &&

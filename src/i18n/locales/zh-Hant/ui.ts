@@ -198,6 +198,9 @@ const ui = {
   'share.panel.close': '關閉',
   'pwa.text':
     'Loop Studio 有新版本可用。套用後會重新載入應用程式，目前的執行和尚未儲存的結果都會被重設。你的圖已經儲存。',
+  'pwa.textUnsaved':
+    'Loop Studio 有新版本可用。套用後會重新載入應用程式，目前的執行和尚未儲存的結果都會被重設。你最近的變更沒有存在這個瀏覽器中，請先匯出檔案以保留它們。',
+  'pwa.unsaved.body': '自動儲存已停止，你最近的變更沒有存在這個瀏覽器中。更新會重新啟動應用程式，如果沒有先匯出，這些變更將會遺失。',
   'pwa.update': '更新',
   'pwa.dismiss': '略過',
   'pwa.running.title': '正在執行中',

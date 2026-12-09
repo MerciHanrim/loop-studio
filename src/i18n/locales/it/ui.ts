@@ -212,6 +212,8 @@ const ui = {
   'share.panel.copy': 'Copia',
   'share.panel.close': 'Chiudi',
   'pwa.text': 'È pronta una nuova versione di Loop Studio. Applicarla ricarica l’app e azzera l’esecuzione in corso e i risultati non salvati. Il tuo diagramma è al sicuro.',
+  'pwa.textUnsaved': 'È pronta una nuova versione di Loop Studio. Applicarla ricarica l’app e azzera l’esecuzione in corso e i risultati non salvati. Le ultime modifiche non sono salvate in questo browser: esporta prima un file per conservarle.',
+  'pwa.unsaved.body': 'Il salvataggio automatico si è fermato, quindi le ultime modifiche non sono salvate in questo browser. L’aggiornamento riavvia l’app e queste modifiche vanno perse se prima non le esporti.',
   'pwa.update': 'Aggiorna',
   'pwa.dismiss': 'Ignora',
   'pwa.running.title': 'È in corso un’esecuzione',

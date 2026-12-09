@@ -330,6 +330,12 @@ test.describe('#808 — the phone: the notices, the update bar and the open-file
         await autosave(page).getByRole('button').click()
         expect((await dl).suggestedFilename()).toBe('loop-studio-graph.json')
         await page.locator('.pwa-update button').first().click()
+        // #835 — the autosave is refused here, so Update asks first in the app; confirmed by a real click too
+        const ask = page.locator('.mcdlg--confirm')
+        await expect(ask, 'Update asks before the unsaved changes are lost').toBeVisible()
+        expect(await page.evaluate(() => (window as unknown as { __applied?: number }).__applied ?? 0), 'nothing applied before the confirm').toBe(0)
+        await ask.locator('.btn--primary').click()
+        await expect(ask).toHaveCount(0)
         expect(await page.evaluate(() => (window as unknown as { __applied?: number }).__applied), 'Update applied once').toBe(1)
         for (let left = 3; left > 0; left--) {
           await page.locator(`${NOTICES}:not(.boot-notice--autosave) button`).first().click()

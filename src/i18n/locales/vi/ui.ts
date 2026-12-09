@@ -202,6 +202,8 @@ const ui = {
   'share.panel.copy': 'Sao chép',
   'share.panel.close': 'Đóng',
   'pwa.text': 'Đã có phiên bản mới của Loop Studio. Áp dụng nó sẽ tải lại ứng dụng và đặt lại lần chạy hiện tại cùng mọi kết quả chưa lưu. Sơ đồ của bạn vẫn được giữ.',
+  'pwa.textUnsaved': 'Đã có phiên bản mới của Loop Studio. Áp dụng nó sẽ tải lại ứng dụng và đặt lại lần chạy hiện tại cùng mọi kết quả chưa lưu. Các thay đổi mới nhất chưa được lưu trong trình duyệt này; hãy xuất ra tệp trước để giữ lại.',
+  'pwa.unsaved.body': 'Tự động lưu đã dừng, nên các thay đổi mới nhất chưa được lưu trong trình duyệt này. Cập nhật sẽ khởi động lại ứng dụng, và các thay đổi đó sẽ mất nếu bạn chưa xuất chúng trước.',
   'pwa.update': 'Cập nhật',
   'pwa.dismiss': 'Bỏ qua',
   'pwa.running.title': 'Đang có một lần chạy',

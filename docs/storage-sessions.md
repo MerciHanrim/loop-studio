@@ -56,6 +56,8 @@ When the page is left (`pagehide`) or hidden while the write is refused, the tab
 
 The Export the notice offers opens again through Import, in the same tab and in another browser profile. A document larger than the browser's room (for example the 8,663-row import above, a 5.76 MB file) opens in full but cannot be saved by any of the three browsers, even with empty storage: the notice comes back, and the file is what keeps the work.
 
+The installed app's update bar (issue #835, `docs/pwa.md` §P4.2) does not say "Your diagram is saved." while the write is refused, and its Update asks first, in the app, with the Export in the question. Confirmed there, the reload of the update is not asked about a second time by the browser and leaves no note, since the person has just confirmed the loss; after an Export from that question the note stays, since it says to open the exported file. Any other way of leaving the page is asked about and noted as above.
+
 ### Before and after a spreadsheet Import (issue #795, step 2)
 
 On the way to the Import's review step, a personal browser asks whether it is certain that there is no room for the record the Import would make (`importStorageShort` in `src/store/graphStore.ts`):

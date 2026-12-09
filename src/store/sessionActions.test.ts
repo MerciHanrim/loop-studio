@@ -11,9 +11,12 @@ import {
   installUnsavedNote,
   resetAllData,
   sessionHasWork,
+  startUpdateReload,
   switchToPersonal,
   switchToTemporary,
   takeUnsavedNote,
+  UPDATE_RELOAD_MS,
+  updateLossNow,
 } from './sessionActions'
 import { useSessionStore } from './sessionStore'
 
@@ -682,5 +685,130 @@ describe('#795 — a personal browser whose autosave is refused', () => {
     tab.setItem(UNSAVED_NOTE_KEY, 'quota')
     expect(await resetAllData(false).outcome).toBe('done')
     expect([...tab.m.keys()]).toEqual([])
+  })
+
+  // Issue #835 — the update bar asks in the app before an update would lose
+  // work, and the one reload it starts after a confirmation is not asked about
+  // again by the browser
+  describe('#835 — the update question and the one reload it starts', () => {
+    afterEach(() => {
+      // a reload started by a test and never "happened" ends with the time it is given
+      vi.advanceTimersByTime(UPDATE_RELOAD_MS)
+    })
+    /** the page's leave question and its note, as the browser drives them */
+    const leaving = () => {
+      let onBeforeUnload: ((e: { preventDefault: () => void; returnValue: string }) => void) | null = null
+      const win = fakeTarget()
+      const doc = fakeTarget()
+      const offWarning = installLossWarning({
+        addEventListener: (_: string, h: typeof onBeforeUnload) => void (onBeforeUnload = h),
+        removeEventListener: () => void (onBeforeUnload = null),
+      } as unknown as Window)
+      const offNote = installUnsavedNote(win as unknown as Window, doc as unknown as Document)
+      return {
+        /** true when the browser would ask "leave this page?" */
+        asks: () => {
+          let prevented = false
+          onBeforeUnload?.({ preventDefault: () => void (prevented = true), returnValue: 'x' })
+          return prevented
+        },
+        pagehide: () => win.fire('pagehide'),
+        hide: () => {
+          doc.visibilityState = 'hidden'
+          doc.fire('visibilitychange')
+        },
+        off: () => {
+          offWarning()
+          offNote()
+        },
+      }
+    }
+
+    it('what an update would lose is judged now, the pending autosave tried first', () => {
+      expect(updateLossNow()).toBeNull() // personal, nothing on the canvas
+      makeWork()
+      expect(updateLossNow()).toBeNull() // personal, saved
+      refuse()
+      expect(updateLossNow()).toBe('unsaved')
+      local.full = false
+      graph().undo() // the pending write would land now…
+      expect(updateLossNow()).toBeNull() // …and it is tried before the answer: nothing to lose
+      expect(useAutosaveStore.getState().failed).toBe(false)
+      local.full = true
+      graph().addNodeAt('drain', { x: 400, y: 0 }) // refused again, still pending (not yet flushed)
+      expect(useAutosaveStore.getState().failed).toBe(false)
+      expect(updateLossNow()).toBe('unsaved') // the pending write is tried and refused
+      switchToTemporary(true)
+      expect(updateLossNow()).toBe('temporary')
+      graph().newGraph()
+      expect(updateLossNow()).toBeNull() // a temporary session with nothing in it
+    })
+
+    it('unsaved changes confirmed lost: that reload is not asked about and leaves no note; only that one', () => {
+      const page = leaving()
+      refuse()
+      expect(page.asks()).toBe(true) // before: the browser asks
+      startUpdateReload('unsaved', false)
+      expect(page.asks()).toBe(false) // the reload of the update: asked in the app already
+      page.pagehide()
+      expect([...tab.m.keys()]).toEqual([]) // and the next start does not say it again
+      expect(page.asks()).toBe(true) // a second leave in the same time is asked about
+      page.off()
+    })
+
+    it('a note the tab left earlier (hidden while refused) is taken back by that reload', () => {
+      const page = leaving()
+      refuse()
+      page.hide()
+      expect([...tab.m.entries()]).toEqual([[UNSAVED_NOTE_KEY, 'quota']])
+      startUpdateReload('unsaved', false)
+      expect(page.asks()).toBe(false)
+      page.pagehide()
+      expect([...tab.m.keys()]).toEqual([])
+      page.off()
+    })
+
+    it('after an Export from the question, the reload is not asked about, and the note stays', () => {
+      const page = leaving()
+      refuse()
+      startUpdateReload('unsaved', true)
+      expect(page.asks()).toBe(false)
+      page.pagehide()
+      expect([...tab.m.entries()]).toEqual([[UNSAVED_NOTE_KEY, 'quota']]) // it says to open the exported file
+      page.off()
+    })
+
+    it('a reload that never happens ends it: the leave question and the note come back', () => {
+      const page = leaving()
+      refuse()
+      startUpdateReload('unsaved', false)
+      vi.advanceTimersByTime(UPDATE_RELOAD_MS - 1)
+      vi.advanceTimersByTime(1) // the page is still here: the reload did not happen
+      expect(page.asks()).toBe(true)
+      page.pagehide()
+      expect([...tab.m.entries()]).toEqual([[UNSAVED_NOTE_KEY, 'quota']])
+      page.off()
+    })
+
+    it('a temporary session confirmed: that one reload is not asked about', () => {
+      const page = leaving()
+      makeWork()
+      switchToTemporary(true)
+      expect(page.asks()).toBe(true)
+      startUpdateReload('temporary', false)
+      expect(page.asks()).toBe(false)
+      expect(page.asks()).toBe(true)
+      page.off()
+    })
+
+    it('nothing started: every leave is asked about as before', () => {
+      const page = leaving()
+      refuse()
+      expect(page.asks()).toBe(true)
+      expect(page.asks()).toBe(true)
+      page.pagehide()
+      expect([...tab.m.entries()]).toEqual([[UNSAVED_NOTE_KEY, 'quota']])
+      page.off()
+    })
   })
 })
