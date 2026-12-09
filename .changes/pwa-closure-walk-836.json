@@ -1,0 +1,1 @@
+{"type":"internal","reason":"Build check only (#836): the PWA precache closure check now follows the relative references a build writes inside JS, fails on any JS / CSS file in assets/ it does not reach or that is not precached (locale chunks excepted), and is tested against planted breaks of the real PWA and dist builds in CI; no product code or shipped file changes."}

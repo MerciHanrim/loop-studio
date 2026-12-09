@@ -130,8 +130,9 @@ loaded.
 
 **`check:pwa-closure`** enforces the split: every app-shell essential
 (`index.html`, the `index-*` JS/CSS, fonts, icons, manifest) **is** precached,
-**no** `locale-*` / `tmpl-labels-*` chunk is, and a locale chunk referenced by
-the main JS is accepted as runtime-cached (not "missing from precache").
+every other JS / CSS file in `assets/` is too, **no** `locale-*` /
+`tmpl-labels-*` chunk is, and a locale chunk referenced by the main JS is
+accepted as runtime-cached (not "missing from precache") but must exist (§P8.2a).
 
 **Runtime caching** — one route: the locale chunks above. `index.html` still has
 its `NavigationRoute` app-shell fallback (see below).
@@ -512,19 +513,21 @@ index.html
   → each referenced CSS file
       → every url(...) inside it  →  .woff / .woff2 / images
   → each referenced JS file
-      → "assets/…" / "icons/…" string refs  →  the dynamic-import MC worker
-        chunk, any lazy chunk
+      → its string refs to other files: "./x-<hash>.js" relative to that JS
+        file (the form the build writes, the base being './'), and dir-root
+        "assets/…" / "icons/…"  →  the main app chunk, every lazy chunk, the
+        MC worker chunk, the locale chunks
   → manifest.webmanifest
       → every icons[].src
 ```
 
 For **every local URL** discovered (resolve relative to its referrer; **skip**
-absolute `//` / `http(s)://` URLs, `data:`, and `blob:`), assert it exists in
-**both**:
+absolute `//` / `http(s)://` URLs, `data:`, and `blob:`), assert:
 
-- the Workbox precache list baked into `sw.js` (`precacheAndRoute([…])` /
-  `__WB_MANIFEST`), and
-- the actual output tree on disk.
+- it exists in the output tree on disk (`[missing]`), and
+- it is in the Workbox precache list baked into `sw.js` (`precacheAndRoute([…])`
+  / `__WB_MANIFEST`) (`[not-precached]`), except a locale chunk, which must
+  **not** be (`[locale-precached]`; §P8, runtime-cached).
 
 `sw.js` and `workbox-*.js` are the service worker itself and are exempt from the
 "must be precached" rule. Reading only `index.html` + the manifest would miss a
@@ -533,6 +536,34 @@ how this check first caught the `.woff` fallbacks) or the MC worker chunk
 referenced only from JS — hence the CSS `url(...)` and JS string-ref steps. Any
 reference the `globPatterns` do not pick up fails the build instead of breaking
 offline silently.
+
+Two more rules cover every JS / CSS file in `assets/`, whether the walk found it
+or not (issue #836):
+
+- **`[unreached]`** — each must be reached by the walk. A file nothing
+  references means the build now writes a reference in a form the walk does not
+  read. A file that really is unreferenced gets an entry, with its reason, in
+  `UNREFERENCED_OK` (none today).
+- **`[policy]`** — each must be precached, except a locale chunk. This does not
+  depend on how references are written.
+
+Until #836 the walk read only the dir-root `assets/…` form inside JS, which no
+build writes: it reached 3 of 45 JS / CSS files (the entry, the vendor chunk,
+the stylesheet), and the main app chunk, every lazy chunk and the MC worker
+were checked by nothing. A build whose service worker did not precache the main
+app chunk passed.
+
+**The check is tested against breaks.** `scripts/check-pwa-closure-mutations.mjs`
+runs it on the build as it is (it must pass) and on copies with one planted
+break each (it must fail with exactly the named rule). The breaks are:
+
+- the main app chunk, its stylesheet, a lazy chunk or the MC worker dropped from
+  the precache list (`[not-precached]` + `[policy]`);
+- a locale or template-label chunk deleted (`[missing]`);
+- the main app chunk referenced in a form the walk does not read (`[unreached]`).
+
+CI runs it on both builds below. `scripts/check-pwa-closure.test.mjs` runs the
+same breaks on a small fixture build in the unit tests.
 
 **Both PWA build paths are checked** — the `--mode pwa` test build
 (`dist-pwa/`) *and* the Cloudflare Production shape
@@ -552,8 +583,8 @@ As built, in the `checks` CI job (`scripts/check-{no-pwa,pwa-closure}.mjs`):
 
 ```
 npm run build && npm run build:portable && npm run check:no-pwa   # (b)
-npm run build:pwa && npm run check:pwa-closure                    # (a), dist-pwa/
-CF_PAGES_BRANCH=main npm run build && node scripts/check-pwa-closure.mjs dist   # (a), Production shape
+npm run build:pwa && npm run check:pwa-closure && npm run check:pwa-closure-mutations   # (a), dist-pwa/
+CF_PAGES_BRANCH=main npm run build && node scripts/check-pwa-closure.mjs dist && node scripts/check-pwa-closure-mutations.mjs dist   # (a), Production shape
 ```
 
 ### P8.3 Manual verification — result
