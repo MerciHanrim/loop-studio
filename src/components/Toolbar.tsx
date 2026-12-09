@@ -6,6 +6,7 @@ import { useGraphStore } from '../store/graphStore'
 import { useUiStore } from '../store/uiStore'
 import type { NodeKind } from '../model/types'
 import { useProjectStore } from '../store/projectStore'
+import { documentHasContentNow } from '../store/sessionActions'
 import { useIsMobile } from '../ui/media'
 import { useI18n } from '../i18n/store'
 import { useT, type MessageKey } from '../i18n'
@@ -97,7 +98,6 @@ const CONNECT_SAMPLE: Record<ConnectKind, { dash?: string; width: number }> = {
 
 export function Toolbar() {
   const fileRef = useRef<HTMLInputElement>(null)
-  const hasContent = useGraphStore((s) => s.nodes.length > 0 || s.edges.length > 0)
   // the tool row: the canvas tool set, the connection kind, the edit lock
   const panMode = useUiStore((s) => s.panMode)
   const regionSelectArmed = useUiStore((s) => s.regionSelectArmed)
@@ -407,7 +407,8 @@ export function Toolbar() {
                 onPick={(tplId) => {
                   const collapsedNow = captureReturnFocus('file')
                   closeAncestors('file', collapsedNow)
-                  if (hasContent) replaceQuestion.ask({ kind: 'template', id: tplId }, () => loadTemplate(tplId))
+                  // #833 — whatever the document holds, judged now (the untouched sample still asks here)
+                  if (documentHasContentNow()) replaceQuestion.ask({ kind: 'template', id: tplId }, () => loadTemplate(tplId))
                   else loadTemplate(tplId)
                 }}
               />

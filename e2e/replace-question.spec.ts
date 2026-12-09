@@ -9,7 +9,7 @@
 // refused write and its notice are the product's own.
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { expect, openApp, resetAll, test } from './support/loop'
+import { expect, importGraph, openApp, resetAll, test } from './support/loop'
 import { FILL, fillToTheLimit } from './support/storageRoom'
 import { openFileMenu, openTemplateRow } from './support/workbenchMenus'
 
@@ -26,6 +26,9 @@ const storedCount = (page: Page) => page.evaluate((k) => (JSON.parse(localStorag
 const addPools = async (page: Page, from: number, to: number) => {
   for (let i = from; i <= to; i++) await page.evaluate((x) => (window as unknown as W).__loop.graph.getState().addNodeAt('pool', { x: x * 160, y: 40 }), i)
 }
+/** #833 — a document's only content, as a file holds it */
+const ONLY_TABLE = { sourceTableId: 'tbl_1', label: 'Items', columns: [{ sourceColumnId: 'col_k', role: 'key', header: 'item_key' }, { sourceColumnId: 'col_l', role: 'label', header: 'display_name' }], rows: [{ sourceKey: 'itm_a', number: {}, label: { col_l: 'Ember Blade' }, foreignKey: {} }] }
+const ONLY_FRAME = { id: 'frame_1', label: 'Zone', rect: { x: 0, y: 0, w: 320, h: 200 } }
 const dlg = (page: Page) => page.locator('.mcdlg--confirm')
 const confirmBtn = (page: Page) => dlg(page).locator('.btn--primary')
 const exportBtn = (page: Page) => dlg(page).locator('[data-confirm-extra]')
@@ -256,4 +259,23 @@ test.describe('phone', () => {
     await expect(dlg(page)).toHaveCount(0)
     await expect.poll(async () => (await labels(page)).some((l) => /^Pool \d$/.test(l))).toBe(false)
   })
+
+  // #833, the control on the phone: its Templates ask whenever the session is not the untouched sample, so a
+  // document holding only a table or only a frame was already asked about there. Opened as a file holding only that.
+  for (const [what, extra] of [
+    ['only an imported table', { dataImports: [ONLY_TABLE] }],
+    ['only a saved frame', { frames: [ONLY_FRAME] }],
+  ] as const) {
+    test(`a Template asks over a document holding ${what} (#833)`, async ({ page }) => {
+      await openApp(page)
+      await resetAll(page)
+      await importGraph(page, JSON.stringify({ schema: 'loop-studio/graph', version: 1, nodes: [], edges: [], ...extra }))
+      expect(await page.locator('.react-flow__node').count()).toBe(0)
+      await openTemplates(page)
+      await page.locator('.sheet[aria-label="Templates"] [data-template="desalination"]').click()
+      await expect(dlg(page)).toContainText('Your current work will be replaced with:')
+      await dlg(page).getByRole('button', { name: 'Cancel' }).click()
+      await expect(dlg(page)).toHaveCount(0)
+    })
+  }
 })

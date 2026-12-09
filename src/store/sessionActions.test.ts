@@ -4,12 +4,16 @@ import { SESSION_KEY, STORAGE_KEYS, STORAGE_MODE_KEY, UNSAVED_NOTE_KEY, WORK_KEY
 import { FakeChannel, FakeLocks, holdAsOtherTab, settle } from '../test/fakeLocks'
 import { useAutosaveStore } from './autosaveStore'
 import { emptyRecordText, useGraphStore } from './graphStore'
+// #833 — the frame and data-import stores hand the graph store their records when they load, as the app's do
+import './frameStore'
+import './dataImportStore'
 import {
   deleteWorkData,
   installLossWarning,
   installOtherTabChanges,
   installUnsavedNote,
   resetAllData,
+  documentHasContentNow,
   sessionHasWork,
   startUpdateReload,
   switchToPersonal,
@@ -76,6 +80,39 @@ describe('sessionHasWork', () => {
     expect(sessionHasWork()).toBe(false)
     makeWork()
     expect(sessionHasWork()).toBe(true)
+  })
+
+  // #833 — a document with no node or connection can still hold the person's work
+  const empty = { nodes: [], edges: [] }
+  it('is true for a document holding only an imported table', () => {
+    const table = { sourceTableId: 'tbl_1', label: 'Items', columns: [{ sourceColumnId: 'col_k', role: 'key', header: 'item_key' }], rows: [{ sourceKey: 'itm_a', number: {}, label: {}, foreignKey: {} }] }
+    graph().loadGraph(empty, { canvasLocked: false, dataImports: [table] as never })
+    expect(graph().nodes).toHaveLength(0)
+    expect(documentHasContentNow()).toBe(true)
+    expect(sessionHasWork()).toBe(true)
+  })
+  it('is true for a document holding only a saved frame', () => {
+    graph().loadGraph(empty, { canvasLocked: false, frames: [{ id: 'frame_1', label: '', rect: { x: 0, y: 0, w: 200, h: 120 } }] })
+    expect(graph().nodes).toHaveLength(0)
+    expect(sessionHasWork()).toBe(true)
+  })
+  it('is true for a document holding only a phase, a timetable or a kind', () => {
+    graph().loadGraph(empty, { canvasLocked: false, phases: [{ id: 'ph_1', label: 'Warm-up', from: 1, to: 3 }] })
+    expect(sessionHasWork()).toBe(true)
+    graph().loadGraph(empty, { canvasLocked: false, kinds: [{ name: 'water', conserved: false }] })
+    expect(sessionHasWork()).toBe(true)
+  })
+  it('is false again after New: the new document holds nothing', () => {
+    graph().loadGraph(empty, { canvasLocked: false, frames: [{ id: 'frame_1', label: '', rect: { x: 0, y: 0, w: 200, h: 120 } }] })
+    graph().newGraph()
+    expect(documentHasContentNow()).toBe(false)
+    expect(sessionHasWork()).toBe(false)
+  })
+  it('is false for the untouched starting sample, whatever it holds', () => {
+    makeWork()
+    useGraphStore.setState({ pristineSample: true })
+    expect(documentHasContentNow()).toBe(true)
+    expect(sessionHasWork()).toBe(false)
   })
 })
 
@@ -612,7 +649,8 @@ describe('#795 — a personal browser whose autosave is refused', () => {
     graph().setTime({ step: { value: 2, unit: 'h' } })
     vi.runAllTimers()
     expect(useAutosaveStore.getState()).toMatchObject({ failed: true, reason: 'quota' })
-    expect(sessionHasWork()).toBe(false) // nothing on the canvas…
+    expect(graph().nodes).toHaveLength(0) // nothing on the canvas…
+    expect(sessionHasWork()).toBe(true) // (#833: the step length is the work now)
     expect(fire()).toBe(true) // …and the question is asked all the same
     off()
   })

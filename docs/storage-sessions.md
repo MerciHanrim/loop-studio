@@ -29,6 +29,8 @@ Before anything stored is read, the app asks: personal browser, or temporary ses
 
 A temporary session never relies on clearing data when the browser closes. A crash or a forced close skips that step. It writes no work, no author information and no preference; the one thing it may store is the start-up choice, when the person ticked "Always start a temporary session". It warns before a reload or a close would lose the work where the browser fires `beforeunload` at all (iOS Safari does not), and it offers the export in three places: the `Temporary session` chip in the toolbar (and the Storage row of the More sheet on a phone), every confirmation step of the Storage and privacy area, and the update bar of the installed app, which asks before a temporary session with work is restarted.
 
+"With work" (`sessionHasWork`, #833) is anything a saved file of the document would carry: a node or a connection, a saved frame, an imported table, a kind, a step length, a timetable or a phase (`documentHasContent` in `src/model/serialize.ts`). A new document holds none of these, and the untouched starting sample is not asked about either. Before #833 only nodes and connections counted, so a session holding only an imported table or only a frame was closed, updated or replaced with no question. The same rule decides whether opening a file asks before it replaces the document, and whether a Template on the desktop does (which also asks over the untouched sample, as it always has).
+
 ## The port and its session
 
 `src/storage/storagePort.ts` is the one door to browser storage, and behind it sits a session with four states:
