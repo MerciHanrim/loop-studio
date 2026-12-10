@@ -285,7 +285,7 @@ describe('pt-BR copy — mechanical review', () => {
     // reachable (1e6). A plural without it renders the `other` arm there,
     // which drops the `de` Portuguese requires: `1.000.000 de linhas`.
     const plurals = entries.filter(([k]) => /,\s*plural\s*,/.test(enOf[k] ?? ''))
-    expect(plurals.length, 'plural keys in `en`').toBe(21) // 2026-10: +1 (workbench.status.counts)
+    expect(plurals.length, 'plural keys in `en`').toBe(23) // #843: +2 (`import.refresh.review.namesChanged`, `.namesKept`); 2026-10: +1 (workbench.status.counts)
     const missing = plurals.filter(([, v]) => !/\bmany\s*\{/.test(v)).map(([k]) => k)
     expect(missing).toEqual([])
   })

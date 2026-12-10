@@ -17,7 +17,7 @@ import { formatCellValueForDisplay } from '../../model/dataImportValidate'
 import { nextId } from '../../model/factory'
 import type { ImportColumnRole } from '../../model/serialize'
 import { useDataImportStore } from '../../store/dataImportStore'
-import { refreshStorageShort, useGraphStore } from '../../store/graphStore'
+import { refreshLabelPreview, refreshStorageShort, useGraphStore } from '../../store/graphStore'
 import { readUploadedText, type UploadProblem } from '../../ui/readUploadedText'
 import { useDialogFocus } from '../useDialogFocus'
 import { isolateAuto } from '../../i18n/bidiIsolate'
@@ -29,6 +29,14 @@ import { issueLocationText } from './issueText'
 // ONE already-bound table: paste/upload -> column events (only shown when
 // there are any) -> review -> commit. Mirrors `DataImportWizard.tsx`'s own
 // shape (parse -> validate -> resolve -> one atomic commit).
+
+/** The canvas point a refresh's new Parameters are placed from: the centre of the canvas on screen. */
+function canvasOrigin(toFlow: (p: { x: number; y: number }) => { x: number; y: number }): { x: number; y: number } {
+  const rect = document.querySelector('.canvas')?.getBoundingClientRect()
+  const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2
+  const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2
+  return toFlow({ x, y })
+}
 
 const PARSE_ERROR_KIND_KEY: Record<CsvParseError['kind'], MessageKey> = {
   'unterminated-quote': 'import.parseErrorKind.unterminated-quote',
@@ -148,6 +156,16 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
   const warnTextId = useId()
 
   const headers = useMemo(() => parsedRows[Math.max(0, headerRowIndex - 1)] ?? [], [parsedRows, headerRowIndex])
+
+  // #843 — the names Commit refresh changes and the names it keeps, for the review: the commit's own dry run with
+  // the choices made so far, again whenever a choice, the diagram or the stored tables change
+  const labelPreview = useMemo(
+    () =>
+      plan && hostNodes && tables
+        ? refreshLabelPreview(plan, { confirmedAdds, missingRowChoices, cellChoices, locallyDeletedChoices, fkRepointChoices }, canvasOrigin(screenToFlowPosition))
+        : null,
+    [plan, confirmedAdds, missingRowChoices, cellChoices, locallyDeletedChoices, fkRepointChoices, hostNodes, tables, screenToFlowPosition],
+  )
 
   if (!table) return null
 
@@ -342,10 +360,7 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
   // straight on, and nothing says it will be saved.
   const commit = () => {
     if (!plan) return
-    const rect = document.querySelector('.canvas')?.getBoundingClientRect()
-    const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2
-    const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2
-    const origin = screenToFlowPosition({ x, y })
+    const origin = canvasOrigin(screenToFlowPosition)
     if (refreshStorageShort(plan, resolutionNow(), origin)) {
       setStorageWarnAt(origin)
       return
@@ -602,7 +617,31 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
                     {counts.locallyDeleted > 0 && <li>{t('import.refresh.review.locallyDeleted', { n: counts.locallyDeleted })}</li>}
                     {counts.fkRepoints > 0 && <li>{t('import.refresh.review.fkRepoints', { n: counts.fkRepoints })}</li>}
                     {counts.newColumnValues > 0 && <li>{t('import.refresh.review.newColumnValues', { n: counts.newColumnValues })}</li>}
+                    {labelPreview && labelPreview.changes.length > 0 && (
+                      <li data-refresh-names="changed">{t('import.refresh.review.namesChanged', { n: labelPreview.changes.length })}</li>
+                    )}
+                    {labelPreview && labelPreview.keptCount > 0 && (
+                      <li data-refresh-names="kept">{t('import.refresh.review.namesKept', { n: labelPreview.keptCount })}</li>
+                    )}
                   </ul>
+
+                  {labelPreview && labelPreview.changes.length > 0 && (
+                    <details className="import__nameChanges">
+                      <summary>{t('import.refresh.review.namesList')}</summary>
+                      <ul>
+                        {labelPreview.changes.map((c) => (
+                          <li key={c.nodeId}>
+                            {t('import.refresh.review.nameChange', {
+                              table: isolateAuto(c.tableLabel),
+                              key: isolateAuto(c.sourceKey),
+                              before: isolateAuto(c.before),
+                              after: isolateAuto(c.after),
+                            })}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
 
                   <ul className="import__issues">
                     {plan.rows.map((row) => {

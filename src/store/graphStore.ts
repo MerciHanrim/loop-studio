@@ -50,7 +50,7 @@ import { uniqueNodeLabel } from '../model/nodeLabel'
 import { insertGraph, type GraphDocLike } from '../model/moduleGraph'
 import { buildImportCommit, type ImportCommitResult, type PlacementChoice } from '../model/dataImportCommit'
 import type { ValidatedImportPlan } from '../model/dataImportValidate'
-import { buildRefreshCommit, parameterLabel, type RefreshCommitResult, type RefreshDiffPlan, type RefreshResolution } from '../model/dataImportRefresh'
+import { buildRefreshCommit, parameterLabel, type RefreshCommitResult, type RefreshDiffPlan, type RefreshLabelChange, type RefreshResolution } from '../model/dataImportRefresh'
 import { ImportTableLookup } from '../model/dataImportIndex'
 import { hasModelLayer, hasRunRules, hasTableMeaning, hasTimetables, hasUnits } from '../model/modelVersion'
 import { anyRunRule, ruleOf, runGroupOf, type RunRule } from '../model/runRule'
@@ -870,6 +870,25 @@ export function refreshStorageShort(plan: RefreshDiffPlan, resolution: RefreshRe
       dataImports: tables.length > 0 ? tables : undefined,
     }
   })
+}
+
+/**
+ * #843 — what the refresh review says about names: the same dry run as
+ * `commitRefresh` with the choices made so far, so it lists exactly the names
+ * Commit refresh changes (in this table and in a table that reads names from
+ * it) and counts the names the person wrote that it keeps. `null` when that
+ * commit would be refused; the refusal is told when Commit refresh is pressed.
+ */
+export function refreshLabelPreview(
+  plan: RefreshDiffPlan,
+  resolution: RefreshResolution,
+  newNodeOrigin: XY,
+): { changes: RefreshLabelChange[]; keptCount: number } | null {
+  const g = useGraphStore.getState()
+  const existingFrames = (frameSidecar?.get() as SavedFrame[] | null) ?? []
+  const existingTables = (dataImportSidecar?.get() as ImportSourceTable[] | null) ?? []
+  const built = buildRefreshCommit(existingTables, plan, resolution, { nodes: g.nodes, edges: g.edges }, g.modelVersion, newNodeOrigin, existingFrames)
+  return built.ok ? { changes: built.labelChanges, keptCount: built.labelsKeptNodeIds.length } : null
 }
 
 /** #795 — the shared check behind both questions: `next` builds, as a dry run

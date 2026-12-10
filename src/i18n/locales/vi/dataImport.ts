@@ -253,6 +253,10 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': 'Bỏ — ngừng theo dõi ô này',
   'import.refresh.review.fkChoiceAccept': 'Chấp nhận tham chiếu mới ({value})',
   'import.refresh.review.fkChoiceReject': 'Giữ tham chiếu cũ ({value})',
+  'import.refresh.review.namesChanged': '{n, plural, other {# tên tham số sẽ tự động cập nhật}}',
+  'import.refresh.review.namesKept': '{n, plural, other {# tham số giữ tên bạn đã đặt}}',
+  'import.refresh.review.namesList': 'Hiện các tên sẽ thay đổi',
+  'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
 
   'import.refresh.duplicateTripleError': 'Dữ liệu này bị hỏng: có nhiều hơn một Tham số gắn với cùng một dòng và cột. Việc làm mới bị chặn cho tới khi sửa xong.',
   'import.refresh.commitError.referenced-node': 'Không xóa được Tham số của dòng này — nó vẫn được tham chiếu ở nơi khác trong đồ thị.',

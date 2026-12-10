@@ -262,6 +262,10 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': 'Verwerpen — deze cel niet meer volgen',
   'import.refresh.review.fkChoiceAccept': 'De nieuwe verwijzing accepteren ({value})',
   'import.refresh.review.fkChoiceReject': 'De oude verwijzing behouden ({value})',
+  'import.refresh.review.namesChanged': '{n, plural, one {# parameternaam wordt automatisch bijgewerkt} other {# parameternamen worden automatisch bijgewerkt}}',
+  'import.refresh.review.namesKept': '{n, plural, one {# parameter houdt de eigen naam} other {# parameters houden hun eigen naam}}',
+  'import.refresh.review.namesList': 'De namen tonen die veranderen',
+  'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
 
   'import.refresh.duplicateTripleError': 'Deze gegevens zijn beschadigd: meer dan één Parameter is aan dezelfde rij en kolom gekoppeld. Vernieuwen is geblokkeerd tot dit is hersteld.',
   'import.refresh.commitError.referenced-node': 'De Parameter van deze rij kan niet worden verwijderd — er wordt elders in het diagram nog naar verwezen.',

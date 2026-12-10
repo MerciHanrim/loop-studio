@@ -373,8 +373,21 @@ export type RefreshResolution = {
   fkRepointChoices: ReadonlyMap<string, 'accept' | 'reject'>
 }
 
+/** #843 - a Parameter whose name this refresh changes: the name it has, and the one the commit writes. */
+export type RefreshLabelChange = { nodeId: string; tableLabel: string; sourceKey: string; before: string; after: string }
+
 export type RefreshCommitResult =
-  | { ok: true; createdNodes: LoopNode[]; updatedNodes: LoopNode[]; removedNodeIds: string[]; updatedTables: ImportSourceTable[] }
+  | {
+      ok: true
+      createdNodes: LoopNode[]
+      updatedNodes: LoopNode[]
+      removedNodeIds: string[]
+      updatedTables: ImportSourceTable[]
+      /** #843 - every existing Parameter, in this table or another, whose name the commit changes */
+      labelChanges: RefreshLabelChange[]
+      /** #843 - the Parameters whose name the person wrote, kept although the names they were built from changed */
+      labelsKeptNodeIds: string[]
+    }
   | { ok: false; reason: 'referenced-node'; detail: { nodeId: string; refs: NodeReference[] } }
   | { ok: false; reason: 'missing-row-dependency'; detail: MissingRowDependencyError }
   | { ok: false; reason: 'placement-failed' }
@@ -635,14 +648,28 @@ export function buildRefreshCommit(
   // 3/4. compose against `postRefreshTables` (NEVER the stale pre-refresh
   // `tables`) and apply as `updatedNodes` -- this table's own Parameters
   // first, then every cross-table dependent.
-  for (const n of tripleNodes) {
-    if (unlinkedThisCommit.has(n.id) || removedThisCommit.has(n.id)) continue
+  // #843 - each name changed is recorded for the review, and each name the person
+  // wrote is counted as kept when the name composed from the same row changes.
+  const preLookup = new ImportTableLookup(tables)
+  const labelChanges: RefreshLabelChange[] = []
+  const labelsKeptNodeIds: string[] = []
+  const recompose = (n: LoopNode, sourceTableId: string) => {
     const d = paramData(n)!
-    if (d.labelAutoComposed !== true || !d.sourceKey || !d.sourceColumnId) continue
-    const label = parameterLabel(postLookup, refreshingTableId, d.sourceKey, d.sourceColumnId)
-    if (label === null || label === d.label) continue // no actual text change -- leave the node out of `updatedNodes` entirely unless something else already touched it
+    if (!d.sourceKey || !d.sourceColumnId) return
+    const label = parameterLabel(postLookup, sourceTableId, d.sourceKey, d.sourceColumnId)
+    if (label === null) return
+    if (d.labelAutoComposed !== true) {
+      if (d.labelAutoComposed === false && label !== parameterLabel(preLookup, sourceTableId, d.sourceKey, d.sourceColumnId)) labelsKeptNodeIds.push(n.id)
+      return
+    }
+    if (label === d.label) return // no actual text change -- leave the node out of `updatedNodes` entirely unless something else already touched it
     const base = updatedNodesById.get(n.id) ?? n
     updatedNodesById.set(n.id, { ...base, data: { ...paramData(base)!, label } })
+    labelChanges.push({ nodeId: n.id, tableLabel: postLookup.table(sourceTableId)?.label ?? sourceTableId, sourceKey: d.sourceKey, before: d.label ?? '', after: label })
+  }
+  for (const n of tripleNodes) {
+    if (unlinkedThisCommit.has(n.id) || removedThisCommit.has(n.id)) continue
+    recompose(n, refreshingTableId)
   }
 
   const impactedPairs = new Set(plan.crossTableLabelImpact.map((i) => pairKey(i.dependentTableId, i.dependentSourceKey)))
@@ -650,12 +677,9 @@ export function buildRefreshCommit(
     for (const n of host.nodes) {
       const d = paramData(n)
       if (!d || d.sourceTableId === refreshingTableId) continue // this table's own nodes handled above
-      if (d.labelAutoComposed !== true || !d.sourceTableId || !d.sourceKey || !d.sourceColumnId) continue
+      if (!d.sourceTableId || !d.sourceKey) continue
       if (!impactedPairs.has(pairKey(d.sourceTableId, d.sourceKey))) continue
-      const label = parameterLabel(postLookup, d.sourceTableId, d.sourceKey, d.sourceColumnId)
-      if (label === null || label === d.label) continue
-      const base = updatedNodesById.get(n.id) ?? n
-      updatedNodesById.set(n.id, { ...base, data: { ...paramData(base)!, label } })
+      recompose(n, d.sourceTableId)
     }
   }
 
@@ -688,5 +712,7 @@ export function buildRefreshCommit(
     updatedNodes: [...updatedNodesById.values()],
     removedNodeIds,
     updatedTables: [refreshedTable],
+    labelChanges,
+    labelsKeptNodeIds,
   }
 }

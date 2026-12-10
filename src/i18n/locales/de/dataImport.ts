@@ -303,6 +303,12 @@ const dataImport = {
     'Verwerfen — diese Zelle nicht mehr verfolgen',
   'import.refresh.review.fkChoiceAccept': 'Die neue Referenz übernehmen ({value})',
   'import.refresh.review.fkChoiceReject': 'Die alte Referenz behalten ({value})',
+  'import.refresh.review.namesChanged':
+    '{n, plural, one {# Parametername wird automatisch aktualisiert} other {# Parameternamen werden automatisch aktualisiert}}',
+  'import.refresh.review.namesKept':
+    '{n, plural, one {# Parameter behält den Namen, den Sie ihm gegeben haben} other {# Parameter behalten die Namen, die Sie ihnen gegeben haben}}',
+  'import.refresh.review.namesList': 'Geänderte Namen anzeigen',
+  'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
   'import.refresh.duplicateTripleError':
     'Diese Daten sind beschädigt: Mehr als ein Parameter ist an dieselbe Zeile und Spalte gebunden. Die Aktualisierung bleibt blockiert, bis das behoben ist.',
   'import.refresh.commitError.referenced-node':

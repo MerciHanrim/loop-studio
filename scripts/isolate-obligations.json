@@ -4,9 +4,9 @@
   "$limit": "This manifest defends the call sites listed here, exactly and in both directions. It does NOT by itself discover a NEW ICU argument that starts carrying a user value later — that half is `scripts/check-icu-arguments.mjs`, which enumerates EVERY ICU argument in shipped source and refuses one that is neither mechanically classifiable nor dispositioned. The two together close the population; neither alone does. `scripts/content-direction.json` still carries the original unbounded limit, because a new text-rendering ELEMENT is a different question and only a census finds that.",
   "$history": "PR B recorded 11 decision rows and deferred them. C3.5 re-ran the population from the TypeScript type checker — 205 ICU arguments — and found 27 more that carry user or technical values: 8 in its first pass (the unrecognized-column header and the five `import.loc.*` calls) and 19 that its first pass only RECORDED as open. All 27 are implemented here, so no row of the disposition manifest is classed `auto`, `ltr` or `per-fragment` any more. #644 removed one of them, the activator hint's `@id` branches, which were never reached: its argument is now a plain number, so 26 remain.",
   "totals": {
-    "rows": 168,
-    "obligations": 94,
-    "callSites": 194
+    "rows": 172,
+    "obligations": 95,
+    "callSites": 195
   },
   "rowsBySource": {
     "pr-b-census": 11,
@@ -33,7 +33,8 @@
     "issue-645": 1,
     "issue-823": 5,
     "issue-829": 2,
-    "issue-839-849": 2
+    "issue-839-849": 2,
+    "issue-843": 4
   },
   "obligations": [
     {
@@ -3121,6 +3122,33 @@
           ],
           "args": [
             "edge"
+          ],
+          "kind": "auto"
+        }
+      ]
+    },
+    {
+      "id": "refresh-review-name-change",
+      "rows": [
+        "issue-843 DataImportRefreshWizard.tsx import.refresh.review.nameChange {table}",
+        "issue-843 DataImportRefreshWizard.tsx import.refresh.review.nameChange {key}",
+        "issue-843 DataImportRefreshWizard.tsx import.refresh.review.nameChange {before}",
+        "issue-843 DataImportRefreshWizard.tsx import.refresh.review.nameChange {after}"
+      ],
+      "file": "src/components/dataImport/DataImportRefreshWizard.tsx",
+      "enclosing": "DataImportRefreshWizard",
+      "carries": "an imported table's name, a row's key from the spreadsheet, and a Parameter's name before and after the refresh, in the review's list of the names Commit refresh changes (issue #843)",
+      "why": "All four are free text of unknown direction: the table name the person typed, a key and names taken from a spreadsheet, and a Parameter name built from them. Each is bounded on its own so an Arabic or Hebrew name cannot reorder the separator or the arrow around it.",
+      "sites": [
+        {
+          "keys": [
+            "import.refresh.review.nameChange"
+          ],
+          "args": [
+            "table",
+            "key",
+            "before",
+            "after"
           ],
           "kind": "auto"
         }
