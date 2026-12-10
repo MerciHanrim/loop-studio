@@ -16,6 +16,7 @@ import type { InspectorKey } from '../en/inspector'
 
 const inspector = {
   'inspector.delete': 'Xóa',
+  'inspector.hiddenByFilter': 'Bộ lọc đang ẩn mục này khỏi khung vẽ, nên phím Delete không xóa nó. Nút Xóa ở trên sẽ xóa nó.',
   'inspector.field.label': 'Nhãn',
   'inspector.empty.title': 'Chọn một nút hoặc liên kết để chỉnh sửa.',
   'inspector.empty.hint': 'Thêm nút bằng Thêm ở hàng công cụ. Để nối hai nút, chọn một loại trong Kết nối, rồi kéo từ một điểm trên nút này sang nút kia.',

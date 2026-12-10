@@ -147,7 +147,7 @@ export function shownRect(
   let target: Box = r0
   const memberNames: Box[] = []
   for (const n of nodes) {
-    if (!inSet.has(n.id) || n.hidden) continue
+    if (!inSet.has(n.id)) continue
     const name = labelBoxOf(n, used.get(n.id))
     memberNames.push(name)
     target = union(target, grow(union(bodyBoxOf(n), name), SHOWN_PAD))
@@ -158,7 +158,7 @@ export function shownRect(
   const blockers: Box[] = []
   const carried: Box[] = []
   for (const n of nodes) {
-    if (inSet.has(n.id) || n.hidden) continue
+    if (inSet.has(n.id)) continue
     blockers.push(bodyBoxOf(n), labelBoxOf(n, used.get(n.id)))
     carried.push(cellBoxOf(n))
   }

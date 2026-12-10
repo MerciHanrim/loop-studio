@@ -17,6 +17,7 @@
 
 const inspector = {
   'inspector.delete': 'Eliminar',
+  'inspector.hiddenByFilter': 'Os filtros ocultam isto da tela, por isso a tecla Delete não o remove. O botão Eliminar acima remove-o.',
   'inspector.field.label': 'Rótulo',
   'inspector.empty.title': 'Selecione um nó ou uma ligação para editar.',
   'inspector.empty.hint': 'Adicione nós com Adicionar na linha de ferramentas. Para ligar dois deles, escolha um tipo em Ligar e depois arraste de um ponto de um nó até o outro.',

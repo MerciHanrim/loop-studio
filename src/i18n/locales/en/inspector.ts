@@ -6,6 +6,7 @@
 
 const inspector = {
   'inspector.delete': 'Delete',
+  'inspector.hiddenByFilter': 'Filters hide this from the canvas, so the Delete key leaves it alone. The Delete button above removes it.',
   'inspector.field.label': 'Label',
   'inspector.empty.title': 'Select a node or connection to edit it.',
   'inspector.empty.hint': 'Add nodes with Add in the tool row. To connect two of them, choose a kind under Connect, then drag from a point on one node to the other.',

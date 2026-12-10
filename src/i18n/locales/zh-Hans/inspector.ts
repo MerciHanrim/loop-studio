@@ -12,6 +12,7 @@ import type { InspectorKey } from '../en/inspector'
 
 const inspector = {
   'inspector.delete': '删除',
+  'inspector.hiddenByFilter': '筛选已在画布上隐藏此项，所以 Delete 键不会删除它。用上方的删除按钮可以删除。',
   'inspector.field.label': '名称',
   'inspector.empty.title': '选择一个节点或连线即可编辑。',
   'inspector.empty.hint': '用工具行中的“添加”添加节点。要连接其中两个，先在“连接”中选择种类，再从一个节点上的连接点拖到另一个节点。',

@@ -13,6 +13,7 @@ import type { InspectorKey } from '../en/inspector'
 
 const inspector = {
   'inspector.delete': '刪除',
+  'inspector.hiddenByFilter': '篩選已在畫布上隱藏此項，所以 Delete 鍵不會刪除它。用上方的刪除按鈕可以刪除。',
   'inspector.field.label': '名稱',
   'inspector.empty.title': '選取一個節點或連線就能編輯。',
   'inspector.empty.hint': '用工具列的「新增」加入節點。要連接其中兩個，先在「連接」下選擇種類，再從一個節點上的點拖曳到另一個節點。',

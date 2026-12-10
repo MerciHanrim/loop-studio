@@ -13,6 +13,7 @@ import type { InspectorKey } from '../en/inspector'
 
 const inspector = {
   'inspector.delete': 'Supprimer',
+  'inspector.hiddenByFilter': 'Les filtres le masquent sur le canevas : la touche Suppr ne le supprime donc pas. Le bouton Supprimer ci-dessus le supprime.',
   'inspector.field.label': 'Nom',
   'inspector.empty.title': 'Sélectionnez un nœud ou une connexion à modifier.',
   'inspector.empty.hint': 'Ajoutez des nœuds avec Ajouter dans la barre d’outils. Pour en relier deux, choisissez un type sous Connecter, puis faites glisser d’un point d’un nœud jusqu’à l’autre.',

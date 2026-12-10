@@ -3,6 +3,7 @@ import { useGraphStore } from '../store/graphStore'
 import { useUiStore } from '../store/uiStore'
 import { useIsMobile } from '../ui/media'
 import { isCanvasFocus, isModalOpen, isTypingTarget } from '../ui/keyboardTarget'
+import { currentHidden, drawnEdges } from './filterSet'
 
 // docs/large-graph-readability.md §LGR4.3 - `]` / `[` step the selection through
 // the drawn-edge neighbours of the node the walk started from. The origin + its
@@ -25,14 +26,17 @@ function stepConnected(dir: 1 | -1): void {
   const g = useGraphStore.getState()
   const sel = g.selectedNodeId
   if (!sel) return
+  // #854 — the walk steps over what is drawn only: a connection the Filter
+  // hides (one to a hidden node included) is no way to a neighbour
+  const edges = drawnEdges(g.edges, currentHidden())
   const continuing =
     walk != null &&
     walk.list[walk.i] === sel &&
-    walk.list.join(' ') === neighboursOf(walk.from, g.edges).join(' ')
+    walk.list.join(' ') === neighboursOf(walk.from, edges).join(' ')
   if (continuing && walk) {
     walk.i = (walk.i + dir + walk.list.length) % walk.list.length
   } else {
-    const list = neighboursOf(sel, g.edges)
+    const list = neighboursOf(sel, edges)
     if (list.length === 0) return
     walk = { from: sel, list, i: dir === 1 ? 0 : list.length - 1 }
   }

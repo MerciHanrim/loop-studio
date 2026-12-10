@@ -10,6 +10,7 @@
 
 const inspector = {
   'inspector.delete': 'Eliminar',
+  'inspector.hiddenByFilter': 'Los filtros lo ocultan del lienzo, así que la tecla Supr no lo elimina. El botón Eliminar de arriba sí lo elimina.',
   'inspector.field.label': 'Etiqueta',
   'inspector.empty.title': 'Seleccione un nodo o una conexión para editar.',
   'inspector.empty.hint': 'Agregue nodos con Agregar en la fila de herramientas. Para conectar dos de ellos, elija un tipo en Conectar y luego arrastre desde un punto de un nodo hasta el otro.',
