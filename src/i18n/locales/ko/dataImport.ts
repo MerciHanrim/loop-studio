@@ -243,6 +243,11 @@ const dataImport = {
   'import.refresh.review.namesKept': '{n, plural, other {직접 정한 파라미터 이름 #개는 그대로 둡니다}}',
   'import.refresh.review.namesList': '바뀌는 이름 보기',
   'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
+  'import.refresh.review.rowLimit': '이 새로고침 뒤 테이블에는 행이 {count}개가 되는데, 테이블 하나에는 최대 {max}개까지 담을 수 있습니다. {max}개 이하가 될 때까지 새로고침을 적용할 수 없습니다.',
+  'import.refresh.review.rowLimitAdds': '추가하도록 체크한 행: {n}개. 체크를 해제하면 그 행은 추가되지 않습니다.',
+  'import.refresh.review.rowLimitMissing': '아직 선택하지 않은 누락 행: {n}개. 연결 해제나 삭제를 고르면 그 행이 테이블에서 빠집니다.',
+  'import.refresh.review.rowLimitReferenced': '다른 테이블이 아직 참조하는 누락 행: {n}개. 이 행들은 테이블에 남으며, 연결 해제나 삭제를 고를 수 없습니다.',
+  'import.refresh.commitError.row-limit': '이 새로고침을 적용하면 테이블이 담을 수 있는 것보다 행이 많아지므로, 아무것도 바뀌지 않았습니다.',
 
   'import.refresh.duplicateTripleError': '데이터가 손상되었습니다: 같은 행과 열에 파라미터가 두 개 이상 연결되어 있습니다. 이 문제를 해결할 때까지 새로고침이 차단됩니다.',
   'import.refresh.commitError.referenced-node': '삭제할 수 없습니다 — 이 행의 파라미터가 그래프의 다른 곳에서 아직 참조되고 있습니다.',

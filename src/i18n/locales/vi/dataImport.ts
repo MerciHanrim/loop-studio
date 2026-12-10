@@ -257,6 +257,11 @@ const dataImport = {
   'import.refresh.review.namesKept': '{n, plural, other {# tham số giữ tên bạn đã đặt}}',
   'import.refresh.review.namesList': 'Hiện các tên sẽ thay đổi',
   'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
+  'import.refresh.review.rowLimit': 'Sau lần làm mới này, bảng sẽ có {count} dòng, trong khi một bảng chứa tối đa {max} dòng. Không thể xác nhận làm mới cho đến khi còn {max} dòng trở xuống.',
+  'import.refresh.review.rowLimitAdds': 'Dòng đã đánh dấu để thêm: {n}. Bỏ đánh dấu một dòng để không thêm dòng đó.',
+  'import.refresh.review.rowLimitMissing': 'Dòng bị thiếu chưa được chọn cách xử lý: {n}. Bỏ liên kết hoặc Xóa sẽ đưa dòng đó ra khỏi bảng.',
+  'import.refresh.review.rowLimitReferenced': 'Dòng bị thiếu mà một bảng khác vẫn tham chiếu tới: {n}. Các dòng này ở lại trong bảng; không thể bỏ liên kết hay xóa chúng.',
+  'import.refresh.commitError.row-limit': 'Lần làm mới này sẽ khiến bảng có nhiều dòng hơn mức một bảng chứa được, nên chưa có gì bị thay đổi.',
 
   'import.refresh.duplicateTripleError': 'Dữ liệu này bị hỏng: có nhiều hơn một Tham số gắn với cùng một dòng và cột. Việc làm mới bị chặn cho tới khi sửa xong.',
   'import.refresh.commitError.referenced-node': 'Không xóa được Tham số của dòng này — nó vẫn được tham chiếu ở nơi khác trong đồ thị.',

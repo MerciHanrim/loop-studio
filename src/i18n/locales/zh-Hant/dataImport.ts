@@ -274,6 +274,11 @@ const dataImport = {
   'import.refresh.review.namesKept': '{n, plural, other {# 個參數保留你設定的名稱}}',
   'import.refresh.review.namesList': '顯示會變更的名稱',
   'import.refresh.review.nameChange': '{table} · {key}：{before} → {after}',
+  'import.refresh.review.rowLimit': '重新整理後這個表格將有 {count} 列，而一個表格最多容納 {max} 列。在列數降到 {max} 列或更少之前，無法送出重新整理。',
+  'import.refresh.review.rowLimitAdds': '已勾選要加入的列：{n} 列。取消勾選某列即可不加入它。',
+  'import.refresh.review.rowLimitMissing': '尚未選擇處理方式的缺少列：{n} 列。選擇解除連結或刪除，會把該列移出表格。',
+  'import.refresh.review.rowLimitReferenced': '仍被別的表格引用的缺少列：{n} 列。它們會留在表格中，無法對它們解除連結或刪除。',
+  'import.refresh.commitError.row-limit': '這次重新整理會讓表格的列數超出一個表格能容納的數量，因此沒有做任何變更。',
 
   'import.refresh.duplicateTripleError':
     '這份資料已損毀：同一列同一欄綁定了多個參數。在修正之前無法重新整理。',

@@ -1303,6 +1303,17 @@ source` and the user explicitly chooses unlink-and-keep or delete (with the
 NEW reference-checking of §DI-D9 before any delete), per §DI11's
 row-lifecycle rules.
 
+#853 — a missing row left undecided is carried over, so the refreshed table
+holds the present rows, the added rows ticked and every undecided missing row.
+That sum is held to the row limit (20,000) like the new data is: the review
+says when it would pass the limit, counts the added rows ticked, the missing
+rows Unlink or Delete can take out, and the missing rows another table refers
+to (which stay, and are not offered as a way down), and keeps Commit refresh
+disabled; `buildRefreshCommit` refuses the same sum (`row-limit`) for every
+other caller. Before, such a table was stored, and the next read kept its first
+20,000 rows: the rows the refresh added, which come last, were lost without a
+word.
+
 ### DI-D5 — a live, read-only connector is a possible LATER phase, not v1
 
 Write-back stays permanently excluded for every source, forever — not

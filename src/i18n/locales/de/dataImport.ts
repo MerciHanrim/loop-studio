@@ -309,6 +309,11 @@ const dataImport = {
     '{n, plural, one {# Parameter behält den Namen, den Sie ihm gegeben haben} other {# Parameter behalten die Namen, die Sie ihnen gegeben haben}}',
   'import.refresh.review.namesList': 'Geänderte Namen anzeigen',
   'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
+  'import.refresh.review.rowLimit': 'Nach dieser Aktualisierung hätte die Tabelle {count} Zeilen, und eine Tabelle fasst höchstens {max}. Die Aktualisierung kann erst übernommen werden, wenn es {max} oder weniger wären.',
+  'import.refresh.review.rowLimitAdds': 'Zum Hinzufügen angehakte Zeilen: {n}. Entfernen Sie das Häkchen, um eine Zeile wegzulassen.',
+  'import.refresh.review.rowLimitMissing': 'Fehlende Zeilen ohne Auswahl: {n}. Lösen oder Löschen nimmt eine Zeile aus der Tabelle.',
+  'import.refresh.review.rowLimitReferenced': 'Fehlende Zeilen, auf die eine andere Tabelle noch verweist: {n}. Sie bleiben in der Tabelle; Lösen und Löschen sind für sie nicht verfügbar.',
+  'import.refresh.commitError.row-limit': 'Diese Aktualisierung würde der Tabelle mehr Zeilen geben, als eine Tabelle fassen kann. Es wurde nichts geändert.',
   'import.refresh.duplicateTripleError':
     'Diese Daten sind beschädigt: Mehr als ein Parameter ist an dieselbe Zeile und Spalte gebunden. Die Aktualisierung bleibt blockiert, bis das behoben ist.',
   'import.refresh.commitError.referenced-node':

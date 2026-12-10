@@ -243,6 +243,11 @@ const dataImport = {
   'import.refresh.review.namesKept': '{n, plural, other {#件のパラメータは付けた名前のまま残ります}}',
   'import.refresh.review.namesList': '変わる名前を表示',
   'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
+  'import.refresh.review.rowLimit': 'この更新の後、テーブルの行は{count}行になりますが、1つのテーブルに入るのは{max}行までです。{max}行以下になるまで、更新を確定できません。',
+  'import.refresh.review.rowLimitAdds': '追加にチェックした行: {n}行。チェックを外すと、その行は追加されません。',
+  'import.refresh.review.rowLimitMissing': 'まだ選んでいない欠落行: {n}行。連携解除か削除を選ぶと、その行はテーブルから外れます。',
+  'import.refresh.review.rowLimitReferenced': '他のテーブルがまだ参照している欠落行: {n}行。これらはテーブルに残り、連携解除も削除も選べません。',
+  'import.refresh.commitError.row-limit': 'この更新ではテーブルの行が1つのテーブルに入る数を超えるため、何も変更していません。',
 
   'import.refresh.duplicateTripleError': 'データが破損しています: 同じ行と列に複数のパラメータが結び付いています。この問題が解決するまで更新はブロックされます。',
   'import.refresh.commitError.referenced-node': '削除できません — この行のパラメータはグラフの他の場所からまだ参照されています。',

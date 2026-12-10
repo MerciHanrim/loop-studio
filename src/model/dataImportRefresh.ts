@@ -13,7 +13,7 @@ import { composeFullRowLabel } from './dataImportValidate'
 import { firstByKey, groupByKey, ImportTableLookup, PathIndex, tableLookup } from './dataImportIndex'
 import type { ValidatedRefreshSnapshot } from './dataImportRefreshValidate'
 import { findReferences, type NodeReference } from './dataImportReferences'
-import type { ImportColumn, ImportRow, ImportSourceTable, ModelSemanticsVersion, SavedFrame } from './serialize'
+import { DI_ROWS_MAX, type ImportColumn, type ImportRow, type ImportSourceTable, type ModelSemanticsVersion, type SavedFrame } from './serialize'
 import type { LoopEdge, LoopNode, ParameterData } from './types'
 
 type Point = { x: number; y: number }
@@ -391,6 +391,52 @@ export type RefreshCommitResult =
   | { ok: false; reason: 'referenced-node'; detail: { nodeId: string; refs: NodeReference[] } }
   | { ok: false; reason: 'missing-row-dependency'; detail: MissingRowDependencyError }
   | { ok: false; reason: 'placement-failed' }
+  | { ok: false; reason: 'row-limit'; detail: RefreshRowCount }
+
+/**
+ * #853 — the rows the refreshed table would hold with these choices, and what
+ * could bring the count down. The incoming data is limited to `DI_ROWS_MAX`
+ * rows, but a missing row left undecided is carried over from the stored
+ * table, so the sum could pass the limit; a read keeps only the first
+ * `DI_ROWS_MAX` rows of a table, and the rows added last were lost on the next
+ * load without a word.
+ */
+export type RefreshRowCount = {
+  /** present rows + confirmed added rows + missing rows left undecided */
+  count: number
+  /** the added rows ticked to be added; unticking one leaves it out */
+  confirmedAdds: number
+  /** the missing rows left undecided that Unlink or Delete can take out */
+  removableMissing: number
+  /** the missing rows another table refers to: always carried, and neither Unlink nor Delete can take them out */
+  referencedMissing: number
+}
+
+export function refreshRowCount(plan: RefreshDiffPlan, resolution: Pick<RefreshResolution, 'confirmedAdds' | 'missingRowChoices'>): RefreshRowCount {
+  let count = 0
+  let confirmedAdds = 0
+  let removableMissing = 0
+  let referencedMissing = 0
+  for (const row of plan.rows) {
+    if (row.kind === 'present') {
+      count++
+    } else if (row.kind === 'added') {
+      if (!resolution.confirmedAdds.has(row.sourceKey)) continue
+      count++
+      confirmedAdds++
+    } else if (row.dependents.length > 0) {
+      count++
+      referencedMissing++
+    } else if (!resolution.missingRowChoices.has(row.sourceKey)) {
+      count++
+      removableMissing++
+    }
+  }
+  return { count, confirmedAdds, removableMissing, referencedMissing }
+}
+
+/** #853 — true when a refresh with these choices would leave the table over the row limit */
+export const refreshOverRowLimit = (rows: RefreshRowCount): boolean => rows.count > DI_ROWS_MAX
 
 function unlinkNode(n: LoopNode): LoopNode {
   const d = paramData(n)!
@@ -474,6 +520,10 @@ export function buildRefreshCommit(
       return { ok: false, reason: 'missing-row-dependency', detail: { sourceKey: row.sourceKey, dependents: row.dependents } }
     }
   }
+  // #853 — never a table a read would cut: the review says so and keeps Commit
+  // disabled; this refuses every other caller the same way
+  const rowCount = refreshRowCount(plan, resolution)
+  if (refreshOverRowLimit(rowCount)) return { ok: false, reason: 'row-limit', detail: rowCount }
   const tripleNodes = host.nodes.filter((n) => paramData(n)?.sourceTableId === refreshingTableId)
   // #423 — built once for this commit: this table's Parameters by row key, and
   // every node by id (the first node with an id, as `find` returned)

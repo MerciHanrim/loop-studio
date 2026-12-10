@@ -266,6 +266,11 @@ const dataImport = {
   'import.refresh.review.namesKept': '{n, plural, one {# parameter houdt de eigen naam} other {# parameters houden hun eigen naam}}',
   'import.refresh.review.namesList': 'De namen tonen die veranderen',
   'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
+  'import.refresh.review.rowLimit': 'Na deze vernieuwing zou de tabel {count} rijen bevatten, en een tabel bevat er hoogstens {max}. Vernieuwen doorvoeren kan pas als het er {max} of minder zouden zijn.',
+  'import.refresh.review.rowLimitAdds': 'Rijen aangevinkt om toe te voegen: {n}. Vink een rij uit om die weg te laten.',
+  'import.refresh.review.rowLimitMissing': 'Ontbrekende rijen nog zonder keuze: {n}. Loskoppelen of Verwijderen haalt een rij uit de tabel.',
+  'import.refresh.review.rowLimitReferenced': 'Ontbrekende rijen waar een andere tabel nog naar verwijst: {n}. Ze blijven in de tabel; Loskoppelen en Verwijderen zijn voor deze rijen niet beschikbaar.',
+  'import.refresh.commitError.row-limit': 'Deze vernieuwing zou de tabel meer rijen geven dan een tabel kan bevatten, dus er is niets gewijzigd.',
 
   'import.refresh.duplicateTripleError': 'Deze gegevens zijn beschadigd: meer dan één Parameter is aan dezelfde rij en kolom gekoppeld. Vernieuwen is geblokkeerd tot dit is hersteld.',
   'import.refresh.commitError.referenced-node': 'De Parameter van deze rij kan niet worden verwijderd — er wordt elders in het diagram nog naar verwezen.',

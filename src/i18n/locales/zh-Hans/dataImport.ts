@@ -266,6 +266,11 @@ const dataImport = {
   'import.refresh.review.namesKept': '{n, plural, other {# 个参数保留你设置的名称}}',
   'import.refresh.review.namesList': '显示会变化的名称',
   'import.refresh.review.nameChange': '{table} · {key}：{before} → {after}',
+  'import.refresh.review.rowLimit': '刷新后该表将有 {count} 行，而一个表最多容纳 {max} 行。在行数降到 {max} 行或更少之前，无法提交刷新。',
+  'import.refresh.review.rowLimitAdds': '已勾选要添加的行：{n} 行。取消勾选某行即可不添加它。',
+  'import.refresh.review.rowLimitMissing': '尚未选择处理方式的缺失行：{n} 行。选择解除关联或删除，会把该行移出表。',
+  'import.refresh.review.rowLimitReferenced': '仍被别的表引用的缺失行：{n} 行。它们会留在表中，无法对它们解除关联或删除。',
+  'import.refresh.commitError.row-limit': '此次刷新会让表的行数超出一个表能容纳的数量，因此没有做任何改动。',
 
   'import.refresh.duplicateTripleError': '这份数据已损坏：同一行同一列上绑定了多个参数。在修正之前无法刷新。',
   'import.refresh.commitError.referenced-node': '无法删除这一行的参数——图中其他地方仍在引用它。',

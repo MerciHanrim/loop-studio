@@ -261,11 +261,17 @@ const dataImport = {
   'import.refresh.review.namesKept': '{n, plural, one {# Parameter keeps the name you gave it} other {# Parameters keep the names you gave them}}',
   'import.refresh.review.namesList': 'Show the names that change',
   'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
+  // #853 - a refresh that would leave the table over the row limit: said in the review, with what can bring it down
+  'import.refresh.review.rowLimit': 'After this refresh the table would hold {count} rows, and a table holds at most {max}. Commit refresh stays unavailable until it would hold {max} or fewer.',
+  'import.refresh.review.rowLimitAdds': 'Rows ticked to be added: {n}. Untick a row to leave it out.',
+  'import.refresh.review.rowLimitMissing': 'Missing rows with no choice yet: {n}. Unlink or Delete takes a row out of the table.',
+  'import.refresh.review.rowLimitReferenced': 'Missing rows another table still refers to: {n}. They stay in the table; Unlink and Delete are not available for them.',
 
   'import.refresh.duplicateTripleError': 'This data is corrupted: more than one Parameter is bound to the same row and column. Refresh is blocked until this is fixed.',
   'import.refresh.commitError.referenced-node': "Can't delete this row's Parameter — it is still referenced elsewhere in the graph.",
   'import.refresh.commitError.missing-row-dependency': "Can't unlink or delete this row — another table still references it.",
   'import.refresh.commitError.placement-failed': 'Could not find space on the canvas for the new Parameter(s) — try again from a different viewport position.',
+  'import.refresh.commitError.row-limit': 'This refresh would leave the table with more rows than a table can hold, so nothing was changed.',
 
   // one description per REFRESH-ONLY `RefreshIssueCode` not already covered
   // by an `import.issue.*` entry above (the overlapping codes reuse those

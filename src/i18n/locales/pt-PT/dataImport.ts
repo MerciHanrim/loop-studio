@@ -266,6 +266,11 @@ const dataImport = {
   'import.refresh.review.namesKept': '{n, plural, one {# parâmetro mantém o nome personalizado} many {# de parâmetros mantêm os nomes personalizados} other {# parâmetros mantêm os nomes personalizados}}',
   'import.refresh.review.namesList': 'Mostrar os nomes que mudam',
   'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
+  'import.refresh.review.rowLimit': 'Depois desta atualização a tabela teria {count} linhas, e uma tabela comporta no máximo {max}. Não é possível confirmar a atualização até que tenha {max} ou menos.',
+  'import.refresh.review.rowLimitAdds': 'Linhas marcadas para adicionar: {n}. Desmarque uma linha para a deixar de fora.',
+  'import.refresh.review.rowLimitMissing': 'Linhas em falta ainda sem escolha: {n}. Desvincular ou Eliminar tira uma linha da tabela.',
+  'import.refresh.review.rowLimitReferenced': 'Linhas em falta que outra tabela ainda referencia: {n}. Ficam na tabela; Desvincular e Eliminar não estão disponíveis para elas.',
+  'import.refresh.commitError.row-limit': 'Esta atualização deixaria a tabela com mais linhas do que uma tabela comporta, por isso nada foi alterado.',
 
   'import.refresh.duplicateTripleError': 'Estes dados estão corrompidos: mais de um Parâmetro está vinculado à mesma linha e coluna. A atualização fica bloqueada até que isso seja corrigido.',
   'import.refresh.commitError.referenced-node': 'Não é possível eliminar o Parâmetro desta linha — ele ainda é referenciado em outro ponto do grafo.',

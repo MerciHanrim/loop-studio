@@ -91,6 +91,7 @@ describe('es-ES — the region audit, as a contract', () => {
         'import.refresh.review.added',
         'import.refresh.review.newColumnValues',
         'import.refresh.review.confirmAdd',
+        'import.refresh.review.rowLimitAdds', // #853 — `añadir`, as in `confirmAdd`
         'stateExpr.activator.hint.opOnly',
         'regExpr.op.groupTitle',
         'mc.pools.none',

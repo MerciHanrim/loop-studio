@@ -259,6 +259,11 @@ const dataImport = {
   'import.refresh.review.namesKept': '{n, plural, one {# parámetro conserva su nombre personalizado} many {# parámetros conservan sus nombres personalizados} other {# parámetros conservan sus nombres personalizados}}',
   'import.refresh.review.namesList': 'Mostrar los nombres que cambian',
   'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
+  'import.refresh.review.rowLimit': 'Después de esta actualización la tabla tendría {count} filas, y una tabla admite como máximo {max}. No se puede confirmar la actualización hasta que tenga {max} o menos.',
+  'import.refresh.review.rowLimitAdds': 'Filas marcadas para agregar: {n}. Desmarque una fila para dejarla fuera.',
+  'import.refresh.review.rowLimitMissing': 'Filas faltantes todavía sin elegir: {n}. Desvincular o Eliminar quita una fila de la tabla.',
+  'import.refresh.review.rowLimitReferenced': 'Filas faltantes que otra tabla todavía referencia: {n}. Se quedan en la tabla; Desvincular y Eliminar no están disponibles para ellas.',
+  'import.refresh.commitError.row-limit': 'Esta actualización dejaría la tabla con más filas de las que admite una tabla, así que no se cambió nada.',
 
   'import.refresh.duplicateTripleError': 'Estos datos están dañados: hay más de un Parámetro vinculado a la misma fila y columna. La actualización queda bloqueada hasta que se corrija.',
   'import.refresh.commitError.referenced-node': 'No se puede eliminar el Parámetro de esta fila: todavía está referenciado en otra parte del grafo.',
