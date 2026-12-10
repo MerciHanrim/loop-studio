@@ -86,8 +86,10 @@ describe('#617 item 7 — one onset bucket per depth', () => {
     const { nodes, edges } = normalizeGraph(coffeeDoc as unknown as { nodes: LoopNode[]; edges: LoopEdge[] })
     let st = initSim(nodes)
     let events: FlowEvent[] = []
+    // at the Template's own version (its file is `loop-studio/graph/2`), as the app runs it: its `@` Parameter
+    // references are no number at version 1, and since #856 the engine refuses such a line instead of running it as 1
     for (let i = 0; i < 6; i++) {
-      const r = step(nodes, edges, st, 1)
+      const r = step(nodes, edges, st, 1, 2)
       st = r.state
       events = [...r.report.events]
     }

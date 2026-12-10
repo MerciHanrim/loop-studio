@@ -9,7 +9,7 @@
 import { resolveKinds, type ResourceKindDecl } from './kinds'
 import { parseDecimal, plainDecimal, type Rational } from './rational'
 import type { LoopEdge, LoopNode, PoolData, ResourceEdgeData } from './types'
-import { engineValue, fieldRational, fieldUnitText, poolKindName, resolveFieldUnit, type DocTime } from './units'
+import { engineValue, fieldRational, fieldUnitText, poolKindName, resolveFieldUnit, type DocTime, type FieldUnit } from './units'
 
 const hasUnitKey = (data: unknown) => typeof (data as { unit?: unknown } | undefined)?.unit === 'string' && (data as { unit: string }).unit !== ''
 
@@ -71,15 +71,30 @@ export function applyUnits(
     if (fu.kind === 'base') return e
     const raw = String(d.flow ?? '1').trim()
     if (parseDecimal(raw) === null) return e // a percent, `all`, a random form, a reference: never converted (D3)
-    // plain digits, because `parseFlow` reads no other number and runs what it
-    // cannot read as 1: `String` writes an exponent below 1e-6 and from 1e21. A
-    // value that is not finite is left as text: the `outOfRange` finding refuses it.
     const value = engineValue(raw, fu, time)
     const exact = fieldRational(raw, fu, time)
     if (exact !== null && Number.isFinite(value)) exactFlow.set(e.id, exact)
-    return { ...e, data: { ...d, flow: Number.isFinite(value) ? plainDecimal(value) : String(value) } } as LoopEdge
+    return { ...e, data: { ...d, flow: engineFlowText(raw, fu, time) } } as LoopEdge
   })
   return { nodes: outNodes, edges: outEdges, exactFlow }
+}
+
+/** #856 — a resource line's unit as `applyUnits` resolves it: the base unit when the
+ *  line has no kind, names no unit, or names one that does not resolve (and so for every
+ *  line of a document with no kinds table) */
+export function lineFlowUnit(unit: unknown, kind: ResourceKindDecl | undefined, time: DocTime | undefined): FieldUnit {
+  return kind ? resolveFieldUnit(unit, kind, time, 'rate') : { kind: 'base' }
+}
+
+/** #856 — the flow text the engine receives for a line's authored text under its
+ *  resolved unit, exactly as `applyUnits` writes it: a number with a unit becomes plain
+ *  digits, because `parseFlow` reads no other number and runs what it cannot read as 1
+ *  (`String` writes an exponent below 1e-6 and from 1e21). A value that is not finite
+ *  is left as text: the `outOfRange` finding refuses it. Anything else is unchanged. */
+export function engineFlowText(raw: string, fu: FieldUnit, time: DocTime | undefined): string {
+  if (fu.kind === 'base' || parseDecimal(raw) === null) return raw
+  const value = engineValue(raw, fu, time)
+  return Number.isFinite(value) ? plainDecimal(value) : String(value)
 }
 
 const NO_CHIP_UNITS: ReadonlyMap<string, string> = new Map()

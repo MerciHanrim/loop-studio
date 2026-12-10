@@ -203,6 +203,7 @@ export const useMcStore = create<McStore>((set, get) => ({
     if (useSimStore.getState().kindRefusals.length > 0) return
     if (useSimStore.getState().timetableRefusals.length > 0) return // loop-model/5 — so does a table line
     if (useSimStore.getState().runRefusals.length > 0) return // loop-model/6 — and a run rule
+    if (useSimStore.getState().flowRefusals.length > 0) return // #856 — and a flow the engine would run as 1
     const g = useGraphStore.getState()
     const nodes = g.nodes.map((n) => ({ ...n }))
     const edges = g.edges.map((e) => ({ ...e }))

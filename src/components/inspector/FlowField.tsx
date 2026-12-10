@@ -1,5 +1,6 @@
 // The Inspector's flow field on a resource line: a literal, a Parameter reference or a timetable, and what a
 // line's timetable says (#632: moved from Inspector.tsx unchanged).
+import { useId } from 'react'
 import { parseFlow } from '../../engine'
 import { resolveKinds } from '../../model/kinds'
 import { hasTableMeaning, hasTimetables } from '../../model/modelVersion'
@@ -7,7 +8,7 @@ import { plainDecimal, toSignificant15 } from '../../model/rational'
 import { firstUncoveredStep, meaningOf, timetableRef } from '../../model/timetable'
 import { useGraphStore } from '../../store/graphStore'
 import { useSimStore } from '../../store/simStore'
-import { timetableRefusalText } from '../../ui/runMessages'
+import { flowRefusalText, timetableRefusalText } from '../../ui/runMessages'
 import { useT } from '../../i18n'
 import { isolateAuto, isolateLtr } from '../../i18n/bidiIsolate'
 import { Field } from './fields'
@@ -60,7 +61,14 @@ export function EdgeFlowField({
     }
   }
 
+  // #856 — the refusal note is outside the label, so it is the input's description and not part of its name
+  const refusalNoteId = useId()
+  const edgeId = useGraphStore((s) => s.selectedEdgeId)
+  const refused = useSimStore((s) => s.flowRefusals.some((f) => f.edgeId === edgeId))
+  const described = [describedBy, refused ? refusalNoteId : null].filter(Boolean).join(' ') || undefined
+
   return (
+    <>
     <Field label={t('inspector.field.flow')}>
       {params.length > 0 && (
         <select
@@ -97,7 +105,7 @@ export function EdgeFlowField({
         placeholder={t('inspector.edge.flowPlaceholder')}
         // §L9.3 — flow syntax: operators, ids and numbers, never prose
         dir="ltr"
-        aria-describedby={describedBy}
+        aria-describedby={described}
       />
       {status && (
         <span
@@ -111,6 +119,26 @@ export function EdgeFlowField({
       {isRef && <span className="inspector__note">{t('inspector.edge.flowParam.hint')}</span>}
       <TimetableNote flow={flow} />
     </Field>
+    <FlowRefusalNote id={refusalNoteId} />
+    </>
+  )
+}
+
+/** #856 — while the line's flow is one the engine would run as 1 in place of what it says, why the run is
+ *  refused and what to write, in the run bar's words (`flowFindings`). Typing is never blocked; `1e3` with a
+ *  unit that converts it runs and has no note. Outside the field's label, and named by the input's
+ *  `aria-describedby`, so it describes the field instead of joining its name. */
+function FlowRefusalNote({ id }: { id: string }) {
+  const t = useT()
+  const edgeId = useGraphStore((s) => s.selectedEdgeId)
+  const nodes = useGraphStore((s) => s.nodes)
+  const edges = useGraphStore((s) => s.edges)
+  const refusal = useSimStore((s) => s.flowRefusals.find((f) => f.edgeId === edgeId) ?? null)
+  if (!refusal) return null
+  return (
+    <span id={id} className="inspector__note inspector__note--warn" data-flow-refusal={refusal.reason}>
+      {flowRefusalText(refusal, nodes, edges, t)}
+    </span>
   )
 }
 

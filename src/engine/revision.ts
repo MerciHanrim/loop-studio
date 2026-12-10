@@ -151,4 +151,9 @@
 //                       `upstream` where nothing arrived and the group moved, and the tests
 //                       as before on what is left; it read `room`. `available` and every
 //                       move are unchanged
-export const ENGINE_REVISION = 23
+//   24                  issue #856 — a resource line whose flow the engine cannot read as
+//                       written (`1e3`, `-2`, `.5`, `1,000`, `abc` once any unit has
+//                       converted it) refuses the step: nothing moves and the step is not
+//                       consumed. It ran as 1. `1e3 L` that a unit converts runs as before,
+//                       and so does every document without such a line
+export const ENGINE_REVISION = 24

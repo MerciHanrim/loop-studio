@@ -99,6 +99,18 @@ describe('loop-workspace/2 — reading the revision (§W2-2)', () => {
     expect(useMcStore.getState()).toMatchObject({ status: 'done', stale: false, resultEngineRevision: ENGINE_REVISION })
   })
 
+  it('#856: a result saved by revision 23, before a flow the engine cannot read refused the run, is attached stale by revision 24 with one notice', async () => {
+    expect(ENGINE_REVISION).toBe(24)
+    const poolId = buildGraph()
+    const digest = await semanticDigest(graph())
+    const out = await importFile(file(poolId, { result: fakeResult(poolId), resultGraphDigest: digest, engineRevision: 23 }))
+    expect(out.warnings.filter((w) => ENGINE_NOTICE.test(w))).toHaveLength(1)
+    expect(out.warnings.some((w) => /earlier version of this graph/.test(w))).toBe(false)
+    expect(useMcStore.getState()).toMatchObject({ status: 'done', stale: true, resultEngineRevision: 23 })
+    const ws = JSON.parse(serializeWorkspaceFile(collectWorkspacePayload({ x: 0, y: 0, zoom: 1 }))).workspace
+    expect(ws.mc).toMatchObject({ engineRevision: 23, stale: true })
+  })
+
   it('missing, 0, a string, or a newer revision: the result is attached stale with one notice; config, view and sim still restore', async () => {
     const poolId = buildGraph()
     const digest = await semanticDigest(graph())

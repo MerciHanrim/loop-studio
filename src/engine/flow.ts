@@ -46,6 +46,18 @@ function parseParamRef(trimmed: string): string | null {
 }
 
 export function parseFlow(raw: string | undefined, modelVersion: ModelVersion = 1): FlowExpr {
+  return readFlowExpr(raw, modelVersion) ?? { kind: 'const', value: 1 } // unparseable behaves like empty
+}
+
+/** #856 — a non-empty `flow` string the engine cannot read: `parseFlow` would run it as
+ *  `const 1` in place of what it says (`1e3`, `-2`, `.5`, `1,000`, `abc`). The empty
+ *  string is not one: it is the default 1. A run with such a line is refused
+ *  (`src/model/flowValue.ts`). */
+export const isUnreadFlow = (raw: string | undefined, modelVersion: ModelVersion = 1): boolean =>
+  (raw ?? '').trim() !== '' && readFlowExpr(raw, modelVersion) === null
+
+/** `parseFlow` without its fallback: `null` where it would run the text as `const 1` */
+function readFlowExpr(raw: string | undefined, modelVersion: ModelVersion): FlowExpr | null {
   const trimmed = (raw ?? '').trim()
   if (hasModelLayer(modelVersion) && trimmed.startsWith('@')) {
     const id = parseParamRef(trimmed)
@@ -75,7 +87,7 @@ export function parseFlow(raw: string | undefined, modelVersion: ModelVersion = 
     const n = Number(s)
     if (Number.isFinite(n) && n >= 0) return { kind: 'const', value: n }
   }
-  return { kind: 'const', value: 1 } // unparseable behaves like empty
+  return null
 }
 
 export const isRandom = (e: FlowExpr): boolean => e.kind === 'range' || e.kind === 'dice'

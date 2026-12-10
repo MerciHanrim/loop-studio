@@ -76,14 +76,17 @@ describe('step() resolve pass (§M2-3)', () => {
     }
   })
 
-  it('a negative value resolves exactly as the literal "-2" does (⇒ 1), no diagnostic (§M2-3.1)', () => {
+  it('a negative value still resolves to 1 with no diagnostic (§M2-3.1; issue #895 tracks it), while the literal "-2" refuses the step since #856', () => {
     const g = graph('@p', -2)
     const ref = { nodes: [source('src'), pool('sink')], edges: [res('e', 'src', 'sink', '-2')] }
     const a = run1(g.nodes, g.edges)
-    const b = run1(ref.nodes, ref.edges, 1)
-    expect(a.values['sink']).toBe(b.values['sink']) // identical-literal
     expect(a.values['sink']).toBe(1)
     expect(a.diagnostics).toEqual([])
+    // the literal no longer runs as 1: nothing moves and one diagnostic names the line (it used to equal the reference)
+    const b = run1(ref.nodes, ref.edges, 1)
+    expect(b.values['sink']).toBe(0)
+    expect(b.diagnostics).toHaveLength(1)
+    expect(b.diagnostics[0]).toContain('"-2"')
   })
 
   it('every unresolved @… contributes 0 + exactly one deduped diagnostic', () => {
@@ -113,11 +116,12 @@ describe('step() resolve pass (§M2-3)', () => {
     expect(r.diagnostics[0]).toContain('not a valid parameter reference')
   })
 
-  it('is a no-op under modelVersion 1 — @p is just an unparseable literal ⇒ 1', () => {
+  it('is no reference under modelVersion 1 — @p is text the engine cannot read, which refuses the step since #856 (it ran as 1)', () => {
     const g = graph('@p', 7)
     const r = run1(g.nodes, g.edges, 1)
-    expect(r.values['sink']).toBe(1)
-    expect(r.diagnostics).toEqual([])
+    expect(r.values['sink']).toBe(0)
+    expect(r.diagnostics).toHaveLength(1)
+    expect(r.diagnostics[0]).toContain('"@p"')
   })
 
   it('one parameter, many edges — all read the same value in one step', () => {

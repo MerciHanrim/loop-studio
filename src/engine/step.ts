@@ -1,6 +1,7 @@
 import type { Activation, LoopEdge, LoopNode } from '../model/types'
 import { kindFindingText, refusingKindFindings, resolveKinds, type ResourceKindDecl } from '../model/kinds'
 import { applyUnits } from '../model/engineValues'
+import { flowFindingText, flowFindings, type FlowFinding } from '../model/flowValue'
 import { hasRunRules, hasTableMeaning, hasTimetables } from '../model/modelVersion'
 import { anyRunRule, planRuns, runFindings, runFindingText, runNotices, runReports } from '../model/runRule'
 import { applyTimetables, meaningOf, timetableFindings, timetableFindingText, timetableLines, unmetAmount, type PlannedLine, type Timetable } from '../model/timetable'
@@ -8,6 +9,15 @@ import type { DocTime } from '../model/units'
 import { boundaryOutflowByKind } from './boundaryOutflow'
 import { converterGroups, refusedGroups } from './converterGroups'
 import { fromDouble as ratOfShortestDecimal, fromInt, gcd, parseDecimal, type Rational as Rat, toDouble } from '../model/rational'
+/** #856 — `flowFindings` once per graph, not once per step: a run (and Monte Carlo) steps the same arrays */
+const FLOW_FINDINGS = new WeakMap<readonly LoopEdge[], { nodes: readonly LoopNode[]; kinds: unknown; time: unknown; modelVersion: number; out: FlowFinding[] }>()
+function cachedFlowFindings(nodes: readonly LoopNode[], edges: readonly LoopEdge[], kinds: readonly ResourceKindDecl[] | undefined, time: DocTime | undefined, modelVersion: ModelVersion): FlowFinding[] {
+  const c = FLOW_FINDINGS.get(edges)
+  if (c && c.nodes === nodes && c.kinds === kinds && c.time === time && c.modelVersion === modelVersion) return c.out
+  const out = flowFindings(nodes, edges, kinds, time, modelVersion)
+  FLOW_FINDINGS.set(edges, { nodes, kinds, time, modelVersion, out })
+  return out
+}
 const POW2: bigint[] = []
 const pow2 = (k: number): bigint => (POW2[k] ??= 1n << BigInt(k))
 const F64C = new Float64Array(1)
@@ -445,6 +455,17 @@ export function step(
   ;({ nodes, edges } = derived)
   /** the exact value of every flow a unit converted, by connection id (for `exactRate`) */
   const exactUnitFlow = derived.exactFlow
+  // #856 — a line whose flow the engine cannot read (`1e3`, `-2`, `.5`, `abc` in the base
+  // unit) refuses the step: nothing moves and the step is not consumed. Running it as 1 in
+  // place of what it says would look like a result. Judged on the text the engine receives,
+  // after the unit, so `1e3 L` runs. The run bars refuse before Play with the same findings.
+  const unreadFlows = cachedFlowFindings(authoredNodes, authoredEdges, opts.kinds, opts.time, modelVersion)
+  if (unreadFlows.length) {
+    return {
+      state: { step: prev.step, values: prev.values, ended: false, fired: [], triggerQueue: prev.triggerQueue },
+      report: { events: [], activated: [], fired: [], stateEvents: [], diagnostics: unreadFlows.map((f) => flowFindingText(f, authoredNodes, authoredEdges)), notices: [], gates: [] },
+    }
+  }
   // loop-model/6 (SEMANTICS-M6.md §M6-3) — a rule that cannot run refuses the step:
   // nothing moves and the step is not consumed. A broken rule stops the run, because
   // a plant that quietly ran at a default would look like a result.
