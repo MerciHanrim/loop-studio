@@ -14,6 +14,7 @@ import {
   type ImportSourceTable,
 } from './serialize'
 import type { LoopNode } from './types'
+import { overLimitPrompt } from '../ui/overLimitPrompt'
 
 // #853 — a refresh carried every missing row left undecided over from the stored
 // table, on top of the incoming rows, and nothing counted the sum: a table could
@@ -174,6 +175,36 @@ describe('#853 — a document over the row limit says so before it opens', () =>
 
   it('a document inside both limits has no over-limit read', () => {
     expect(overLimitOf(deserialize(docText([keyLabelTable(DI_ROWS_MAX)])))).toBeNull()
+  })
+})
+
+// review of #890 — over both limits (a table past the 64th, and a table that stays
+// with more than DI_ROWS_MAX rows), the lists named the tables and the rows, but
+// the question and the confirmation said only that the tables were left out:
+// confirmed, the rows went too. Now the words before the choice say both.
+describe('#853, review of #890 — over both limits, the question says the tables and the rows are left out', () => {
+  const small = Array.from({ length: DI_TABLES_MAX }, (_, i) => ({ ...keyLabelTable(1), sourceTableId: `small${i}`, label: `Small ${i}` }))
+  // the big table first, so it is one of the 64 that open; the 64th small table is the 65th table
+  const both = () => docText([keyLabelTable(DI_ROWS_MAX, ['x1']), ...small])
+
+  it('the over-limit read holds both lists', () => {
+    const over = overLimitOfText(both())!
+    expect(over.tables.map((table) => table.sourceTableId)).toEqual([`small${DI_TABLES_MAX - 1}`])
+    expect(over.rows).toMatchObject([{ sourceTableId: 'srctable_big', leftOut: 1 }])
+  })
+
+  it.each(['file', 'link'] as const)('the %s question names both before the choice, with both limits', (source) => {
+    const head = overLimitPrompt(overLimitOfText(both())!, source).split('\n')[0]!
+    expect(head).toContain(`holds ${DI_TABLES_MAX + 1} imported tables, and this version opens at most ${DI_TABLES_MAX} in one diagram.`)
+    expect(head).toContain(`Some of the tables that would open also hold more rows than this version reads: at most ${DI_ROWS_MAX} rows in one table.`)
+    expect(head).toMatch(/Open it without the tables and the rows listed below\?$/)
+  })
+
+  it('over one limit only, the question stays the one for that limit', () => {
+    const tablesOnly = overLimitPrompt(overLimitOfText(docText([keyLabelTable(DI_ROWS_MAX), ...small]))!, 'file').split('\n')[0]!
+    expect(tablesOnly).toMatch(/Open it without the tables listed below\?$/)
+    const rowsOnly = overLimitPrompt(overLimitOfText(docText([keyLabelTable(DI_ROWS_MAX, ['x1'])]))!, 'file').split('\n')[0]!
+    expect(rowsOnly).toMatch(/Open it without the rows past the limit\?$/)
   })
 })
 

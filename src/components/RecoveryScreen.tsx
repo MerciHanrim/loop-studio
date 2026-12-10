@@ -75,6 +75,9 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
   const overLimit = unreadable?.overLimit ?? null
   /** #853 — over the row limit alone: the screen speaks of rows, not tables */
   const rowsOnly = overLimit !== null && overLimit.tables.length === 0
+  /** #853, review of #890 — over both limits: the lead, the button and the
+   *  confirmation say the tables AND the rows are left out, before it is confirmed */
+  const bothOver = overLimit !== null && overLimit.tables.length > 0 && overLimit.rows.length > 0
   // #420 review — what the screen shows; `readable` / `gone` only after another
   // tab changed the record while the screen was open
   const state = unreadable
@@ -200,7 +203,9 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
           {overLimit
             ? rowsOnly
               ? t('recovery.overLimit.rows.body', { max: DI_ROWS_MAX })
-              : t('recovery.overLimit.body', { total: overLimit.total, max: DI_TABLES_MAX })
+              : bothOver
+                ? t('recovery.overLimit.both.body', { total: overLimit.total, max: DI_TABLES_MAX, rowsMax: DI_ROWS_MAX })
+                : t('recovery.overLimit.body', { total: overLimit.total, max: DI_TABLES_MAX })
             : state !== 'over-limit'
               ? t(LEAD[state])
               : null}
@@ -232,7 +237,11 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
           ) : null}
           {overLimit ? (
             <button type="button" className="btn gate__btn" data-recovery-action="open-without" onClick={() => setConfirmOpenWithout(true)}>
-              {rowsOnly ? t('recovery.overLimit.rows.open') : t('recovery.overLimit.open', { count: overLimit.tables.length })}
+              {rowsOnly
+                ? t('recovery.overLimit.rows.open')
+                : bothOver
+                  ? t('recovery.overLimit.both.open', { count: overLimit.tables.length })
+                  : t('recovery.overLimit.open', { count: overLimit.tables.length })}
             </button>
           ) : (
             <button type="button" className="btn gate__btn" onClick={tryAgain}>
@@ -268,8 +277,14 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
           beside it, for the diagram as it is stored now */}
       <ConfirmDialog
         open={confirmOpenWithout && overLimit !== null}
-        title={t(rowsOnly ? 'recovery.overLimit.rows.confirm.title' : 'recovery.overLimit.confirm.title')}
-        body={rowsOnly ? t('recovery.overLimit.rows.confirm.body', { max: DI_ROWS_MAX }) : t('recovery.overLimit.confirm.body', { max: DI_TABLES_MAX })}
+        title={t(rowsOnly ? 'recovery.overLimit.rows.confirm.title' : bothOver ? 'recovery.overLimit.both.confirm.title' : 'recovery.overLimit.confirm.title')}
+        body={
+          rowsOnly
+            ? t('recovery.overLimit.rows.confirm.body', { max: DI_ROWS_MAX })
+            : bothOver
+              ? t('recovery.overLimit.both.confirm.body', { max: DI_TABLES_MAX, rowsMax: DI_ROWS_MAX })
+              : t('recovery.overLimit.confirm.body', { max: DI_TABLES_MAX })
+        }
         confirmLabel={t('recovery.overLimit.confirm.confirm')}
         onConfirm={doOpenWithout}
         onCancel={() => setConfirmOpenWithout(false)}

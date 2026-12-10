@@ -55,6 +55,28 @@ function docText(n: number, extra: string[] = [], parameters: { id: string; key:
   return JSON.stringify({ schema: 'loop-studio/graph', version: 1, nodes, edges: [], dataImports: [big, refers] })
 }
 
+/** review of #890 — over both limits: the 20,001-row table and the table Refers, then 63 small tables, so
+ *  65 in all; the big table is one of the 64 that open, and the last small table is the one left out */
+function bothText(): string {
+  const doc = JSON.parse(docText(MAX, ['x1'])) as { dataImports: unknown[] }
+  for (let i = 0; i < 63; i++) {
+    doc.dataImports.push({
+      sourceTableId: `srctable_small${i}`,
+      label: `Small ${i}`,
+      columns: [{ sourceColumnId: 'col_skey', role: 'key', header: 'key' }],
+      rows: [{ sourceKey: 'a', number: {}, label: {}, foreignKey: {} }],
+    })
+  }
+  return JSON.stringify(doc)
+}
+const storedShape = (page: Page) =>
+  page.evaluate((k) => {
+    const raw = localStorage.getItem(k)
+    if (raw === null) return null
+    const tables = (JSON.parse(raw) as { dataImports?: { label: string; rows: unknown[] }[] }).dataImports ?? []
+    return { tables: tables.length, bigRows: tables.find((d) => d.label === 'Big')?.rows.length ?? null, last: tables.at(-1)?.label ?? null }
+  }, WORK_KEY)
+
 const chooseFile = (page: Page, text: string) =>
   page.locator('input[type=file][accept*="json"]').first().setInputFiles({ name: 'rows.json', mimeType: 'application/json', buffer: Buffer.from(text, 'utf8') })
 const bigRows = (page: Page) =>
@@ -210,5 +232,81 @@ test.describe('#853 — a document over 20,000 rows in a table says so before it
     expect(opened).toHaveLength(MAX)
     expect(opened).not.toContain('x1')
     await expect.poll(() => storedBigRows(page), { timeout: 60_000 }).toBe(MAX)
+  })
+})
+
+// review of #890 — over both limits, the lists named the tables and the rows, but the question and the
+// final confirmation said only that the tables were left out; confirmed, the saved diagram lost the rows too.
+test.describe('#853, review of #890 — a document over both limits says the tables AND the rows are left out before it is confirmed', () => {
+  const BOTH = bothText()
+
+  test('a file: the question names both and both lists; Cancel opens nothing', async ({ page }) => {
+    test.setTimeout(300_000)
+    await openApp(page)
+    await resetAll(page)
+    const asked = page.waitForEvent('dialog')
+    await chooseFile(page, BOTH)
+    const dialog = await asked
+    const message = plain(dialog.message())
+    await dialog.dismiss()
+    expect(message.split('\n')[0]).toBe(
+      'This file holds 65 imported tables, and this version opens at most 64 in one diagram. Some of the tables that would open also hold more rows than this version reads: at most 20000 rows in one table. The file itself will not be changed. Open it without the tables and the rows listed below?',
+    )
+    expect(message).toContain('Tables that would be left out: 1')
+    expect(message).toContain('- Small 62')
+    expect(message).toContain('Tables that would open without their last rows: 1')
+    expect(message).toContain('- Big: 1 of 20001 rows left out')
+    // #424 — a deliberate time wait: nothing is supposed to happen after Cancel
+    await page.waitForTimeout(500)
+    expect(await bigRows(page)).toBeNull()
+  })
+
+  test('a saved diagram: the screen, its button and the confirmation say both; confirmed, the saved diagram is the one without the last table and the rows past the limit', async ({ page }) => {
+    test.setTimeout(300_000)
+    await page.addInitScript(
+      ([k, v]) => {
+        try {
+          if (sessionStorage.getItem('__record_seeded')) return
+          sessionStorage.setItem('__record_seeded', '1')
+          localStorage.setItem(k, v)
+        } catch {
+          /* ignore */
+        }
+      },
+      [WORK_KEY, BOTH] as const,
+    )
+    await page.goto('/')
+    const screen = page.locator('[data-recovery="over-limit"]')
+    await expect(screen).toBeVisible({ timeout: 120_000 })
+    await expect(screen.locator('.gate__lead')).toHaveText(
+      'The diagram saved in this browser holds 65 imported tables, and this version opens at most 64 in one diagram. Some of the tables that would open also hold more rows than this version reads: at most 20000 rows in one table. Nothing has been changed, and nothing will be saved until you choose what to do with it.',
+    )
+    await expect(screen.locator('[data-name-list-count="tables"]')).toHaveText('Tables that would be left out: 1')
+    await expect(screen.locator('[data-name-list-count="rows"]')).toHaveText('Tables that would open without their last rows: 1')
+
+    await screen.getByRole('button', { name: 'Open without the last tables (1) and the rows past the limit…' }).click()
+    const confirm = page.getByRole('dialog', { name: 'Open without these tables and rows?' })
+    await expect(confirm).toContainText(
+      'The diagram opens with its first 64 imported tables, and each of them with its first 20000 rows. The diagram saved in this browser is then replaced by the one without the tables and the rows listed below.',
+    )
+    await expect(confirm.locator('[data-name-list-count="tables"]')).toHaveText('Tables that would be left out: 1')
+    await expect(confirm.locator('[data-name-list-count="rows"]')).toHaveText('Tables that would open without their last rows: 1')
+    // still nothing written before the choice
+    expect(await storedShape(page)).toEqual({ tables: 65, bigRows: MAX + 1, last: 'Small 62' })
+
+    await confirm.getByRole('button', { name: 'Open without them' }).click()
+    await appReady(page)
+    expect(await page.evaluate(() => (window as unknown as Bridge).__loop.dataImport.getState().tables.length)).toBe(64)
+    expect(await bigRows(page)).toHaveLength(MAX)
+    // the record is replaced by the next save, as after the confirmation of #823 (`acceptOverLimitRecord`); this
+    // document has no node, and opening it changes nothing that would save, so an edit makes the save here
+    // (observed in run 4/5 of this spec: with no edit, a flush writes nothing, since nothing is pending)
+    await page.evaluate(() => {
+      const g = (window as unknown as { __loop: { graph: { getState: () => { addNodeAt: (kind: string, at: { x: number; y: number }) => void } } } }).__loop.graph
+      g.getState().addNodeAt('gate', { x: 40, y: 40 })
+    })
+    await page.evaluate(() => (window as unknown as Bridge).__loop.autosave.flush())
+    // what the confirmation said: the last table and the row past the limit are gone from the saved diagram
+    await expect.poll(() => storedShape(page), { timeout: 60_000 }).toEqual({ tables: 64, bigRows: MAX, last: 'Small 61' })
   })
 })

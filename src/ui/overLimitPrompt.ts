@@ -39,11 +39,18 @@ const nameLines = (names: readonly string[]): string[] => listLines(names.map((n
 /** the question's text, in the active UI language */
 export function overLimitPrompt(over: OverLimitRead, source: 'file' | 'link'): string {
   const tablesOver = over.tables.length > 0
-  // #853 — a document can be over the row limit alone: then the question is about rows
+  const rowsOver = over.rows.length > 0
+  // #853 — a document can be over the row limit alone: then the question is about
+  // rows. Over both limits, the question says both are left out (review of #890:
+  // it used to ask about the tables only, while the rows went too)
   const head = tablesOver
-    ? source === 'file'
-      ? t('overLimit.prompt.file', { total: over.total, max: DI_TABLES_MAX })
-      : t('overLimit.prompt.link', { total: over.total, max: DI_TABLES_MAX })
+    ? rowsOver
+      ? source === 'file'
+        ? t('overLimit.prompt.both.file', { total: over.total, max: DI_TABLES_MAX, rowsMax: DI_ROWS_MAX })
+        : t('overLimit.prompt.both.link', { total: over.total, max: DI_TABLES_MAX, rowsMax: DI_ROWS_MAX })
+      : source === 'file'
+        ? t('overLimit.prompt.file', { total: over.total, max: DI_TABLES_MAX })
+        : t('overLimit.prompt.link', { total: over.total, max: DI_TABLES_MAX })
     : source === 'file'
       ? t('overLimit.prompt.rows.file', { max: DI_ROWS_MAX })
       : t('overLimit.prompt.rows.link', { max: DI_ROWS_MAX })
@@ -58,7 +65,7 @@ export function overLimitPrompt(over: OverLimitRead, source: 'file' | 'link'): s
     }
   }
   // #853 — each table cut to its first rows, with the count left out, and the Parameters made from those rows
-  if (over.rows.length > 0) {
+  if (rowsOver) {
     lines.push('', t('recovery.overLimit.rows', { count: over.rows.length }), ...listLines(over.rows.map(overLimitRowsLine)))
     lines.push('', t('recovery.overLimit.rowParameters', { count: over.rowParameters.length }), ...nameLines(over.rowParameters.map(overLimitName)))
     if (over.rowParameters.length > 0) lines.push('', t('recovery.overLimit.rowParametersNote'))
