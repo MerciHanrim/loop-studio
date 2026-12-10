@@ -941,7 +941,7 @@ export function serialize(content: SerializeDoc, opts: SerializeOptions = {}): s
 /** why `deserialize` rejected a file — a CODE the UI maps to a localized
  *  message (`import.error.*`). `message` keeps the historical English text
  *  for logs / tests. */
-export type GraphFileErrorCode = 'invalid-json' | 'unexpected' | 'not-loop-studio' | 'missing-nodes-edges' | 'bad-node' | 'bad-timetable' | 'bad-run-rule' | 'bad-state-mode' | 'bad-number'
+export type GraphFileErrorCode = 'invalid-json' | 'unexpected' | 'not-loop-studio' | 'missing-nodes-edges' | 'bad-node' | 'bad-timetable' | 'bad-run-rule' | 'bad-state-mode' | 'bad-number' | 'bad-edge-value'
 
 /** the state modes a document may carry (#645: the retired `node` is refused) */
 export const STATE_MODES: readonly StateMode[] = ['trigger', 'activator', 'label']
@@ -979,7 +979,9 @@ export class GraphFileError extends Error {
   edge?: { id: string; mode: string }
   /** `bad-number` — the Pool (its id and the label the file gives it) and the field, for the message */
   number?: BadPoolNumber
-  constructor(code: GraphFileErrorCode, message: string, table?: { id: string | null; row: number | null }, stage?: string, edge?: { id: string; mode: string }, number?: BadPoolNumber) {
+  /** `bad-edge-value` — the connection and the field, for the message */
+  edgeValue?: BadEdgeValue
+  constructor(code: GraphFileErrorCode, message: string, table?: { id: string | null; row: number | null }, stage?: string, edge?: { id: string; mode: string }, number?: BadPoolNumber, edgeValue?: BadEdgeValue) {
     super(message)
     this.name = 'GraphFileError'
     this.stage = stage
@@ -987,7 +989,38 @@ export class GraphFileError extends Error {
     if (table) this.table = table
     if (edge) this.edge = edge
     if (number) this.number = number
+    if (edgeValue) this.edgeValue = edgeValue
   }
+}
+
+/** #839 / #849 — a connection's value the reader refused: which connection, and which field */
+export type BadEdgeValue = { id: string; field: 'delay' | 'flow' }
+
+/** #839 / #849 — the first connection whose value the reader cannot keep, read
+ *  on the file's RAW edges, BEFORE `normalizeGraph`: normalizing drops a
+ *  `delay` that is not a number, and fills a missing flow with `"1"`, so after
+ *  it the bad value is already gone or replaced.
+ *  - #839: a state connection's `delay` that is there and not `null` (both read
+ *    as no delay, and a Workspace writes `null` for none) must be a finite
+ *    number. Text (`"2"`) used to be dropped with no word, and `1e999` was
+ *    stored as `null` and gone at the next start. A finite number that is not a
+ *    valid delay (`1.5`, `-1`) still opens: the Inspector marks it and a step
+ *    names it.
+ *  - #849: a resource connection's `flow` that is there and not `null` must be
+ *    text, as the app writes it. A number took the whole app off the page, and
+ *    the stored record kept it, so every start after was empty. A missing,
+ *    `null` or `''` flow reads as `"1"`, as before.
+ *  Each field is checked only where `normalizeEdge` reads it. */
+function badEdgeValue(edges: readonly unknown[]): BadEdgeValue | null {
+  for (const raw of edges) {
+    const e = raw as { id?: unknown; sourceHandle?: string | null; targetHandle?: string | null; data?: Record<string, unknown> | null } | null
+    const d = e?.data
+    if (!d || typeof d !== 'object') continue
+    const stateEdge = d.kind === 'state' || isStateHandle(e.sourceHandle) || isStateHandle(e.targetHandle)
+    if (d.kind === 'state' && d.delay != null && !(typeof d.delay === 'number' && Number.isFinite(d.delay))) return { id: String(e.id), field: 'delay' }
+    if (!stateEdge && d.kind === 'resource' && d.flow != null && typeof d.flow !== 'string') return { id: String(e.id), field: 'flow' }
+  }
+  return null
 }
 
 /** #829 — a Pool's number the reader refused: which Pool, and which of its two numbers */
@@ -1098,6 +1131,8 @@ export function deserialize(text: string): {
   // #827 — only the document's own fields of a node and a connection are read,
   // the same ones `serialize()` writes: a file's `selected`, `dragging`,
   // `measured` (or any other key beside them) never reaches the open document
+  // #839 / #849 — read on the raw edges, before normalizing changes them; refused below, after the node checks
+  const badEdge = badEdgeValue(obj.edges as unknown[])
   const graph = normalizeGraph({ nodes: (obj.nodes as LoopNode[]).map(toDocNode), edges: (obj.edges as LoopEdge[]).map(toDocEdge) })
   // #645 (reviewer's decision, 2026-12-02) — a node left with no `data` once it is normalized refuses the
   // document. Normalizing fills a flow kind's defaults from its `type`, so this is a node with `data` missing or
@@ -1121,6 +1156,13 @@ export function deserialize(text: string): {
   const badNumber = badPoolNumber(graph.nodes)
   if (badNumber) {
     throw new GraphFileError('bad-number', `The Pool "${badNumber.id}" has ${badNumber.field === 'initial' ? 'a starting amount' : 'a capacity'} that is not a finite number.`, undefined, undefined, undefined, badNumber)
+  }
+  // #839 / #849 (reviewer's decision, 2026-12-11) — a connection's delay that is
+  // not a finite number, or a flow that is not text, refuses the document
+  // whole, naming the connection and the field (`badEdgeValue` above). No value
+  // is put in its place, the same as a Pool's numbers (#829).
+  if (badEdge) {
+    throw new GraphFileError('bad-edge-value', badEdge.field === 'delay' ? `The connection "${badEdge.id}" has a delay that is not a finite number.` : `The connection "${badEdge.id}" has a flow that is not text.`, undefined, undefined, undefined, undefined, badEdge)
   }
   // #645 (owner's decision, 2026-12-02) — a state connection in a mode this
   // version does not read (the retired `node`, or anything else) refuses the
