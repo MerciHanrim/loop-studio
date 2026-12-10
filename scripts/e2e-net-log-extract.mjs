@@ -4,7 +4,8 @@
 // URL of the job and stay on the runner. What a line may hold is decided in net-log-connects.mjs (`checkRecord`): a
 // record that does not pass is not written, only counted.
 //
-// The job log gets the sizes (each log, all of them, the disk they are on) and the WebSocket requests that failed.
+// The job log gets the sizes (each log, all of them, the disk they are on), the WebSocket requests that failed, each
+// failed TCP connect with the requests it can be tied to, and the step's own time, peak memory and output bytes.
 //   node scripts/e2e-net-log-extract.mjs <logDir> <outFile>
 import { createReadStream, existsSync, readdirSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -57,6 +58,15 @@ for (const name of names) {
     const attempts = record.attempts.map((a) => `${a.address} +${a.startMs} ms, ${a.ms ?? '?'} ms, os ${a.osError ?? '-'}, ${a.netError ?? 'ok'}`).join(' | ')
     console.log(`  WebSocket request failed: ${new Date(record.t).toISOString()} port ${record.port ?? '-'}, ${record.ms ?? '?'} ms, ${record.result ?? 'no end'}; attempts: ${attempts || 'none recorded'}`)
   }
+  // each failed TCP connect with the requests it can be tied to (`owner`, see net-log-connects.mjs); with two or
+  // more candidates the line lists what they are, not which one it was
+  const failed = records.filter((r) => r.kind === 'connect-failed' && checkRecord(r).length === 0)
+  for (const r of failed.slice(0, 20)) {
+    const o = r.owner
+    const who = o.candidates === 0 ? 'no request' : `${o.candidates} candidate request(s): ${o.candidateSchemes.join('/')} ${o.candidatePaths.join('/')}, dev server port ${o.candidateSamePort.map((v) => (v ? 'yes' : 'no')).join('/')}, their own final result ${o.candidateFinalResults.join('/')}`
+    console.log(`  TCP connect failed: ${new Date(r.t).toISOString()} ${r.address}, ${r.ms ?? '?'} ms, os ${r.osError ?? '-'}, ${r.netError ?? '-'}; link ${o.link}, ${who}`)
+  }
+  if (failed.length > 20) console.log(`  … and ${failed.length - 20} more failed TCP connects (all in the extract file)`)
 }
 
 let disk = { free: null, size: null }
@@ -67,8 +77,11 @@ try {
   disk = { free: null, size: null }
 }
 keep({ kind: 'run', files: names.length, bytes: total, diskFreeBytes: disk.free, diskSizeBytes: disk.size, extractMs: Date.now() - started })
-writeFileSync(outFile, out.length ? out.join('\n') + '\n' : '')
+const text = out.length ? out.join('\n') + '\n' : ''
+writeFileSync(outFile, text)
+// the step's own cost: its peak resident memory (the process's maxRSS) and the size of the file it uploads
+const peak = process.resourceUsage().maxRSS * 1024
 console.log(
   `network logs: ${names.length} file(s), ${mb(total)} in all; disk free after the tests ${disk.free === null ? 'unknown' : mb(disk.free)} of ${disk.size === null ? 'unknown' : mb(disk.size)}; ` +
-    `extract: ${out.length} lines, ${rejected} records not written, ${Date.now() - started} ms`,
+    `extract: ${out.length} lines, ${Buffer.byteLength(text)} bytes, ${rejected} records not written, ${Date.now() - started} ms, peak memory ${mb(peak)}`,
 )
