@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { checkRecord, createExtractor, fileLabel, loopbackAddress } from './net-log-connects.mjs'
+import { checkRecord, createExtractor, fileLabel, loopbackAddress, urlClass } from './net-log-connects.mjs'
 
 // Issue #789 (third diagnostic) - what is kept of Chromium's network log: kinds, numbers, booleans, error names and
 // literal loopback addresses. Every log below carries text that must never reach the output: a token, a path, a
@@ -22,6 +22,11 @@ const T = {
   TCP_CONNECT_ATTEMPT: 31,
   SOCKET_BYTES_RECEIVED: 40,
   HTTP_TRANSACTION_READ_BODY: 41,
+  HTTP_STREAM_JOB: 181,
+  HTTP_STREAM_JOB_CONTROLLER: 194,
+  TCP_CLIENT_SOCKET_POOL_REQUESTED_SOCKET: 121,
+  SOCKET_POOL: 117,
+  SOCKET_POOL_CONNECT_JOB_CREATED: 123,
 }
 const S = { URL_REQUEST: 1, TRANSPORT_CONNECT_JOB: 6, SOCKET: 10, HTTP_STREAM_JOB: 17, HTTP_STREAM_JOB_CONTROLLER: 32 }
 const BEGIN = 1
@@ -133,7 +138,20 @@ describe('createExtractor', () => {
       ['[::1]:5173', 1000, 2013, 10061, 'ERR_CONNECTION_REFUSED'],
       ['127.0.0.1:5173', 1302, 2018, 10061, 'ERR_CONNECTION_REFUSED'],
     ])
-    expect(summary).toEqual({ kind: 'summary', file: NAME, lines: REFUSED.length, unreadable: 0, websocketRequests: 1, websocketFailed: 1, connects: 2, connectsFailed: 2 })
+    // both connects belong to the connect job the WebSocket's stream job is bound to; the request has no end here
+    const owner = { link: 'bound', candidates: 1, candidateSchemes: ['ws'], candidatePaths: ['websocket'], candidateFinalResults: ['not-ended'] }
+    expect(records.filter((r) => r.kind === 'connect-failed').map((r) => r.owner)).toEqual([owner, owner])
+    expect(summary).toEqual({
+      kind: 'summary',
+      file: NAME,
+      lines: REFUSED.length,
+      unreadable: 0,
+      websocketRequests: 1,
+      websocketFailed: 1,
+      connects: 2,
+      connectsFailed: 2,
+      connectsNotTraced: 0,
+    })
   })
 
   it('an accepted WebSocket request: one attempt, no error, and no failed connect', () => {
@@ -147,8 +165,11 @@ describe('createExtractor', () => {
 
   it('a request that is not a WebSocket leaves no record; its failed connect to another machine is kept as `other`', () => {
     const { records, summary } = extract([...HEAD, ...MODULE])
-    expect(records).toEqual([{ kind: 'connect-failed', file: NAME, t: OFFSET + 5002, address: 'other', ms: 498, osError: 10065, netError: 'ERR_ADDRESS_UNREACHABLE' }])
+    // nothing binds that connect job to a stream job: the walk stops, and the summary counts it
+    const owner = { link: 'not-traced', candidates: 0, candidateSchemes: [], candidatePaths: [], candidateFinalResults: [] }
+    expect(records).toEqual([{ kind: 'connect-failed', file: NAME, t: OFFSET + 5002, address: 'other', ms: 498, osError: 10065, netError: 'ERR_ADDRESS_UNREACHABLE', owner }])
     expect(summary.websocketRequests).toBe(0)
+    expect(summary.connectsNotTraced).toBe(1)
   })
 
   it('a WebSocket request to another machine: counted, with its attempt as `other` and nothing of its URL', () => {
@@ -194,7 +215,148 @@ describe('createExtractor', () => {
     const { records, summary, constantsRead } = extract(['<html>', 'ws://localhost:5173/?token=abc123'], 'C:/Users/someone/notes.json')
     expect(constantsRead).toBe(false)
     expect(records).toEqual([])
-    expect(summary).toEqual({ kind: 'summary', file: 'other', lines: 0, unreadable: 0, websocketRequests: 0, websocketFailed: 0, connects: 0, connectsFailed: 0 })
+    expect(summary).toEqual({ kind: 'summary', file: 'other', lines: 0, unreadable: 0, websocketRequests: 0, websocketFailed: 0, connects: 0, connectsFailed: 0, connectsNotTraced: 0 })
+  })
+})
+
+// ── the owner of a failed connect: which requests it can be tied to, as classes only ──────────────────────────────
+// A page's requests as the dev server serves them, each with a stream job that waits in the pool for a socket of
+// its group. The URLs, the socket groups and the host carry text that must never reach the output.
+const GROUP = 'pm/http://localhost:5173/SECRET'
+/** one URL request, its controller and stream job waiting from `time` to `time + wait`; ids `base` … `base + 2` */
+function request(base, time, url, { wait = 2400, final, group = GROUP, preconnect = false } = {}) {
+  const req = [base, S.URL_REQUEST]
+  const controller = [base + 1, S.HTTP_STREAM_JOB_CONTROLLER]
+  const job = [base + 2, S.HTTP_STREAM_JOB]
+  const lines = [
+    event(controller, T.HTTP_STREAM_JOB_CONTROLLER, BEGIN, time, { is_preconnect: preconnect, url }),
+    event(controller, T.HTTP_STREAM_REQUEST_STARTED_JOB, NONE, time, dep(job[0], job[1])),
+    event(job, T.TCP_CLIENT_SOCKET_POOL_REQUESTED_SOCKET, NONE, time, { group_id: group }),
+    event(job, T.SOCKET_POOL, BEGIN, time),
+    event(job, T.SOCKET_POOL, END, time + wait),
+  ]
+  if (!preconnect) {
+    lines.unshift(event(req, T.REQUEST_ALIVE, BEGIN, time, { url }), event(req, T.HTTP_STREAM_JOB_CONTROLLER_BOUND, NONE, time, dep(controller[0], controller[1])))
+    if (final !== undefined) lines.push(event(req, T.REQUEST_ALIVE, END, time + wait + 1, final === 'ok' ? undefined : { net_error: final }))
+  }
+  return { lines, job }
+}
+/** a connect job (`base`) with one refused attempt (socket `base + 1`), bound to `boundTo` stream jobs or a backup */
+function connect(base, time, address, { boundTo = [], backup = false, group = GROUP, os = 10055 } = {}) {
+  const job = [base, S.TRANSPORT_CONNECT_JOB]
+  const socket = [base + 1, S.SOCKET]
+  return [
+    event(job, T.SOCKET_POOL_CONNECT_JOB_CREATED, NONE, time, { backup_job: backup, group_id: group }),
+    ...boundTo.map((s) => event(s, T.SOCKET_POOL_BOUND_TO_CONNECT_JOB, NONE, time, dep(base, S.TRANSPORT_CONNECT_JOB))),
+    event(job, T.TRANSPORT_CONNECT_JOB_CONNECT_ATTEMPT, NONE, time, { address, ...dep(socket[0], socket[1]) }),
+    event(socket, T.TCP_CONNECT_ATTEMPT, BEGIN, time, { address }),
+    event(socket, T.TCP_CONNECT_ATTEMPT, END, time + 1, { os_error: os }),
+    event(socket, T.TCP_CONNECT, END, time + 1, { net_error: -102 }),
+  ]
+}
+const ownerOfFailed = (lines) => extract([...HEAD, ...lines]).records.filter((r) => r.kind === 'connect-failed').map((r) => r.owner)
+
+describe('the owner of a failed connect', () => {
+  const MAIN = request(1000, 100, 'http://localhost:5173/src/SECRET/main.tsx?v=abc123&token=abc123SECRET', { final: 'ok' })
+  const DEP = request(1010, 110, 'http://localhost:5173/node_modules/.vite/deps/SECRET.js?v=abc123', { final: -102 })
+  const ICON = request(1020, 120, 'http://localhost:5173/SECRET/icon.svg', { final: 'ok', group: 'http://localhost:5173' })
+  const PAGE = request(1030, 130, 'http://localhost:5173/?token=abc123SECRET')
+
+  it('a connect job the log binds to a request: link `bound`, one candidate, its classes and its OWN final result', () => {
+    expect(ownerOfFailed([...MAIN.lines, ...connect(2000, 101, '[::1]:5173', { boundTo: [MAIN.job] })])).toEqual([
+      { link: 'bound', candidates: 1, candidateSchemes: ['http'], candidatePaths: ['src-module'], candidateFinalResults: ['ok'] },
+    ])
+  })
+
+  it('a backup connect job: link `group-waiting`; two requests of its group were waiting, so both are listed and neither is named', () => {
+    const lines = [...MAIN.lines, ...DEP.lines, ...ICON.lines, ...connect(2010, 400, '[::1]:5173', { backup: true })]
+    expect(ownerOfFailed(lines)).toEqual([
+      // ICON waits in another group: not a candidate
+      { link: 'group-waiting', candidates: 2, candidateSchemes: ['http'], candidatePaths: ['dependency', 'src-module'], candidateFinalResults: ['ERR_CONNECTION_REFUSED', 'ok'] },
+    ])
+  })
+
+  it('a backup job counts only the requests waiting when it was created', () => {
+    const early = request(1040, 10, 'http://localhost:5173/src/a.ts', { wait: 50, final: 'ok' })
+    const late = request(1050, 900, 'http://localhost:5173/src/b.ts', { final: 'ok' })
+    expect(ownerOfFailed([...early.lines, ...MAIN.lines, ...late.lines, ...connect(2020, 400, '127.0.0.1:5173', { backup: true })])).toEqual([
+      { link: 'group-waiting', candidates: 1, candidateSchemes: ['http'], candidatePaths: ['src-module'], candidateFinalResults: ['ok'] },
+    ])
+  })
+
+  it('a request that never ended is `not-ended`; the page itself is `root`', () => {
+    expect(ownerOfFailed([...PAGE.lines, ...connect(2030, 131, '[::1]:5173', { boundTo: [PAGE.job] })])[0]).toMatchObject({ candidatePaths: ['root'], candidateFinalResults: ['not-ended'] })
+  })
+
+  it('a stream job made for a preconnect: link `preconnect`, no request', () => {
+    const pre = request(1060, 50, 'http://localhost:5173/', { preconnect: true })
+    expect(ownerOfFailed([...pre.lines, ...connect(2040, 51, '[::1]:5173', { boundTo: [pre.job] })])).toEqual([
+      { link: 'preconnect', candidates: 0, candidateSchemes: [], candidatePaths: [], candidateFinalResults: [] },
+    ])
+  })
+
+  it('where the walk stops, `not-traced`, and the summary counts it', () => {
+    // a backup job with no request waiting in its group, and a connect job nothing names
+    const lines = [...ICON.lines, ...connect(2050, 400, '[::1]:5173', { backup: true }), ...connect(2060, 500, '[::1]:5173')]
+    const { records, summary } = extract([...HEAD, ...lines])
+    expect(records.map((r) => r.owner.link)).toEqual(['not-traced', 'not-traced'])
+    expect(summary).toMatchObject({ connectsFailed: 2, connectsNotTraced: 2 })
+  })
+
+  it('no URL, path, query, token, host or socket group reaches the output, and every record passes the rule', () => {
+    const lines = [...MAIN.lines, ...DEP.lines, ...ICON.lines, ...PAGE.lines, ...connect(2000, 101, '[::1]:5173', { boundTo: [MAIN.job] }), ...connect(2010, 400, '[::1]:5173', { backup: true })]
+    const { records, summary } = extract([...HEAD, ...lines])
+    expect(records).toHaveLength(2)
+    // `http` is a scheme class here, so the URL check looks for `http:` instead
+    const planted = [...SECRETS.filter((s) => s !== 'http'), 'http:', '//', 'pm/', 'node_modules', '.vite', 'deps', 'main', 'icon', '.svg', '5173/']
+    for (const value of [records, summary]) expect(planted.filter((s) => JSON.stringify(value).includes(s))).toEqual([])
+    for (const r of records) expect(checkRecord(r)).toEqual([])
+  })
+
+  it('the rule refuses an owner with a value outside its classes', () => {
+    const [failed] = extract([...HEAD, ...MAIN.lines, ...connect(2000, 101, '[::1]:5173', { boundTo: [MAIN.job] })]).records
+    const bad = [
+      { ...failed.owner, link: 'the main request' },
+      { ...failed.owner, candidates: '1' },
+      { ...failed.owner, candidates: -1 },
+      { ...failed.owner, candidateSchemes: ['http://localhost:5173'] },
+      { ...failed.owner, candidatePaths: ['/src/SECRET/main.tsx'] },
+      { ...failed.owner, candidatePaths: ['src-module', 'src-module'] },
+      { ...failed.owner, candidatePaths: 'src-module' },
+      { ...failed.owner, candidateFinalResults: ['refused by SECRET'] },
+      { ...failed.owner, candidateFinalResults: [null] },
+      { ...failed.owner, url: 'http://localhost:5173/src/SECRET/main.tsx' },
+      null,
+    ]
+    for (const owner of bad) {
+      const problems = checkRecord({ ...failed, owner })
+      expect(problems).toEqual(['value not allowed: owner'])
+      expect(leaks(problems)).toEqual([])
+    }
+    const { owner: _, ...noOwner } = failed
+    expect(checkRecord(noOwner)).toEqual(['key missing: owner'])
+  })
+})
+
+describe('urlClass', () => {
+  it('reduces a URL to its scheme and a path class', () => {
+    const cases = [
+      ['http://localhost:5173/', 'http', 'root'],
+      ['http://localhost:5173/index.html?x=1', 'http', 'root'],
+      ['http://localhost:5173/@vite/client', 'http', 'vite-client'],
+      ['http://localhost:5173/@id/__x00__virtual', 'http', 'vite-internal'],
+      ['http://localhost:5173/@fs/C:/Users/someone/x.ts', 'http', 'vite-internal'],
+      ['http://localhost:5173/@react-refresh', 'http', 'vite-internal'],
+      ['http://localhost:5173/node_modules/.vite/deps/react.js?v=1', 'http', 'dependency'],
+      ['http://localhost:5173/src/main.tsx', 'http', 'src-module'],
+      ['http://localhost:5173/fonts/x.woff2', 'http', 'asset'],
+      ['http://localhost:5173/api/data?token=abc', 'http', 'other'],
+      ['ws://localhost:5173/?token=abc', 'ws', 'websocket'],
+      ['data:text/plain,SECRET', 'other', 'other'],
+      ['not a url', 'other', 'other'],
+      [undefined, 'other', 'other'],
+    ]
+    for (const [url, scheme, path] of cases) expect(urlClass(url), String(url)).toEqual({ scheme, path })
   })
 })
 
