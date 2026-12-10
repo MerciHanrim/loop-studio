@@ -287,6 +287,7 @@ const ui = {
   'import.error.badTimetableWhole': '時間表 {table} 無法讀取：某個欄位缺少或無效。',
   'import.error.badRunRule': '{node} 的運轉規則無法讀取：某個欄位缺少或無效。',
   'import.error.badStateMode': '連線 {edge} 使用的模式 {mode} 不受 Loop Studio 支援，因此未開啟此圖。',
+  'import.error.badEdgeFlow': '連線 {edge} 的流量無法被 Loop Studio 讀取，因此未開啟此圖。',
   'import.error.badNode': '此檔案中的某個節點缺少 id、位置或資料。',
   'import.structuralWarning': '這張圖有結構問題，下列連線被忽略：\n{detail}',
   'import.modelLayerUnreadable': '這個檔案的模型層內容無法讀取（{detail}），它的專案資料已被忽略。',

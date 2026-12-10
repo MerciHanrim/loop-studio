@@ -287,6 +287,7 @@ const ui = {
   'import.error.badTimetableWhole': '시간표를 읽을 수 없어요 ({table}). 항목이 빠졌거나 올바르지 않습니다.',
   'import.error.badRunRule': '가동 규칙을 읽을 수 없어요 ({node}). 항목이 빠졌거나 올바르지 않습니다.',
   'import.error.badStateMode': '연결 {edge}의 모드 {mode}는 Loop Studio에서 지원하지 않아 이 다이어그램을 열지 않았습니다.',
+  'import.error.badEdgeFlow': '연결 {edge}의 흐름을 Loop Studio에서 읽을 수 없어 이 다이어그램을 열지 않았습니다.',
   'import.error.badNode': '이 파일의 노드에 id, 위치 또는 데이터가 없습니다.',
   'import.structuralWarning': '이 그래프에는 구조 문제가 있어 해당 연결은 무시됩니다:\n{detail}',
   'import.modelLayerUnreadable': '이 파일의 모델 계층 내용을 읽을 수 없어 ({detail}) 프로젝트 데이터는 무시했습니다.',

@@ -297,6 +297,7 @@ const ui = {
   'import.error.badTimetableWhole': 'La table horaire {table} a été refusée : un de ses champs manque ou n’est pas valide.',
   'import.error.badRunRule': 'La règle de marche de {node} a été refusée : un de ses champs manque ou n’est pas valide.',
   'import.error.badStateMode': 'La connexion {edge} a le mode {mode}, que Loop Studio ne prend pas en charge : ce schéma n’a donc pas été ouvert.',
+  'import.error.badEdgeFlow': 'La connexion {edge} a un flux que Loop Studio ne peut pas lire : ce schéma n’a donc pas été ouvert.',
   'import.error.badNode': 'Un nœud de ce fichier n’a pas d’identifiant, pas de position ou pas de données.',
   'import.structuralWarning':
     'Ce graphe présente des problèmes de structure et ces connexions sont ignorées :\n{detail}',

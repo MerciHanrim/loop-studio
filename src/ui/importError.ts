@@ -1,4 +1,4 @@
-import { GraphFileError, type BadPoolNumber, type GraphFileErrorCode } from '../model/serialize'
+import { GraphFileError, type BadEdgeValue, type BadPoolNumber, type GraphFileErrorCode } from '../model/serialize'
 import type { MessageKey } from '../i18n'
 import { isolateAuto } from '../i18n/bidiIsolate'
 
@@ -19,6 +19,16 @@ const KEY: Record<GraphFileErrorCode, MessageKey> = {
   'bad-state-mode': 'import.error.badStateMode',
   // always thrown with its Pool and field (`badPoolNumberMessage` below); this is the table's entry only
   'bad-number': 'content.problem.nonFiniteNodeInitial',
+  // always thrown with its connection and field (`badEdgeValueMessage` below); this is the table's entry only
+  'bad-edge-value': 'import.error.badEdgeFlow',
+}
+
+/** #839 / #849 — a connection's delay that is not a finite number (the sentence
+ *  a revision export already uses for the same value), or a flow that is not
+ *  text. The connection's id is free text from the file, isolated. */
+export function badEdgeValueMessage(v: BadEdgeValue, t: (key: MessageKey, params?: Record<string, string | number>) => string): string {
+  if (v.field === 'delay') return t('content.problem.nonFiniteEdgeDelay', { edge: isolateAuto(v.id) })
+  return t('import.error.badEdgeFlow', { edge: isolateAuto(v.id) })
 }
 
 /** #829 — a Pool's starting amount or capacity that is not a finite number: the
@@ -43,6 +53,7 @@ export function importErrorMessage(err: unknown, t: (key: MessageKey, params?: R
   if (err instanceof GraphFileError && err.stage !== undefined) return t('import.error.badRunRule', { node: isolateAuto(err.stage) })
   if (err instanceof GraphFileError && err.edge) return badStateModeMessage(err.edge, t)
   if (err instanceof GraphFileError && err.number) return badPoolNumberMessage(err.number, t)
+  if (err instanceof GraphFileError && err.edgeValue) return badEdgeValueMessage(err.edgeValue, t)
   if (err instanceof GraphFileError) return t(KEY[err.code])
   if (err instanceof Error && err.message) return err.message
   return t('import.readError')

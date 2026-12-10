@@ -290,6 +290,7 @@ const ui = {
   'import.error.badTimetableWhole': 'Timetable {table} was refused: one of its fields is missing or not valid.',
   'import.error.badRunRule': 'The run rule on {node} was refused: one of its fields is missing or not valid.',
   'import.error.badStateMode': 'The connection {edge} has the mode {mode}, which Loop Studio does not support, so this diagram was not opened.',
+  'import.error.badEdgeFlow': 'The connection {edge} has a flow that Loop Studio cannot read, so this diagram was not opened.',
   'import.error.badNode': 'A node in this file has no id, no position or no data.',
   'import.structuralWarning': 'This graph has structural problems and those connections are ignored:\n{detail}',
   'import.modelLayerUnreadable': "This file's model-layer content is not readable ({detail}); its project data was ignored.",
