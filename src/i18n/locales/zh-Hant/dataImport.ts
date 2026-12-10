@@ -226,6 +226,8 @@ const dataImport = {
   'import.menu.guide': '如何準備試算表…',
   'import.refresh.manageTitle': '管理試算表連結',
   'import.refresh.orphans': '指向不在這份文件中的表格的參數：{count} 個',
+  'import.review.unlinkedSameName': '指向不在這份文件中的表格、且列的主鍵和名稱與這次匯入所建參數相同的參數：{count} 個。這次匯入可能會產生同名參數。這些參數不會與這次匯入連結；「重新整理或管理已匯入的表格」中列出了它們。',
+  'import.review.unlinkedKeyOnly': '指向不在這份文件中的表格、且列的主鍵與這次匯入所建參數相同的參數：{count} 個。它們不會與這次匯入連結；「重新整理或管理已匯入的表格」中列出了它們。',
   'import.refresh.orphansNote': '它們的數值保持不變。它們不會與之後匯入的表格連結，即使名稱相同。',
   'import.refresh.noBindings': '還沒有連結任何試算表表格。',
   'import.refresh.rowCount': '{n, plural, other {# 列}}',

@@ -4,9 +4,9 @@
   "$limit": "This manifest defends the call sites listed here, exactly and in both directions. It does NOT by itself discover a NEW ICU argument that starts carrying a user value later — that half is `scripts/check-icu-arguments.mjs`, which enumerates EVERY ICU argument in shipped source and refuses one that is neither mechanically classifiable nor dispositioned. The two together close the population; neither alone does. `scripts/content-direction.json` still carries the original unbounded limit, because a new text-rendering ELEMENT is a different question and only a census finds that.",
   "$history": "PR B recorded 11 decision rows and deferred them. C3.5 re-ran the population from the TypeScript type checker — 205 ICU arguments — and found 27 more that carry user or technical values: 8 in its first pass (the unrecognized-column header and the five `import.loc.*` calls) and 19 that its first pass only RECORDED as open. All 27 are implemented here, so no row of the disposition manifest is classed `auto`, `ltr` or `per-fragment` any more. #644 removed one of them, the activator hint's `@id` branches, which were never reached: its argument is now a plain number, so 26 remain.",
   "totals": {
-    "rows": 173,
-    "obligations": 96,
-    "callSites": 196
+    "rows": 179,
+    "obligations": 100,
+    "callSites": 202
   },
   "rowsBySource": {
     "pr-b-census": 11,
@@ -35,7 +35,8 @@
     "issue-829": 2,
     "issue-839-849": 2,
     "issue-843": 4,
-    "issue-853": 1
+    "issue-853": 1,
+    "issue-855": 6
   },
   "obligations": [
     {
@@ -3171,6 +3172,110 @@
           ],
           "args": [
             "table"
+          ],
+          "kind": "auto"
+        }
+      ]
+    },
+    {
+      "id": "review-data-imports-line",
+      "rows": [
+        "issue-855 ReviewOverlay.tsx review.hunk.dataImportsBrings {names}",
+        "issue-855 ReviewOverlay.tsx review.hunk.dataImportsChanges {names}",
+        "issue-855 ReviewOverlay.tsx review.hunk.dataImportsRemoves {names}"
+      ],
+      "file": "src/components/ReviewOverlay.tsx",
+      "enclosing": "DataImportsHunkRow",
+      "carries": "the names of the imported tables a proposal's tables line brings in, changes and would remove, joined with commas, in the imported-tables line of 'choose changes' (issue #855, SEMANTICS-R8.md §R8-6)",
+      "why": "A table name is free user text of any direction, written inside one translated sentence; the list is isolated as a whole with `auto`, as the kinds and timetables lines are.",
+      "sites": [
+        {
+          "keys": [
+            "review.hunk.dataImportsBrings"
+          ],
+          "args": [
+            "names"
+          ],
+          "kind": "auto"
+        },
+        {
+          "keys": [
+            "review.hunk.dataImportsChanges"
+          ],
+          "args": [
+            "names"
+          ],
+          "kind": "auto"
+        },
+        {
+          "keys": [
+            "review.hunk.dataImportsRemoves"
+          ],
+          "args": [
+            "names"
+          ],
+          "kind": "auto"
+        }
+      ]
+    },
+    {
+      "id": "review-needs-table-tag",
+      "rows": [
+        "issue-855 ReviewOverlay.tsx review.hunk.needsTable {name}"
+      ],
+      "file": "src/components/ReviewOverlay.tsx",
+      "enclosing": "HunkRow",
+      "carries": "the name of the imported table a Parameter line of 'choose changes' depends on (issue #855)",
+      "why": "A table name is free user text of any direction, written inside one translated phrase.",
+      "sites": [
+        {
+          "keys": [
+            "review.hunk.needsTable"
+          ],
+          "args": [
+            "name"
+          ],
+          "kind": "auto"
+        }
+      ]
+    },
+    {
+      "id": "review-needs-tables-notice",
+      "rows": [
+        "issue-855 ReviewOverlay.tsx review.err.needsTables {names} (notice)"
+      ],
+      "file": "src/components/ReviewOverlay.tsx",
+      "enclosing": "ReviewDialog",
+      "carries": "the names of the imported tables that the Parameters chosen in 'choose changes' need and that are not taken, joined with commas, in the notice shown before Apply (issue #855)",
+      "why": "Table names are free user text of any direction, inside one translated sentence; the list is isolated as a whole with `auto`.",
+      "sites": [
+        {
+          "keys": [
+            "review.err.needsTables"
+          ],
+          "args": [
+            "names"
+          ],
+          "kind": "auto"
+        }
+      ]
+    },
+    {
+      "id": "review-needs-tables-refusal",
+      "rows": [
+        "issue-855 ReviewOverlay.tsx review.err.needsTables {names} (refusal)"
+      ],
+      "file": "src/components/ReviewOverlay.tsx",
+      "enclosing": "ReviewDialog>doApplySelected",
+      "carries": "the same table names, in the sentence shown when the store itself refuses the Apply (issue #855: `needsTables` of the `invalid-selection` result)",
+      "why": "Table names are free user text of any direction, inside one translated sentence; the list is isolated as a whole with `auto`.",
+      "sites": [
+        {
+          "keys": [
+            "review.err.needsTables"
+          ],
+          "args": [
+            "names"
           ],
           "kind": "auto"
         }

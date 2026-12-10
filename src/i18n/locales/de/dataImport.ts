@@ -248,6 +248,8 @@ const dataImport = {
   'import.menu.guide': 'Ein Tabellenblatt vorbereiten…',
   'import.refresh.manageTitle': 'Verknüpfungen mit Tabellenblättern verwalten',
   'import.refresh.orphans': 'Parameter, die auf eine Tabelle verweisen, die nicht in diesem Dokument ist: {count}',
+  'import.review.unlinkedSameName': 'Parameter, die auf eine Tabelle verweisen, die nicht in diesem Dokument ist, und denselben Zeilenschlüssel und Namen haben wie einer, den dieser Import anlegt: {count}. Dieser Import kann Parameter mit denselben Namen anlegen. Nichts verbindet jene mit diesem Import; „Importierte Tabellen aktualisieren oder verwalten“ listet sie auf.',
+  'import.review.unlinkedKeyOnly': 'Parameter, die auf eine Tabelle verweisen, die nicht in diesem Dokument ist, und denselben Zeilenschlüssel haben wie einer, den dieser Import anlegt: {count}. Nichts verbindet sie mit diesem Import; „Importierte Tabellen aktualisieren oder verwalten“ listet sie auf.',
   'import.refresh.orphansNote': 'Ihre Werte bleiben erhalten. Sie werden mit keiner später importierten Tabelle verknüpft, auch nicht mit einer gleichnamigen.',
   'import.refresh.noBindings': 'Noch keine Tabellen aus Tabellenblättern verknüpft.',
   'import.refresh.rowCount': '{n, plural, one {# Zeile} other {# Zeilen}}',

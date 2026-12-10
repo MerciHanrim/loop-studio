@@ -92,6 +92,35 @@ export function referencesWithoutTable(tables: readonly TableWithColumns[]): Tab
   return foreignKeyColumns(tables, (id) => !held.has(id))
 }
 
+/** #855 — how the Parameters an import will make relate to the ones that name a
+ *  table the document does not hold. `made` gives each new Parameter's row key and
+ *  name. `sameName` counts the old ones that share a new one's row key AND still
+ *  carry the same automatic name (`labelAutoComposed`): the diagram may then hold
+ *  two Parameters of that name. `keyOnly` counts the other old ones that share a
+ *  row key, whose names cannot be compared (renamed by hand, or named otherwise):
+ *  all that can be said is that they stay unlinked. A match is never proof that
+ *  both came from the same source table, so neither count claims it. */
+export function unlinkedAgainstImport(
+  nodes: readonly LoopNode[],
+  tables: readonly { readonly sourceTableId: string }[],
+  made: readonly { readonly sourceKey: string; readonly label: string }[],
+): { sameName: number; keyOnly: number } {
+  const held = new Set(tables.map((t) => t.sourceTableId))
+  const keys = new Set(made.map((m) => m.sourceKey))
+  const names = new Set(made.map((m) => `${m.sourceKey}\u0000${m.label}`))
+  let sameName = 0
+  let keyOnly = 0
+  for (const n of nodes) {
+    const id = sourceTableOf(n)
+    if (id === undefined || held.has(id) || n.data.kind !== 'parameter') continue
+    const key = n.data.sourceKey
+    if (typeof key !== 'string' || !keys.has(key)) continue
+    if (n.data.labelAutoComposed === true && names.has(`${key}\u0000${n.data.label}`)) sameName += 1
+    else keyOnly += 1
+  }
+  return { sameName, keyOnly }
+}
+
 /** the Parameters that name a table the document does not hold, in node order */
 export function parametersWithoutTable(nodes: readonly LoopNode[], tables: readonly { readonly sourceTableId: string }[]): ParameterRef[] {
   const held = new Set(tables.map((t) => t.sourceTableId))

@@ -961,3 +961,41 @@ describe('Apply / Open-as-document and the model-semantics version (§M2-1)', ()
     expect(useGraphStore.getState().modelVersion).toBe(1)
   })
 })
+
+describe('#855 — a chosen Apply never takes a Parameter without its imported table', () => {
+  it('the store path refuses the split with the table named, and the document is untouched', async () => {
+    promote()
+    const before = graphSig()
+    const res0 = useProjectStore.getState().planProposal({ now: 'p', mint })
+    if (!('text' in res0) || !res0.ok) throw new Error('proposal plan')
+    const f = JSON.parse(res0.text) as Record<string, unknown>
+    ;(f.nodes as unknown[]).push({
+      id: 'p_price',
+      type: 'parameter',
+      position: { x: 300, y: 0 },
+      data: { kind: 'parameter', label: 'Prices · r1 · Price', value: 10, sourceTableId: 'T', sourceKey: 'r1', sourceColumnId: 'price', labelAutoComposed: true },
+    })
+    f.dataImports = [
+      {
+        sourceTableId: 'T',
+        label: 'Prices',
+        columns: [
+          { sourceColumnId: 'key', role: 'key', header: 'Key' },
+          { sourceColumnId: 'price', role: 'number', header: 'Price' },
+        ],
+        rows: [{ sourceKey: 'r1', number: { price: 10 }, label: {}, foreignKey: {} }],
+      },
+    ]
+    ;(f.project as Record<string, unknown>).contentDigest = digestOfCanonical(
+      canonicalContent({ nodes: f.nodes as never, edges: f.edges as never, dataImports: f.dataImports as never }, { modelVersion: f.modelVersion as never }),
+    )
+    const p = await importProposal(JSON.stringify(f))
+    const res = applyPendingProposal(p, { selection: { accept: { p_price: true }, fieldChoices: {} } })
+    expect(res).toMatchObject({ ok: false, reason: 'invalid-selection', needsTables: { hunks: ['p_price'], tables: [{ id: 'T', label: 'Prices' }] } })
+    expect(graphSig()).toBe(before)
+    // taken with the tables line, both arrive
+    const ok = applyPendingProposal(p, { selection: { accept: { p_price: true }, fieldChoices: {}, dataImports: 'proposed' } })
+    expect(ok.ok).toBe(true)
+    expect(useGraphStore.getState().nodes.some((n) => n.id === 'p_price')).toBe(true)
+  })
+})

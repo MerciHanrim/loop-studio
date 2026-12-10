@@ -196,6 +196,8 @@ const dataImport = {
   'import.menu.guide': '表計算データの準備方法…',
   'import.refresh.manageTitle': '表計算データの連携を管理',
   'import.refresh.orphans': 'このドキュメントにないテーブルを参照しているパラメータ: {count}個',
+  'import.review.unlinkedSameName': 'このドキュメントにないテーブルを参照し、今回の読み込みで作られるパラメータと行のキーと名前が同じパラメータ: {count}個。今回の読み込みで同じ名前のパラメータができる可能性があります。それらは今回の読み込みとはつながりません。「読み込んだテーブルを更新・管理」に一覧があります。',
+  'import.review.unlinkedKeyOnly': 'このドキュメントにないテーブルを参照し、今回の読み込みで作られるパラメータと行のキーが同じパラメータ: {count}個。今回の読み込みとはつながりません。「読み込んだテーブルを更新・管理」に一覧があります。',
   'import.refresh.orphansNote': '値はそのまま残ります。あとで読み込んだテーブルには、同じ名前でも関連付けられません。',
   'import.refresh.noBindings': 'まだ連携済みのテーブルはありません。',
   'import.refresh.rowCount': '{n, plural, other {#行}}',

@@ -219,6 +219,8 @@ const dataImport = {
   'import.menu.guide': 'Een spreadsheet voorbereiden…',
   'import.refresh.manageTitle': 'Spreadsheetkoppelingen beheren',
   'import.refresh.orphans': 'Parameters die verwijzen naar een tabel die niet in dit document zit: {count}',
+  'import.review.unlinkedSameName': 'Parameters die verwijzen naar een tabel die niet in dit document zit en dezelfde rij-Sleutel en naam hebben als een parameter die deze import maakt: {count}. Deze import kan parameters met dezelfde namen maken. Niets koppelt die aan deze import; "Geïmporteerde tabellen vernieuwen of beheren" toont ze.',
+  'import.review.unlinkedKeyOnly': 'Parameters die verwijzen naar een tabel die niet in dit document zit en dezelfde rij-Sleutel hebben als een parameter die deze import maakt: {count}. Niets koppelt ze aan deze import; "Geïmporteerde tabellen vernieuwen of beheren" toont ze.',
   'import.refresh.orphansNote': 'Ze houden hun waarden. Niets koppelt ze aan een later geïmporteerde tabel, ook niet aan een met dezelfde naam.',
   'import.refresh.noBindings': 'Er zijn nog geen spreadsheettabellen gekoppeld.',
   'import.refresh.rowCount': '{n, plural, one {# rij} other {# rijen}}',

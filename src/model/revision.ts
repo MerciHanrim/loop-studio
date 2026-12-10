@@ -2107,7 +2107,90 @@ export type SelectiveApplyResult =
        *  accepted: the proposal's whole array (`[]` = none). */
       phases?: readonly DocPhase[]
     }
-  | { ok: false; reason: 'invalid-selection'; detail: string }
+  | {
+      ok: false
+      reason: 'invalid-selection'
+      detail: string
+      /** #855 — set when the refusal is a Parameter taken without the imported
+       *  table it depends on (`dataImportsDependents`): the hunks, and the
+       *  tables (id and label) the `dataImports` line would bring */
+      needsTables?: { hunks: string[]; tables: { id: string; label: string }[] }
+    }
+
+/** #855 — the fields of a Parameter `change` hunk that tie it to its imported row */
+const TABLE_BOUND_FIELDS: ReadonlySet<string> = new Set(['data.value', 'data.sourceTableId', 'data.sourceKey', 'data.sourceColumnId'])
+
+/**
+ * #855 — the node hunks that depend on the `dataImports` line (§R8-6), by hunk id,
+ * each with the `sourceTableId` it needs. Taking one without that line would leave
+ * a Parameter apart from its table:
+ *  - an `add` (or a `change` of a value or source field) of a Parameter whose
+ *    table the proposal holds and the document does not, or whose row the
+ *    document's table lacks (a proposal that imports a table);
+ *  - a `change` whose proposed value equals the proposal's row while the
+ *    document's row differs (a proposal that refreshes a table: the value would
+ *    differ from its stored row, which a refresh then treats as changed locally).
+ * A value the proposer tuned by hand (not the proposal's own row) depends on
+ * nothing. Empty when the plan has no `dataImports` line or it is a `noop`.
+ */
+export function dataImportsDependents(plan: ThreeWayPlan): Map<string, string> {
+  const out = new Map<string, string>()
+  const di = plan.dataImports
+  if (!di || di.verdict === 'noop') return out
+  const tableIn = (arr: DataImportsHunk['proposed'], id: string) => arr?.find((t) => t.sourceTableId === id) ?? null
+  for (const h of plan.hunks) {
+    if (h.elementType !== 'node' || !h.proposed || (h.kind !== 'add' && h.kind !== 'change')) continue
+    if (h.kind === 'change' && !(h.fields ?? []).some((f) => TABLE_BOUND_FIELDS.has(f.field))) continue
+    const d = ((h.proposed as { data?: unknown }).data ?? {}) as Record<string, unknown>
+    if (d.kind !== 'parameter' || typeof d.sourceTableId !== 'string') continue
+    const theirs = tableIn(di.proposed, d.sourceTableId)
+    if (!theirs) continue
+    const mine = tableIn(di.yours, d.sourceTableId)
+    if (!mine) {
+      out.set(h.id, d.sourceTableId)
+      continue
+    }
+    const theirRow = theirs.rows.find((r) => r.sourceKey === d.sourceKey)
+    if (!theirRow) continue
+    const myRow = mine.rows.find((r) => r.sourceKey === d.sourceKey)
+    if (!myRow) {
+      out.set(h.id, d.sourceTableId)
+      continue
+    }
+    const col = d.sourceColumnId
+    if (typeof col !== 'string' || !(col in theirRow.number)) continue
+    if (d.value === theirRow.number[col] && myRow.number[col] !== theirRow.number[col]) out.set(h.id, d.sourceTableId)
+  }
+  return out
+}
+
+/** #855 — whether `selection` takes hunk `h` in a way that ties it to its table:
+ *  an accepted `add`, or a `change` with a value or source field taken from the proposal */
+function takesTableBound(h: ProposalHunk, selection: HunkSelection): boolean {
+  if (h.kind === 'add') return selection.accept[h.id] === true
+  const fc = selection.fieldChoices[h.id] ?? {}
+  return (h.fields ?? []).some((f) => TABLE_BOUND_FIELDS.has(f.field) && fc[f.field] === 'proposed')
+}
+
+/** #855 — the hunks `selection` takes apart from the `dataImports` line they
+ *  depend on, with the tables they need; `null` when there are none (or the line
+ *  is taken). The Review dialog and `buildSelectiveApply` both use it. */
+export function tablesSplitBy(plan: ThreeWayPlan, selection: HunkSelection): { hunks: string[]; tables: { id: string; label: string }[] } | null {
+  if (selection.dataImports === 'proposed') return null
+  const deps = dataImportsDependents(plan)
+  if (deps.size === 0) return null
+  const hunks: string[] = []
+  const ids = new Set<string>()
+  for (const h of plan.hunks) {
+    const table = deps.get(h.id)
+    if (table === undefined || !takesTableBound(h, selection)) continue
+    hunks.push(h.id)
+    ids.add(table)
+  }
+  if (hunks.length === 0) return null
+  const label = (id: string) => plan.dataImports?.proposed?.find((t) => t.sourceTableId === id)?.label ?? id
+  return { hunks, tables: [...ids].map((id) => ({ id, label: label(id) })) }
+}
 
 /**
  * §R7.2 — `target content + accepted hunks`. Operates on the REAL editor graphs
@@ -2154,6 +2237,16 @@ export function buildSelectiveApply(input: {
       return bad(
         `Node ${h.id} can't be removed — edge ${h.blockedBy.join(', ')} points at it and the proposal offers no way to move or drop it. Keep the node.`,
       )
+    }
+  }
+  // #855 — a Parameter is never taken apart from the imported table it depends on
+  const split = tablesSplitBy(plan, selection)
+  if (split) {
+    return {
+      ok: false,
+      reason: 'invalid-selection',
+      detail: `Parameter ${split.hunks.join(', ')} needs the imported table ${split.tables.map((t) => t.label).join(', ')}. Take the imported tables with it, or leave it.`,
+      needsTables: split,
     }
   }
 

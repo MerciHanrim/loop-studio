@@ -481,6 +481,20 @@ Mirrors `SEMANTICS-R5.md §R5-6` (`frames`) exactly, substituting
 - `buildSelectiveApply`: `HunkSelection.dataImports` (`'proposed' |
   'yours'`) swaps in the proposal's WHOLE array (`[]` clears every record)
   or keeps the target's — never a per-entry merge, ever, same as `frames`.
+- **A Parameter is never taken apart from this hunk (#855).** A node hunk
+  depends on the `dataImports` hunk (`dataImportsDependents`) when it is an
+  `add`, or a `change` of `data.value` or a source field, of a Parameter whose
+  `sourceTableId` the proposal's array holds and either (a) the target's array
+  lacks that table or that row, or (b) the proposed value equals the proposal's
+  stored row while the target's stored row differs. A value the proposer tuned
+  by hand (not equal to the proposal's row) depends on nothing.
+  `buildSelectiveApply` refuses a selection that takes a dependent hunk without
+  `dataImports: 'proposed'` as `invalid-selection`, with a structured
+  `needsTables` part (the hunks, and the tables' ids and labels); every caller
+  goes through it. The Review dialog checks the same rule (`tablesSplitBy`)
+  before Apply, names the tables the line brings in, changes and removes, and
+  checks the line by default only when it is `clean` — a `conflict` line and
+  the hunks that depend on it start unchecked.
 
 ### R8-6.1 Per-field provenance changes on a `parameter` node
 
