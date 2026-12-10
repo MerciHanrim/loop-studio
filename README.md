@@ -158,7 +158,30 @@ Additional feature-specific design documents (localization, mobile, module
 system, large-graph readability, simulation playback, edge routing, data
 import, …) live under [`docs/`](docs/).
 
-## Latest — v0.34.1
+## Latest — v0.35.0
+
+Runs, files and saved work you can trust.
+
+- **Runs**: a flow the run cannot read as written, such as `1e3`, `-2` or a Parameter holding
+  a negative value, stops the run with the reason instead of running as 1
+- **Opening files**: a file with a number or a connection it cannot read is refused before it
+  opens, a diagram from before the layout grid opens where it was drawn, a spreadsheet that is
+  not UTF-8 is refused, and opening a file on the desktop asks before it replaces your diagram
+- **Saved work**: two open tabs no longer overwrite each other's diagram, Reset all and Delete
+  work data reach the other tabs, a full browser storage no longer loses changes without a
+  word, and an update asks before it loses unsaved changes
+- **Data import and refresh**: imported data stays within 20,000 rows a table and 64 tables,
+  a refresh says which Parameter names it will change, and both ask first when this browser
+  has no room to save; large imports pause less while you edit and select
+- **Project revisions**: applying chosen changes never brings in a Parameter without its
+  imported table, and a revision keeps the record of the proposal it applied
+- **Fields**: Escape cancels what you typed in number, unit, name and expression fields, a
+  value you cannot use is marked, and a half-typed value is no longer stored into the next
+  node you Shift+click
+- **Canvas and phone**: the notices at the top no longer cover the menus or each other, the
+  Delete key leaves what the Filter hides, and a double tap on Create link keeps the share link
+
+## v0.34.1
 
 Fixes to suggested frames, lines and notices.
 
@@ -213,26 +236,9 @@ Fixes to what is already there, on the phone and in the right-to-left and Japane
 - **Japanese text** is no longer drawn bold everywhere on a computer with Noto Sans JP installed
   in one weight only
 
-## v0.33.0
-
-Run engine fixes, documents that say when they cannot run, and a canvas that stays readable
-when zoomed out.
-
-- **Run engine fixes**: the losses, and the moves of more than was taken, found between Gates
-  and Converters with several feeds, in loops and with very small amounts
-- **A document that cannot run says so**: right after a reload and everywhere a run can start,
-  with its reason; a Monte Carlo run stays with the document it started on
-- **A coffee roasting batch** joins the Templates
-- **Readable when zoomed out**: zone names, the selected node's name and paths, and keyboard
-  focus stay visible at the overview
-- **The run row names the current phase**, and keeps its controls in place when a run ends
-- **Safer edits**: moving through the step length no longer declares one hour, a change of
-  kind counts as a change to the model, and Undo after a project revision export keeps the
-  revision
-- **Phone**: a selection no longer hides More and the canvas buttons, and Details opened from
-  the keyboard puts focus in its sheet
-
-See [`CHANGELOG.md`](CHANGELOG.md) for the full notes of these releases, v0.32.0
+See [`CHANGELOG.md`](CHANGELOG.md) for the full notes of these releases, v0.33.0 (run
+engine fixes, documents that say when they cannot run, and a canvas that stays readable when
+zoomed out), v0.32.0
 (timetables, run rules and units, shown in a seawater desalination process example, and a
 Timeline built for reading a run), v0.31.0 (eighteen
 languages again, clearer run buttons, and keyboard focus visible everywhere it was not),
