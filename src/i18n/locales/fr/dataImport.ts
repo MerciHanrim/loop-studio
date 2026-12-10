@@ -256,6 +256,8 @@ const dataImport = {
   'import.menu.guide': 'Comment préparer une feuille de calcul…',
   'import.refresh.manageTitle': 'Gérer les liaisons de feuille de calcul',
   'import.refresh.orphans': 'Paramètres renvoyant à un tableau absent de ce document : {count}',
+  'import.review.unlinkedSameName': 'Paramètres renvoyant à un tableau absent de ce document et ayant la même clé de ligne et le même nom qu’un paramètre créé par cet import : {count}. Cet import peut créer des paramètres portant les mêmes noms. Rien ne relie ceux-là à cet import ; « Actualiser ou gérer les tableaux importés » les liste.',
+  'import.review.unlinkedKeyOnly': 'Paramètres renvoyant à un tableau absent de ce document et ayant la même clé de ligne qu’un paramètre créé par cet import : {count}. Rien ne les relie à cet import ; « Actualiser ou gérer les tableaux importés » les liste.',
   'import.refresh.orphansNote': 'Leurs valeurs sont conservées. Rien ne les relie à un tableau importé plus tard, même s’il porte le même nom.',
   'import.refresh.noBindings': 'Aucun tableau de feuille de calcul n’est encore lié.',
   'import.refresh.rowCount': '{n, plural, one {# ligne} other {# lignes}}',

@@ -210,6 +210,8 @@ const dataImport = {
   'import.menu.guide': 'Cách chuẩn bị một bảng tính…',
   'import.refresh.manageTitle': 'Quản lý liên kết bảng tính',
   'import.refresh.orphans': 'Tham số trỏ đến một bảng không có trong tài liệu này: {count}',
+  'import.review.unlinkedSameName': 'Tham số trỏ đến một bảng không có trong tài liệu này và có cùng Khóa dòng và cùng tên với một tham số mà lần nhập này tạo: {count}. Lần nhập này có thể tạo các tham số trùng tên. Không có gì liên kết những tham số cũ đó với lần nhập này; “Làm mới hoặc quản lý bảng đã nhập” liệt kê chúng.',
+  'import.review.unlinkedKeyOnly': 'Tham số trỏ đến một bảng không có trong tài liệu này và có cùng Khóa dòng với một tham số mà lần nhập này tạo: {count}. Không có gì liên kết chúng với lần nhập này; “Làm mới hoặc quản lý bảng đã nhập” liệt kê chúng.',
   'import.refresh.orphansNote': 'Giá trị của chúng được giữ nguyên. Chúng không được liên kết với bảng nhập sau này, kể cả khi trùng tên.',
   'import.refresh.noBindings': 'Chưa có bảng tính nào được liên kết.',
   'import.refresh.rowCount': '{n, plural, other {# dòng}}',

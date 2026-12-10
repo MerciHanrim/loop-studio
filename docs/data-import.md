@@ -1388,6 +1388,19 @@ imported and that it is to be corrected in the diagram. A problem with nothing
 to name (an edge or position problem, an internal check) gets a general line
 that still points at the open diagram and guesses no cause.
 
+The wizard's last step also speaks of the Parameters that refer to a table
+not in the document (#855; see docs/storage-sessions.md for how they come
+about), but only when they relate to this import (`unlinkedAgainstImport` in
+`src/model/dataImportOrphans.ts`). Such a Parameter with the same row Key and
+the same automatic name (`labelAutoComposed`) as one the import makes gives a
+sentence, with the count, that the import **may** make Parameters with the same
+names — a match is not proof that both came from the same source table, so it
+is never said as a fact. One with a matching row Key whose name was changed by
+hand, or differs, gives only the fact that it stays unlinked. With no row Key
+in common, or an import that makes no Parameter, nothing is said. Both
+sentences point at Data > Refresh or manage imported tables, which lists them.
+Nothing relinks them.
+
 ### DI-D11 — a table with 2+ foreign keys requires an explicit "group by" pick (new this round)
 
 No silent default when a table like `GachaPoolEntries` has more than one FK

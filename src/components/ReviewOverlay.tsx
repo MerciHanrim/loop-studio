@@ -3,7 +3,7 @@ import { useReactFlow } from '@xyflow/react'
 import type { UnitLine } from '../model/applyDiagnostics'
 import { kindsDiff, type KindsDiffRow } from '../model/kindsDiff'
 import { anyUnchecked } from '../model/phases'
-import { digestOfCanonical, type FramesHunk, type HunkSelection, type PhasesHunk, type ProposalHunk, type ThreeWayPlan } from '../model/revision'
+import { dataImportsDependents, digestOfCanonical, tablesSplitBy, type DataImportsHunk, type FramesHunk, type HunkSelection, type PhasesHunk, type ProposalHunk, type ThreeWayPlan } from '../model/revision'
 import type { TimeUnit } from '../model/units'
 import { useDataImportStore } from '../store/dataImportStore'
 import { snapshotFrames, useFrameStore } from '../store/frameStore'
@@ -80,6 +80,10 @@ function DiffSummary({ m }: { m: ReviewModel }) {
       {m.diff.summary.framesChanged ? (
         <span className="review__diff-part">{t('review.diff.frames')}</span>
       ) : null}
+      {/* #855 / SEMANTICS-R8.md §R8-6 — the imported tables (a proposal that changed only them used to read "No graph changes") */}
+      {m.diff.summary.dataImportsChanged ? (
+        <span className="review__diff-part" data-diff="data-imports">{t('review.diff.dataImports')}</span>
+      ) : null}
       {/* SEMANTICS-R13.md §R13-5 — the graph-level engine keys have no hunk, but a
           difference in one is named here (a proposal that changed only its timetables
           used to read "No graph changes") */}
@@ -134,16 +138,27 @@ function defaultSelection(plan: ThreeWayPlan, graph: Pick<HunkSelection, 'kinds'
   // SEMANTICS-R5.md §R5-6 — pre-accept a CLEAN `frames` hunk (target still at
   // base); leave a `conflict` (a third array) for the user; `noop` is nothing.
   const frames: HunkSelection['frames'] = plan.frames?.verdict === 'clean' ? 'proposed' : 'yours'
+  // #855 — the imported tables, the same way: a CLEAN line is pre-accepted. A
+  // conflicting one is left unchecked (taking it replaces the person's own
+  // tables), and so is every Parameter that depends on it, so the defaults are
+  // never a selection the Apply refuses.
+  const dataImports: HunkSelection['dataImports'] = plan.dataImports?.verdict === 'clean' ? 'proposed' : 'yours'
+  const seeded: HunkSelection = { accept, fieldChoices, frames, dataImports, ...graph }
+  const split = tablesSplitBy(plan, seeded)
+  for (const id of split?.hunks ?? []) {
+    delete accept[id]
+    delete fieldChoices[id]
+  }
   // #558 / SEMANTICS-R13.md §R13-6 — the kinds table, the step length, the
   // timetables and the phases: a CLEAN one is pre-accepted, and the phases only
   // when the timing those defaults leave is the proposal's (`defaultGraphChoices`)
-  return { accept, fieldChoices, frames, ...graph }
+  return seeded
 }
 
 function selectionCount(sel: HunkSelection): number {
   let n = Object.values(sel.accept).filter(Boolean).length
   for (const fc of Object.values(sel.fieldChoices)) n += Object.values(fc).filter((c) => c === 'proposed').length
-  for (const unit of [sel.frames, sel.phases, sel.kinds, sel.time, sel.timetables]) if (unit === 'proposed') n += 1
+  for (const unit of [sel.frames, sel.dataImports, sel.phases, sel.kinds, sel.time, sel.timetables]) if (unit === 'proposed') n += 1
   return n
 }
 
@@ -306,12 +321,41 @@ function FramesHunkRow({
   )
 }
 
+/** #855 / SEMANTICS-R8.md §R8-6 — the single graph-level imported-tables line.
+ *  Checked ⇒ take the proposal's WHOLE list of tables; unchecked ⇒ keep the
+ *  document's. The line names the tables it brings in, changes and, since the
+ *  whole list is replaced, the ones it would remove, before it is checked. */
+function DataImportsHunkRow({ h, sel, onDataImports }: { h: DataImportsHunk; sel: HunkSelection; onDataImports: (choice: 'proposed' | 'yours') => void }) {
+  const t = useT()
+  const mine = new Map((h.yours ?? []).map((x) => [x.sourceTableId, x]))
+  const theirs = new Map((h.proposed ?? []).map((x) => [x.sourceTableId, x]))
+  const brings = [...theirs.values()].filter((x) => !mine.has(x.sourceTableId)).map((x) => x.label)
+  const changes = [...theirs.values()].filter((x) => mine.has(x.sourceTableId) && JSON.stringify(mine.get(x.sourceTableId)) !== JSON.stringify(x)).map((x) => x.label)
+  const removes = [...mine.values()].filter((x) => !theirs.has(x.sourceTableId)).map((x) => x.label)
+  return (
+    <div>
+      <label className="review__hunk-head">
+        <input type="checkbox" data-hunk="data-imports" checked={sel.dataImports === 'proposed'} onChange={(e) => onDataImports(e.target.checked ? 'proposed' : 'yours')} />
+        <span>
+          {t('review.hunk.dataImportsTitle')}
+          <span className="review__field-tag">{t('review.diff.dataImports')}</span>
+          {h.verdict === 'conflict' ? <span className="review__hunk-tag">{t('review.hunk.bothChanged')}</span> : null}
+        </span>
+      </label>
+      {brings.length ? <div className="review__hunk-dep" data-tables="brings">{t('review.hunk.dataImportsBrings', { names: isolateAuto(brings.join(', ')) })}</div> : null}
+      {changes.length ? <div className="review__hunk-dep" data-tables="changes">{t('review.hunk.dataImportsChanges', { names: isolateAuto(changes.join(', ')) })}</div> : null}
+      {removes.length ? <div className="review__hunk-dep review__hunk-dep--blocked" data-tables="removes">{t('review.hunk.dataImportsRemoves', { names: isolateAuto(removes.join(', ')) })}</div> : null}
+    </div>
+  )
+}
+
 function HunkList({
   plan,
   sel,
   onToggleAccept,
   onField,
   onFrames,
+  onDataImports,
   onPhases,
   onUnit,
 }: {
@@ -320,6 +364,7 @@ function HunkList({
   onToggleAccept: (id: string, v: boolean) => void
   onField: (id: string, field: string, choice: 'proposed' | 'yours') => void
   onFrames: (choice: 'proposed' | 'yours') => void
+  onDataImports: (choice: 'proposed' | 'yours') => void
   onPhases: (choice: 'proposed' | 'yours') => void
   onUnit: (line: UnitLine, choice: 'proposed' | 'yours') => void
 }) {
@@ -328,19 +373,28 @@ function HunkList({
     (h) => h.verdict !== 'noop' || (h.fields ?? []).some((f) => f.verdict !== 'noop'),
   )
   const framesRow = plan.frames && plan.frames.verdict !== 'noop' ? plan.frames : null
+  const tablesRow = plan.dataImports && plan.dataImports.verdict !== 'noop' ? plan.dataImports : null
   const phasesRow = plan.phases && plan.phases.verdict !== 'noop' ? plan.phases : null
   const unitRows = [plan.kinds, plan.time, plan.timetables].some((u) => u && u.verdict !== 'noop')
-  if (!actionable.length && !framesRow && !phasesRow && !unitRows) return <p className="review__stamp">{t('review.hunks.none')}</p>
+  // #855 — the table each Parameter line needs, named on the line
+  const needs = dataImportsDependents(plan)
+  const tableLabel = (id: string) => plan.dataImports?.proposed?.find((x) => x.sourceTableId === id)?.label ?? id
+  if (!actionable.length && !framesRow && !tablesRow && !phasesRow && !unitRows) return <p className="review__stamp">{t('review.hunks.none')}</p>
   return (
     <ul className="review__hunks">
       {actionable.map((h) => (
         <li key={`${h.elementType}:${h.id}`} className={`review__hunk review__hunk--${h.verdict}`}>
-          <HunkRow h={h} sel={sel} onToggleAccept={onToggleAccept} onField={onField} />
+          <HunkRow h={h} sel={sel} onToggleAccept={onToggleAccept} onField={onField} needsTable={needs.has(h.id) ? tableLabel(needs.get(h.id)!) : null} />
         </li>
       ))}
       {framesRow ? (
         <li key="graph:frames" className={`review__hunk review__hunk--${framesRow.verdict}`}>
           <FramesHunkRow h={framesRow} sel={sel} onFrames={onFrames} />
+        </li>
+      ) : null}
+      {tablesRow ? (
+        <li key="graph:dataImports" className={`review__hunk review__hunk--${tablesRow.verdict}`}>
+          <DataImportsHunkRow h={tablesRow} sel={sel} onDataImports={onDataImports} />
         </li>
       ) : null}
       {/* #558 — in the order one leans on the next: units, step length, timetables, then the phases that count its steps */}
@@ -359,13 +413,21 @@ function HunkRow({
   sel,
   onToggleAccept,
   onField,
+  needsTable,
 }: {
   h: ProposalHunk
   sel: HunkSelection
   onToggleAccept: (id: string, v: boolean) => void
   onField: (id: string, field: string, choice: 'proposed' | 'yours') => void
+  /** #855 — the label of the imported table this Parameter line depends on */
+  needsTable: string | null
 }) {
   const t = useT()
+  const needs = needsTable !== null ? (
+    <div className="review__hunk-dep" data-needs-table="">
+      {t('review.hunk.needsTable', { name: isolateAuto(needsTable) })}
+    </div>
+  ) : null
   if (h.kind !== 'change') {
     const blocked = !!h.blockedBy?.length
     return (
@@ -396,6 +458,7 @@ function HunkRow({
             {t('review.hunk.toThisNode')}
           </div>
         ) : null}
+        {needs}
       </div>
     )
   }
@@ -452,6 +515,7 @@ function HunkRow({
             )
           })}
       </div>
+      {needs}
     </div>
   )
 }
@@ -568,7 +632,10 @@ function ReviewDialog({ pending }: { pending: PendingProposal }) {
     [pending, plan, mode, sel],
   )
   const diagLines = useMemo(() => (diagnostics ? diagnosticLines(diagnostics, t) : []), [diagnostics, t])
-  const selectionRefused = diagLines.some((l) => l.kind === 'refuse')
+  // #855 — Parameters taken without the imported table they depend on: the same
+  // rule `buildSelectiveApply` refuses with, shown before the Apply is pressed
+  const tablesSplit = useMemo(() => (plan && mode === 'hunks' ? tablesSplitBy(plan, sel) : null), [plan, mode, sel])
+  const selectionRefused = diagLines.some((l) => l.kind === 'refuse') || tablesSplit !== null
 
   // #423 — the desktop dialog keeps the shared dialog contract: focus moves in,
   // Tab stays inside, the page behind is inert, and Escape goes to the top
@@ -646,6 +713,11 @@ function ReviewDialog({ pending }: { pending: PendingProposal }) {
       setErr(unitMisreadTexts(res.unitMisreads, [diagnostics.result, diagnostics.theirs], t).map((x) => x.text).join(' '))
       return
     }
+    if (res.reason === 'invalid-selection' && res.needsTables) {
+      // #855 — the store's own refusal, should the button have been reached anyway
+      setErr(t('review.err.needsTables', { names: isolateAuto(res.needsTables.tables.map((x) => x.label).join(', ')) }))
+      return
+    }
     if (res.reason === 'invalid-selection') {
       // `res.reasons` / `res.detail` are structural specifics from the model
       // layer (English) — kept verbatim; the generic phrasing is localized.
@@ -663,6 +735,7 @@ function ReviewDialog({ pending }: { pending: PendingProposal }) {
     setSel((s) => ({ ...s, fieldChoices: { ...s.fieldChoices, [id]: { ...(s.fieldChoices[id] ?? {}), [field]: choice } } }))
   // SEMANTICS-R5.md §R5-6 — the atomic graph-level `frames` choice
   const setFramesChoice = (choice: 'proposed' | 'yours') => setSel((s) => ({ ...s, frames: choice }))
+  const setDataImportsChoice = (choice: 'proposed' | 'yours') => setSel((s) => ({ ...s, dataImports: choice }))
   // SEMANTICS-R13.md §R13-4 — the atomic graph-level `phases` choice
   const setPhasesChoice = (choice: 'proposed' | 'yours') => setSel((s) => ({ ...s, phases: choice }))
   // #558 — the atomic kinds table / step length / timetables choices
@@ -762,10 +835,16 @@ function ReviewDialog({ pending }: { pending: PendingProposal }) {
             onToggleAccept={toggleAccept}
             onField={setField}
             onFrames={setFramesChoice}
+            onDataImports={setDataImportsChoice}
             onPhases={setPhasesChoice}
             onUnit={setUnitChoice}
           />
         </div>
+      ) : null}
+      {canApply && mode === 'hunks' && tablesSplit ? (
+        <p className="review__warn" role="status" data-testid="review-tables-needed">
+          {t('review.err.needsTables', { names: isolateAuto(tablesSplit.tables.map((x) => x.label).join(', ')) })}
+        </p>
       ) : null}
       {/* #558 — right under the lines they are about, and outside their scrolling box so
           that a long list cannot scroll them away: what this selection would do besides

@@ -18,6 +18,7 @@ import {
 } from '../../model/dataImportValidate'
 import {
   CELL_LABEL_SEP,
+  cellLabel,
   cellLabelParts,
   NODE_H,
   NODE_W,
@@ -25,6 +26,7 @@ import {
   type CommitFailureCode,
   type PlacementChoice,
 } from '../../model/dataImportCommit'
+import { unlinkedAgainstImport } from '../../model/dataImportOrphans'
 import { DI_COLUMNS_MAX, DI_ROWS_MAX, DI_TABLES_MAX } from '../../model/serialize'
 import { useDataImportStore } from '../../store/dataImportStore'
 import { useFrameStore } from '../../store/frameStore'
@@ -299,6 +301,9 @@ export function DataImportWizard({
   const commitDataImport = useGraphStore((s) => s.commitDataImport)
   // #823 — the tables the document already holds count towards its limit
   const storedTableCount = useDataImportStore((s) => s.tables.length)
+  // #855 — the document's tables and nodes, for the Parameters left without a table
+  const storedTables = useDataImportStore((s) => s.tables)
+  const hostNodes = useGraphStore((s) => s.nodes)
 
   // §DI17 -- quick start open/closed. `forceQuickStart` is a per-open
   // override that never writes the persisted state.
@@ -616,6 +621,17 @@ export function DataImportWizard({
 
   // -- counts (all from the ONE plan summary once validated) ---------------
   const planSummary = validation?.ok ? summarizeImportPlan(validation.plan, placementKind) : null
+  // #855 — Parameters that name a table not in this document, against what this
+  // import makes: a same-name sentence only on a row-key-and-name match, else the
+  // plain fact for a row-key match, else nothing
+  const unlinked =
+    step === 'review' && validation?.ok && planSummary
+      ? unlinkedAgainstImport(
+          hostNodes,
+          storedTables,
+          planSummary.cells.map((cell) => ({ sourceKey: cell.row.sourceKey, label: cellLabel(validation.plan.tables, cell) })),
+        )
+      : null
 
   return (
     <DialogScrim onMouseDown={close}>
@@ -1098,6 +1114,16 @@ export function DataImportWizard({
                     {planSummary.cells.length > 3 && <li>{t('import.review.more', { n: planSummary.cells.length - 3 })}</li>}
                   </ul>
                 </div>
+              )}
+              {unlinked && unlinked.sameName > 0 && (
+                <p className="import__warning" data-import-unlinked="same-name">
+                  {t('import.review.unlinkedSameName', { count: unlinked.sameName })}
+                </p>
+              )}
+              {unlinked && unlinked.keyOnly > 0 && (
+                <p className="import__warning" data-import-unlinked="key-only">
+                  {t('import.review.unlinkedKeyOnly', { count: unlinked.keyOnly })}
+                </p>
               )}
               {storageShort && (
                 <p className="import__warning import__warning--storage" role="status">

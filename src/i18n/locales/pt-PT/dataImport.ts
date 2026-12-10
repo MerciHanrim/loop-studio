@@ -219,6 +219,8 @@ const dataImport = {
   'import.menu.guide': 'Como preparar uma folha de cálculo…',
   'import.refresh.manageTitle': 'Gerir vínculos de folha de cálculo',
   'import.refresh.orphans': 'Parâmetros que se referem a uma tabela que não está neste documento: {count}',
+  'import.review.unlinkedSameName': 'Parâmetros que se referem a uma tabela que não está neste documento e têm a mesma Chave de linha e o mesmo nome de um que esta importação cria: {count}. Esta importação pode criar parâmetros com os mesmos nomes. Nada liga esses a esta importação; “Atualizar ou gerir tabelas importadas” lista-os.',
+  'import.review.unlinkedKeyOnly': 'Parâmetros que se referem a uma tabela que não está neste documento e têm a mesma Chave de linha de um que esta importação cria: {count}. Nada os liga a esta importação; “Atualizar ou gerir tabelas importadas” lista-os.',
   'import.refresh.orphansNote': 'Os valores são mantidos. Nada os liga a uma tabela importada depois, mesmo que tenha o mesmo nome.',
   'import.refresh.noBindings': 'Nenhuma tabela de folha de cálculo está vinculada ainda.',
   'import.refresh.rowCount': '{n, plural, one {# linha} many {# de linhas} other {# linhas}}',

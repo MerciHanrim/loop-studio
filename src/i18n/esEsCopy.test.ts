@@ -97,6 +97,9 @@ describe('es-ES — the region audit, as a contract', () => {
         'mc.pools.none',
         'review.hunk.add',
         'review.hunk.cantRemove',
+        'review.hunk.dataImportsBrings', // #855 — `Añade`, as in `review.hunk.add`
+        'review.hunk.dataImportsTitle', // #855 — `sustituye` where es-419 says `reemplaza`
+        'review.err.needsTables', // #855 — the perfect (`ha elegido`, `no ha tomado`)
         'tour.desktop.pieces.body',
         'hint.importFirstCommit.body',
         'timeline.series.showAllHint',

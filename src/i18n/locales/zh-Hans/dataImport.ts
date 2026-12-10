@@ -219,6 +219,8 @@ const dataImport = {
   'import.menu.guide': '如何准备电子表格…',
   'import.refresh.manageTitle': '管理电子表格绑定',
   'import.refresh.orphans': '指向不在此文档中的表的参数：{count} 个',
+  'import.review.unlinkedSameName': '指向不在此文档中的表、且行的主键和名称与此次导入所建参数相同的参数：{count} 个。此次导入可能会产生同名参数。这些参数不会与此次导入关联；“刷新或管理已导入的表”中列出了它们。',
+  'import.review.unlinkedKeyOnly': '指向不在此文档中的表、且行的主键与此次导入所建参数相同的参数：{count} 个。它们不会与此次导入关联；“刷新或管理已导入的表”中列出了它们。',
   'import.refresh.orphansNote': '它们的数值保持不变。它们不会与之后导入的表关联，即使名称相同。',
   'import.refresh.noBindings': '还没有绑定任何电子表格。',
   'import.refresh.rowCount': '{n, plural, other {# 行}}',

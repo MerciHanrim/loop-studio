@@ -107,6 +107,8 @@ const dataImport = {
   'import.review.storageShort': 'This browser does not have room left to save the diagram with this import. You can still import it, but export a file afterwards to keep it.',
   'import.review.labelsPreview': 'Labels will look like:',
   'import.review.more': '{n, plural, one {… and # more} other {… and # more}}',
+  'import.review.unlinkedSameName': 'Parameters that refer to a table not in this document and have the same row Key and name as one this import makes: {count}. This import may make Parameters with the same names. Nothing links those to this import; Refresh or manage imported tables lists them.',
+  'import.review.unlinkedKeyOnly': 'Parameters that refer to a table not in this document and have the same row Key as one this import makes: {count}. Nothing links them to this import; Refresh or manage imported tables lists them.',
 
   // §DI17 -- inline validation errors (no separate step)
   'import.issueSummary':

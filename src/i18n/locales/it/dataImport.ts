@@ -225,6 +225,8 @@ const dataImport = {
   'import.menu.guide': 'Come preparare un foglio di calcolo…',
   'import.refresh.manageTitle': 'Gestisci i collegamenti ai fogli di calcolo',
   'import.refresh.orphans': 'Parametri che fanno riferimento a una tabella non presente in questo documento: {count}',
+  'import.review.unlinkedSameName': 'Parametri che fanno riferimento a una tabella non presente in questo documento e hanno la stessa Chiave di riga e lo stesso nome di uno creato da questa importazione: {count}. Questa importazione può creare parametri con gli stessi nomi. Niente collega quelli a questa importazione; “Aggiorna o gestisci le tabelle importate” li elenca.',
+  'import.review.unlinkedKeyOnly': 'Parametri che fanno riferimento a una tabella non presente in questo documento e hanno la stessa Chiave di riga di uno creato da questa importazione: {count}. Niente li collega a questa importazione; “Aggiorna o gestisci le tabelle importate” li elenca.',
   'import.refresh.orphansNote': 'Mantengono i loro valori. Nulla li collega a una tabella importata in seguito, nemmeno con lo stesso nome.',
   'import.refresh.noBindings': 'Non è ancora collegata alcuna tabella di foglio di calcolo.',
   'import.refresh.rowCount': '{n, plural, one {# riga} many {# righe} other {# righe}}',

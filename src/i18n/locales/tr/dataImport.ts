@@ -223,6 +223,8 @@ const dataImport = {
   'import.menu.guide': 'Bir tablo nasıl hazırlanır…',
   'import.refresh.manageTitle': 'Tablo bağlarını yönet',
   'import.refresh.orphans': 'Bu belgede olmayan bir tabloya başvuran Parametreler: {count}',
+  'import.review.unlinkedSameName': 'Bu belgede olmayan bir tabloya başvuran ve bu içe aktarmanın oluşturduğu bir Parametreyle aynı satır Anahtarına ve aynı ada sahip Parametreler: {count}. Bu içe aktarma aynı adlı Parametreler oluşturabilir. Eskileri bu içe aktarmaya hiçbir şey bağlamaz; «İçe aktarılmış tabloları yenile ya da yönet» onları listeler.',
+  'import.review.unlinkedKeyOnly': 'Bu belgede olmayan bir tabloya başvuran ve bu içe aktarmanın oluşturduğu bir Parametreyle aynı satır Anahtarına sahip Parametreler: {count}. Onları bu içe aktarmaya hiçbir şey bağlamaz; «İçe aktarılmış tabloları yenile ya da yönet» onları listeler.',
   'import.refresh.orphansNote': 'Değerleri korunur. Sonradan içe aktarılan bir tabloya, adı aynı olsa bile, bağlanmazlar.',
   'import.refresh.noBindings': 'Henüz bağlı tablo yok.',
   'import.refresh.rowCount': '{n, plural, one {# satır} other {# satır}}',
