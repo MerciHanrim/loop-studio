@@ -4,7 +4,8 @@
 // caller is covered, not only the Review dialog.
 import { describe, expect, it } from 'vitest'
 import { buildSelectiveApply, canonicalContent, computeThreeWay, dataImportsDependents, tablesSplitBy, type HunkSelection } from './revision'
-import type { ImportSourceTable, LoopNode } from './types'
+import type { ImportSourceTable } from './serialize'
+import type { LoopNode } from './types'
 
 const MV = 7
 const pool = { id: 'a', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'A', activation: 'passive', initial: 0, capacity: null, mode: 'pullAny' } } as unknown as LoopNode
