@@ -12,10 +12,10 @@ import {
   type RefreshIssue,
   type RefreshIssueCode,
 } from '../../model/dataImportRefreshValidate'
-import { cellResolutionKey, diffRefresh, type RefreshCommitResult, type RefreshDiffPlan, type RefreshResolution } from '../../model/dataImportRefresh'
+import { cellResolutionKey, diffRefresh, refreshOverRowLimit, refreshRowCount, type RefreshCommitResult, type RefreshDiffPlan, type RefreshResolution } from '../../model/dataImportRefresh'
 import { formatCellValueForDisplay } from '../../model/dataImportValidate'
 import { nextId } from '../../model/factory'
-import type { ImportColumnRole } from '../../model/serialize'
+import { DI_ROWS_MAX, type ImportColumnRole } from '../../model/serialize'
 import { useDataImportStore } from '../../store/dataImportStore'
 import { refreshLabelPreview, refreshStorageShort, useGraphStore } from '../../store/graphStore'
 import { readUploadedText, type UploadProblem } from '../../ui/readUploadedText'
@@ -87,6 +87,7 @@ const COMMIT_ERROR_KEY: Record<Extract<RefreshCommitResult, { ok: false }>['reas
   'referenced-node': 'import.refresh.commitError.referenced-node',
   'missing-row-dependency': 'import.refresh.commitError.missing-row-dependency',
   'placement-failed': 'import.refresh.commitError.placement-failed',
+  'row-limit': 'import.refresh.commitError.row-limit',
 }
 
 type EventChoice = { kind: 'rename' | 'matched'; incomingColumnIndex: number } | { kind: 'column-removed' }
@@ -166,6 +167,10 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
         : null,
     [plan, confirmedAdds, missingRowChoices, cellChoices, locallyDeletedChoices, fkRepointChoices, hostNodes, tables, screenToFlowPosition],
   )
+  // #853 — the rows the table would hold with the choices made so far; over the limit, the review says so and
+  // Commit refresh stays disabled (the commit refuses it too)
+  const rowCount = useMemo(() => (plan ? refreshRowCount(plan, { confirmedAdds, missingRowChoices }) : null), [plan, confirmedAdds, missingRowChoices])
+  const overRowLimit = rowCount !== null && refreshOverRowLimit(rowCount)
 
   if (!table) return null
 
@@ -609,6 +614,15 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
               {duplicateError && <p className="import__error">{t('import.refresh.duplicateTripleError')}</p>}
               {plan && counts && (
                 <>
+                  {overRowLimit && rowCount && (
+                    <div className="import__error" data-refresh-row-limit>
+                      <p>{t('import.refresh.review.rowLimit', { count: rowCount.count, max: DI_ROWS_MAX })}</p>
+                      {rowCount.confirmedAdds > 0 && <p data-refresh-row-limit-way="adds">{t('import.refresh.review.rowLimitAdds', { n: rowCount.confirmedAdds })}</p>}
+                      {rowCount.removableMissing > 0 && <p data-refresh-row-limit-way="missing">{t('import.refresh.review.rowLimitMissing', { n: rowCount.removableMissing })}</p>}
+                      {/* rows another table refers to: counted, never offered Unlink or Delete */}
+                      {rowCount.referencedMissing > 0 && <p data-refresh-row-limit-way="referenced">{t('import.refresh.review.rowLimitReferenced', { n: rowCount.referencedMissing })}</p>}
+                    </div>
+                  )}
                   <ul>
                     {counts.added > 0 && <li>{t('import.refresh.review.added', { n: counts.added })}</li>}
                     {counts.missing > 0 && <li>{t('import.refresh.review.missing', { n: counts.missing })}</li>}
@@ -790,7 +804,7 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
               <button type="button" className="btn" onClick={() => setStep(analysis && analysis.events.length > 0 ? 'events' : 'paste')}>
                 {t('import.back')}
               </button>
-              <button ref={commitRef} type="button" className="btn btn--primary" disabled={!plan} onClick={commit}>
+              <button ref={commitRef} type="button" className="btn btn--primary" disabled={!plan || overRowLimit} onClick={commit}>
                 {t('import.refresh.commit')}
               </button>
             </>

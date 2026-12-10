@@ -318,6 +318,11 @@ const dataImport = {
     '{n, plural, one {# paramètre garde le nom que vous lui avez donné} other {# paramètres gardent les noms que vous leur avez donnés}}',
   'import.refresh.review.namesList': 'Afficher les noms qui changent',
   'import.refresh.review.nameChange': '{table} · {key} : {before} → {after}',
+  'import.refresh.review.rowLimit': 'Après cette actualisation, le tableau contiendrait {count} lignes, et un tableau en contient au plus {max}. L’actualisation ne peut pas être validée tant qu’il n’en contiendrait pas {max} ou moins.',
+  'import.refresh.review.rowLimitAdds': 'Lignes cochées pour être ajoutées : {n}. Décochez une ligne pour la laisser de côté.',
+  'import.refresh.review.rowLimitMissing': 'Lignes manquantes encore sans choix : {n}. Dissocier ou Supprimer retire une ligne du tableau.',
+  'import.refresh.review.rowLimitReferenced': 'Lignes manquantes auxquelles un autre tableau renvoie encore : {n}. Elles restent dans le tableau ; Dissocier et Supprimer ne sont pas disponibles pour elles.',
+  'import.refresh.commitError.row-limit': 'Cette actualisation laisserait le tableau avec plus de lignes qu’un tableau ne peut en contenir ; rien n’a donc été modifié.',
 
   'import.refresh.duplicateTripleError':
     'Ces données sont corrompues : plusieurs paramètres sont liés à la même ligne et à la même colonne. L’actualisation est bloquée tant que ce n’est pas corrigé.',

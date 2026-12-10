@@ -29,6 +29,19 @@ export function parametersFromTables(nodes: readonly LoopNode[], tableIds: Reado
   return out
 }
 
+/** #853 — the Parameters that came from one of the rows `keysByTable` names
+ *  (table id → row keys), in node order */
+export function parametersFromRows(nodes: readonly LoopNode[], keysByTable: ReadonlyMap<string, ReadonlySet<string>>): ParameterRef[] {
+  const out: ParameterRef[] = []
+  for (const n of nodes) {
+    const id = sourceTableOf(n)
+    if (id === undefined) continue
+    const sourceKey = n.data.kind === 'parameter' ? n.data.sourceKey : undefined
+    if (typeof sourceKey === 'string' && keysByTable.get(id)?.has(sourceKey)) out.push({ id: n.id, label: n.data.label })
+  }
+  return out
+}
+
 // A table that STAYS can point at one that is not there, too: a foreign-key
 // column carries the id of the table it refers to (`refTableId`). Such a table
 // is kept as it is, its rows and their references included. What follows from

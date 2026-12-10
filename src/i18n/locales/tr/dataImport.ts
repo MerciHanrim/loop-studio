@@ -280,6 +280,11 @@ const dataImport = {
     '{n, plural, one {# Parametre verdiğiniz adı koruyor} other {# Parametre verdiğiniz adları koruyor}}',
   'import.refresh.review.namesList': 'Değişen adları göster',
   'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
+  'import.refresh.review.rowLimit': 'Bu yenilemeden sonra tabloda {count} satır olur; bir tablo en çok {max} satır tutar. Satır sayısı {max} veya altına inene kadar yenileme uygulanamaz.',
+  'import.refresh.review.rowLimitAdds': 'Eklenmek üzere işaretli satırlar: {n}. Bir satırı dışarıda bırakmak için işaretini kaldırın.',
+  'import.refresh.review.rowLimitMissing': 'Henüz seçim yapılmamış eksik satırlar: {n}. Bağı koparmak ya da silmek satırı tablodan çıkarır.',
+  'import.refresh.review.rowLimitReferenced': 'Başka bir tablonun hâlâ başvurduğu eksik satırlar: {n}. Bunlar tabloda kalır; bağlarını koparmak ve silmek bu satırlar için kullanılamaz.',
+  'import.refresh.commitError.row-limit': 'Bu yenileme tabloda bir tablonun tutabileceğinden fazla satır bırakırdı, bu yüzden hiçbir şey değiştirilmedi.',
   'import.refresh.duplicateTripleError':
     'Bu veri bozuk: aynı satır ve sütuna birden fazla Parametre bağlı. Bu düzeltilene kadar yenileme engellendi.',
   'import.refresh.commitError.referenced-node':

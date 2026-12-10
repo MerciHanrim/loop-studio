@@ -263,6 +263,11 @@ const dataImport = {
   'import.refresh.review.namesKept': '{n, plural, other {พารามิเตอร์ # รายการคงชื่อที่คุณตั้งไว้}}',
   'import.refresh.review.namesList': 'แสดงชื่อที่เปลี่ยน',
   'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
+  'import.refresh.review.rowLimit': 'หลังการรีเฟรชนี้ ตารางจะมี {count} แถว แต่ตารางหนึ่งมีได้สูงสุด {max} แถว จะยืนยันการรีเฟรชไม่ได้จนกว่าจะเหลือ {max} แถวหรือน้อยกว่า',
+  'import.refresh.review.rowLimitAdds': 'แถวที่ติ๊กไว้เพื่อเพิ่ม: {n} เอาติ๊กออกเพื่อไม่เพิ่มแถวนั้น',
+  'import.refresh.review.rowLimitMissing': 'แถวที่หายไปซึ่งยังไม่ได้เลือก: {n} การตัดการเชื่อมหรือการลบจะนำแถวนั้นออกจากตาราง',
+  'import.refresh.review.rowLimitReferenced': 'แถวที่หายไปซึ่งตารางอื่นยังอ้างถึง: {n} แถวเหล่านี้จะคงอยู่ในตาราง และตัดการเชื่อมหรือลบไม่ได้',
+  'import.refresh.commitError.row-limit': 'การรีเฟรชนี้จะทำให้ตารางมีแถวมากกว่าที่ตารางหนึ่งรองรับได้ จึงไม่มีการเปลี่ยนแปลงใด ๆ',
   'import.refresh.duplicateTripleError':
     'ข้อมูลนี้เสียหาย: มีพารามิเตอร์มากกว่าหนึ่งตัวผูกกับแถวและคอลัมน์เดียวกัน การรีเฟรชถูกระงับจนกว่าจะแก้ไข',
   'import.refresh.commitError.referenced-node':

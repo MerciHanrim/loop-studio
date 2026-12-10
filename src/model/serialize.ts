@@ -44,7 +44,7 @@ import { canonicalDocTime, readDocTime, type DocTime } from './units'
 import { anyFieldUnit, stripFieldUnits } from './engineValues'
 import { canonicalTimetable, readTimetables, type Timetable } from './timetable'
 import { canonicalPhase, readPhases, type DocPhase } from './phases'
-import { parametersFromTables, referencesToTables, type ParameterRef, type TableReferenceRef } from './dataImportOrphans'
+import { parametersFromRows, parametersFromTables, referencesToTables, type ParameterRef, type TableReferenceRef } from './dataImportOrphans'
 export type { DocPhase } from './phases'
 export type { ModelSemanticsVersion } from './modelVersion'
 export type { ResourceKindDecl } from './kinds'
@@ -441,6 +441,57 @@ export function dataImportTablesLeftOut(raw: unknown): LeftOutTable[] {
     if (seenTableIds.size <= DI_TABLES_MAX) continue
     const label = typeof e.label === 'string' ? e.label : e.label == null ? '' : String(e.label)
     out.push({ sourceTableId: id, label: label.length > DI_LABEL_MAX ? label.slice(0, DI_LABEL_MAX) : label })
+  }
+  return out
+}
+
+/** #853 — a table a read keeps, with more rows than a read keeps of one table:
+ *  how many rows a read would take from it (`total`), how many of those are left
+ *  out (the last ones, in file order), and their keys */
+export type LeftOutRows = {
+  readonly sourceTableId: string
+  readonly label: string
+  readonly total: number
+  readonly leftOut: number
+  readonly keys: readonly string[]
+}
+
+/**
+ * #853 — the tables of a RAW `dataImports` value that {@link readDataImports}
+ * keeps but cuts to `DI_ROWS_MAX` rows: every row it would read on its own (an
+ * object with a valid `sourceKey`, the first of its key) after the first
+ * `DI_ROWS_MAX` such rows. `[]` for a value inside the limit. A table past the
+ * table limit is not looked at: {@link dataImportTablesLeftOut} names it whole.
+ *
+ * A read cut the rows without a word, and a refresh could write a table over
+ * the limit (#853): the rows it added came last, and the next load lost them.
+ */
+export function dataImportRowsLeftOut(raw: unknown): LeftOutRows[] {
+  if (!Array.isArray(raw)) return []
+  const out: LeftOutRows[] = []
+  const seenTableIds = new Set<string>()
+  for (const entry of raw) {
+    // the same tables, in the same order, as `keepDataImportTables` keeps
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue
+    const e = entry as Record<string, unknown>
+    const id = typeof e.sourceTableId === 'string' ? e.sourceTableId : ''
+    if (!isValidSourceId(id) || seenTableIds.has(id)) continue
+    seenTableIds.add(id)
+    if (seenTableIds.size > DI_TABLES_MAX) break
+    if (!Array.isArray(e.rows) || e.rows.length <= DI_ROWS_MAX) continue
+    // the row rules `readDataImportTable` applies before its cut
+    const seenRowKeys = new Set<string>()
+    const keys: string[] = []
+    for (const rentry of e.rows) {
+      if (typeof rentry !== 'object' || rentry === null || Array.isArray(rentry)) continue
+      const sourceKey = (rentry as Record<string, unknown>).sourceKey
+      if (typeof sourceKey !== 'string' || !isValidSourceKey(sourceKey) || seenRowKeys.has(sourceKey)) continue
+      seenRowKeys.add(sourceKey)
+      if (seenRowKeys.size > DI_ROWS_MAX) keys.push(sourceKey)
+    }
+    if (keys.length === 0) continue
+    const label = typeof e.label === 'string' ? e.label : e.label == null ? '' : String(e.label)
+    out.push({ sourceTableId: id, label: label.length > DI_LABEL_MAX ? label.slice(0, DI_LABEL_MAX) : label, total: seenRowKeys.size, leftOut: keys.length, keys })
   }
   return out
 }
@@ -1059,6 +1110,9 @@ export function deserialize(text: string): {
    *  (`dataImportTablesLeftOut`); `[]` for a document inside the limit. Whoever
    *  opens the document says so before anything is replaced. */
   dataImportsLeftOut: LeftOutTable[]
+  /** #853 — the tables this read cut to `DI_ROWS_MAX` rows (`dataImportRowsLeftOut`);
+   *  `[]` inside the limit. Said before anything is replaced, as for tables. */
+  dataImportRowsLeftOut: LeftOutRows[]
   /** loop-model/3 — the kinds table (§M3-1), already run through `readKinds`;
    *  `[]` when absent, and always `[]` for a document before `/graph/3`. */
   kinds: ResourceKindDecl[]
@@ -1194,6 +1248,7 @@ export function deserialize(text: string): {
     frames: readSavedFrames(obj.frames), // §R5-1.1 — [] when absent / all-bad
     dataImports: readDataImports(obj.dataImports), // §R8-1.1 — [] when absent / all-bad
     dataImportsLeftOut: dataImportTablesLeftOut(obj.dataImports), // #823 — [] inside the limit
+    dataImportRowsLeftOut: dataImportRowsLeftOut(obj.dataImports), // #853 — [] inside the limit
     kinds: hasKindsTable(modelVersion) ? readKindsAt(obj.kinds, modelVersion) : [], // §M3-1 — never from an earlier schema
     ...(time !== undefined ? { time } : {}),
     timetables: tables.tables,
@@ -1347,7 +1402,7 @@ export function loadFromStorage():
 export type StoredRecordRead =
   | { kind: 'none' }
   | { kind: 'ok'; doc: ReturnType<typeof deserialize> }
-  | { kind: 'unreadable'; text: string; reason: GraphFileErrorCode | 'too-many-tables'; newer: boolean; overLimit?: OverLimitRead }
+  | { kind: 'unreadable'; text: string; reason: GraphFileErrorCode | 'too-many-tables' | 'too-many-rows'; newer: boolean; overLimit?: OverLimitRead }
   | { kind: 'read-failed' }
 
 /** issue #823 — a record that reads, but holds more imported tables than a read
@@ -1361,13 +1416,18 @@ export type OverLimitRead = {
    *  refer to one of the tables left out, each with that table's name: one
    *  entry per column */
   references: OverLimitReference[]
+  /** #853 — the tables a read keeps but cuts to `DI_ROWS_MAX` rows */
+  rows: LeftOutRows[]
+  /** #853 — the Parameters made from the rows a read leaves out */
+  rowParameters: ParameterRef[]
 }
 /** a foreign-key column of a table that stays, and the table left out it refers to */
 export type OverLimitReference = TableReferenceRef & { readonly target: LeftOutTable }
 
 /** issue #823 — the same for a document just read (`null` inside the limit) */
-export function overLimitOf(doc: Pick<ReturnType<typeof deserialize>, 'nodes' | 'dataImports' | 'dataImportsLeftOut'>): OverLimitRead | null {
-  if (doc.dataImportsLeftOut.length === 0) return null
+export function overLimitOf(doc: Pick<ReturnType<typeof deserialize>, 'nodes' | 'dataImports' | 'dataImportsLeftOut' | 'dataImportRowsLeftOut'>): OverLimitRead | null {
+  // #853 — the same for a table cut to `DI_ROWS_MAX` rows
+  if (doc.dataImportsLeftOut.length === 0 && doc.dataImportRowsLeftOut.length === 0) return null
   const leftOut = new Map(doc.dataImportsLeftOut.map((t) => [t.sourceTableId, t]))
   const leftOutIds = new Set(leftOut.keys())
   return {
@@ -1375,6 +1435,8 @@ export function overLimitOf(doc: Pick<ReturnType<typeof deserialize>, 'nodes' | 
     tables: doc.dataImportsLeftOut,
     parameters: parametersFromTables(doc.nodes, leftOutIds),
     references: referencesToTables(doc.dataImports, leftOutIds).map((r) => ({ ...r, target: leftOut.get(r.refTableId)! })),
+    rows: doc.dataImportRowsLeftOut,
+    rowParameters: parametersFromRows(doc.nodes, new Map(doc.dataImportRowsLeftOut.map((t) => [t.sourceTableId, new Set(t.keys)]))),
   }
 }
 
@@ -1412,9 +1474,10 @@ export function classifyStoredText(text: string | null): Exclude<StoredRecordRea
     // #823 — a record with more imported tables than a read keeps is not opened
     // as if it were whole: it is held like a record that cannot be read, until
     // the person chooses. Opened as it was, the first save removed the tables
-    // past the limit from the browser without a word.
+    // past the limit from the browser without a word. #853 — the same for a
+    // table with more rows than a read keeps.
     const overLimit = text === acceptedOverLimitText ? null : overLimitOf(doc)
-    if (overLimit) return { kind: 'unreadable', text, reason: 'too-many-tables', newer: false, overLimit }
+    if (overLimit) return { kind: 'unreadable', text, reason: overLimit.tables.length > 0 ? 'too-many-tables' : 'too-many-rows', newer: false, overLimit }
     return { kind: 'ok', doc }
   } catch (e) {
     const reason: GraphFileErrorCode = e instanceof GraphFileError ? e.code : 'unexpected'

@@ -272,6 +272,11 @@ const dataImport = {
   'import.refresh.review.namesKept': '{n, plural, one {# parametro mantiene il nome personalizzato} many {# parametri mantengono i nomi personalizzati} other {# parametri mantengono i nomi personalizzati}}',
   'import.refresh.review.namesList': 'Mostra i nomi che cambiano',
   'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
+  'import.refresh.review.rowLimit': 'Dopo questo aggiornamento la tabella avrebbe {count} righe, e una tabella ne contiene al massimo {max}. Non puoi applicare l’aggiornamento finché non ne avrebbe {max} o meno.',
+  'import.refresh.review.rowLimitAdds': 'Righe spuntate da aggiungere: {n}. Togli la spunta a una riga per lasciarla fuori.',
+  'import.refresh.review.rowLimitMissing': 'Righe mancanti ancora senza scelta: {n}. Scollegare o Eliminare toglie una riga dalla tabella.',
+  'import.refresh.review.rowLimitReferenced': 'Righe mancanti a cui un’altra tabella fa ancora riferimento: {n}. Restano nella tabella; Scollegare ed Eliminare non sono disponibili per loro.',
+  'import.refresh.commitError.row-limit': 'Questo aggiornamento lascerebbe la tabella con più righe di quante una tabella ne possa contenere, quindi non è stato cambiato nulla.',
 
   'import.refresh.duplicateTripleError': 'Questi dati sono corrotti: più di un Parametro è collegato alla stessa riga e colonna. L’aggiornamento è bloccato finché non viene corretto.',
   'import.refresh.commitError.referenced-node': 'Impossibile eliminare il Parametro di questa riga — è ancora referenziato altrove nel grafo.',

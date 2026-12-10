@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useT } from '../i18n'
-import { DI_TABLES_MAX, type StoredRecordRead } from '../model/serialize'
+import { DI_ROWS_MAX, DI_TABLES_MAX, type StoredRecordRead } from '../model/serialize'
 import { storageSession } from '../storage/storagePort'
 import { downloadText, savedDiagramFileName } from '../ui/download'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -73,6 +73,11 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
   const unreadable = read.kind === 'unreadable' ? read : null
   /** #823 — set when the record reads but holds more tables than a document keeps */
   const overLimit = unreadable?.overLimit ?? null
+  /** #853 — over the row limit alone: the screen speaks of rows, not tables */
+  const rowsOnly = overLimit !== null && overLimit.tables.length === 0
+  /** #853, review of #890 — over both limits: the lead, the button and the
+   *  confirmation say the tables AND the rows are left out, before it is confirmed */
+  const bothOver = overLimit !== null && overLimit.tables.length > 0 && overLimit.rows.length > 0
   // #420 review — what the screen shows; `readable` / `gone` only after another
   // tab changed the record while the screen was open
   const state = unreadable
@@ -192,10 +197,18 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
     <main className="gate recovery" data-recovery={state}>
       <section className="gate__card" aria-labelledby={titleId} aria-describedby={leadId}>
         <h1 id={titleId} className="gate__title" ref={headingRef} tabIndex={-1}>
-          {t(TITLE[state])}
+          {t(rowsOnly ? 'recovery.overLimit.rows.title' : TITLE[state])}
         </h1>
         <p id={leadId} className="gate__lead">
-          {overLimit ? t('recovery.overLimit.body', { total: overLimit.total, max: DI_TABLES_MAX }) : state !== 'over-limit' ? t(LEAD[state]) : null}
+          {overLimit
+            ? rowsOnly
+              ? t('recovery.overLimit.rows.body', { max: DI_ROWS_MAX })
+              : bothOver
+                ? t('recovery.overLimit.both.body', { total: overLimit.total, max: DI_TABLES_MAX, rowsMax: DI_ROWS_MAX })
+                : t('recovery.overLimit.body', { total: overLimit.total, max: DI_TABLES_MAX })
+            : state !== 'over-limit'
+              ? t(LEAD[state])
+              : null}
         </p>
         {overLimit ? <OverLimitLists over={overLimit} /> : null}
         {unreadable?.newer ? <p className="gate__note" data-recovery-note="newer">{t('recovery.newer')}</p> : null}
@@ -224,7 +237,11 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
           ) : null}
           {overLimit ? (
             <button type="button" className="btn gate__btn" data-recovery-action="open-without" onClick={() => setConfirmOpenWithout(true)}>
-              {t('recovery.overLimit.open', { count: overLimit.tables.length })}
+              {rowsOnly
+                ? t('recovery.overLimit.rows.open')
+                : bothOver
+                  ? t('recovery.overLimit.both.open', { count: overLimit.tables.length })
+                  : t('recovery.overLimit.open', { count: overLimit.tables.length })}
             </button>
           ) : (
             <button type="button" className="btn gate__btn" onClick={tryAgain}>
@@ -260,8 +277,14 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
           beside it, for the diagram as it is stored now */}
       <ConfirmDialog
         open={confirmOpenWithout && overLimit !== null}
-        title={t('recovery.overLimit.confirm.title')}
-        body={t('recovery.overLimit.confirm.body', { max: DI_TABLES_MAX })}
+        title={t(rowsOnly ? 'recovery.overLimit.rows.confirm.title' : bothOver ? 'recovery.overLimit.both.confirm.title' : 'recovery.overLimit.confirm.title')}
+        body={
+          rowsOnly
+            ? t('recovery.overLimit.rows.confirm.body', { max: DI_ROWS_MAX })
+            : bothOver
+              ? t('recovery.overLimit.both.confirm.body', { max: DI_TABLES_MAX, rowsMax: DI_ROWS_MAX })
+              : t('recovery.overLimit.confirm.body', { max: DI_TABLES_MAX })
+        }
         confirmLabel={t('recovery.overLimit.confirm.confirm')}
         onConfirm={doOpenWithout}
         onCancel={() => setConfirmOpenWithout(false)}

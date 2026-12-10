@@ -92,6 +92,9 @@ describe('what a read says about a document past the limit (#823)', () => {
         { id: parameterId(66), label: parameterName(66) },
       ],
       references: [],
+      // #853 — no table holds more rows than a read keeps
+      rows: [],
+      rowParameters: [],
     })
   })
 
@@ -229,6 +232,8 @@ describe('a saved diagram past the limit is held until the person chooses (#823)
       tables: [{ sourceTableId: tableId(65), label: tableName(65) }],
       parameters: [{ id: parameterId(65), label: parameterName(65) }],
       references: [],
+      rows: [],
+      rowParameters: [],
     })
     expect(classifyStoredText(overLimitDocText(DI_TABLES_MAX)).kind).toBe('ok')
   })
