@@ -76,17 +76,25 @@ describe('step() resolve pass (§M2-3)', () => {
     }
   })
 
-  it('a negative value still resolves to 1 with no diagnostic (§M2-3.1; issue #895 tracks it), while the literal "-2" refuses the step since #856', () => {
+  it('a negative value refuses the step as the literal "-2" does (§M2-3.1, M2-INV-3; #856 and #895): nothing moves, one diagnostic', () => {
     const g = graph('@p', -2)
     const ref = { nodes: [source('src'), pool('sink')], edges: [res('e', 'src', 'sink', '-2')] }
     const a = run1(g.nodes, g.edges)
-    expect(a.values['sink']).toBe(1)
-    expect(a.diagnostics).toEqual([])
-    // the literal no longer runs as 1: nothing moves and one diagnostic names the line (it used to equal the reference)
+    expect(a.values['sink']).toBe(0)
+    expect(a.diagnostics).toHaveLength(1)
+    expect(a.diagnostics[0]).toContain('"@p"')
+    expect(a.diagnostics[0]).toContain('which is -2')
     const b = run1(ref.nodes, ref.edges, 1)
     expect(b.values['sink']).toBe(0)
     expect(b.diagnostics).toHaveLength(1)
     expect(b.diagnostics[0]).toContain('"-2"')
+    // and the controls under the same graph: 0 moves 0 with no diagnostic, 2 moves 2
+    for (const [v, moved] of [[0, 0], [2, 2]] as const) {
+      const c = graph('@p', v)
+      const r = run1(c.nodes, c.edges)
+      expect(r.values['sink']).toBe(moved)
+      expect(r.diagnostics).toEqual([])
+    }
   })
 
   it('every unresolved @… contributes 0 + exactly one deduped diagnostic', () => {

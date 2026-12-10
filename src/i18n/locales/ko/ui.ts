@@ -85,6 +85,7 @@ const ui = {
   'playbar.refused.flow.plain': '실행할 수 없어요: 실행이 읽지 못하는 숫자라 1로 실행될 흐름이에요 (흐름 {flow}, 시작 {from}, 끝 {to}). {plain}처럼 써 주세요.',
   'playbar.refused.flow.unread': '실행할 수 없어요: 숫자, 비율, 범위, 참조 어느 것도 아니라 1로 실행될 흐름이에요 (흐름 {flow}, 시작 {from}, 끝 {to}).',
   'playbar.refused.flow.negative': '실행할 수 없어요: 음수인 흐름이에요 (흐름 {flow}, 시작 {from}, 끝 {to}). 흐름은 0 이상이어야 해요.',
+  'playbar.refused.flow.negativeParam': '실행할 수 없어요: 음수인 파라미터를 읽는 흐름이에요 (흐름 {flow}, 시작 {from}, 끝 {to}, 파라미터 {param}, 값 {value}). 흐름은 0 이상이어야 해요.',
   'playbar.refused.timetable.unknown': '실행할 수 없어요: 연결이 이 문서에 없는 시간표를 가리킵니다 ({label})',
   'playbar.refused.timetable.line': '실행할 수 없어요: 시간표를 읽을 수 없는 연결입니다 ({label})',
   'playbar.refused.timetable.noStep': '실행할 수 없어요: {label}에는 단계 길이가 필요합니다',
@@ -856,6 +857,9 @@ const ui = {
   'rel.gate.edgeChance': '확률 {w, number} ÷ {sum, number} = {chance} · {gate}의 가중치 합계 기준',
   'rel.gate.edgeRuntime': '확률은 실행 중에 결정됩니다({gate} 참고).',
   'rel.gate.edgeInert': '{gate}의 가중치 합계가 0이라 이 갈래로는 보내지 않습니다.',
+  'rel.gate.refused': '이 게이트에서 나가는 연결 중 적힌 대로 실행할 수 없는 연결이 있어 실행이 거부되고, 확률을 표시하지 않습니다.',
+  'rel.gate.refusedRow': '실행 불가',
+  'rel.gate.edgeRefused': '게이트 {gate}에서 나가는 연결 중 적힌 대로 실행할 수 없는 연결이 있어 실행이 거부되고, 확률을 표시하지 않습니다.',
   // the connection kind (direction B): chosen, never inferred from a port
   'connect.label': '연결',
   'connect.kind.flow': '흐름',

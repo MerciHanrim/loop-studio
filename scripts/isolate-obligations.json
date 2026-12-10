@@ -4,9 +4,9 @@
   "$limit": "This manifest defends the call sites listed here, exactly and in both directions. It does NOT by itself discover a NEW ICU argument that starts carrying a user value later — that half is `scripts/check-icu-arguments.mjs`, which enumerates EVERY ICU argument in shipped source and refuses one that is neither mechanically classifiable nor dispositioned. The two together close the population; neither alone does. `scripts/content-direction.json` still carries the original unbounded limit, because a new text-rendering ELEMENT is a different question and only a census finds that.",
   "$history": "PR B recorded 11 decision rows and deferred them. C3.5 re-ran the population from the TypeScript type checker — 205 ICU arguments — and found 27 more that carry user or technical values: 8 in its first pass (the unrecognized-column header and the five `import.loc.*` calls) and 19 that its first pass only RECORDED as open. All 27 are implemented here, so no row of the disposition manifest is classed `auto`, `ltr` or `per-fragment` any more. #644 removed one of them, the activator hint's `@id` branches, which were never reached: its argument is now a plain number, so 26 remain.",
   "totals": {
-    "rows": 181,
+    "rows": 184,
     "obligations": 101,
-    "callSites": 205
+    "callSites": 207
   },
   "rowsBySource": {
     "pr-b-census": 11,
@@ -14,7 +14,7 @@
     "issue-298": 2,
     "er18": 13,
     "er19": 3,
-    "workbench": 18,
+    "workbench": 19,
     "issue-420": 4,
     "issue-471": 22,
     "run-rules": 13,
@@ -37,7 +37,8 @@
     "issue-843": 4,
     "issue-853": 1,
     "issue-855": 6,
-    "issue-856": 2
+    "issue-856": 2,
+    "issue-895": 2
   },
   "obligations": [
     {
@@ -1037,7 +1038,8 @@
         "workbench Relations.tsx rel.trigger.effect {target}",
         "workbench Relations.tsx rel.gate.edgeChance {gate}",
         "workbench Relations.tsx rel.gate.edgeInert {gate}",
-        "workbench Relations.tsx rel.gate.edgeRuntime {gate}"
+        "workbench Relations.tsx rel.gate.edgeRuntime {gate}",
+        "workbench Relations.tsx rel.gate.edgeRefused {gate}"
       ],
       "file": "src/components/workbench/Relations.tsx",
       "enclosing": "EdgeRelation",
@@ -1144,6 +1146,15 @@
         {
           "keys": [
             "rel.gate.edgeRuntime"
+          ],
+          "args": [
+            "gate"
+          ],
+          "kind": "auto"
+        },
+        {
+          "keys": [
+            "rel.gate.edgeRefused"
           ],
           "args": [
             "gate"
@@ -3286,7 +3297,9 @@
       "id": "flow-refusal-line",
       "rows": [
         "issue-856 runMessages.ts playbar.refused.flow.* {flow} {plain} (flow syntax)",
-        "issue-856 runMessages.ts playbar.refused.flow.* {from} {to} (node names)"
+        "issue-856 runMessages.ts playbar.refused.flow.* {from} {to} (node names)",
+        "issue-895 runMessages.ts playbar.refused.flow.negativeParam {value} (the Parameter's number)",
+        "issue-895 runMessages.ts playbar.refused.flow.negativeParam {param} (a Parameter's name)"
       ],
       "file": "src/ui/runMessages.ts",
       "enclosing": "flowRefusalText",
@@ -3321,6 +3334,23 @@
           "kindByArg": {
             "flow": "ltr",
             "plain": "ltr"
+          }
+        },
+        {
+          "keys": [
+            "playbar.refused.flow.negativeParam"
+          ],
+          "args": [
+            "flow",
+            "from",
+            "to",
+            "param",
+            "value"
+          ],
+          "kind": "auto",
+          "kindByArg": {
+            "flow": "ltr",
+            "value": "ltr"
           }
         },
         {

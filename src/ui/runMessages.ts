@@ -137,6 +137,8 @@ export function flowRefusalText(f: FlowFinding, nodes: readonly LoopNode[], edge
   const from = label(e?.source)
   const to = label(e?.target)
   if (f.reason === 'negative') return t('playbar.refused.flow.negative', { flow: isolateLtr(f.flow), from: isolateAuto(from), to: isolateAuto(to) })
+  // #895 — the value the Parameter holds, as the Inspector's preview shows it (`String`)
+  if (f.reason === 'negativeParam') return t('playbar.refused.flow.negativeParam', { flow: isolateLtr(f.flow), from: isolateAuto(from), to: isolateAuto(to), param: isolateAuto(label(f.param)), value: isolateLtr(String(f.value ?? '')) })
   if (f.reason === 'plain') return t('playbar.refused.flow.plain', { flow: isolateLtr(f.flow), from: isolateAuto(from), to: isolateAuto(to), plain: isolateLtr(f.plain ?? '') })
   return t('playbar.refused.flow.unread', { flow: isolateLtr(f.flow), from: isolateAuto(from), to: isolateAuto(to) })
 }

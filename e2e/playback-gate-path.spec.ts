@@ -47,7 +47,17 @@ async function load(page: Page, graph: string) {
   await page.evaluate(() => (window as any).__loop.rf.setViewport({ x: 40, y: 80, zoom: 1 }, { duration: 0 }))
 }
 
-/** Play slowly and pause inside [lo, hi] of τ, on a step in which the Gate moved */
+/** where every cue these tests assert is drawn on this file's graphs: from τ 0.45 to 0.73 in every setup below (a τ
+ *  sweep, PR #897). Before 0.44 / 0.45 the Gate's outputs have no badge on the 1 : 1 split, and `e_in`'s badge goes at
+ *  0.74. The window was (0.3, 0.6), so a pause before 0.45 found no badge on a Gate output. */
+const HOLD_LO = 0.5
+const HOLD_HI = 0.7
+/** the last τ of the sweep at which every asserted cue was drawn: the pause, a round trip after the poll saw τ, must
+ *  still be at or before it */
+const DRAWN_TO = 0.73
+
+/** Play slowly and pause inside [lo, hi] of τ, on a step in which the Gate moved. The poll runs every 50 ms (one
+ *  step is 4 s, so 0.0125 of τ), so it does not step over the window */
 async function holdAt(page: Page, lo: number, hi: number) {
   await call(page, 'setSpeed', 4000)
   await call(page, 'play')
@@ -55,8 +65,10 @@ async function holdAt(page: Page, lo: number, hi: number) {
     const t = await tau(page)
     const f = await flows(page)
     return t != null && t > lo && t < hi && ((f.e_a ?? 0) > 0 || (f.e_b ?? 0) > 0) ? 1 : -1
-  }, { timeout: 20000 }).toBe(1)
+  }, { timeout: 20000, intervals: [50] }).toBe(1)
   await call(page, 'pause')
+  const held = await tau(page)
+  expect(held != null && held > lo && held <= DRAWN_TO, `paused at τ ${held}, inside (${lo}, ${DRAWN_TO}]`).toBe(true)
 }
 
 test.afterEach(async ({ page }) => {
@@ -74,7 +86,7 @@ for (const distribution of ['deterministic', 'probabilistic'] as const) {
         return { stroke: cs.stroke, width: cs.strokeWidth, opacity: cs.opacity, filter: cs.filter }
       }, id)
     const rest = { a: await look('e_a'), b: await look('e_b') }
-    await holdAt(page, 0.3, 0.6)
+    await holdAt(page, HOLD_LO, HOLD_HI)
     const f = await flows(page)
     const moved = (f.e_a ?? 0) > 0 ? 'e_a' : 'e_b'
     const idle = moved === 'e_a' ? 'e_b' : 'e_a'
@@ -99,7 +111,7 @@ for (const distribution of ['deterministic', 'probabilistic'] as const) {
 
 test('a deterministic split that moves on every branch highlights every one, each with its own +N', async ({ page }) => {
   await load(page, gateGraph('deterministic', ['1', '1']))
-  await holdAt(page, 0.3, 0.6)
+  await holdAt(page, HOLD_LO, HOLD_HI)
   const f = await flows(page)
   expect(f.e_a).toBeGreaterThan(0)
   expect(f.e_b).toBeGreaterThan(0)
@@ -134,7 +146,7 @@ test("the connection's own label dims only while the token or its badge covers i
   await call(page, 'reset')
   expect(await page.locator('.edge-label[data-edge-id="e_in"]').boundingBox()).toEqual(box)
   // and only a connection with a token or badge on it ever has a dimmed label
-  await holdAt(page, 0.3, 0.6)
+  await holdAt(page, HOLD_LO, HOLD_HI)
   const owners = await page.evaluate(() =>
     [...document.querySelectorAll('.edge-label.edge-label--under-token')].map((el) => (el as HTMLElement).dataset.edgeId),
   )
@@ -150,7 +162,7 @@ test('Focus mode wins on connections: an out-of-focus connection carries its cue
     l.graph.getState().setSelection('src', null)
     l.ui.getState().setFocusMode(true)
   })
-  await holdAt(page, 0.3, 0.6)
+  await holdAt(page, HOLD_LO, HOLD_HI)
   const f = await flows(page)
   const moved = (f.e_a ?? 0) > 0 ? 'e_a' : 'e_b'
   const filterOf = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).filter)
@@ -171,7 +183,7 @@ test('Focus mode wins on connections: an out-of-focus connection carries its cue
 test('forced colours: the highlight is told by width, the badge is a system-colour pill, dimming is a dash', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' })
   await load(page, gateGraph('deterministic'))
-  await holdAt(page, 0.3, 0.6)
+  await holdAt(page, HOLD_LO, HOLD_HI)
   const f = await flows(page)
   const moved = (f.e_a ?? 0) > 0 ? 'e_a' : 'e_b'
   const path = await page.locator(`.react-flow__edge[data-id="${moved}"] .pb-path`).evaluate((el) => {
@@ -191,7 +203,7 @@ test('forced colours: the highlight is told by width, the badge is a system-colo
     l.graph.getState().setSelection('src', null)
     l.ui.getState().setFocusMode(true)
   })
-  await holdAt(page, 0.3, 0.6)
+  await holdAt(page, HOLD_LO, HOLD_HI)
   const f2 = await flows(page)
   const moved2 = (f2.e_a ?? 0) > 0 ? 'e_a' : 'e_b'
   const dim = await page.locator(`.react-flow__edge[data-id="${moved2}"] .pb-path`).evaluate((el) => {

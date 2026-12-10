@@ -84,6 +84,7 @@ const ui = {
   'playbar.refused.flow.plain': 'Can’t run: the flow {flow} from {from} to {to} is not a number the run reads, so it would run as 1. Write {plain}.',
   'playbar.refused.flow.unread': 'Can’t run: the flow {flow} from {from} to {to} is not a number, a share, a range or a reference, so it would run as 1.',
   'playbar.refused.flow.negative': 'Can’t run: the flow {flow} from {from} to {to} is negative. A flow is 0 or more.',
+  'playbar.refused.flow.negativeParam': 'Can’t run: the flow {flow} from {from} to {to} reads the Parameter {param}, which is {value}. A flow is 0 or more.',
   'playbar.refused.timetable.unknown': 'Can’t run: a connection names a timetable this document does not hold ({label})',
   'playbar.refused.timetable.line': 'Can’t run: {label} is on a connection that cannot read a timetable',
   'playbar.refused.timetable.noStep': 'Can’t run: {label} needs a step length',
@@ -869,6 +870,9 @@ const ui = {
   'rel.gate.edgeChance': 'Chance {w, number} ÷ {sum, number} = {chance} · of {gate}’s weights in total',
   'rel.gate.edgeRuntime': 'Its chance is decided while the model runs (see {gate}).',
   'rel.gate.edgeInert': 'The weights of {gate} add up to 0, so nothing goes this way.',
+  'rel.gate.refused': 'A line out of this Gate can’t run as written, so the run is refused and its chances are not shown.',
+  'rel.gate.refusedRow': 'Can’t run',
+  'rel.gate.edgeRefused': 'A line out of {gate} can’t run as written, so the run is refused and its chances are not shown.',
   // the connection kind (direction B): chosen, never inferred from a port
   'connect.label': 'Connect',
   'connect.kind.flow': 'Flow',
