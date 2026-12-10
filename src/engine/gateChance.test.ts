@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { flowFindings } from '../model/flowValue'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { gateChances, routerOrder } from './gateChance'
 import { initSim, step } from './index'
@@ -54,11 +55,30 @@ describe('gateChances', () => {
     expect(c.branches.map((b) => b.chance)).toEqual([1 / 3, 1 / 3, 1 / 3])
   })
 
-  it('a reference the engine cannot resolve weighs 0; a negative Parameter weighs 1 (the literal rule)', () => {
+  it('a reference the engine cannot resolve weighs 0; with no refused lines given, a negative Parameter reads as the resolver gives it (1)', () => {
     const { nodes, edges } = roll(['@missing', '@neg', '3'], [param('neg', -5)])
     const c = gateChances(nodes, edges, 'roll', 2)!
     expect(c.branches.map((b) => b.weight)).toEqual([0, 1, 3])
     expect(c.branches.map((b) => b.chance)).toEqual([0, 0.25, 0.75])
+  })
+
+  it('#895: with the run refused on a line out of the Gate (the store passes `flowFindings`), no chances and no weight 1 for that line', () => {
+    const { nodes, edges } = roll(['@missing', '@neg', '3'], [param('neg', -5)])
+    const refused = new Set(flowFindings(nodes, edges, undefined, undefined, 2).map((f) => f.edgeId))
+    expect([...refused]).toEqual(['e_b'])
+    const c = gateChances(nodes, edges, 'roll', 2, refused)!
+    expect(c.status).toBe('refused')
+    expect(c.sum).toBeNull()
+    expect(c.branches.map((b) => [b.edgeId, b.weight, b.chance])).toEqual([
+      ['e_a', 0, null],
+      ['e_b', null, null],
+      ['e_c', 3, null],
+    ])
+    // the literal `-2` (#856) is refused the same way; a Gate with no refused line keeps its chances
+    const lit = roll(['1', '-2', '3'])
+    expect(gateChances(lit.nodes, lit.edges, 'roll', 2, new Set(flowFindings(lit.nodes, lit.edges, undefined, undefined, 2).map((f) => f.edgeId)))!.status).toBe('refused')
+    const ok = roll(['1', '2', '3'])
+    expect(gateChances(ok.nodes, ok.edges, 'roll', 2, new Set(flowFindings(ok.nodes, ok.edges, undefined, undefined, 2).map((f) => f.edgeId)))!.status).toBe('fixed')
   })
 
   it('all, a percentage and a weight of 0', () => {

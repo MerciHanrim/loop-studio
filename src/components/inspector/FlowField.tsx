@@ -52,11 +52,14 @@ export function EdgeFlowField({
       status = { text: t('inspector.edge.flowParam.notParam', { id: isolateLtr(refId) }), warn: true }
     else {
       const v = (node.data as { value?: unknown }).value
+      const finite = typeof v === 'number' && Number.isFinite(v)
+      // #895 — the value the Parameter holds, also when it is negative (it showed the 1 the engine ran); a
+      // negative one is marked, and the refusal note follows it directly (the reference hint gives way below)
       status = {
         text: `${t('inspector.edge.flowParam.resolved', {
-          value: typeof v === 'number' && Number.isFinite(v) ? String(v >= 0 ? v : 1) : '0',
+          value: finite ? String(v) : '0',
         })}${target ? `  (${target.label})` : ''}`,
-        warn: !(typeof v === 'number' && Number.isFinite(v)),
+        warn: !finite || v < 0,
       }
     }
   }
@@ -116,7 +119,7 @@ export function EdgeFlowField({
           {status.text}
         </span>
       )}
-      {isRef && <span className="inspector__note">{t('inspector.edge.flowParam.hint')}</span>}
+      {isRef && !refused && <span className="inspector__note">{t('inspector.edge.flowParam.hint')}</span>}
       <TimetableNote flow={flow} />
     </Field>
     <FlowRefusalNote id={refusalNoteId} />

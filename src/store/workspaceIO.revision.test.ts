@@ -99,16 +99,18 @@ describe('loop-workspace/2 — reading the revision (§W2-2)', () => {
     expect(useMcStore.getState()).toMatchObject({ status: 'done', stale: false, resultEngineRevision: ENGINE_REVISION })
   })
 
-  it('#856: a result saved by revision 23, before a flow the engine cannot read refused the run, is attached stale by revision 24 with one notice', async () => {
-    expect(ENGINE_REVISION).toBe(24)
+  // #856 moved the revision to 24 (a flow the engine cannot read refuses the run) and #895 to 25 (a flow that
+  // reads a negative Parameter refuses it too); a result saved by either earlier revision is attached stale
+  it.each([23, 24])('#856 / #895: a result saved by revision %i is attached stale by revision 25 with one notice', async (saved) => {
+    expect(ENGINE_REVISION).toBe(25)
     const poolId = buildGraph()
     const digest = await semanticDigest(graph())
-    const out = await importFile(file(poolId, { result: fakeResult(poolId), resultGraphDigest: digest, engineRevision: 23 }))
+    const out = await importFile(file(poolId, { result: fakeResult(poolId), resultGraphDigest: digest, engineRevision: saved }))
     expect(out.warnings.filter((w) => ENGINE_NOTICE.test(w))).toHaveLength(1)
     expect(out.warnings.some((w) => /earlier version of this graph/.test(w))).toBe(false)
-    expect(useMcStore.getState()).toMatchObject({ status: 'done', stale: true, resultEngineRevision: 23 })
+    expect(useMcStore.getState()).toMatchObject({ status: 'done', stale: true, resultEngineRevision: saved })
     const ws = JSON.parse(serializeWorkspaceFile(collectWorkspacePayload({ x: 0, y: 0, zoom: 1 }))).workspace
-    expect(ws.mc).toMatchObject({ engineRevision: 23, stale: true })
+    expect(ws.mc).toMatchObject({ engineRevision: saved, stale: true })
   })
 
   it('missing, 0, a string, or a newer revision: the result is attached stale with one notice; config, view and sim still restore', async () => {

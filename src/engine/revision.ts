@@ -156,4 +156,8 @@
 //                       converted it) refuses the step: nothing moves and the step is not
 //                       consumed. It ran as 1. `1e3 L` that a unit converts runs as before,
 //                       and so does every document without such a line
-export const ENGINE_REVISION = 24
+//   25                  issue #895 — a resource line whose flow is a single reference to a
+//                       Parameter holding a negative value refuses the step the same way
+//                       (it ran as 1, SEMANTICS-M2.md §M2-3.1). A Parameter may still hold a
+//                       negative value, and every document without such a line runs as before
+export const ENGINE_REVISION = 25

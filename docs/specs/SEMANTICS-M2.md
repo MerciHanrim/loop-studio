@@ -147,7 +147,7 @@ against the step's `nodes` snapshot:
 | case | value used | one diagnostic per edge per step |
 |---|---|---|
 | `{param, id}` → live `parameter`, `value` a **finite number ≥ 0** (incl. `0`, incl. a decimal) | that `value` | — |
-| `{param, id}` → live `parameter`, `value` a **finite negative** number | routed through the identical-literal rule (M2-3.1) ⇒ **`1`** | — |
+| `{param, id}` → live `parameter`, `value` a **finite negative** number | none: **the run is refused**, as for the identical literal (M2-3.1; issue #895, `ENGINE_REVISION` 25) | one run diagnostic naming the line and the Parameter; nothing moves and the step is not consumed |
 | `{param, id}` → live `parameter`, `value` **non-finite** (`NaN` / `±Infinity`) | **`0`** | `Edge "<id>" flow "@<ref>": parameter value is not a finite number; contributes 0.` |
 | `{param, id}` → **no such node** | **`0`** | `Edge "<id>" flow "@<ref>" references an unknown parameter; contributes 0.` |
 | `{param, id}` → node is **not** a `parameter` | **`0`** | `Edge "<id>" flow "@<ref>" must reference a parameter node (got <kind>); contributes 0.` |
@@ -168,12 +168,21 @@ A **finite** value from a reference is normalised and executed by the **exact
 same** rules as the identical numeric literal — the Parameter path adds **no**
 clamp, floor, or special case of its own:
 
-- `parseFlow`'s literal gate is `Number.isFinite(n) && n >= 0`. So a resolved
-  `value >= 0` becomes `{ const, value }`; a resolved `value < 0` becomes
-  `{ const, 1 }` — **because the literal `"-2"` also does** (`parseFlow("-2")`
-  fails the digit regex ⇒ `const 1`).
-- Consequence (M2-INV-3): `@p` with `p.value = v` produces a run **identical** to
-  the same graph with `flow: "<v>"` written as a literal, for every finite `v`.
+- A resolved `value >= 0` becomes `{ const, value }`, as the literal does.
+- A resolved `value < 0` **refuses the run**, because the literal `"-2"` does:
+  since issue #856 (`ENGINE_REVISION` 24) a non-empty flow the parser cannot read
+  refuses the run ([`SEMANTICS.md`](SEMANTICS.md) §8), and since issue #895
+  (`ENGINE_REVISION` 25) a reference to a negative value is refused the same way,
+  by the same finding (`flowFindings`, `src/model/flowValue.ts`): `step()` moves
+  nothing, the step is not consumed, one run diagnostic names the line and the
+  Parameter, and the run bars refuse Play, Step and Monte Carlo before they start.
+  On revisions 23 and earlier both ran as `{ const, 1 }`; on revision 24 the
+  literal was refused while the reference still ran as `1`.
+- The refusal is about the **flow** only. A Parameter may hold a negative value:
+  a threshold (`>= @p`) and a state line read it as it is.
+- Consequence (M2-INV-3): `@p` with `p.value = v` behaves **identically** to the
+  same graph with `flow: "<v>"` written as a literal, for every finite `v`: the
+  same run for `v >= 0`, and the same refusal for `v < 0`.
 
 ---
 
@@ -305,9 +314,9 @@ Import.
 
 | id | statement |
 |---|---|
-| **M2-INV-1** | **v1 identity.** For any document whose `schema` is `"loop-studio/graph"`: `parseFlow(raw, 1)` equals `loop-model/1` for every `raw` (a leading-`@` string ⇒ `const 1`, no diagnostic); no resolve pass runs; the deterministic run, the serialised bytes, and the `loop-revision` digest are **identical** to `loop-model/1`. |
+| **M2-INV-1** | **v1 identity.** For any document whose `schema` is `"loop-studio/graph"`: `parseFlow(raw, 1)` equals `loop-model/1` for every `raw` (a leading-`@` string ⇒ the parser's `const 1`; since issue #856 the run refuses such a line, in a v1 document as in any other, because it is text the parser cannot read); no resolve pass runs; the deterministic run, the serialised bytes, and the `loop-revision` digest are **identical** to `loop-model/1`. |
 | **M2-INV-2** | **Conservative extension — runtime only.** A v2 document with **no** `param` / `paramBad` flow **runs** identically to the same graph read as v1. Its **digest** carries the §M2-8 discriminator (it is *declared* v2), so it is **not** digest-identical to the v1 form — the digest identifies the declared execution semantics, not just this run's numbers. |
-| **M2-INV-3** | **Identical-literal.** For a finite `p.value = v`, an edge `flow: "@p"` yields a run identical to `flow: "<v>"` as a literal (M2-3.1) — including `v < 0` ⇒ `1`. |
+| **M2-INV-3** | **Identical-literal.** For a finite `p.value = v`, an edge `flow: "@p"` behaves identically to `flow: "<v>"` as a literal (M2-3.1): the same run for `v >= 0`, and for `v < 0` the same refusal of the run (issues #856 and #895; it was `⇒ 1` for both through revision 23). |
 | **M2-INV-4** | **`schema` is not content.** The `schema` *string* is not part of the canonical projection; the model-semantics version it encodes **is**, as the §M2-8 `modelSemantics` discriminator (v2 only). |
 | **M2-INV-9** | **v1 digest byte-identity.** For every v1 document (any content, including a stray `@foo` flow), `canonicalJson(canonicalContent(doc))` and `canonicalGraphString(graph)` — and thus every derived digest — are **byte-identical** to `loop-revision/3` / `loop-workspace/1`. |
 | **M2-INV-10** | **v1 ≠ v2 for the same payload.** Two documents with identical `{nodes, edges}` and a `flow: "@p"`, one v1 and one v2, have **different** `fullContentDigest` and **different** `semanticDigest`. |

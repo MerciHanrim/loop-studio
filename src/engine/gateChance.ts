@@ -205,8 +205,9 @@ export type GateBranch = {
 export type GateChances = {
   /** `fixed`: every chance is known; `runtime`: decided while running (a random
    *  weight, or a line on a possible router-only cycle); `inert`: the weights
-   *  sum to 0, so no branch is ever taken; `none`: no outgoing line */
-  status: 'fixed' | 'runtime' | 'inert' | 'none'
+   *  sum to 0, so no branch is ever taken; `none`: no outgoing line; `refused`: a line out of the Gate refuses
+   *  the run (#856 / #895 `flowFindings`), so there are no chances to show and that line has no weight */
+  status: 'fixed' | 'runtime' | 'inert' | 'none' | 'refused'
   /** why `runtime` */
   reason?: 'random' | 'cycle'
   /** the sum of the weights, when every weight is known */
@@ -218,8 +219,10 @@ export type GateChances = {
 const cmpId = (a: LoopEdge, b: LoopEdge) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
 /** the chances of a probabilistic Gate's outgoing lines, or null when `gateId`
- *  is not a probabilistic Gate */
-export function gateChances(nodes: LoopNode[], edges: LoopEdge[], gateId: string, modelVersion: ModelVersion): GateChances | null {
+ *  is not a probabilistic Gate. `refused` holds the lines whose flow refuses the run (the store's
+ *  `flowRefusals`): with one of them out of the Gate the status is `refused`, and that line's weight is null
+ *  rather than the 1 `resolveFlowExprs` would give it (#895) */
+export function gateChances(nodes: LoopNode[], edges: LoopEdge[], gateId: string, modelVersion: ModelVersion, refused: ReadonlySet<string> = new Set()): GateChances | null {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const g = byId.get(gateId)
   if (!g || g.data.kind !== 'gate' || g.data.distribution !== 'probabilistic') return null
@@ -233,8 +236,9 @@ export function gateChances(nodes: LoopNode[], edges: LoopEdge[], gateId: string
   const random = outs.some((e) => isRandom(flowOf.get(e.id)!))
   const branches: GateBranch[] = outs.map((e) => {
     const fx = flowOf.get(e.id)!
-    return { edgeId: e.id, target: e.target, weight: isRandom(fx) ? null : rateOf(fx), chance: null }
+    return { edgeId: e.id, target: e.target, weight: isRandom(fx) || refused.has(e.id) ? null : rateOf(fx), chance: null }
   })
+  if (outs.some((e) => refused.has(e.id))) return { status: 'refused', sum: null, branches }
   if (random || onCycle) {
     return { status: 'runtime', reason: random ? 'random' : 'cycle', sum: random ? null : branches.reduce((s, b) => s + (b.weight ?? 0), 0), branches }
   }

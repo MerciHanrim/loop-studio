@@ -165,6 +165,60 @@ describe('the run warnings read the same amount', () => {
   })
 })
 
+// #895 — a flow that reads a Parameter holding a negative value refuses the run as its literal does (#856):
+// the finding, the kinds check and the engine agree, and a value of 0 or 2 under the same graph runs
+describe('a flow that reads a negative Parameter', () => {
+  const param = (value: unknown): LoopNode => ({ id: 'p', type: 'parameter', position: XY, data: { kind: 'parameter', label: 'Rate', value } }) as unknown as LoopNode
+  /** Tank → Plant and Plant → Store, both reading `@p` */
+  const reads = (value: unknown, flow = '@p') => {
+    const p = plant(flow, flow)
+    return { nodes: [...p.nodes, param(value)], edges: p.edges }
+  }
+
+  it('-2 and -0.5: one finding per line, naming the Parameter and its value; the balance adds nothing; nothing moves', () => {
+    for (const v of [-2, -0.5]) {
+      const g = reads(v)
+      expect(flowFindings(g.nodes, g.edges, WATER, HOUR, 4)).toEqual([
+        { edgeId: 'in', flow: '@p', reason: 'negativeParam', plain: null, param: 'p', value: v },
+        { edgeId: 'out', flow: '@p', reason: 'negativeParam', plain: null, param: 'p', value: v },
+      ])
+      expect(kindFindings(g.nodes, g.edges, WATER, 4, HOUR)).toEqual([])
+      const r = oneStep(g, WATER)
+      expect({ taken: r.taken, tank: r.tank, store: r.store }).toEqual({ taken: 0, tank: 100000, store: 0 })
+      expect(r.diagnostics).toEqual([
+        'Can\'t run: the flow "@p" from "tank" to "plant" reads the Parameter "Rate", which is ' + v + '. A flow is 0 or more, so nothing moved.',
+        'Can\'t run: the flow "@p" from "plant" to "store" reads the Parameter "Rate", which is ' + v + '. A flow is 0 or more, so nothing moved.',
+      ])
+    }
+  })
+
+  it('the controls under the same graph: 0 moves nothing with no finding, 2 moves 2 in and 2 out', () => {
+    for (const [v, moved] of [[0, 0], [2, 2]] as const) {
+      const g = reads(v)
+      expect(flowFindings(g.nodes, g.edges, WATER, HOUR, 4)).toEqual([])
+      expect(kindFindings(g.nodes, g.edges, WATER, 4, HOUR)).toEqual([])
+      const r = oneStep(g, WATER)
+      expect({ taken: r.taken, tank: r.tank, store: r.store, diagnostics: r.diagnostics }).toEqual({ taken: 1, tank: 100000 - moved, store: moved, diagnostics: [] })
+    }
+  })
+
+  it('also with no kinds table: the finding does not depend on a conserved kind', () => {
+    const g = reads(-2)
+    const p = { nodes: g.nodes.map((n) => (n.data.kind === 'pool' ? ({ ...n, data: { ...n.data, resourceType: undefined } } as LoopNode) : n)), edges: g.edges }
+    expect(flowFindings(p.nodes, p.edges, undefined, undefined, 4).map((f) => f.reason)).toEqual(['negativeParam', 'negativeParam'])
+    expect(oneStep(p, undefined).taken).toBe(0)
+  })
+
+  it('only a single reference to a live Parameter with a finite negative value: a missing node, a non-finite value and a v1 `@p` keep their own rules', () => {
+    // no node `q`: 0 plus the reference diagnostic (SEMANTICS-M2.md §M2-3), not this finding
+    expect(flowFindings(reads(-2, '@q').nodes, reads(-2, '@q').edges, WATER, HOUR, 4)).toEqual([])
+    // a non-finite value: 0 plus its diagnostic
+    expect(flowFindings(reads(Number.NaN).nodes, reads(Number.NaN).edges, WATER, HOUR, 4)).toEqual([])
+    // at version 1 `@p` is no reference: text the engine cannot read (#856's `unread`)
+    expect(flowFindings(reads(-2).nodes, reads(-2).edges, undefined, undefined, 1).map((f) => f.reason)).toEqual(['unread', 'unread'])
+  })
+})
+
 describe('the bundled documents', () => {
   it('no bundled Template has a line the engine would run as 1, so none is refused or changes', () => {
     for (const t of TEMPLATES) expect(flowFindings(t.graph.nodes, t.graph.edges, t.kinds, t.time, t.modelVersion ?? 1), t.id).toEqual([])

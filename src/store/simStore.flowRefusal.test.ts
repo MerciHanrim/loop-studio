@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { diffRefresh, type RefreshResolution } from '../model/dataImportRefresh'
+import { validateRefreshSnapshot } from '../model/dataImportRefreshValidate'
+import type { ImportSourceTable } from '../model/serialize'
+import { useDataImportStore } from './dataImportStore'
 import { useGraphStore } from './graphStore'
 import { useMcStore } from './mcStore'
 import { useSimStore } from './simStore'
@@ -57,5 +61,76 @@ describe('#856 — the store refuses before the run', () => {
     expect(useSimStore.getState().flowRefusals).toEqual([{ edgeId: 'in', flow: '-2', reason: 'negative', plain: null }])
     setFlow('1000')
     expect(useSimStore.getState().flowRefusals).toEqual([])
+  })
+})
+
+// #895 — a flow that reads a Parameter holding a negative value is refused the same way, however the value got
+// there: a file, the Parameter's own field, or a data refresh. The Parameter keeps the negative value it was given.
+describe('#895 — a flow that reads a negative Parameter', () => {
+  /** a Pool of 100 drained over `@p`, with `p` holding `value` (loop-model/2, no kinds) */
+  const drained = (value: number, paramData: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      schema: 'loop-studio/graph/2',
+      version: 1,
+      nodes: [
+        { id: 'p', type: 'parameter', position: { x: 0, y: 200 }, data: { kind: 'parameter', label: 'Rate', value, ...paramData } },
+        { id: 'a', type: 'pool', position: { x: 0, y: 0 }, data: { kind: 'pool', label: 'From', activation: 'passive', initial: 100, capacity: null, mode: 'pullAny' } },
+        { id: 'b', type: 'drain', position: { x: 300, y: 0 }, data: { kind: 'drain', label: 'To', activation: 'automatic', mode: 'pullAny' } },
+      ],
+      edges: [{ id: 'e', source: 'a', target: 'b', sourceHandle: 'out', targetHandle: 'in', type: 'loop', data: { kind: 'resource', flow: '@p' } }],
+    })
+  const refusal = (value: number) => ({ edgeId: 'e', flow: '@p', reason: 'negativeParam', plain: null, param: 'p', value })
+
+  it('a file with p = -2 opens refused, Step moves nothing, and the Parameter keeps -2', async () => {
+    await importFile(drained(-2))
+    expect(useSimStore.getState().flowRefusals).toEqual([refusal(-2)])
+    useSimStore.getState().advance()
+    expect(useSimStore.getState()).toMatchObject({ stepIndex: 0, values: { a: 100 } })
+    expect((useGraphStore.getState().nodes.find((n) => n.id === 'p')!.data as { value: number }).value).toBe(-2)
+    // Monte Carlo does not start either
+    await useMcStore.getState().run()
+    expect(useMcStore.getState().status).toBe('idle')
+  })
+
+  it('the Parameter field: -3 refuses, 0 and 2 lift it, and 2 moves 2 a step', async () => {
+    await importFile(drained(2))
+    expect(useSimStore.getState().flowRefusals).toEqual([])
+    // what the Parameter's Value field calls
+    const setValue = (value: number) => useGraphStore.getState().updateNodeData('p', { value })
+    setValue(-3)
+    expect(useSimStore.getState().flowRefusals).toEqual([refusal(-3)])
+    setValue(0)
+    expect(useSimStore.getState().flowRefusals).toEqual([])
+    setValue(2)
+    expect(useSimStore.getState().flowRefusals).toEqual([])
+    useSimStore.getState().advance()
+    expect(useSimStore.getState()).toMatchObject({ stepIndex: 1, values: { a: 98 } })
+  })
+
+  it('a data refresh that brings -3 into the Parameter refuses the run (the refresh commit is a graph change like any other)', async () => {
+    const table: ImportSourceTable = {
+      sourceTableId: 'srctable_rates',
+      label: 'Rates',
+      columns: [
+        { sourceColumnId: 'col_key', role: 'key', header: 'key' },
+        { sourceColumnId: 'col_rate', role: 'number', header: 'rate' },
+      ],
+      rows: [{ sourceKey: 'drain', number: { col_rate: 2 }, label: {}, foreignKey: {} }],
+    }
+    useDataImportStore.getState().loadTables([table])
+    await importFile(drained(2, { sourceTableId: table.sourceTableId, sourceKey: 'drain', sourceColumnId: 'col_rate', labelAutoComposed: false }))
+    useDataImportStore.getState().loadTables([table])
+    expect(useSimStore.getState().flowRefusals).toEqual([])
+    const snap = validateRefreshSnapshot([table], table.sourceTableId, [['key', 'rate'], ['drain', '-3']], 1, 0, [])
+    expect(snap.ok).toBe(true)
+    if (!snap.ok) return
+    const diff = diffRefresh([table], table.sourceTableId, useGraphStore.getState().nodes, snap.snapshot)
+    expect(diff.ok).toBe(true)
+    if (!diff.ok) return
+    const none: RefreshResolution = { confirmedAdds: new Set(), missingRowChoices: new Map(), cellChoices: new Map(), locallyDeletedChoices: new Map(), fkRepointChoices: new Map() }
+    const result = useGraphStore.getState().commitRefresh(diff.plan, none, { x: 0, y: 0 })
+    expect(result.ok).toBe(true)
+    expect((useGraphStore.getState().nodes.find((n) => n.id === 'p')!.data as { value: number }).value).toBe(-3)
+    expect(useSimStore.getState().flowRefusals).toEqual([refusal(-3)])
   })
 })
