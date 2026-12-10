@@ -11,6 +11,7 @@
 
 const inspector = {
   'inspector.delete': 'Sil',
+  'inspector.hiddenByFilter': 'Süzgeçler bunu tuvalde gizliyor, bu yüzden Delete tuşu onu silmez. Yukarıdaki Sil düğmesi onu siler.',
   'inspector.field.label': 'Etiket',
   'inspector.empty.title': 'Düzenlemek için bir düğüm ya da bağlantı seçin.',
   'inspector.empty.hint': 'Araç satırındaki «Ekle» ile düğüm ekleyin. İkisini bağlamak için «Bağla» altında bir tür seçin, sonra bir düğümdeki bir noktadan diğerine sürükleyin.',

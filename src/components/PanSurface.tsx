@@ -5,6 +5,7 @@ import { nameFootprintsOf } from '../store/routeMap'
 import { graphReadEdges } from '../model/readEdges'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { nodeBox } from './nodes/nodeBox'
+import { currentHidden } from './filterSet'
 
 // docs/dense-graph-pan.md — a transparent pan-capture layer over the canvas.
 // Live on mobile (always — view / run only) and on desktop while Pan mode is
@@ -136,8 +137,12 @@ export function PanSurface({
       }
       let hit: string | null = null
       let hitZ = -Infinity
+      // #854 — the Filter's hidden nodes are not drawn, so they are not hit. This
+      // read `n.hidden` on the store's nodes, which never carry it: a tap where a
+      // hidden node lies selected it, and Delete then removed it.
+      const hid = currentHidden()
       for (const n of nodes) {
-        if (n.hidden) continue
+        if (hid?.nodes.has(n.id)) continue
         const b = nodeBox(n)
         if (!inside(b.x, b.y, b.w, b.h) && !named.has(n.id)) continue
         // later in the order paints over earlier at the same z-index
@@ -189,13 +194,18 @@ export function PanSurface({
       const fy = (clientY - rect.top - vp.y) / vp.zoom
       const tapTolFlow = EDGE_TAP_TOL / vp.zoom
 
+      // #854 — as in `nodeAt`: what the Filter hides is not a candidate (the
+      // edge paths read below are the drawn ones, so a hidden connection had no
+      // path to hit; the node boxes, from the store, did not know the Filter)
+      const hid = currentHidden()
       const nbox = new Map<string, { x: number; y: number; w: number; h: number }>()
       for (const n of g.nodes as LoopNode[]) {
-        if (n.hidden) continue
+        if (hid?.nodes.has(n.id)) continue
         nbox.set(n.id, nodeBox(n))
       }
       const candidates = new Set<string>()
       for (const e of g.edges) {
+        if (hid?.edges.has(e.id)) continue
         const s = nbox.get(e.source)
         const t = nbox.get(e.target)
         if (!s || !t) continue

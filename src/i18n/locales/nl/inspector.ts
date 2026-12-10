@@ -10,6 +10,7 @@
 
 const inspector = {
   'inspector.delete': 'Verwijderen',
+  'inspector.hiddenByFilter': 'Filters verbergen dit op het tekengebied, dus de Delete-toets laat het staan. De knop Verwijderen hierboven verwijdert het.',
   'inspector.field.label': 'Label',
   'inspector.empty.title': 'Selecteer een knooppunt of verbinding om het te bewerken.',
   'inspector.empty.hint': 'Voeg knooppunten toe met Toevoegen in de hulpmiddelenrij. Om er twee te verbinden, kies je een soort onder Verbinden en sleep je daarna van een punt op het ene knooppunt naar het andere.',

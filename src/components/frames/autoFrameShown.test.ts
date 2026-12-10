@@ -128,11 +128,6 @@ describe('shownRect — R0 grown to the members’ names, side by side, where sa
     expect(shownRect(r0, ['m1', 'm2'], nodes, edges, [])).toEqual({ rect: { x: -60, y: -120, w: 268, h: 180 }, held: ['bottom'] })
   })
 
-  it('ignores hidden nodes on both sides of the test', () => {
-    const hiddenBelow = { ...N('x', 0, 80), hidden: true } as LoopNode
-    expect(shownRect(R0, ['m'], [member, hiddenBelow], [], []).held).toEqual([])
-  })
-
   it('lands on whole px when a name is centred on a half px (a side name, 17 px high)', () => {
     const r0 = { x: -24, y: -24, w: 104, h: 104 }
     const a = N('a', 0, 0)

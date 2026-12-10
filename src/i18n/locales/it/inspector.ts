@@ -25,6 +25,7 @@ import type { InspectorKey } from '../en/inspector'
 
 const inspector = {
   'inspector.delete': 'Elimina',
+  'inspector.hiddenByFilter': 'I filtri lo nascondono dall’area di disegno, quindi il tasto Canc non lo elimina. Il pulsante Elimina qui sopra lo elimina.',
   'inspector.field.label': 'Etichetta',
   'inspector.empty.title': 'Seleziona un nodo o una connessione per modificarne le proprietà.',
   'inspector.empty.hint': 'Aggiungi i nodi con Aggiungi nella riga degli strumenti. Per collegarne due, scegli un tipo sotto Collega, poi trascina da un punto di un nodo all’altro.',

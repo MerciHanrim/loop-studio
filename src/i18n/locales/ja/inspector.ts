@@ -10,6 +10,7 @@ import type { InspectorKey } from '../en/inspector'
 
 const inspector = {
   'inspector.delete': '削除',
+  'inspector.hiddenByFilter': 'フィルターでキャンバスから隠れているため、Delete キーでは削除されません。上の削除ボタンで削除できます。',
   'inspector.field.label': 'ラベル',
   'inspector.empty.title': 'ノードまたは接続を選択すると編集できます。',
   'inspector.empty.hint': 'ツール行の「追加」でノードを加えます。2 つをつなぐには、「接続」で種類を選び、一方のノードの点からもう一方へドラッグします。',

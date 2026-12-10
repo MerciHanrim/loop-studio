@@ -47,7 +47,7 @@ export function needOf(r: MutationRecord): Need {
   return NODES
 }
 
-export type NodeBox = { id: string; position: { x: number; y: number }; measured?: { width?: number; height?: number }; width?: number | null; height?: number | null; hidden?: boolean }
+export type NodeBox = { id: string; position: { x: number; y: number }; measured?: { width?: number; height?: number }; width?: number | null; height?: number | null }
 
 /** whether a node was added, removed, moved or resized between two node lists —
  *  not a selection, a drag flag or a data change alone (a data change that
@@ -58,7 +58,7 @@ export function nodesMoved(a: readonly NodeBox[], b: readonly NodeBox[]): boolea
     const p = a[i], q = b[i]
     if (p === q) continue
     if (p.id !== q.id || p.position.x !== q.position.x || p.position.y !== q.position.y) return true
-    if (p.width !== q.width || p.height !== q.height || p.hidden !== q.hidden) return true
+    if (p.width !== q.width || p.height !== q.height) return true
     if (p.measured?.width !== q.measured?.width || p.measured?.height !== q.measured?.height) return true
   }
   return false

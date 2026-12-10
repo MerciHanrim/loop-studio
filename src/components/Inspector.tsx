@@ -22,6 +22,7 @@ import { ActivatorField, ExprField, LabelTimingField, TriggerFields } from './in
 import { Field, type Patch } from './inspector/fields'
 import { GateStateNote, KindFindingNote, PoolSmallMovesNote, RefusedGroupNote, ResourceMismatchNote } from './inspector/FindingNotes'
 import { ResourceTypeField } from './inspector/ResourceTypeField'
+import { useHiddenSet } from './filterSet'
 import { inspectorResourceMismatches } from './inspector/graphFindings'
 
 const ACTIVATIONS = ['passive', 'automatic', 'onStart', 'interactive'] as const
@@ -67,6 +68,15 @@ export function Inspector({ editLocked = false }: { editLocked?: boolean } = {})
 
   const node = nodes.find((n) => n.id === selectedNodeId) ?? null
   const edge = edges.find((e) => e.id === selectedEdgeId) ?? null
+  // #854 (Lumi, B1) — a node or connection picked by name (the Model list, a
+  // Relations row) can be one the Filter hides: it stays shown here, and this
+  // says so, since the canvas draws nothing and the Delete key leaves it alone
+  const hidden = useHiddenSet()
+  const hiddenNote = (what: 'node' | 'edge') => (
+    <p className="inspector__note" data-inspector-hidden={what}>
+      {t('inspector.hiddenByFilter')}
+    </p>
+  )
 
   // loop-model/1 §M4.3 — advisory mismatch findings for the whole graph, then
   // filtered to whatever is selected; worked out again only when a node's
@@ -128,6 +138,7 @@ export function Inspector({ editLocked = false }: { editLocked?: boolean } = {})
             </button>
           </div>
         </Editing>
+        {hidden?.nodes.has(node.id) ? hiddenNote('node') : null}
 
         {/* the workbench (2026-10, step 5): the panel says what the node IS
             in the model first — its connections, grouped by what they do —
@@ -243,6 +254,7 @@ export function Inspector({ editLocked = false }: { editLocked?: boolean } = {})
             </button>
           </div>
         </Editing>
+        {hidden?.edges.has(edge.id) ? hiddenNote('edge') : null}
 
         {/* the workbench (2026-10, step 5): the connection in one sentence —
             when, and what happens — then the field its kind is about, then

@@ -19,6 +19,7 @@ import type { InspectorKey } from '../en/inspector'
 
 const inspector = {
   'inspector.delete': 'Löschen',
+  'inspector.hiddenByFilter': 'Filter blenden dies auf der Arbeitsfläche aus, daher lässt die Entf-Taste es stehen. Die Schaltfläche Löschen oben entfernt es.',
   'inspector.field.label': 'Name',
   'inspector.empty.title': 'Einen Knoten oder eine Verbindung zum Bearbeiten auswählen.',
   'inspector.empty.hint': 'Fügen Sie Knoten mit Hinzufügen in der Werkzeugzeile hinzu. Um zwei davon zu verbinden, wählen Sie unter Verbinden eine Art und ziehen dann von einem Punkt des einen Knotens zum anderen.',

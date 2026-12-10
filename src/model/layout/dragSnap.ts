@@ -53,7 +53,7 @@ export const dragSnap = {
     active = true
     tol = ALIGN_TOL_PX / (zoom > 0 ? zoom : 1)
     const ids = new Set(moving ?? (id ? [id] : []))
-    index = nodes ? new BoxIndex(nodes.filter((n) => !ids.has(n.id) && !n.hidden).map((n) => guideBox(n, sizeOf))) : null
+    index = nodes ? new BoxIndex(nodes.filter((n) => !ids.has(n.id)).map((n) => guideBox(n, sizeOf))) : null
   },
   /** every pointer move reports Alt again */
   update(alt: boolean): void {
@@ -78,7 +78,7 @@ export const dragSnap = {
 export function keyMoveGuides(nodes: readonly LoopNode[], movedIds: readonly string[], anchorId: string | null, sizeOf: NodeSizeOf): Guide[] {
   const ids = new Set(movedIds)
   const moving = nodes.filter((n) => ids.has(n.id)).map((n) => guideBox(n, sizeOf))
-  const idx = new BoxIndex(nodes.filter((n) => !ids.has(n.id) && !n.hidden).map((n) => guideBox(n, sizeOf)))
+  const idx = new BoxIndex(nodes.filter((n) => !ids.has(n.id)).map((n) => guideBox(n, sizeOf)))
   return settledGuides(moving, anchorId, idx)
 }
 
@@ -120,7 +120,7 @@ export function snapDrag(changes: NodeChange<LoopNode>[], nodes: readonly LoopNo
   const out = shift(s.x - p.x, s.y - p.y)
   const ids = new Set(moves.map((c) => c.id))
   const settled = boxes.map((b) => ({ ...b, x: b.x + s.x - p.x, y: b.y + s.y - p.y }))
-  const idx = new BoxIndex(nodes.filter((n) => !ids.has(n.id) && !n.hidden).map((n) => guideBox(n, sizeOf)))
+  const idx = new BoxIndex(nodes.filter((n) => !ids.has(n.id)).map((n) => guideBox(n, sizeOf)))
   return { changes: out, guides: settledGuides(settled, anchor.id, idx), faint: false }
 }
 

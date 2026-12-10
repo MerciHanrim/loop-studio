@@ -39,7 +39,7 @@ import { useStageTagFold } from './nodes/stageTagHooks'
 import { EdgeMarkers } from './edges/EdgeMarkers'
 import { holdConnectTouch, isFurtherTouchDuringHold, releaseConnectTouch } from './edges/connectTouchHold'
 import { computeFocusSet, useFocusSet } from './focusSet'
-import { useHiddenSet } from './filterSet'
+import { currentHidden, dropNewlyHiddenFromSelection, useHiddenSet } from './filterSet'
 import { FilterPanel } from './FilterPanel'
 import { FrameLayer } from './frames/FrameLayer'
 import { SmartGuideLayer } from './SmartGuideLayer'
@@ -996,6 +996,9 @@ export function Canvas() {
     [noEdit, onAddBendClick],
   )
 
+  // #854 — a selected node or connection the Filter newly hides leaves the selection
+  useEffect(() => dropNewlyHiddenFromSelection(), [])
+
   // §LGR6.6 — ONE owner for the destructive canvas keys. React Flow's built-in
   // handler is switched off (`deleteKeyCode={null}` below) because it (a)
   // defaults to `Backspace` ALONE, so `Delete` did nothing although our own
@@ -1011,11 +1014,18 @@ export function Canvas() {
       if (e.key !== 'Backspace' && e.key !== 'Delete') return
       if (e.defaultPrevented || blocksCanvasKey(e.target)) return
       const g = useGraphStore.getState()
-      const nodesSel = g.nodes.filter((n) => n.selected)
-      const edgesSel = g.edges.filter((x) => x.selected)
-      if (nodesSel.length || edgesSel.length) {
+      // #854 — the key removes only what is drawn: a node or connection the
+      // Filter hides is left alone (a hidden node picked by name is removed
+      // with the Inspector's own Delete button, which names it). With only
+      // hidden elements selected the key does nothing, frames included.
+      const hid = currentHidden()
+      const nodesMarked = g.nodes.filter((n) => n.selected)
+      const edgesMarked = g.edges.filter((x) => x.selected)
+      if (nodesMarked.length || edgesMarked.length) {
         e.preventDefault()
-        void deleteElements({ nodes: nodesSel, edges: edgesSel })
+        const nodesSel = nodesMarked.filter((n) => !hid?.nodes.has(n.id))
+        const edgesSel = edgesMarked.filter((x) => !hid?.edges.has(x.id))
+        if (nodesSel.length || edgesSel.length) void deleteElements({ nodes: nodesSel, edges: edgesSel })
         return
       }
       const fid = useFrameStore.getState().selectedId

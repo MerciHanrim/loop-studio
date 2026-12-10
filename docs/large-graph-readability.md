@@ -336,6 +336,16 @@ A hidden **node kind** whose last node an edit removes leaves the hidden set
 not be unticked, and the next node of that kind would be hidden the moment it
 was made. Every other hidden kind is kept.
 
+What the Filter hides is not selected or deleted from the canvas (issue #854). A
+selected node or connection leaves the selection when a change to the Filter's
+settings hides it, and showing it again does not select it again. The
+Delete / Backspace key removes only what is drawn, the `]` / `[` walk steps over
+hidden connections and the nodes past them, and the Pan tool's tap does not pick
+a hidden node or connection where it lies. A hidden node picked by name, in the
+Model list, stays selected: the Inspector says the Filter hides it, the key
+leaves it, and the Inspector's own Delete button removes it. Adding a node of a
+hidden kind is issue #892.
+
 ### LGR3.3 Composition
 
 Filter applies first (removes), then focus dims the remainder. Both are off by

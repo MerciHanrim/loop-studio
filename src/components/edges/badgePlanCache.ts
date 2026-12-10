@@ -75,7 +75,7 @@ let cache: { sig: string; map: ReadonlyMap<string, RoutedEdge>; width: number; p
 function planInputs(nodes: LoopNode[], edges: LoopEdge[], map: ReadonlyMap<string, RoutedEdge>): { marks: PlanMark[]; plan: (PlanEdge & { d: string })[] } {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const marks: PlanMark[] = []
-  for (const n of nodes) if (!n.hidden) marks.push({ ...nodeBodyBox(n), node: n.id, kind: 'body' })
+  for (const n of nodes) marks.push({ ...nodeBodyBox(n), node: n.id, kind: 'body' })
   for (const f of nameFootprintsOf(nodes)) marks.push({ x0: f.name.x, y0: f.name.y, x1: f.name.x + f.name.w, y1: f.name.y + f.name.h, node: f.id, kind: 'name' })
   const plan: (PlanEdge & { d: string })[] = []
   for (const e of edges) {

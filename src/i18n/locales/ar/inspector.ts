@@ -32,6 +32,7 @@
 
 const inspector = {
   'inspector.delete': 'حذف',
+  'inspector.hiddenByFilter': 'المرشّحات تخفي هذا من اللوحة، لذلك لا يحذفه مفتاح Delete. زر حذف أعلاه يحذفه.',
   'inspector.field.label': 'التسمية',
   'inspector.empty.title': 'حدّد عقدة أو اتصالًا لتحريره.',
   'inspector.empty.hint': 'أضف عقدًا بزر «إضافة» في صف الأدوات. لتوصيل اثنتين منها، اختر صنفًا ضمن «توصيل»، ثم اسحب من نقطة على إحدى العقدتين إلى الأخرى.',

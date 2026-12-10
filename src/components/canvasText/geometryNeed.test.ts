@@ -13,7 +13,7 @@ describe('nodesMoved', () => {
     expect(nodesMoved([n('a', 0, 0, 100, 60, { selected: true }), a[1]], a)).toBe(false)
     expect(nodesMoved([n('a', 0, 0, 100, 60, { data: { label: 'x' }, dragging: true }), a[1]], a)).toBe(false)
   })
-  it('a moved, resized, added, removed, replaced or hidden node is', () => {
+  it('a moved, resized, added, removed or replaced node is', () => {
     const a = [n('a'), n('b', 200)]
     expect(nodesMoved([n('a', 1), a[1]], a)).toBe(true)
     expect(nodesMoved([n('a', 0, 1), a[1]], a)).toBe(true)
@@ -22,7 +22,6 @@ describe('nodesMoved', () => {
     expect(nodesMoved([...a, n('c')], a)).toBe(true)
     expect(nodesMoved([a[0]], a)).toBe(true)
     expect(nodesMoved([n('c'), a[1]], a)).toBe(true)
-    expect(nodesMoved([n('a', 0, 0, 100, 60, { hidden: true }), a[1]], a)).toBe(true)
     expect(nodesMoved([n('a', 0, 0, 100, 60, { width: 120 }), a[1]], a)).toBe(true)
   })
 })

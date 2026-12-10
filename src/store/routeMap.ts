@@ -312,7 +312,6 @@ const nameBoxesOf = (nodes: LoopNode[]): Box[] => nodes.map(nameBoxOf).filter((b
 export function nameFootprintsOf(nodes: LoopNode[]): Array<{ id: string; name: Box; bridge: Box; body: Box }> {
   const out: Array<{ id: string; name: Box; bridge: Box; body: Box }> = []
   for (const n of nodes) {
-    if (n.hidden) continue
     const name = nameBoxOf(n)
     if (!name) continue
     const b = boxOf(n)

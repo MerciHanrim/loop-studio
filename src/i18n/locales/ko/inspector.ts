@@ -6,6 +6,7 @@ import type { InspectorKey } from '../en/inspector'
 
 const inspector = {
   'inspector.delete': '삭제',
+  'inspector.hiddenByFilter': '필터가 이 항목을 캔버스에서 숨기고 있어 Delete 키로는 지워지지 않습니다. 위의 삭제 버튼으로 지울 수 있습니다.',
   'inspector.field.label': '이름',
   'inspector.empty.title': '편집할 노드나 연결을 선택하세요.',
   'inspector.empty.hint': '도구 줄의 추가에서 노드를 넣으세요. 두 노드를 이으려면 연결에서 종류를 고른 뒤, 한 노드의 점에서 다른 노드로 끌면 됩니다.',

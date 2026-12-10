@@ -179,3 +179,56 @@ export function useHiddenSet(): HiddenSet {
     [nodes, edges, hiddenEdgeClasses, hiddenResourceTypes, hiddenNodeKinds],
   )
 }
+
+// #854 — the Filter hid elements from the drawing only; the selection, the
+// Delete key, the `]` / `[` walk and the Pan tool's hit test never read it, so a
+// hidden node or connection could be selected and deleted (and the autosave kept
+// the deletion). The rule now (Lumi, 2026-12-10): what the Filter hides is not
+// selected or deleted from the canvas. A hidden node picked by name (the Model
+// list) stays selected, and the Inspector says it is hidden.
+
+/** the hidden set now, outside React: the Delete owner, the walk, the Pan tool */
+export function currentHidden(): HiddenSet {
+  const g = useGraphStore.getState()
+  return computeHidden(g.nodes, g.edges, useFilterStore.getState())
+}
+
+/** the connections that are drawn: those `hidden` holds left out (a connection
+ *  to a hidden node is in it); the same list when nothing is hidden */
+export function drawnEdges<E extends { id: string }>(edges: readonly E[], hidden: HiddenSet): readonly E[] {
+  return hidden ? edges.filter((e) => !hidden.edges.has(e.id)) : edges
+}
+
+/** the elements `now` hides that `before` did not */
+export function newlyHidden(now: HiddenSet, before: HiddenSet): { nodes: string[]; edges: string[] } {
+  if (!now) return { nodes: [], edges: [] }
+  return {
+    nodes: [...now.nodes].filter((id) => !before?.nodes.has(id)),
+    edges: [...now.edges].filter((id) => !before?.edges.has(id)),
+  }
+}
+
+/** #854 — when the Filter's settings change, a selected element it now hides
+ *  leaves the selection: its `selected` mark through the `select` changes a
+ *  click sends (never React Flow's `setNodes`, see `selectOnly`), and the one
+ *  the Inspector shows. Only elements that BECOME hidden: a hidden node picked
+ *  by name before stays picked. Returns the unsubscribe. */
+export function dropNewlyHiddenFromSelection(): () => void {
+  return useFilterStore.subscribe((s, prev) => {
+    if (s.hiddenEdgeClasses === prev.hiddenEdgeClasses && s.hiddenResourceTypes === prev.hiddenResourceTypes && s.hiddenNodeKinds === prev.hiddenNodeKinds) return
+    const g = useGraphStore.getState()
+    const gone = newlyHidden(computeHidden(g.nodes, g.edges, s), computeHidden(g.nodes, g.edges, prev))
+    const nodeIds = new Set(gone.nodes)
+    const edgeIds = new Set(gone.edges)
+    const nodeMarks = g.nodes.filter((n) => n.selected && nodeIds.has(n.id)).map((n) => ({ id: n.id, type: 'select' as const, selected: false }))
+    const edgeMarks = g.edges.filter((e) => e.selected && edgeIds.has(e.id)).map((e) => ({ id: e.id, type: 'select' as const, selected: false }))
+    if (nodeMarks.length) g.onNodesChange(nodeMarks)
+    if (edgeMarks.length) g.onEdgesChange(edgeMarks)
+    const shownNode = g.selectedNodeId != null && nodeIds.has(g.selectedNodeId)
+    const shownEdge = g.selectedEdgeId != null && edgeIds.has(g.selectedEdgeId)
+    if (shownNode || shownEdge) {
+      const after = useGraphStore.getState()
+      after.setSelection(shownNode ? null : after.selectedNodeId, shownEdge ? null : after.selectedEdgeId)
+    }
+  })
+}
