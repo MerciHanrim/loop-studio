@@ -7,10 +7,10 @@
     "jsxSites": 1,
     "keepLiterals": 1,
     "iconSites": 15,
-    "catalogKeysMirror": 10,
+    "catalogKeysMirror": 11,
     "catalogKeysKeep": 2,
-    "catalogPairsPerLocale": 12,
-    "catalogOccurrencesPerLocale": 14
+    "catalogPairsPerLocale": 13,
+    "catalogOccurrencesPerLocale": 15
   },
   "units": {
     "before-after": {
@@ -101,7 +101,8 @@
       "unit": "before-after",
       "verdict": "mirror",
       "keys": [
-        "review.hunk.framesTake"
+        "review.hunk.framesTake",
+        "import.refresh.review.nameChange"
       ]
     },
     {

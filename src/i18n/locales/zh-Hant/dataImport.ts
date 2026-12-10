@@ -270,6 +270,10 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': '捨棄——不再追蹤這個儲存格',
   'import.refresh.review.fkChoiceAccept': '接受新的引用（{value}）',
   'import.refresh.review.fkChoiceReject': '保留原本的引用（{value}）',
+  'import.refresh.review.namesChanged': '{n, plural, other {# 個參數名稱將自動更新}}',
+  'import.refresh.review.namesKept': '{n, plural, other {# 個參數保留你設定的名稱}}',
+  'import.refresh.review.namesList': '顯示會變更的名稱',
+  'import.refresh.review.nameChange': '{table} · {key}：{before} → {after}',
 
   'import.refresh.duplicateTripleError':
     '這份資料已損毀：同一列同一欄綁定了多個參數。在修正之前無法重新整理。',

@@ -888,6 +888,21 @@ This needs two separate, simpler mechanisms instead of one three-way table:
    an FYI line in the refresh summary ("3 upstream names changed but these
    Parameters' labels are customized — not updated"), never a per-row
    prompt.
+
+   **As built (issue #843).** Until #843 the review showed neither: a
+   refresh that changed only names reviewed as an empty screen, though
+   Commit refresh rewrote the labels. The review now takes both from the
+   commit's own dry run with the choices made so far (`buildRefreshCommit`'s
+   `labelChanges` and `labelsKeptNodeIds`), so it counts what the commit
+   writes, in this table and in every table that reads its names through a
+   foreign key: "N Parameter names will update automatically" counts the
+   Parameters whose label actually changes, "N Parameters keep the names you
+   gave them" counts the `labelAutoComposed: false` Parameters whose composed
+   label would have changed, and a disclosure lists each changed name as
+   `table · row key: old → new`. Both lines count Parameters, never rows. A
+   kept name is counted, never listed. A Parameter whose composed label does
+   not change, or whose row is unlinked or deleted by this commit, is in
+   neither.
 4. **A foreign key's VALUE changing (the row re-points to a different key,
    not just that the pointed-to row's own text changed) is treated as its
    own, always-surfaced case — never auto-applied, regardless of

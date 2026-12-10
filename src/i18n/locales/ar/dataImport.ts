@@ -310,6 +310,12 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': 'تجاهل — إيقاف تتبّع هذه الخلية',
   'import.refresh.review.fkChoiceAccept': 'قبول المرجع الجديد ({value})',
   'import.refresh.review.fkChoiceReject': 'الإبقاء على المرجع القديم ({value})',
+  'import.refresh.review.namesChanged':
+    '{n, plural, zero {لن يتغيّر أي اسم مُعامِل} one {سيُحدَّث اسم مُعامِل واحد تلقائيًا} two {سيُحدَّث اسما مُعامِلَين تلقائيًا} few {ستُحدَّث # أسماء مُعامِلات تلقائيًا} many {سيُحدَّث # اسم مُعامِل تلقائيًا} other {سيُحدَّث # اسم مُعامِل تلقائيًا}}',
+  'import.refresh.review.namesKept':
+    '{n, plural, zero {لا يحتفظ أي مُعامِل باسم أعطيته له} one {يحتفظ مُعامِل واحد بالاسم الذي أعطيته له} two {يحتفظ مُعامِلان بالاسمين اللذين أعطيتهما لهما} few {تحتفظ # مُعامِلات بالأسماء التي أعطيتها لها} many {يحتفظ # مُعامِلًا بالأسماء التي أعطيتها لها} other {يحتفظ # مُعامِل بالأسماء التي أعطيتها لها}}',
+  'import.refresh.review.namesList': 'عرض الأسماء التي تتغيّر',
+  'import.refresh.review.nameChange': '{table} · {key}: {before} ← {after}',
 
   'import.refresh.duplicateTripleError':
     'هذه البيانات تالفة: أكثر من مُعامِل مرتبط بالصف والعمود نفسيهما. التحديث محجوب حتى يُصلَح هذا.',

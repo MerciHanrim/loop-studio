@@ -312,6 +312,12 @@ const dataImport = {
     'Abandonner — ne plus suivre cette cellule',
   'import.refresh.review.fkChoiceAccept': 'Accepter la nouvelle référence ({value})',
   'import.refresh.review.fkChoiceReject': 'Conserver l’ancienne référence ({value})',
+  'import.refresh.review.namesChanged':
+    '{n, plural, one {# nom de paramètre sera mis à jour automatiquement} other {# noms de paramètres seront mis à jour automatiquement}}',
+  'import.refresh.review.namesKept':
+    '{n, plural, one {# paramètre garde le nom que vous lui avez donné} other {# paramètres gardent les noms que vous leur avez donnés}}',
+  'import.refresh.review.namesList': 'Afficher les noms qui changent',
+  'import.refresh.review.nameChange': '{table} · {key} : {before} → {after}',
 
   'import.refresh.duplicateTripleError':
     'Ces données sont corrompues : plusieurs paramètres sont liés à la même ligne et à la même colonne. L’actualisation est bloquée tant que ce n’est pas corrigé.',

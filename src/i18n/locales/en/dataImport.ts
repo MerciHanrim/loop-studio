@@ -256,6 +256,11 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': 'Discard — stop tracking this cell',
   'import.refresh.review.fkChoiceAccept': 'Accept the new reference ({value})',
   'import.refresh.review.fkChoiceReject': 'Keep the old reference ({value})',
+  // #843 - the names a refresh changes (counted in Parameters, not rows), the names it keeps, and the list of changes
+  'import.refresh.review.namesChanged': '{n, plural, one {# Parameter name will update automatically} other {# Parameter names will update automatically}}',
+  'import.refresh.review.namesKept': '{n, plural, one {# Parameter keeps the name you gave it} other {# Parameters keep the names you gave them}}',
+  'import.refresh.review.namesList': 'Show the names that change',
+  'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
 
   'import.refresh.duplicateTripleError': 'This data is corrupted: more than one Parameter is bound to the same row and column. Refresh is blocked until this is fixed.',
   'import.refresh.commitError.referenced-node': "Can't delete this row's Parameter — it is still referenced elsewhere in the graph.",

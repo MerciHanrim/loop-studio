@@ -262,6 +262,10 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': '放弃——不再跟踪这个单元格',
   'import.refresh.review.fkChoiceAccept': '接受新的引用（{value}）',
   'import.refresh.review.fkChoiceReject': '保留原来的引用（{value}）',
+  'import.refresh.review.namesChanged': '{n, plural, other {# 个参数名称将自动更新}}',
+  'import.refresh.review.namesKept': '{n, plural, other {# 个参数保留你设置的名称}}',
+  'import.refresh.review.namesList': '显示会变化的名称',
+  'import.refresh.review.nameChange': '{table} · {key}：{before} → {after}',
 
   'import.refresh.duplicateTripleError': '这份数据已损坏：同一行同一列上绑定了多个参数。在修正之前无法刷新。',
   'import.refresh.commitError.referenced-node': '无法删除这一行的参数——图中其他地方仍在引用它。',

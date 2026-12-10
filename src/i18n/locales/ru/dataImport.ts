@@ -281,6 +281,12 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': 'Отбросить — больше не отслеживать эту ячейку',
   'import.refresh.review.fkChoiceAccept': 'Принять новую ссылку ({value})',
   'import.refresh.review.fkChoiceReject': 'Оставить прежнюю ссылку ({value})',
+  'import.refresh.review.namesChanged':
+    '{n, plural, one {# имя параметра обновится автоматически} few {# имени параметров обновятся автоматически} many {# имён параметров обновятся автоматически} other {# имени параметров обновятся автоматически}}',
+  'import.refresh.review.namesKept':
+    '{n, plural, one {# параметр сохраняет заданное вами имя} few {# параметра сохраняют заданные вами имена} many {# параметров сохраняют заданные вами имена} other {# параметра сохраняют заданные вами имена}}',
+  'import.refresh.review.namesList': 'Показать имена, которые изменятся',
+  'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
 
   'import.refresh.duplicateTripleError':
     'Эти данные повреждены: к одной и той же строке и столбцу привязано больше одного Параметра. Обновление заблокировано, пока это не исправлено.',

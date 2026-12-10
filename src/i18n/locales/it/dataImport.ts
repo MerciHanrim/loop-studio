@@ -268,6 +268,10 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': 'Scarta — smetti di tracciare questa cella',
   'import.refresh.review.fkChoiceAccept': 'Accetta il nuovo riferimento ({value})',
   'import.refresh.review.fkChoiceReject': 'Mantieni il vecchio riferimento ({value})',
+  'import.refresh.review.namesChanged': '{n, plural, one {verrà aggiornato automaticamente # nome di parametro} many {verranno aggiornati automaticamente # nomi di parametri} other {verranno aggiornati automaticamente # nomi di parametri}}',
+  'import.refresh.review.namesKept': '{n, plural, one {# parametro mantiene il nome personalizzato} many {# parametri mantengono i nomi personalizzati} other {# parametri mantengono i nomi personalizzati}}',
+  'import.refresh.review.namesList': 'Mostra i nomi che cambiano',
+  'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
 
   'import.refresh.duplicateTripleError': 'Questi dati sono corrotti: più di un Parametro è collegato alla stessa riga e colonna. L’aggiornamento è bloccato finché non viene corretto.',
   'import.refresh.commitError.referenced-node': 'Impossibile eliminare il Parametro di questa riga — è ancora referenziato altrove nel grafo.',

@@ -239,6 +239,10 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': '삭제 — 이 셀 추적 중단',
   'import.refresh.review.fkChoiceAccept': '새 참조 수락 ({value})',
   'import.refresh.review.fkChoiceReject': '기존 참조 유지 ({value})',
+  'import.refresh.review.namesChanged': '{n, plural, other {파라미터 이름 #개가 자동으로 바뀝니다}}',
+  'import.refresh.review.namesKept': '{n, plural, other {직접 정한 파라미터 이름 #개는 그대로 둡니다}}',
+  'import.refresh.review.namesList': '바뀌는 이름 보기',
+  'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
 
   'import.refresh.duplicateTripleError': '데이터가 손상되었습니다: 같은 행과 열에 파라미터가 두 개 이상 연결되어 있습니다. 이 문제를 해결할 때까지 새로고침이 차단됩니다.',
   'import.refresh.commitError.referenced-node': '삭제할 수 없습니다 — 이 행의 파라미터가 그래프의 다른 곳에서 아직 참조되고 있습니다.',

@@ -259,6 +259,10 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': 'ทิ้งไป — เลิกติดตามเซลล์นี้',
   'import.refresh.review.fkChoiceAccept': 'รับการอ้างถึงใหม่ ({value})',
   'import.refresh.review.fkChoiceReject': 'คงการอ้างถึงเดิมไว้ ({value})',
+  'import.refresh.review.namesChanged': '{n, plural, other {ชื่อพารามิเตอร์ # รายการจะอัปเดตโดยอัตโนมัติ}}',
+  'import.refresh.review.namesKept': '{n, plural, other {พารามิเตอร์ # รายการคงชื่อที่คุณตั้งไว้}}',
+  'import.refresh.review.namesList': 'แสดงชื่อที่เปลี่ยน',
+  'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
   'import.refresh.duplicateTripleError':
     'ข้อมูลนี้เสียหาย: มีพารามิเตอร์มากกว่าหนึ่งตัวผูกกับแถวและคอลัมน์เดียวกัน การรีเฟรชถูกระงับจนกว่าจะแก้ไข',
   'import.refresh.commitError.referenced-node':

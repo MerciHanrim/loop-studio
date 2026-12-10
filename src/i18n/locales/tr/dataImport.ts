@@ -274,6 +274,12 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': 'Vazgeç — bu hücreyi artık izleme',
   'import.refresh.review.fkChoiceAccept': 'Yeni başvuruyu kabul et ({value})',
   'import.refresh.review.fkChoiceReject': 'Eski başvuruyu tut ({value})',
+  'import.refresh.review.namesChanged':
+    '{n, plural, one {# Parametre adı otomatik olarak güncellenecek} other {# Parametre adı otomatik olarak güncellenecek}}',
+  'import.refresh.review.namesKept':
+    '{n, plural, one {# Parametre verdiğiniz adı koruyor} other {# Parametre verdiğiniz adları koruyor}}',
+  'import.refresh.review.namesList': 'Değişen adları göster',
+  'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
   'import.refresh.duplicateTripleError':
     'Bu veri bozuk: aynı satır ve sütuna birden fazla Parametre bağlı. Bu düzeltilene kadar yenileme engellendi.',
   'import.refresh.commitError.referenced-node':

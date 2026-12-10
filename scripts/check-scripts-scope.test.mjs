@@ -85,7 +85,7 @@ describe('item 3 — check-arrow-direction', () => {
     )
     const r = run('check-arrow-direction.mjs', dir)
     expect(r.status).toBe(1)
-    expect(r.out).toMatch(/de: 11 mandatory pair\(s\) evaluated, the manifest declares 12/)
+    expect(r.out).toMatch(/de: 12 mandatory pair\(s\) evaluated, the manifest declares 13/) // #843: +1 pair (`import.refresh.review.nameChange`, before-after)
   }, TIMEOUT)
 })
 

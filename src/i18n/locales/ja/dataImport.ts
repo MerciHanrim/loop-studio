@@ -239,6 +239,10 @@ const dataImport = {
   'import.refresh.review.locallyDeletedChoiceDiscard': '破棄 — このセルの追跡を停止',
   'import.refresh.review.fkChoiceAccept': '新しい参照を受け入れる ({value})',
   'import.refresh.review.fkChoiceReject': '元の参照を保持 ({value})',
+  'import.refresh.review.namesChanged': '{n, plural, other {#件のパラメータ名が自動的に更新されます}}',
+  'import.refresh.review.namesKept': '{n, plural, other {#件のパラメータは付けた名前のまま残ります}}',
+  'import.refresh.review.namesList': '変わる名前を表示',
+  'import.refresh.review.nameChange': '{table} · {key}: {before} → {after}',
 
   'import.refresh.duplicateTripleError': 'データが破損しています: 同じ行と列に複数のパラメータが結び付いています。この問題が解決するまで更新はブロックされます。',
   'import.refresh.commitError.referenced-node': '削除できません — この行のパラメータはグラフの他の場所からまだ参照されています。',
