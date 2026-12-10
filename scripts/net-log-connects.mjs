@@ -36,22 +36,27 @@ const ERROR_NAME = /^ERR_[A-Z0-9_]{1,60}$/
 // `candidates` is how many distinct requests the connect can belong to. Each `candidate…` list holds the distinct
 // values over all candidates, sorted: with two or more candidates it says what they are, never which one it was.
 // `candidateFinalResults` is each candidate request's OWN final result (the end of its REQUEST_ALIVE: `ok`, an error
-// name, or `not-ended`), not the result of the connect.
+// name, or `not-ended`), not the result of the connect. `candidateSamePort` is, per candidate, whether its URL's port
+// is the e2e dev server's (DEV_SERVER_PORT): `[true]`, `[false]`, or `[false, true]` when the candidates differ.
 export const OWNER_LINKS = ['bound', 'group-waiting', 'preconnect', 'not-traced']
+/** the e2e dev server's port: PORT in playwright.config.ts (a unit test reads that file to keep the two equal) */
+export const DEV_SERVER_PORT = 5173
+const DEFAULT_PORT = { http: 80, https: 443, ws: 80, wss: 443 }
 export const SCHEMES = ['http', 'https', 'ws', 'wss', 'other']
 export const PATH_CLASSES = ['root', 'vite-client', 'vite-internal', 'src-module', 'dependency', 'asset', 'websocket', 'other']
 const ASSET = /\.(png|svg|jpe?g|webp|gif|ico|woff2?|ttf|otf|css|json|webmanifest|wasm)$/i
-/** a URL as its scheme and path class; the URL itself is not kept */
+/** a URL as its scheme, path class and whether its port is the dev server's; the URL itself is not kept */
 export function urlClass(url) {
   let u
   try {
     u = new URL(url)
   } catch {
-    return { scheme: 'other', path: 'other' }
+    return { scheme: 'other', path: 'other', samePort: false }
   }
   const scheme = SCHEMES.includes(u.protocol.slice(0, -1)) ? u.protocol.slice(0, -1) : 'other'
-  if (scheme === 'other') return { scheme, path: 'other' }
-  if (scheme === 'ws' || scheme === 'wss') return { scheme, path: 'websocket' }
+  if (scheme === 'other') return { scheme, path: 'other', samePort: false }
+  const samePort = Number(u.port || DEFAULT_PORT[scheme]) === DEV_SERVER_PORT
+  if (scheme === 'ws' || scheme === 'wss') return { scheme, path: 'websocket', samePort }
   const p = u.pathname
   const path =
     p === '/' || /\.html?$/i.test(p)
@@ -67,7 +72,7 @@ export function urlClass(url) {
               : ASSET.test(p)
                 ? 'asset'
                 : 'other'
-  return { scheme, path }
+  return { scheme, path, samePort }
 }
 
 /** the constants object of a log, from the text before its `"events"` key */
@@ -193,6 +198,7 @@ export function createExtractor(name) {
       candidates: candidates.length,
       candidateSchemes: distinct(candidates.map((c) => c.scheme)),
       candidatePaths: distinct(candidates.map((c) => c.path)),
+      candidateSamePort: distinct(candidates.map((c) => c.samePort)),
       candidateFinalResults: distinct(candidates.map((c) => c.final ?? 'not-ended')),
     }
   }
@@ -370,6 +376,7 @@ const OWNER = {
   candidates: (v) => isInt(v) && v >= 0,
   candidateSchemes: setOf((v) => SCHEMES.includes(v)),
   candidatePaths: setOf((v) => PATH_CLASSES.includes(v)),
+  candidateSamePort: setOf((v) => typeof v === 'boolean'),
   candidateFinalResults: setOf(isFinal),
 }
 const SHAPES = {

@@ -63,7 +63,7 @@ for (const name of names) {
   const failed = records.filter((r) => r.kind === 'connect-failed' && checkRecord(r).length === 0)
   for (const r of failed.slice(0, 20)) {
     const o = r.owner
-    const who = o.candidates === 0 ? 'no request' : `${o.candidates} candidate request(s): ${o.candidateSchemes.join('/')} ${o.candidatePaths.join('/')}, their own final result ${o.candidateFinalResults.join('/')}`
+    const who = o.candidates === 0 ? 'no request' : `${o.candidates} candidate request(s): ${o.candidateSchemes.join('/')} ${o.candidatePaths.join('/')}, dev server port ${o.candidateSamePort.map((v) => (v ? 'yes' : 'no')).join('/')}, their own final result ${o.candidateFinalResults.join('/')}`
     console.log(`  TCP connect failed: ${new Date(r.t).toISOString()} ${r.address}, ${r.ms ?? '?'} ms, os ${r.osError ?? '-'}, ${r.netError ?? '-'}; link ${o.link}, ${who}`)
   }
   if (failed.length > 20) console.log(`  … and ${failed.length - 20} more failed TCP connects (all in the extract file)`)

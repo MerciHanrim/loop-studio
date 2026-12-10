@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { checkRecord, createExtractor, fileLabel, loopbackAddress, urlClass } from './net-log-connects.mjs'
+import { checkRecord, createExtractor, DEV_SERVER_PORT, fileLabel, loopbackAddress, urlClass } from './net-log-connects.mjs'
 
 // Issue #789 (third diagnostic) - what is kept of Chromium's network log: kinds, numbers, booleans, error names and
 // literal loopback addresses. Every log below carries text that must never reach the output: a token, a path, a
@@ -139,7 +139,7 @@ describe('createExtractor', () => {
       ['127.0.0.1:5173', 1302, 2018, 10061, 'ERR_CONNECTION_REFUSED'],
     ])
     // both connects belong to the connect job the WebSocket's stream job is bound to; the request has no end here
-    const owner = { link: 'bound', candidates: 1, candidateSchemes: ['ws'], candidatePaths: ['websocket'], candidateFinalResults: ['not-ended'] }
+    const owner = { link: 'bound', candidates: 1, candidateSchemes: ['ws'], candidatePaths: ['websocket'], candidateSamePort: [true], candidateFinalResults: ['not-ended'] }
     expect(records.filter((r) => r.kind === 'connect-failed').map((r) => r.owner)).toEqual([owner, owner])
     expect(summary).toEqual({
       kind: 'summary',
@@ -166,7 +166,7 @@ describe('createExtractor', () => {
   it('a request that is not a WebSocket leaves no record; its failed connect to another machine is kept as `other`', () => {
     const { records, summary } = extract([...HEAD, ...MODULE])
     // nothing binds that connect job to a stream job: the walk stops, and the summary counts it
-    const owner = { link: 'not-traced', candidates: 0, candidateSchemes: [], candidatePaths: [], candidateFinalResults: [] }
+    const owner = { link: 'not-traced', candidates: 0, candidateSchemes: [], candidatePaths: [], candidateSamePort: [], candidateFinalResults: [] }
     expect(records).toEqual([{ kind: 'connect-failed', file: NAME, t: OFFSET + 5002, address: 'other', ms: 498, osError: 10065, netError: 'ERR_ADDRESS_UNREACHABLE', owner }])
     expect(summary.websocketRequests).toBe(0)
     expect(summary.connectsNotTraced).toBe(1)
@@ -264,7 +264,22 @@ describe('the owner of a failed connect', () => {
 
   it('a connect job the log binds to a request: link `bound`, one candidate, its classes and its OWN final result', () => {
     expect(ownerOfFailed([...MAIN.lines, ...connect(2000, 101, '[::1]:5173', { boundTo: [MAIN.job] })])).toEqual([
-      { link: 'bound', candidates: 1, candidateSchemes: ['http'], candidatePaths: ['src-module'], candidateFinalResults: ['ok'] },
+      { link: 'bound', candidates: 1, candidateSchemes: ['http'], candidatePaths: ['src-module'], candidateSamePort: [true], candidateFinalResults: ['ok'] },
+    ])
+  })
+
+  it('a request to another port has the same path class but `candidateSamePort` [false]', () => {
+    const other = request(1070, 140, 'http://localhost:5198/src/SECRET/missing.js?token=abc123SECRET', { final: -102, group: 'http://localhost:5198' })
+    expect(ownerOfFailed([...other.lines, ...connect(2070, 141, '[::1]:5198', { boundTo: [other.job], group: 'http://localhost:5198' })])).toEqual([
+      { link: 'bound', candidates: 1, candidateSchemes: ['http'], candidatePaths: ['src-module'], candidateSamePort: [false], candidateFinalResults: ['ERR_CONNECTION_REFUSED'] },
+    ])
+  })
+
+  it('candidates on the dev server port and on another: both values are listed, neither candidate is named', () => {
+    const other = request(1080, 150, 'http://localhost:5198/src/SECRET/missing.js', { final: -102 })
+    const lines = [...MAIN.lines, ...other.lines, ...connect(2080, 151, '[::1]:5173', { boundTo: [MAIN.job, other.job] })]
+    expect(ownerOfFailed(lines)).toEqual([
+      { link: 'bound', candidates: 2, candidateSchemes: ['http'], candidatePaths: ['src-module'], candidateSamePort: [false, true], candidateFinalResults: ['ERR_CONNECTION_REFUSED', 'ok'] },
     ])
   })
 
@@ -272,7 +287,7 @@ describe('the owner of a failed connect', () => {
     const lines = [...MAIN.lines, ...DEP.lines, ...ICON.lines, ...connect(2010, 400, '[::1]:5173', { backup: true })]
     expect(ownerOfFailed(lines)).toEqual([
       // ICON waits in another group: not a candidate
-      { link: 'group-waiting', candidates: 2, candidateSchemes: ['http'], candidatePaths: ['dependency', 'src-module'], candidateFinalResults: ['ERR_CONNECTION_REFUSED', 'ok'] },
+      { link: 'group-waiting', candidates: 2, candidateSchemes: ['http'], candidatePaths: ['dependency', 'src-module'], candidateSamePort: [true], candidateFinalResults: ['ERR_CONNECTION_REFUSED', 'ok'] },
     ])
   })
 
@@ -280,7 +295,7 @@ describe('the owner of a failed connect', () => {
     const early = request(1040, 10, 'http://localhost:5173/src/a.ts', { wait: 50, final: 'ok' })
     const late = request(1050, 900, 'http://localhost:5173/src/b.ts', { final: 'ok' })
     expect(ownerOfFailed([...early.lines, ...MAIN.lines, ...late.lines, ...connect(2020, 400, '127.0.0.1:5173', { backup: true })])).toEqual([
-      { link: 'group-waiting', candidates: 1, candidateSchemes: ['http'], candidatePaths: ['src-module'], candidateFinalResults: ['ok'] },
+      { link: 'group-waiting', candidates: 1, candidateSchemes: ['http'], candidatePaths: ['src-module'], candidateSamePort: [true], candidateFinalResults: ['ok'] },
     ])
   })
 
@@ -291,7 +306,7 @@ describe('the owner of a failed connect', () => {
   it('a stream job made for a preconnect: link `preconnect`, no request', () => {
     const pre = request(1060, 50, 'http://localhost:5173/', { preconnect: true })
     expect(ownerOfFailed([...pre.lines, ...connect(2040, 51, '[::1]:5173', { boundTo: [pre.job] })])).toEqual([
-      { link: 'preconnect', candidates: 0, candidateSchemes: [], candidatePaths: [], candidateFinalResults: [] },
+      { link: 'preconnect', candidates: 0, candidateSchemes: [], candidatePaths: [], candidateSamePort: [], candidateFinalResults: [] },
     ])
   })
 
@@ -304,11 +319,23 @@ describe('the owner of a failed connect', () => {
   })
 
   it('no URL, path, query, token, host or socket group reaches the output, and every record passes the rule', () => {
-    const lines = [...MAIN.lines, ...DEP.lines, ...ICON.lines, ...PAGE.lines, ...connect(2000, 101, '[::1]:5173', { boundTo: [MAIN.job] }), ...connect(2010, 400, '[::1]:5173', { backup: true })]
+    // requests on the dev server port and on another port, bound and backup connect jobs
+    const other = request(1090, 160, 'http://localhost:5198/src/SECRET/missing.js?token=abc123SECRET', { final: -102, group: 'http://localhost:5198/SECRET' })
+    const lines = [
+      ...MAIN.lines,
+      ...DEP.lines,
+      ...ICON.lines,
+      ...PAGE.lines,
+      ...other.lines,
+      ...connect(2000, 101, '[::1]:5173', { boundTo: [MAIN.job] }),
+      ...connect(2010, 400, '[::1]:5173', { backup: true }),
+      ...connect(2090, 161, '[::1]:5198', { boundTo: [other.job], group: 'http://localhost:5198/SECRET' }),
+    ]
     const { records, summary } = extract([...HEAD, ...lines])
-    expect(records).toHaveLength(2)
-    // `http` is a scheme class here, so the URL check looks for `http:` instead
-    const planted = [...SECRETS.filter((s) => s !== 'http'), 'http:', '//', 'pm/', 'node_modules', '.vite', 'deps', 'main', 'icon', '.svg', '5173/']
+    expect(records.map((r) => r.owner.candidateSamePort)).toEqual([[true], [true], [false]])
+    // `http` is a scheme class here, so the URL check looks for `http:` instead; a port appears only in the
+    // failed connect's own loopback address, never with a path after it
+    const planted = [...SECRETS.filter((s) => s !== 'http'), 'http:', '//', 'pm/', 'node_modules', '.vite', 'deps', 'main', 'icon', '.svg', 'missing', '5173/', '5198/']
     for (const value of [records, summary]) expect(planted.filter((s) => JSON.stringify(value).includes(s))).toEqual([])
     for (const r of records) expect(checkRecord(r)).toEqual([])
   })
@@ -323,6 +350,10 @@ describe('the owner of a failed connect', () => {
       { ...failed.owner, candidatePaths: ['/src/SECRET/main.tsx'] },
       { ...failed.owner, candidatePaths: ['src-module', 'src-module'] },
       { ...failed.owner, candidatePaths: 'src-module' },
+      { ...failed.owner, candidateSamePort: [5173] },
+      { ...failed.owner, candidateSamePort: ['localhost:5173'] },
+      { ...failed.owner, candidateSamePort: [true, true] },
+      { ...failed.owner, candidateSamePort: true },
       { ...failed.owner, candidateFinalResults: ['refused by SECRET'] },
       { ...failed.owner, candidateFinalResults: [null] },
       { ...failed.owner, url: 'http://localhost:5173/src/SECRET/main.tsx' },
@@ -339,24 +370,33 @@ describe('the owner of a failed connect', () => {
 })
 
 describe('urlClass', () => {
-  it('reduces a URL to its scheme and a path class', () => {
+  it('reduces a URL to its scheme, a path class and whether its port is the dev server’s', () => {
     const cases = [
-      ['http://localhost:5173/', 'http', 'root'],
-      ['http://localhost:5173/index.html?x=1', 'http', 'root'],
-      ['http://localhost:5173/@vite/client', 'http', 'vite-client'],
-      ['http://localhost:5173/@id/__x00__virtual', 'http', 'vite-internal'],
-      ['http://localhost:5173/@fs/C:/Users/someone/x.ts', 'http', 'vite-internal'],
-      ['http://localhost:5173/@react-refresh', 'http', 'vite-internal'],
-      ['http://localhost:5173/node_modules/.vite/deps/react.js?v=1', 'http', 'dependency'],
-      ['http://localhost:5173/src/main.tsx', 'http', 'src-module'],
-      ['http://localhost:5173/fonts/x.woff2', 'http', 'asset'],
-      ['http://localhost:5173/api/data?token=abc', 'http', 'other'],
-      ['ws://localhost:5173/?token=abc', 'ws', 'websocket'],
-      ['data:text/plain,SECRET', 'other', 'other'],
-      ['not a url', 'other', 'other'],
-      [undefined, 'other', 'other'],
+      ['http://localhost:5173/', 'http', 'root', true],
+      ['http://localhost:5173/index.html?x=1', 'http', 'root', true],
+      ['http://localhost:5173/@vite/client', 'http', 'vite-client', true],
+      ['http://localhost:5173/@id/__x00__virtual', 'http', 'vite-internal', true],
+      ['http://localhost:5173/@fs/C:/Users/someone/x.ts', 'http', 'vite-internal', true],
+      ['http://localhost:5173/@react-refresh', 'http', 'vite-internal', true],
+      ['http://localhost:5173/node_modules/.vite/deps/react.js?v=1', 'http', 'dependency', true],
+      ['http://localhost:5173/src/main.tsx', 'http', 'src-module', true],
+      ['http://127.0.0.1:5198/src/main.tsx', 'http', 'src-module', false],
+      ['http://localhost:5173/fonts/x.woff2', 'http', 'asset', true],
+      ['http://localhost:5173/api/data?token=abc', 'http', 'other', true],
+      ['http://localhost/api/data', 'http', 'other', false],
+      ['https://dev.example.com/src/main.tsx', 'https', 'src-module', false],
+      ['ws://localhost:5173/?token=abc', 'ws', 'websocket', true],
+      ['ws://localhost:5199/?token=abc', 'ws', 'websocket', false],
+      ['data:text/plain,SECRET', 'other', 'other', false],
+      ['not a url', 'other', 'other', false],
+      [undefined, 'other', 'other', false],
     ]
-    for (const [url, scheme, path] of cases) expect(urlClass(url), String(url)).toEqual({ scheme, path })
+    for (const [url, scheme, path, samePort] of cases) expect(urlClass(url), String(url)).toEqual({ scheme, path, samePort })
+  })
+
+  it('the dev server port is the one playwright.config.ts starts the e2e dev server on', () => {
+    const config = readFileSync(resolve(import.meta.dirname, '..', 'playwright.config.ts'), 'utf8')
+    expect(config.match(/^const PORT = (\d+)$/m)?.[1]).toBe(String(DEV_SERVER_PORT))
   })
 })
 
