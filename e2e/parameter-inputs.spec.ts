@@ -91,7 +91,7 @@ test.describe('Parameter value field — draft until a finite number (#393 A)', 
 })
 
 test.describe('loop-model/2 — parameter-driven flow', () => {
-  test('an existing v1 "@foo" flow is NOT promoted by open / save; it still runs as the v1 literal (1)', async ({
+  test('an existing v1 "@foo" flow is NOT promoted by open / save; at v1 it is no number, so the run is refused (#856)', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -118,8 +118,9 @@ test.describe('loop-model/2 — parameter-driven flow', () => {
     expect(out.schema).toBe('loop-studio/graph')
     expect(out.edges[0].data.flow).toBe('@foo')
 
-    // and the connection runs as the v1 unparseable fallback — 1, not 0
-    expect(await step1PoolValue(page)).toBe(1)
+    // it ran as 1, the v1 unparseable fallback; since #856 the run is refused on that line and nothing moves
+    expect(await page.evaluate(() => (window as any).__loop.sim.getState().flowRefusals.map((f: any) => f.edgeId))).toEqual(['e'])
+    expect(await step1PoolValue(page)).toBe(0)
   })
 
   test('committing a leading-@ flow in the Inspector — even a typo — promotes to v2 and the edge runs 0, not 1', async ({

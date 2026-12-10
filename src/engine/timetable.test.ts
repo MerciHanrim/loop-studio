@@ -448,11 +448,14 @@ describe('the corners a chart draws', () => {
 })
 
 describe('no timetable, no change', () => {
-  it('a version 4 document reads a leading ~ as it always did', () => {
+  it('a version 4 document reads no table in a leading ~: it is text the engine cannot read, which refuses the step since #856', () => {
     const d = intakeDoc(table())
     const res = step(d.nodes, d.edges, initSim(d.nodes), 1, 4, {})
     expect(res.report.timetableLines).toBeUndefined()
-    expect(res.state.values.tank).toBe(1) // an unparseable flow behaves like an empty one
+    // it ran as 1, as an empty flow does; now nothing moves and one diagnostic names the line
+    expect(res.state.values.tank).toBe(0)
+    expect(res.report.diagnostics).toHaveLength(1)
+    expect(res.report.diagnostics[0]).toContain('"~')
   })
 
   it('a version 5 document with no table line has no report key', () => {

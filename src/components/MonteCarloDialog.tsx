@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { estimateMonteCarloCost, type CostEstimate } from '../engine'
 import { useGraphStore } from '../store/graphStore'
-import { runRefusalText, timetableRefusalText } from '../ui/runMessages'
+import { flowRefusalText, runRefusalText, timetableRefusalText } from '../ui/runMessages'
 import { useMcStore } from '../store/mcStore'
 import { useSimStore } from '../store/simStore'
 import { useT } from '../i18n'
@@ -31,11 +31,13 @@ export function MonteCarloDialog() {
   const kindRefusedCount = useSimStore((s) => s.kindRefusals.length)
   const timetableRefusals = useSimStore((s) => s.timetableRefusals)
   const runRefusals = useSimStore((s) => s.runRefusals)
+  // #856 — a line whose flow the engine would run as 1 in place of what it says
+  const flowRefusals = useSimStore((s) => s.flowRefusals)
   const timetables = useGraphStore((s) => s.timetables)
   // review `initError` (Lumi, 2026-11-21) — a graph the engine cannot initialise:
   // Run does not start and the dialog names the reason, in the run bar's words
   const initError = useSimStore((s) => s.initError)
-  const refusedCount = (initError != null ? 1 : 0) + groupRefusedCount + kindRefusedCount + timetableRefusals.length + runRefusals.length
+  const refusedCount = (initError != null ? 1 : 0) + groupRefusedCount + flowRefusals.length + kindRefusedCount + timetableRefusals.length + runRefusals.length
   // iOS Safari keeps its focus-zoom until the field is blurred — drop focus (and
   // dismiss the soft keyboard) before the dialog unmounts so the page returns to
   // 100% (docs/mobile.md §MV4b). No-op on desktop.
@@ -322,6 +324,8 @@ export function MonteCarloDialog() {
               ? t('playbar.initError', { detail: initError })
               : groupRefusedCount > 0
               ? t('playbar.refused', { n: groupRefusedCount })
+              : flowRefusals.length > 0
+              ? flowRefusalText(flowRefusals[0], useGraphStore.getState().nodes, useGraphStore.getState().edges, t)
               : kindRefusedCount > 0
                 ? t('playbar.refused.kinds', { n: kindRefusedCount })
                 : timetableRefusals.length > 0

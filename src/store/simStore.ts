@@ -6,6 +6,7 @@ import { type ConverterGroup, refusedGroups } from '../engine/converterGroups'
 import type { GateStatus, RunGroupReport, StepNotice, TimetableLineReport } from '../engine/types'
 import { hasRunRules, hasTimetables } from '../model/modelVersion'
 import { runFindings, type RunFinding } from '../model/runRule'
+import { flowFindings, type FlowFinding } from '../model/flowValue'
 import { timetableFindings, type TimetableFinding } from '../model/timetable'
 import type { BoundaryOutflow } from '../engine/boundaryOutflow'
 import { refusingKindFindings, type KindFinding } from '../model/kinds'
@@ -185,6 +186,9 @@ type SimStore = {
   timetableRefusals: TimetableFinding[]
   /** loop-model/6 (SEMANTICS-M6.md §M6-3) — the rules that refuse the run, before Play */
   runRefusals: RunFinding[]
+  /** #856 — the lines whose flow the engine would run as 1 in place of what it says (`flowFindings`),
+   *  conserved or not; `step` refuses with the same list. Play, Step and Monte Carlo do not start. */
+  flowRefusals: FlowFinding[]
   /** loop-model/3 (§M3-5, L1) — the committed step's boundary outflow by kind
    *  (`StepReport.boundaryOutflow`); `[]` without a kinds table. Same
    *  lifecycle as `gates`. */
@@ -396,6 +400,7 @@ export const useSimStore = create<SimStore>((set, get) => {
     kindRefusals: kindRefused(),
     timetableRefusals: tableRefused(),
     runRefusals: ruleRefused(),
+    flowRefusals: flowFindings(graph().nodes, graph().edges, graph().kinds, graph().time, graph().modelVersion),
   })
 
   // §PB6 — τ maps to this wall-clock span. Reduced motion does NOT get its own
@@ -437,7 +442,7 @@ export const useSimStore = create<SimStore>((set, get) => {
   }
   /** #471 — Play / Step do not start while a group is refused (see `refusals`)
    *  or a kind finding refuses the run (loop-model/3, see `kindRefusals`) */
-  const refused = () => get().initError != null || get().refusals.length > 0 || get().kindRefusals.length > 0 || get().timetableRefusals.length > 0 || get().runRefusals.length > 0
+  const refused = () => get().initError != null || get().refusals.length > 0 || get().kindRefusals.length > 0 || get().timetableRefusals.length > 0 || get().runRefusals.length > 0 || get().flowRefusals.length > 0
 
   const deriveFrom = (r: StepResult): PreparedResult['derived'] => {
     const g = graph()

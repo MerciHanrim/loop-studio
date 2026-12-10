@@ -69,7 +69,8 @@ describe('model-semantics version — capability checks (#471 version boundary)'
     expect(parseActivatorExpr('>= @p', 1).ok).toBe(false)
     expect(after1(2)).toBe(4)
     expect(after1(3)).toBe(after1(2))
-    expect(after1(1)).toBe(1)
+    // at version 1 `@p` is no reference: text the engine cannot read, which refuses the step since #856 (it ran as 1)
+    expect(after1(1)).toBe(0)
   })
 
   it('the canonical projection of a version-3 document carries loop-model/3; version 1 carries nothing', () => {

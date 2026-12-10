@@ -1,8 +1,8 @@
 // #627 — what the run bars say when the run cannot start, and the list of the step's notices: one copy for the
 // desktop's PlayBar and the phone's MobileRunBar. Each surface keeps its own markup.
 //
-// A run is refused before Play by the first of: a Converter group that splits and rejoins (#471, F1), a kind
-// finding where a conserved kind is involved (SEMANTICS-M3.md §M3-4), a timetable line that cannot be read
+// A run is refused before Play by the first of: a Converter group that splits and rejoins (#471, F1), a line whose
+// flow the engine would run as 1 in place of what it says (#856), a kind finding where a conserved kind is involved (SEMANTICS-M3.md §M3-4), a timetable line that cannot be read
 // (SEMANTICS-M5.md §M5-5), a run rule that cannot run (SEMANTICS-M6.md §M6-3). The line names the first; Show
 // selects what it is about. The notices list words the engine's structured notices in the user's language,
 // ahead of the engine's own diagnostics.
@@ -14,27 +14,31 @@ import { isolateAuto } from '../i18n/bidiIsolate'
 import { kindFindingEdgeId, kindFindingNodeId, type KindFinding } from '../model/kinds'
 import type { RunFinding } from '../model/runRule'
 import type { Timetable, TimetableFinding } from '../model/timetable'
-import type { LoopNode } from '../model/types'
+import type { FlowFinding } from '../model/flowValue'
+import type { LoopEdge, LoopNode } from '../model/types'
 import { useGraphStore } from '../store/graphStore'
 import { useSimStore } from '../store/simStore'
-import { documentPoolAmounts, runNoticeText, runRefusalText, runStreak, timetableNoticeText, timetableRefusalText } from './runMessages'
+import { documentPoolAmounts, flowRefusalText, runNoticeText, runRefusalText, runStreak, timetableNoticeText, timetableRefusalText } from './runMessages'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
-/** the four lists that refuse a run */
+/** the five lists that refuse a run */
 export type RunRefusals = {
   refusals: readonly ConverterGroup[]
+  flowRefusals: readonly FlowFinding[]
   kindRefusals: readonly KindFinding[]
   timetableRefusals: readonly TimetableFinding[]
   runRefusals: readonly RunFinding[]
 }
 
-export const isRefused = (r: RunRefusals): boolean => r.refusals.length > 0 || r.kindRefusals.length > 0 || r.timetableRefusals.length > 0 || r.runRefusals.length > 0
+export const isRefused = (r: RunRefusals): boolean =>
+  r.refusals.length > 0 || r.flowRefusals.length > 0 || r.kindRefusals.length > 0 || r.timetableRefusals.length > 0 || r.runRefusals.length > 0
 
-/** the refusal line: a split that rejoins first, else the kind findings, else a table line, else a rule ('' when
- *  nothing refuses) */
-export function refusalLine(r: RunRefusals, timetables: readonly Timetable[], nodes: readonly LoopNode[], t: Translate): string {
+/** the refusal line: a split that rejoins first, else a line's flow, else the kind findings, else a table line,
+ *  else a rule ('' when nothing refuses) */
+export function refusalLine(r: RunRefusals, timetables: readonly Timetable[], nodes: readonly LoopNode[], edges: readonly LoopEdge[], t: Translate): string {
   if (r.refusals.length > 0) return t('playbar.refused', { n: r.refusals.length })
+  if (r.flowRefusals.length > 0) return flowRefusalText(r.flowRefusals[0], nodes, edges, t)
   if (r.kindRefusals.length > 0) return t('playbar.refused.kinds', { n: r.kindRefusals.length })
   if (r.timetableRefusals.length > 0) return timetableRefusalText(r.timetableRefusals[0], timetables, t)
   if (r.runRefusals.length > 0) return runRefusalText(r.runRefusals[0], nodes, t)
@@ -45,6 +49,8 @@ export function refusalLine(r: RunRefusals, timetables: readonly Timetable[], no
 export function refusalTarget(r: RunRefusals): { nodeId: string | null; edgeId: string | null } | null {
   const g = r.refusals[0]
   if (g) return { nodeId: g.split ?? g.members[0], edgeId: null }
+  const flow = r.flowRefusals[0]
+  if (flow) return { nodeId: null, edgeId: flow.edgeId }
   const f = r.kindRefusals[0]
   if (f) {
     const nodeId = kindFindingNodeId(f)
@@ -65,13 +71,15 @@ export function useRunRefusal(): { refused: boolean; cannotRun: boolean; refused
   const kindRefusals = useSimStore((s) => s.kindRefusals)
   const timetableRefusals = useSimStore((s) => s.timetableRefusals)
   const runRefusals = useSimStore((s) => s.runRefusals)
+  const flowRefusals = useSimStore((s) => s.flowRefusals)
   const timetables = useGraphStore((s) => s.timetables)
-  const r = { refusals, kindRefusals, timetableRefusals, runRefusals }
+  const r = { refusals, flowRefusals, kindRefusals, timetableRefusals, runRefusals }
   const refused = isRefused(r)
+  const g = useGraphStore.getState()
   return {
     refused,
     cannotRun: initError != null || refused,
-    refusedText: refusalLine(r, timetables, useGraphStore.getState().nodes, t),
+    refusedText: refusalLine(r, timetables, g.nodes, g.edges, t),
     showRefused: () => {
       const target = refusalTarget(r)
       if (target) useGraphStore.getState().setSelection(target.nodeId, target.edgeId)

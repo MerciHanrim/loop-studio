@@ -1,12 +1,13 @@
 import type { RunGroupReport, RunNotice, TimetableEndedNotice, TimetableUnmetNotice } from '../engine/types'
 import type { MessageKey } from '../i18n'
-import { isolateAuto } from '../i18n/bidiIsolate'
+import { isolateAuto, isolateLtr } from '../i18n/bidiIsolate'
+import type { FlowFinding } from '../model/flowValue'
 import type { ResourceKindDecl } from '../model/kinds'
 import { div, exactDouble, plainDecimal, toDouble } from '../model/rational'
 import type { RunFinding } from '../model/runRule'
 import type { RunWarning } from '../model/runWarnings'
 import type { Timetable, TimetableFinding } from '../model/timetable'
-import type { LoopNode } from '../model/types'
+import type { LoopEdge, LoopNode } from '../model/types'
 import { fieldUnitText, poolKindName, resolveFieldUnit, unitRatio, type DocTime } from '../model/units'
 import { useGraphStore } from '../store/graphStore'
 
@@ -128,6 +129,18 @@ export function runOffText(r: RunGroupReport, lowest: string | undefined, t: T):
 }
 
 /** why a table line refuses the run, named by its table */
+/** #856 — a line whose flow refuses the run (`flowFindings`), in the user's language: the same words in the run
+ *  bars, the Monte Carlo dialog and under the Inspector's Flow field. The flow is flow syntax, so it reads LTR. */
+export function flowRefusalText(f: FlowFinding, nodes: readonly LoopNode[], edges: readonly LoopEdge[], t: T): string {
+  const e = edges.find((x) => x.id === f.edgeId)
+  const label = (id: string | undefined) => nodes.find((n) => n.id === id)?.data.label ?? id ?? '?'
+  const from = label(e?.source)
+  const to = label(e?.target)
+  if (f.reason === 'negative') return t('playbar.refused.flow.negative', { flow: isolateLtr(f.flow), from: isolateAuto(from), to: isolateAuto(to) })
+  if (f.reason === 'plain') return t('playbar.refused.flow.plain', { flow: isolateLtr(f.flow), from: isolateAuto(from), to: isolateAuto(to), plain: isolateLtr(f.plain ?? '') })
+  return t('playbar.refused.flow.unread', { flow: isolateLtr(f.flow), from: isolateAuto(from), to: isolateAuto(to) })
+}
+
 export function timetableRefusalText(f: TimetableFinding, timetables: readonly Timetable[], t: T): string {
   const name = timetables.find((x) => x.id === f.tableId)?.label ?? f.tableId
   switch (f.code) {

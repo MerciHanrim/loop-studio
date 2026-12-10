@@ -2,6 +2,7 @@
 // once a step, so a rule that was calm can hunt or stall after the step changes. These
 // are warnings, not refusals: the run still goes, and says what held it.
 import { classifyLabelTiming, parseLabelExpr, ROUTER_KINDS } from '../engine/stateExpr'
+import { readFlow } from './flowValue'
 import { resolveKinds, type ResourceKindDecl } from './kinds'
 import { parseDecimal, toDouble } from './rational'
 import { groupLines, planRuns, ruleOf, RUN_REACHED, runFindings, runGroupOf } from './runRule'
@@ -32,7 +33,11 @@ function stepAmount(e: LoopEdge, decl: ResourceKindDecl | undefined, tables: Rea
     const factor = table ? timetableRateFactor(table, decl, time) : null
     return table && factor && time ? toDouble(peakPlan(table, factor, time)) : null
   }
-  return parseDecimal(raw) === null ? null : engineValue(raw, resolveFieldUnit(d.unit, decl, time, 'rate'), time)
+  if (parseDecimal(raw) === null) return null
+  const fu = resolveFieldUnit(d.unit, decl, time, 'rate')
+  // #856 — the amount the engine runs, or none: a number it cannot read refuses the run (`flowFindings`), so it
+  // has no amount here either. A number reads the same in every model version, so version 1 is enough.
+  return readFlow(raw, fu, time, 1).runs ? engineValue(raw, fu, time) : null
 }
 
 /** #520 — what, outside a group, can ever put stock into a Pool, decided over the whole

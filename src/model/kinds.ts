@@ -8,6 +8,7 @@
 // loop-model/2 document in every number it computes.
 import { parseFlow, type FlowExpr } from '../engine/flow'
 import { resolveFlowExprs } from '../engine/gateChance'
+import { unreadFlowLines } from './flowValue'
 import { normalizeResourceType } from './model/resourceType'
 import { trimUnicodeWhitespace, utf8Len } from './model/text'
 import { hasUnits, type ModelSemanticsVersion } from './modelVersion'
@@ -357,6 +358,9 @@ export function kindFindings(
   // the resolved rates: a `@param` reference becomes its Parameter's value, as step() resolves it
   const { flowOf } = resolveFlowExprs(byId, res as LoopEdge[], modelVersion)
   const converters = nodes.filter((n) => n.data.kind === 'converter').map((n) => n.id).sort()
+  // #856 — a line whose flow the engine would run as 1 in place of what it says refuses the run by its own
+  // finding (`flowFindings`); its Converter has no balance to test, and no second message is added here
+  const unread = converters.length > 0 ? unreadFlowLines(nodes, edges, kinds, time, modelVersion) : new Set<string>()
   for (const c of converters) {
     // a line from a Source into a Converter is no input of it (SEMANTICS-E.md §E20): the recipe is
     // read without it, as the engine runs it, or a conserved kind would be made from nothing
@@ -369,6 +373,10 @@ export function kindFindings(
     const authored = new Map<string, string>()
     for (const e of lines) {
       const k = r.edgeKind.get(e.id) ?? null
+      if (unread.has(e.id)) {
+        computable = false
+        continue
+      }
       const fx = flowOf.get(e.id) ?? parseFlow(rawFlow(e), modelVersion)
       const a = authoredRate(e, fx)
       if (a === null) {
