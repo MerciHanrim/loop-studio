@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blocksCanvasKey, isCanvasFocus, isModalOpen, isTypingTarget } from './keyboardTarget'
+import { blocksCanvasKey, isCanvasFocus, isModalOpen, isTextEntryTarget, isTypingTarget } from './keyboardTarget'
 
 // §LGR6.6 — the two guards every destructive canvas key passes. The dialog one
 // is the fix for audit finding F3: React Flow's own delete handler listens on
@@ -29,6 +29,35 @@ describe('isTypingTarget', () => {
     expect(isTypingTarget(el('BUTTON'))).toBe(false)
     expect(isTypingTarget(el('DIV'))).toBe(false)
     expect(isTypingTarget(null)).toBe(false)
+  })
+})
+
+// #864 — the Undo / Redo keys' own test: only a field that holds typed text keeps the browser's undo
+const input = (type: string) => ({ tagName: 'INPUT', type, isContentEditable: false }) as unknown as EventTarget
+
+describe('isTextEntryTarget (#864)', () => {
+  it('is true for a field that holds typed text', () => {
+    for (const type of ['text', 'number', 'search', 'email', 'url', 'tel', 'password', 'date', '']) {
+      expect(isTextEntryTarget(input(type)), type || '(no type)').toBe(true)
+    }
+    expect(isTextEntryTarget(el('TEXTAREA'))).toBe(true)
+    expect(isTextEntryTarget(el('DIV', true))).toBe(true)
+  })
+
+  it('is false for a select, the INPUTs that hold no text, a button and no element', () => {
+    expect(isTextEntryTarget(el('SELECT'))).toBe(false)
+    for (const type of ['checkbox', 'radio', 'range', 'color', 'file', 'button', 'submit', 'reset', 'image', 'hidden', 'CHECKBOX']) {
+      expect(isTextEntryTarget(input(type)), type).toBe(false)
+    }
+    expect(isTextEntryTarget(el('BUTTON'))).toBe(false)
+    expect(isTextEntryTarget(el('DIV'))).toBe(false)
+    expect(isTextEntryTarget(null)).toBe(false)
+  })
+
+  it('leaves the canvas keys’ test as it was: a select, a checkbox and a range still block them', () => {
+    expect(isTypingTarget(el('SELECT'))).toBe(true)
+    expect(isTypingTarget(input('checkbox'))).toBe(true)
+    expect(isTypingTarget(input('range'))).toBe(true)
   })
 })
 

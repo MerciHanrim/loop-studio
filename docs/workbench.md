@@ -221,7 +221,15 @@ From the start of the row:
 
 - The canvas tools: Select, Pan, Select a region, Group frame. Exactly one is
   on at a time (`workbench/canvasTools.ts`).
-- Undo, Redo.
+- Undo, Redo. Their keys (Ctrl+Z; Ctrl+Shift+Z or Ctrl+Y; Cmd on a Mac) work wherever the focus is,
+  except in a text field, where the browser's own field undo runs, and in a dialog, where they do
+  nothing to the document (#393 B). A select, a checkbox, a radio or a range has no undo of its own,
+  so there the keys are the app's, and the browser's undo is prevented (#864, Lumi, 2026-12-11).
+  Before, every INPUT and SELECT counted as a text field: the key reached the browser, whose
+  page-wide undo put back the last typed field still on the page (the Inspector's Label after a
+  rename), moved the focus into it and was stored as a new edit, with no Redo. The canvas keys
+  (Delete, Backspace, the arrows, `f`, `[`, `]`) keep the wider test, so on those controls the
+  arrows keep their own meaning.
 - Add: the eight node kinds. A click adds the node at the centre of the view;
   a drag places it.
 - Connect: the connection kind (§WB4).

@@ -10,6 +10,23 @@ export function isTypingTarget(el: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable
 }
 
+/** INPUT types that hold no typed text: no field undo of their own */
+const NON_TEXT_INPUT_TYPES = new Set(['checkbox', 'radio', 'range', 'color', 'file', 'button', 'submit', 'reset', 'image', 'hidden'])
+
+/** #864 (Lumi, 2026-12-11) — a field the browser's own text undo belongs to: a TEXTAREA, a content-editable
+ *  element, or an INPUT that holds typed text (text, number, search… — an INPUT's `type` reads 'text' when it
+ *  names none). Only the Undo / Redo keys use this narrower test. On anything else (a select, a checkbox, a
+ *  radio, a range) the app's Undo runs: before, every INPUT and SELECT counted as typing, the key reached the
+ *  browser, and its page-wide undo put back the last typed field still on the page (the Inspector's Label),
+ *  moved the focus into it and was stored as a new edit. `isTypingTarget` stays the canvas keys' test, so the
+ *  arrows keep their meaning on a radio, a select or a range, and Delete never removes a node from there. */
+export function isTextEntryTarget(el: EventTarget | null): boolean {
+  const t = el as HTMLElement | null
+  if (!t) return false
+  if (t.tagName === 'INPUT') return !NON_TEXT_INPUT_TYPES.has(((t as HTMLInputElement).type || 'text').toLowerCase())
+  return t.tagName === 'TEXTAREA' || t.isContentEditable
+}
+
 /** Every modal surface this app can put over the canvas. React Flow's own
  *  delete-key handler listens on `document` and only skips text inputs, so a
  *  dialog's Cancel button used to be enough to delete the node behind it
