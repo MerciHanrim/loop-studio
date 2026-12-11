@@ -309,6 +309,7 @@ export function FrameLayer() {
         setRectsSilently({ [d.id]: d.orig })
       }
       if (d.isAuto) setAutoDraft(null)
+      G.releaseGestureSnapshot(d.snapshot) // #862 — the gesture is closed, nothing recorded
     },
     [setRectsSilently],
   )
@@ -410,6 +411,7 @@ export function FrameLayer() {
           setRectsSilently({ [g.id]: g.orig })
         }
         if (g.isAuto) setAutoDraft(null)
+        useGraphStore.getState().releaseGestureSnapshot(g.snapshot) // #862 — closed, nothing recorded
         return
       }
       useGraphStore.getState().pushGestureEntry(g.snapshot)
@@ -486,9 +488,28 @@ export function FrameLayer() {
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
       document.removeEventListener('visibilitychange', onVisibility)
+      gesture().end('blur') // #862 — never unmount with a keyboard transaction open (as the canvas's node move)
       if (announceTimer.current) clearTimeout(announceTimer.current)
     }
   }, [gesture])
+
+  // #862 — a pointer move / resize still open when the layer unmounts ends as a cancel (#410's rule: the app
+  // never learned where the pointer was let go): origin back, nothing recorded, the gesture closed. The
+  // listeners' effect below re-runs during a drag, so this one, run only at unmount, does it.
+  const restoreRef = useRef(restoreGesture)
+  useLayoutEffect(() => {
+    restoreRef.current = restoreGesture
+  })
+  useEffect(
+    () => () => {
+      const d = dragRef.current
+      if (!d || d.kind === 'draw') return
+      dragRef.current = null
+      if (d.raf !== null) cancelAnimationFrame(d.raf)
+      restoreRef.current(d)
+    },
+    [],
+  )
 
   useEffect(() => {
     const cancelRaf = (d: Extract<Drag, { kind: 'move' | 'resize' }>) => {
@@ -671,6 +692,9 @@ export function FrameLayer() {
       // the modifier keep is the strip's alone (the move); the resize handle selects alone
       selectFrameAlone(id, kind === 'move' ? e : undefined)
       if (!editable) return // D6 — select only
+      // #862 — one pointer gesture at a time: a second press (another finger or a pen) while a move or resize
+      // is open would drop the first one's transaction unclosed, and Undo / Redo would stay held
+      if (dragRef.current && dragRef.current.kind !== 'draw') return
       const G = useGraphStore.getState()
       const anchor = flowPt(e)
       const snapshot = G.captureGestureSnapshot()

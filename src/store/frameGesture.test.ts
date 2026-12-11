@@ -90,12 +90,14 @@ describe('frame-move gesture transaction', () => {
     const past = G().past.length
     const future = G().future.length
     expect(future).toBe(1)
-    G().captureGestureSnapshot()
+    const snap = G().captureGestureSnapshot()
     Fr().setRectsSilently({ [id]: { x: 100, y: 100, w: 440, h: 100 } })
     G().applyGesturePositions({ a: { x: 120, y: 120 } }, {})
-    // cancel: put the origin back, push nothing
+    // cancel: put the origin back, push nothing, close the gesture (#862)
     Fr().setRectsSilently({ [id]: { x: -20, y: -20, w: 440, h: 100 } })
     G().applyGesturePositions({ a: { x: 0, y: 0 } }, {})
+    G().releaseGestureSnapshot(snap)
+    expect(G().gestureOpen).toBe(false)
     expect(Fr().frames[0].rect).toEqual({ x: -20, y: -20, w: 440, h: 100 })
     expect(G().nodes.find((n) => n.id === 'a')!.position).toEqual({ x: 0, y: 0 })
     expect(G().past.length).toBe(past)

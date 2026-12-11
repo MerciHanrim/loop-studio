@@ -343,6 +343,11 @@ type GraphStore = {
   future: HistoryEntry[]
   canUndo: boolean
   canRedo: boolean
+  /** issue #862 — a gesture transaction is open (a node or selection drag, a keyboard move, a bend-point drag,
+   *  a frame move or resize). `undo` / `redo` do nothing while it is, and the Undo / Redo controls read it:
+   *  the gesture pushes its pre-gesture snapshot when it ends, and an undo or redo in between would leave that
+   *  snapshot holding an edit the undo took away, which the next Undo brought back. */
+  gestureOpen: boolean
   undo: () => void
   redo: () => void
   /** LGR Slice 5 (§SF11) — `frameStore` calls this BEFORE a saved-frame
@@ -363,9 +368,14 @@ type GraphStore = {
    *  `simulationRev`); `pushGestureEntry(snapshot)` at pointer-up records
    *  EXACTLY ONE entry, only when something moved; a cancelled gesture writes
    *  the origin back and pushes nothing. Never leans on the 600 ms tag
-   *  coalescing — a paused drag is still one entry. */
+   *  coalescing — a paused drag is still one entry.
+   *  Issue #862 — a captured snapshot OPENS a gesture (`gestureOpen`); `pushGestureEntry` closes it, and every
+   *  end that records nothing (a cancel, no move, a lost pointer, an unmount) closes it with
+   *  `releaseGestureSnapshot`. A snapshot that is no longer open (released, already pushed, or dropped by
+   *  entering another document) is never pushed. */
   captureGestureSnapshot: () => GestureSnapshot
   pushGestureEntry: (snapshot: GestureSnapshot) => void
+  releaseGestureSnapshot: (snapshot: GestureSnapshot) => void
   /** move the listed nodes to the given ABSOLUTE positions and replace the
    *  listed edges' manual `waypoints` — silently: no history entry, no
    *  `simulationRev` (a position is not engine content), autosave scheduled. */
@@ -385,6 +395,10 @@ type GraphStore = {
    *  path) still commits per change, as before. */
   beginNodeDrag: () => void
   endNodeDrag: () => void
+  /** issue #862 — the node drag ends as a CANCEL (the window lost focus or the page was hidden mid-drag, or the
+   *  canvas went away): every node the drag moved goes back to where it started, nothing is recorded, and the
+   *  transaction is closed, as a frame move does on a focus loss (#410) */
+  cancelNodeDrag: () => void
 
   onNodesChange: (changes: NodeChange<LoopNode>[]) => void
   onEdgesChange: (changes: EdgeChange<LoopEdge>[]) => void
@@ -1221,6 +1235,19 @@ export const useGraphStore = create<GraphStore>((set, get) => {
   /** Snapshot the CURRENT state into history before a mutation is applied. */
   /** issue #408 — the open node pointer-drag transaction, or null */
   let dragTx: { snapshot: HistoryEntry; positions: Map<string, XY> } | null = null
+  /** issue #862 — the snapshots of the gestures that are open (the node drag's included); `gestureOpen` mirrors
+   *  whether there is one */
+  const openGestures = new Set<object>()
+  const syncGestureOpen = () => {
+    const open = openGestures.size > 0
+    if (get().gestureOpen !== open) set({ gestureOpen: open })
+  }
+  /** close a gesture; true when it was open */
+  const closeGesture = (snapshot: object): boolean => {
+    const was = openGestures.delete(snapshot)
+    syncGestureOpen()
+    return was
+  }
 
   const commit = (tag: string) => {
     const now = Date.now()
@@ -1283,7 +1310,8 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     documentLockSink?.(canvasLocked)
     lastTag = ''
     dragTx = null // a drag cannot cross into the previous document
-    return { past: [], future: [], canUndo: false, canRedo: false, pristineSample: false }
+    openGestures.clear() // #862 — nor can a gesture: its snapshot is never pushed, and Undo is free again
+    return { past: [], future: [], canUndo: false, canRedo: false, gestureOpen: false, pristineSample: false }
   }
 
   return {
@@ -1293,9 +1321,14 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     captureGestureSnapshot: () => {
       const { nodes, edges, modelVersion, kinds, time, timetables, phases, recordLabels } = get()
       const entry: HistoryEntry = { nodes, edges, modelVersion, kinds, time, timetables, phases, recordLabels, sidecar: sidecarNow() }
+      openGestures.add(entry) // #862 — the gesture is open until it is pushed or released
+      syncGestureOpen()
       return entry as unknown as GestureSnapshot
     },
     pushGestureEntry: (snapshot) => {
+      // #862 — only an open gesture records: a snapshot released (a cancel), already pushed, or dropped by
+      // entering another document is stale and never enters the history
+      if (!closeGesture(snapshot)) return
       if (editGuard()) return // #334 — refused while the edit lock is on
       lastTag = '' // the next node drag / edit starts its own entry
       clearPristine()
@@ -1306,12 +1339,15 @@ export const useGraphStore = create<GraphStore>((set, get) => {
         canRedo: false,
       })
     },
+    releaseGestureSnapshot: (snapshot) => {
+      closeGesture(snapshot) // #862 — a gesture that ends recording nothing; a second release does nothing
+    },
     beginNodeDrag: () => {
       if (editGuard()) return // #334 — a refused drag opens no transaction
       if (dragTx) return // the node and selection start callbacks of one gesture: the first wins
-      const { nodes, edges, modelVersion, kinds, time, timetables, phases, recordLabels } = get()
+      const { nodes } = get()
       dragTx = {
-        snapshot: { nodes, edges, modelVersion, kinds, time, timetables, phases, recordLabels, sidecar: sidecarNow() },
+        snapshot: get().captureGestureSnapshot() as unknown as HistoryEntry, // #862 — opens the gesture
         positions: new Map(nodes.map((n) => [n.id, { x: n.position.x, y: n.position.y }])),
       }
     },
@@ -1323,8 +1359,22 @@ export const useGraphStore = create<GraphStore>((set, get) => {
         const p = tx.positions.get(n.id)
         return !!p && (p.x !== n.position.x || p.y !== n.position.y)
       })
-      if (!moved) return // back at the origin: no entry
-      get().pushGestureEntry(tx.snapshot as unknown as GestureSnapshot) // one entry; refused under the lock
+      const snapshot = tx.snapshot as unknown as GestureSnapshot
+      if (!moved) return get().releaseGestureSnapshot(snapshot) // back at the origin: no entry
+      get().pushGestureEntry(snapshot) // one entry; refused under the lock
+    },
+    cancelNodeDrag: () => {
+      const tx = dragTx
+      dragTx = null
+      if (!tx) return
+      // a drag moves positions only: put back each node still there that is not where it started
+      const back: Record<string, XY> = {}
+      for (const n of get().nodes) {
+        const p = tx.positions.get(n.id)
+        if (p && (p.x !== n.position.x || p.y !== n.position.y)) back[n.id] = p
+      }
+      get().applyGesturePositions(back, {})
+      get().releaseGestureSnapshot(tx.snapshot as unknown as GestureSnapshot)
     },
     applyGesturePositions: (positions, waypoints) => {
       if (editGuard()) return // #334 — refused while the edit lock is on
@@ -1375,9 +1425,11 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     future: [],
     canUndo: false,
     canRedo: false,
+    gestureOpen: false,
 
     undo: () => {
       if (editGuard()) return // #334 — refused while the edit lock is on
+      if (openGestures.size > 0) return // #862 — held while a gesture is open; the gesture's own entry comes first
       const { past, future, nodes, edges, modelVersion, kinds, time, timetables, phases, recordLabels } = get()
       if (!past.length) return
       const prev = past[past.length - 1]
@@ -1404,6 +1456,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
 
     redo: () => {
       if (editGuard()) return // #334 — refused while the edit lock is on
+      if (openGestures.size > 0) return // #862 — held while a gesture is open, as `undo`
       const { past, future, nodes, edges, modelVersion, kinds, time, timetables, phases, recordLabels } = get()
       if (!future.length) return
       const next = future[0]
