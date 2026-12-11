@@ -767,6 +767,10 @@ the §SF11.1 transaction:
 - a focus loss, a tab switch or a **pointer press** settles what is there, so a
   `keyup` that never arrives cannot leave a transaction open, and a drag can
   never mix with a held arrow;
+- `Ctrl+Z` / `Ctrl+Y` with the arrow still held do nothing, and the Undo / Redo
+  controls are off until the gesture ends (issue #862, 2026-12-11; the rule for
+  every gesture transaction is in §SF11.1 of
+  `large-graph-readability-saved-frames.md`);
 - multi-selection moves every selected, draggable node by the same Δ in **one**
   entry; the snapshot is the whole graph, and the restore map holds the
   pre-gesture position of each of those nodes.

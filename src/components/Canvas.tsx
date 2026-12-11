@@ -442,6 +442,30 @@ export function Canvas() {
   const relationFocusId = useUiStore((s) => s.relationFocusId)
   const connecting = useStore((s) => s.connection.inProgress)
   const [nodeDragging, setNodeDragging] = useState(false)
+  // issue #862 — the node / selection drag's end, once per gesture. React Flow sends no drag stop when the
+  // dragged node is removed mid-drag (Delete), which would leave the drag's undo transaction open and Undo /
+  // Redo held with it; so the release of the button ends the drag then, after React Flow's own handling.
+  const nodeDragOpen = useRef(false)
+  const stopNodeDrag = useCallback((altKey: boolean) => {
+    if (!nodeDragOpen.current) return
+    nodeDragOpen.current = false
+    setNodeDragging(false)
+    dragSnap.update(altKey)
+    dragSnap.end()
+    useGuideStore.getState().clear()
+    endLiveLayout()
+    useGraphStore.getState().endNodeDrag()
+  }, [])
+  const armNodeDragEnd = useCallback(() => {
+    nodeDragOpen.current = true
+    const onRelease = () => {
+      window.removeEventListener('pointerup', onRelease, true)
+      window.removeEventListener('pointercancel', onRelease, true)
+      setTimeout(() => stopNodeDrag(dragSnap.free), 0) // React Flow's stop, when it comes, has run by then
+    }
+    window.addEventListener('pointerup', onRelease, true)
+    window.addEventListener('pointercancel', onRelease, true)
+  }, [stopNodeDrag])
   const relationId = focusMode || connecting || nodeDragging || isMobile ? null : (relationHoverId ?? relationFocusId)
   const relation = useMemo(() => computeFocusSet(relationId, edges), [relationId, edges])
   // docs/contextual-inline-help.md §CIH2.3a — the two LGR notices below are
@@ -1099,9 +1123,11 @@ export function Canvas() {
           useGraphStore.getState().applyGesturePositions(o.positions, {})
           announceRestore(o.positions[o.announceId])
         }
+        useGraphStore.getState().releaseGestureSnapshot(o.snapshot) // #862 — closed, nothing recorded
         return
       }
       if (changedFrom(o.positions)) useGraphStore.getState().pushGestureEntry(o.snapshot)
+      else useGraphStore.getState().releaseGestureSnapshot(o.snapshot) // #862 — closed, nothing recorded
     })
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1250,12 +1276,12 @@ export function Canvas() {
         // start freezes the pre-drag graph, `endNodeDrag` at the stop pushes
         // one entry if a position changed (the store ignores a second begin or
         // stop for the same gesture, and the lock)
-        onNodeDragStart={(e, node, dragged) => { setNodeDragging(true); useGraphStore.getState().beginNodeDrag(); dragSnap.begin(node.id, e.altKey, nodeSize, dragged.map((n) => n.id), useGraphStore.getState().nodes, getViewport().zoom); beginLiveLayout() }}
+        onNodeDragStart={(e, node, dragged) => { setNodeDragging(true); useGraphStore.getState().beginNodeDrag(); armNodeDragEnd(); dragSnap.begin(node.id, e.altKey, nodeSize, dragged.map((n) => n.id), useGraphStore.getState().nodes, getViewport().zoom); beginLiveLayout() }}
         onNodeDrag={(e) => dragSnap.update(e.altKey)}
-        onNodeDragStop={(e) => { setNodeDragging(false); dragSnap.update(e.altKey); dragSnap.end(); useGuideStore.getState().clear(); endLiveLayout(); useGraphStore.getState().endNodeDrag() }}
-        onSelectionDragStart={(e, dragged) => { setNodeDragging(true); useGraphStore.getState().beginNodeDrag(); dragSnap.begin(dragged[0]?.id ?? null, e.altKey, nodeSize, dragged.map((n) => n.id), useGraphStore.getState().nodes, getViewport().zoom); beginLiveLayout() }}
+        onNodeDragStop={(e) => stopNodeDrag(e.altKey)}
+        onSelectionDragStart={(e, dragged) => { setNodeDragging(true); useGraphStore.getState().beginNodeDrag(); armNodeDragEnd(); dragSnap.begin(dragged[0]?.id ?? null, e.altKey, nodeSize, dragged.map((n) => n.id), useGraphStore.getState().nodes, getViewport().zoom); beginLiveLayout() }}
         onSelectionDrag={(e) => dragSnap.update(e.altKey)}
-        onSelectionDragStop={(e) => { setNodeDragging(false); dragSnap.update(e.altKey); dragSnap.end(); useGuideStore.getState().clear(); endLiveLayout(); useGraphStore.getState().endNodeDrag() }}
+        onSelectionDragStop={(e) => stopNodeDrag(e.altKey)}
         onEdgesChange={onEdgesChange}
         // the workbench, direction B (src/model/connectKind.ts): a drawing takes
         // the kind chosen in the tool row; the same check that refuses it in

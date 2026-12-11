@@ -23,8 +23,9 @@ export function EditMenu() {
   const t = useT()
   const locked = useUiStore((s) => s.canvasLocked)
   const toggleLock = useUiStore((s) => s.toggleCanvasLocked)
-  const canUndo = useGraphStore((s) => s.past.length > 0)
-  const canRedo = useGraphStore((s) => s.future.length > 0)
+  // #862 — held while a gesture is open, as the store holds them
+  const canUndo = useGraphStore((s) => s.past.length > 0 && !s.gestureOpen)
+  const canRedo = useGraphStore((s) => s.future.length > 0 && !s.gestureOpen)
   const undo = useGraphStore((s) => s.undo)
   const redo = useGraphStore((s) => s.redo)
   const tidy = useGraphStore((s) => s.tidyToGrid)

@@ -141,8 +141,9 @@ export function Toolbar() {
   const newGraph = useGraphStore((s) => s.newGraph)
   const undo = useGraphStore((s) => s.undo)
   const redo = useGraphStore((s) => s.redo)
-  const canUndo = useGraphStore((s) => s.canUndo)
-  const canRedo = useGraphStore((s) => s.canRedo)
+  // #862 — held while a gesture is open, as the store holds them
+  const canUndo = useGraphStore((s) => s.canUndo && !s.gestureOpen)
+  const canRedo = useGraphStore((s) => s.canRedo && !s.gestureOpen)
   // #334 — the edit lock: the palette and Undo / Redo change the document
   const editLocked = useUiStore((s) => s.canvasLocked)
   const { screenToFlowPosition, getViewport, setViewport } = useReactFlow()

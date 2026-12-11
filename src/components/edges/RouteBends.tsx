@@ -65,6 +65,9 @@ export function RouteBends({ edgeId, waypoints }: { edgeId: string; waypoints: P
 
   /** open a transaction on bend `index` */
   const open = (index: number): Gesture => {
+    // #862 — a gesture still open (a second press on a handle) is committed first, as the keyboard path does,
+    // so its transaction never stays open and holds Undo / Redo
+    if (gestureRef.current) close(true)
     const g: Gesture = { snapshot: store().captureGestureSnapshot(), start: waypoints.map((p) => ({ ...p })), index, at: { ...waypoints[index] }, free: false }
     gestureRef.current = g
     beginLiveLayout()
@@ -78,8 +81,13 @@ export function RouteBends({ edgeId, waypoints }: { edgeId: string; waypoints: P
     setInvalidAt(null)
     const from = g.start[g.index]
     const moved = g.at.x !== from.x || g.at.y !== from.y
+    // #862 — a push records only a gesture that is still open; a cancelled one (or one dropped by entering
+    // another document) is released and never recorded, the unmount clean-up's commit included
     if (commit && moved && !rejected(g.at)) store().pushGestureEntry(g.snapshot)
-    else if (moved) write(g.start)
+    else {
+      if (moved) write(g.start)
+      store().releaseGestureSnapshot(g.snapshot)
+    }
     endLiveLayout()
   }
   const moveTo = (g: Gesture, p: Pt) => {
