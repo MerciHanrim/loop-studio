@@ -7,6 +7,8 @@ a release yet is under **Unreleased** ([`docs/release-notes.md`](docs/release-no
 
 ## Unreleased
 
+- **A timetable file far above the 20,000-point limit no longer empties the page, and the limit is said as soon as the rows are read.** Choosing a file far larger than the limit in Data ▸ New timetable (200,000 rows did) stopped the whole app: the page went blank and only a reload brought the diagram back. Such a file is now read like any other, and the dialog says "A table holds at most 20000 points." right after the number of rows read, before Name and Source, with Add timetable off; the diagram is unchanged. A table of 20,000 points or fewer is added as before, and a gap the table can drop or a last row that closes a repeating table is not counted against the limit (#859).
+
 ## v0.35.0 — 2026-12-11
 
 Runs, files and saved work you can trust: a flow the run cannot read as written stops the run with the reason instead of running as 1; opening a file, two open tabs, an update and a full browser storage no longer lose work without a word; data import and refresh keep within their limits and say what they will change; and number, unit and name fields keep or cancel what you type.

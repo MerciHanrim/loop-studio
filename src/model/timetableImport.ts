@@ -23,7 +23,10 @@ export function parseTableText(text: string): ParsedTable | null {
   if (!parsed.ok) return null
   const grid = parsed.rows
   const hasHeader = grid.length > 0 && !grid[0].some((c) => NUMERIC.test(c.trim()))
-  const width = Math.max(...grid.map((r) => r.length))
+  // #859 — a loop, not `Math.max(...rows)`: every row as an argument overflowed
+  // the stack from about 125,000 rows and emptied the page
+  let width = 0
+  for (const r of grid) if (r.length > width) width = r.length
   const columns = hasHeader ? grid[0].map((c) => c.trim()) : []
   while (columns.length < width) columns.push('')
   return { columns, rows: hasHeader ? grid.slice(1) : grid, firstRow: hasHeader ? 2 : 1 }
@@ -111,6 +114,14 @@ export function proposeEnd(rows: readonly ImportRow[], read: TimetableRead, afte
     return read === 'linear' ? { end: '', dropLast: false, asks: true } : { end: next, dropLast: false, asks: false }
   }
   return read === 'linear' ? { end: last.time, dropLast: false, asks: false } : { end: next, dropLast: false, asks: false }
+}
+
+/** #859 — the fewest points these rows can make, whatever the person decides:
+ *  every gap removed (holding or drawing a line keeps every row), and the last
+ *  row dropped when the proposed end closes the table (a typed end only keeps it) */
+export function fewestPoints(rows: readonly ImportRow[], read: TimetableRead, after: TimetableAfter): number {
+  const kept = gapRows(rows).length > 0 ? fillGaps(rows, 'remove') : rows
+  return kept.length - (proposeEnd(kept, read, after).dropLast ? 1 : 0)
 }
 
 export type TableForm = {

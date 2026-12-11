@@ -311,8 +311,13 @@ function firstAfter(times: readonly number[], x: number): number {
 function envelope(t: Timetable, times: readonly number[], rates: readonly number[], end: number, from: number, to: number, bins: number, at: (x: number) => number): { time: number; rate: number }[] {
   const width = (to - from) / bins
   const out: { time: number; rate: number }[] = []
-  const lowest = Math.min(...rates)
-  const highest = Math.max(...rates)
+  // #859 — loops, not spreads: a spread's size is bounded only by the engine's stack
+  let lowest = Infinity
+  let highest = -Infinity
+  for (const r of rates) {
+    if (r < lowest) lowest = r
+    if (r > highest) highest = r
+  }
   for (let i = 0; i < bins; i++) {
     const a = from + width * i
     const b = i === bins - 1 ? to : a + width
