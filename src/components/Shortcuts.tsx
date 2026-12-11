@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useGraphStore } from '../store/graphStore'
 import { useUiStore } from '../store/uiStore'
 import { useIsMobile } from '../ui/media'
-import { isCanvasFocus, isModalOpen, isTypingTarget } from '../ui/keyboardTarget'
+import { isCanvasFocus, isModalOpen, isTextEntryTarget, isTypingTarget } from '../ui/keyboardTarget'
 import { currentHidden, drawnEdges } from './filterSet'
 
 // docs/large-graph-readability.md §LGR4.3 - `]` / `[` step the selection through
@@ -54,9 +54,11 @@ function stepConnected(dir: 1 | -1): void {
 }
 
 /**
- * Global keyboard shortcuts. Undo/redo never fire while a text field or select
- * is focused, so the browser's native field undo is left untouched. The sim
- * store resets itself off graphStore.structureRev, so nothing to do here.
+ * Global keyboard shortcuts. Undo/redo never fire while a text field is
+ * focused, so the browser's native field undo is left untouched. On any other
+ * control (a select, a checkbox, a radio, a range) they are the app's and the
+ * browser's own undo is prevented (#864). The sim store resets itself off
+ * graphStore.structureRev, so nothing to do here.
  */
 export function Shortcuts() {
   const isMobile = useIsMobile()
@@ -68,7 +70,9 @@ export function Shortcuts() {
     if (isMobile || canvasLocked) return
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
-      if (!mod || isTypingTarget(e.target)) return
+      // #864 — a text field keeps its own undo; a select, a checkbox, a radio or a range does not have one, so
+      // the key is the app's there (`isTextEntryTarget`, not the canvas keys' `isTypingTarget`)
+      if (!mod || isTextEntryTarget(e.target)) return
       // #393 B — a dialog owns the keyboard (the same guard as the canvas
       // delete key): Ctrl+Z used to undo the document behind About / Monte
       // Carlo / the import wizard
