@@ -108,6 +108,23 @@ describe('Undo / Redo held while a gesture is open (#862)', () => {
     expect(label(id)).not.toBe('Renamed')
   })
 
+  it('a node drag cancelled (focus loss, canvas gone): the nodes go back, nothing is recorded, the Redo is kept, Undo is free', () => {
+    S().undo() // the rename undone: Redo waits
+    const before = history()
+    const origin = pos(id)
+    S().beginNodeDrag()
+    drag(id, origin.x + 96, origin.y + 48)
+    S().cancelNodeDrag()
+    expect(S().gestureOpen).toBe(false)
+    expect(pos(id)).toEqual(origin)
+    expect(history()).toEqual(before)
+    S().endNodeDrag() // a stop arriving after the cancel records nothing
+    S().cancelNodeDrag()
+    expect(history()).toEqual(before)
+    S().redo()
+    expect(label(id)).toBe('Renamed')
+  })
+
   it('two gestures open (a drag and a keyboard move): held until the last one ends', () => {
     const a = S().captureGestureSnapshot()
     const b = S().captureGestureSnapshot()

@@ -200,6 +200,35 @@ test.describe('Ctrl+Z / Ctrl+Y held while a gesture is open (#862)', () => {
     await expect(page.locator('.react-flow__node[data-id="P"]')).toHaveCount(1)
   })
 
+  test('a node drag whose window loses focus, the release never seen, is cancelled: P back, nothing recorded, Undo free at once', async ({ page }) => {
+    await load(page)
+    const before = await state(page)
+    // the release happens elsewhere: the real one never reaches the page (the app's own events still do)
+    await page.evaluate(() => {
+      const eat = (e: Event) => {
+        if (e.isTrusted) e.stopImmediatePropagation()
+      }
+      for (const type of ['pointerup', 'mouseup']) window.addEventListener(type, eat, true)
+      ;(window as unknown as { __uneat: () => void }).__uneat = () => {
+        for (const type of ['pointerup', 'mouseup']) window.removeEventListener(type, eat, true)
+      }
+    })
+    const c = await center(page, '.react-flow__node[data-id="P"]')
+    await page.mouse.move(c.x, c.y)
+    await page.mouse.down()
+    await page.mouse.move(c.x + 48, c.y + 32, { steps: 6 })
+    await expect(undoButton(page)).toBeDisabled()
+    await page.evaluate(() => void window.dispatchEvent(new Event('blur')))
+    await expect(undoButton(page), 'the drag is cancelled at the focus loss').toBeEnabled()
+    expect(await state(page), 'P back where it started, nothing recorded').toEqual(before)
+    await page.mouse.up() // not seen by the page
+    await page.mouse.move(c.x + 160, c.y + 96, { steps: 6 })
+    expect((await state(page)).p, 'React Flow no longer drags P with no button held').toEqual(before.p)
+    await page.evaluate(() => (window as unknown as { __uneat: () => void }).__uneat())
+    await page.keyboard.press('Control+z')
+    expect((await state(page)).label, 'Ctrl+Z works at once: the rename').toBe('P')
+  })
+
   test('a frame move whose window loses focus is cancelled and frees Undo at once', async ({ page }) => {
     await load(page)
     const before = await state(page)

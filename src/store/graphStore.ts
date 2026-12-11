@@ -395,6 +395,10 @@ type GraphStore = {
    *  path) still commits per change, as before. */
   beginNodeDrag: () => void
   endNodeDrag: () => void
+  /** issue #862 — the node drag ends as a CANCEL (the window lost focus or the page was hidden mid-drag, or the
+   *  canvas went away): every node the drag moved goes back to where it started, nothing is recorded, and the
+   *  transaction is closed, as a frame move does on a focus loss (#410) */
+  cancelNodeDrag: () => void
 
   onNodesChange: (changes: NodeChange<LoopNode>[]) => void
   onEdgesChange: (changes: EdgeChange<LoopEdge>[]) => void
@@ -1358,6 +1362,19 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       const snapshot = tx.snapshot as unknown as GestureSnapshot
       if (!moved) return get().releaseGestureSnapshot(snapshot) // back at the origin: no entry
       get().pushGestureEntry(snapshot) // one entry; refused under the lock
+    },
+    cancelNodeDrag: () => {
+      const tx = dragTx
+      dragTx = null
+      if (!tx) return
+      // a drag moves positions only: put back each node still there that is not where it started
+      const back: Record<string, XY> = {}
+      for (const n of get().nodes) {
+        const p = tx.positions.get(n.id)
+        if (p && (p.x !== n.position.x || p.y !== n.position.y)) back[n.id] = p
+      }
+      get().applyGesturePositions(back, {})
+      get().releaseGestureSnapshot(tx.snapshot as unknown as GestureSnapshot)
     },
     applyGesturePositions: (positions, waypoints) => {
       if (editGuard()) return // #334 — refused while the edit lock is on
