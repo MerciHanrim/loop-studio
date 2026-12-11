@@ -417,7 +417,12 @@ weights in total"). The figures are read from the document by the engine's
 own rules (`src/engine/gateChance.ts`, whose flow reading and router-cycle
 order `step.ts` itself uses): the same lines, each flow as the weight the draw
 reads (`@id` ⇒ the Parameter's value in a v2 document, `all` ⇒ 1, `n%` ⇒
-n / 100), one branch per arrival by weight ÷ the sum. Nothing is drawn and no
+n / 100), one branch per arrival by weight ÷ the sum. Since #861 the weight is
+read after the line's rate unit, as the run reads it (`24 CMD` on a 1-hour step
+weighs 1, and its row says "24 · 1"), and `all` or a percentage on a line into
+or out of a Converter weighs 0, as the engine's own rule gives it (the same
+function in both). A timetable line out of the Gate that refuses the run is
+treated like a flow that refuses it (#895): no chances are shown. Nothing is drawn and no
 run state is read or changed. What a static reading cannot fix is said, not
 estimated: a random weight (`1-3`, `2D6`) or a line on a loop of Gates or
 Converters with no Pool between them makes every chance "At run time"; weights
