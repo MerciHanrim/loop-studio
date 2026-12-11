@@ -120,7 +120,7 @@ const nearD = (r: Rat): number => {
   return a > 0 && Number.isFinite(a) ? a : toDouble(r)
 }
 import { evalDet, evalRand, isRandom, type ModelVersion, rateOf } from './flow'
-import { resolveFlowExprs, routerOrder } from './gateChance'
+import { isConverterRefusedRate, resolveFlowExprs, routerOrder } from './gateChance'
 import { categorical, sample } from './rng'
 import {
   ACT_WHY,
@@ -737,10 +737,7 @@ export function step(
   // that keeps the rate it used to mean (`1`), the document is never
   // rewritten. A Converter with no other live input or output does not run.
   const rateReason = new Map<string, string>() // edgeId → its refused-rate diagnostic
-  const isRefusedRate = (e: LoopEdge): boolean => {
-    const k = fe(e).kind
-    return (k === 'percent' || k === 'all') && (kindOf(e.source) === 'converter' || kindOf(e.target) === 'converter')
-  }
+  const isRefusedRate = (e: LoopEdge): boolean => isConverterRefusedRate(fe(e), kindOf(e.source), kindOf(e.target))
   const refusedRate = (e: LoopEdge): number => {
     const key = `rate:${e.id}`
     if (emitDiag && !diagShown.has(key)) {

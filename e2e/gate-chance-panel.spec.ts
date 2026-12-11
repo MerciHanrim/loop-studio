@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { unwrapIsolates } from '../src/i18n/bidiIsolate'
 import { expect, importGraph, openApp, resetAll, test } from './support/loop'
 import { pickLocale } from './support/workbenchMenus'
 
@@ -204,5 +205,68 @@ test.describe('a probabilistic Gate below a loop of Gates', () => {
     })
     // was: Tickets 10 and no result, the Gate reported as part of the loop
     expect(moved).toEqual({ tickets: 9, results: 1 })
+  })
+})
+
+test.describe('#861 — the chances are the engine’s: a rate unit, a rate refused on a Converter, a refused run', () => {
+  // Pool P sends Gate G 1 an hour; branch GA goes to A (or through Converter CA), GB to B. Water has rate units on
+  // a 1 h step. The numbers against the engine's picks are in src/engine/gateChance.test.ts.
+  const pool = (id: string, x: number, y: number, initial = 0) => node(id, 'pool', { activation: 'passive', initial, capacity: null, mode: 'pullAny', resourceType: 'water' }, x, y)
+  const flowLine = (id: string, s: string, t: string, flow: string, unit?: string) => {
+    const e = res(id, s, t, flow)
+    return unit ? { ...e, data: { ...e.data, unit } } : e
+  }
+  const twoWay = (ga: { flow: string; unit?: string; converter?: boolean }, gb: { flow: string }) =>
+    JSON.stringify({
+      schema: 'loop-studio/graph/6',
+      version: 1,
+      nodes: [
+        pool('P', 0, 100, 1e6),
+        node('G', 'gate', { activation: 'automatic', distribution: 'probabilistic', mode: 'pullAny' }, 220, 100),
+        pool('A', 640, 0),
+        pool('B', 640, 220),
+        ...(ga.converter ? [node('CA', 'converter', { activation: 'automatic', mode: 'pullAny' }, 420, 0)] : []),
+      ],
+      edges: [
+        res('PG', 'P', 'G', '1'),
+        ...(ga.converter ? [flowLine('GA', 'G', 'CA', ga.flow), res('CAout', 'CA', 'A', '1')] : [flowLine('GA', 'G', 'A', ga.flow, ga.unit)]),
+        res('GB', 'G', 'B', gb.flow),
+      ],
+      kinds: [{ name: 'water', conserved: false, baseUnit: 'm³', rateUnits: [{ name: 'CMD', factor: '1', per: 'd' }] }],
+      time: { step: { value: 1, unit: 'h' } },
+      timetables: [{ id: 't', label: 'Tide', source: 'test', unit: 'CMD', timeUnit: 'h', read: 'hold', after: 'hold', end: '10', points: [['0', '30']] }],
+    })
+  const choose = (page: Page, nodeId: string | null, edgeId: string | null) =>
+    page.evaluate(([n, e]) => (window as unknown as Bridge).__loop.graph.getState().setSelection(n, e), [nodeId, edgeId] as const)
+  const said = async (page: Page) => unwrapIsolates(await panel(page).locator('.wb-rel__chanceline').innerText())
+
+  test('a branch with a rate unit is weighed at its engine value: 24 CMD on a 1 h step is 1 against 24', async ({ page }) => {
+    await openApp(page)
+    await importGraph(page, twoWay({ flow: '24', unit: 'CMD' }, { flow: '24' }))
+    await choose(page, 'G', null)
+    await expect(panel(page).locator('.wb-rel__row--chance')).toHaveCount(2)
+    expect(await rows(page)).toEqual([['A', '24 · 1', '4%'], ['B', '24', '96%']])
+    await expect(panel(page).locator('.wb-rel__sum')).toHaveText('chance = weight ÷ the sum, 25')
+    await choose(page, null, 'GA')
+    expect(await said(page)).toBe('Chance 1 ÷ 25 = 4% · of G’s weights in total')
+  })
+
+  test('`all` into a Converter is read as 0 by the engine: that branch shows 0 % and the other 100 %', async ({ page }) => {
+    await openApp(page)
+    await importGraph(page, twoWay({ flow: 'all', converter: true }, { flow: '1' }))
+    await choose(page, 'G', null)
+    await expect(panel(page).locator('.wb-rel__row--chance')).toHaveCount(2)
+    expect(await rows(page)).toEqual([['CA', 'all · 0', '0%'], ['B', '1', '100%']])
+  })
+
+  test('a timetable line out of the Gate refuses the run: no chances, and the Gate and the line say so', async ({ page }) => {
+    await openApp(page)
+    await importGraph(page, twoWay({ flow: '~t' }, { flow: '10' }))
+    await expect(page.locator('.pstrip__refused-text')).toContainText('cannot read a timetable')
+    await choose(page, 'G', null)
+    await expect(panel(page).locator('.wb-rel__sum')).toHaveText('A line out of this Gate can’t run as written, so the run is refused and its chances are not shown.')
+    expect(Object.fromEntries((await rows(page)).map(([name, , chance]) => [name, chance]))).toEqual({ A: 'Can’t run', B: '—' })
+    await choose(page, null, 'GA')
+    expect(await said(page)).toBe('A line out of G can’t run as written, so the run is refused and its chances are not shown.')
   })
 })

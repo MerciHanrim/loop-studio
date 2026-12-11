@@ -5,7 +5,12 @@
 // no state is read or written — the panel may call it on every render.
 //
 // The engine's rules it shares (`step.ts` uses the same two functions below):
+// - the graph it reads: the derived one, every flow with a unit at its engine
+//   value (`applyUnits`, SEMANTICS-M4.md §M4-2.1; #861: the panel read `24 CMD`
+//   as 24 where the engine weighs 1 on a 1 h step);
 // - which lines count: resource lines not touching a Parameter / Register;
+// - a percent or `all` on a connection touching a Converter weighs 0
+//   (`isConverterRefusedRate`, #396, #471 item 5; #861);
 // - each line's flow as a weight: `parseFlow`, then — in a v2 document — an
 //   `@id` resolved to its Parameter's value (unknown / not a Parameter / not a
 //   finite number ⇒ 0; a negative value ⇒ 1, the literal rule), and `rateOf`
@@ -24,8 +29,17 @@ import { isRandom, parseFlow, rateOf, type FlowExpr, type ModelVersion } from '.
 import { ROUTER_KINDS } from './stateExpr'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { hasModelLayer } from '../model/modelVersion'
+import { applyUnits } from '../model/engineValues'
+import type { ResourceKindDecl } from '../model/kinds'
+import type { DocTime } from '../model/units'
 
 const MODEL_KINDS = new Set(['parameter', 'register'])
+
+/** issue #396, #471 item 5 — a percent or `all` on a connection that touches a Converter is
+ *  refused as a rate: the engine reads that line as 0 and says so. One rule for `step()` and
+ *  for the panel's Gate chances (#861: the panel read such a branch as 1 or N / 100) */
+export const isConverterRefusedRate = (fx: FlowExpr, sourceKind: string | undefined, targetKind: string | undefined): boolean =>
+  (fx.kind === 'percent' || fx.kind === 'all') && (sourceKind === 'converter' || targetKind === 'converter')
 
 /** the resource lines the engine reads: none incident to a Parameter or a
  *  Register (they have no ports; a hand-made file can still carry such lines) */
@@ -218,14 +232,31 @@ export type GateChances = {
 
 const cmpId = (a: LoopEdge, b: LoopEdge) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
+/** the document's units, for the weights the engine reads (#861) */
+export type GateChanceUnits = { kinds?: readonly ResourceKindDecl[]; time?: DocTime }
+
 /** the chances of a probabilistic Gate's outgoing lines, or null when `gateId`
- *  is not a probabilistic Gate. `refused` holds the lines whose flow refuses the run (the store's
- *  `flowRefusals`): with one of them out of the Gate the status is `refused`, and that line's weight is null
- *  rather than the 1 `resolveFlowExprs` would give it (#895) */
-export function gateChances(nodes: LoopNode[], edges: LoopEdge[], gateId: string, modelVersion: ModelVersion, refused: ReadonlySet<string> = new Set()): GateChances | null {
-  const byId = new Map(nodes.map((n) => [n.id, n]))
-  const g = byId.get(gateId)
+ *  is not a probabilistic Gate. `refused` holds the lines whose flow or table refuses the run (the store's
+ *  `flowRefusals` and `timetableRefusals`): with one of them out of the Gate the status is `refused`, and that
+ *  line's weight is null rather than the 1 `resolveFlowExprs` would give it (#895, #861). Each other weight is
+ *  the one the engine reads: the line's flow after its unit (`applyUnits`, as `step()` derives the graph), and 0
+ *  for a rate the engine refuses on a Converter's connection (`isConverterRefusedRate`) (#861) */
+export function gateChances(
+  nodes: LoopNode[],
+  edges: LoopEdge[],
+  gateId: string,
+  modelVersion: ModelVersion,
+  refused: ReadonlySet<string> = new Set(),
+  units: GateChanceUnits = {},
+): GateChances | null {
+  const authored = new Map(nodes.map((n) => [n.id, n]))
+  const g = authored.get(gateId)
   if (!g || g.data.kind !== 'gate' || g.data.distribution !== 'probabilistic') return null
+  const derived = applyUnits(nodes, edges, units.kinds, units.time)
+  nodes = derived.nodes
+  edges = derived.edges
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const kindOf = (id: string) => byId.get(id)?.data.kind as string | undefined
   const resEdges = engineResourceEdges(nodes, edges)
   const outs = resEdges.filter((e) => e.source === gateId).sort(cmpId)
   if (outs.length === 0) return { status: 'none', sum: null, branches: [] }
@@ -236,7 +267,8 @@ export function gateChances(nodes: LoopNode[], edges: LoopEdge[], gateId: string
   const random = outs.some((e) => isRandom(flowOf.get(e.id)!))
   const branches: GateBranch[] = outs.map((e) => {
     const fx = flowOf.get(e.id)!
-    return { edgeId: e.id, target: e.target, weight: isRandom(fx) || refused.has(e.id) ? null : rateOf(fx), chance: null }
+    const weight = isRandom(fx) || refused.has(e.id) ? null : isConverterRefusedRate(fx, kindOf(e.source), kindOf(e.target)) ? 0 : rateOf(fx)
+    return { edgeId: e.id, target: e.target, weight, chance: null }
   })
   if (outs.some((e) => refused.has(e.id))) return { status: 'refused', sum: null, branches }
   if (random || onCycle) {

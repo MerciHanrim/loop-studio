@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { flowFindings } from '../model/flowValue'
+import type { ResourceKindDecl } from '../model/kinds'
+import { timetableFindings, type Timetable } from '../model/timetable'
 import type { LoopEdge, LoopNode } from '../model/types'
-import { gateChances, routerOrder } from './gateChance'
+import type { DocTime } from '../model/units'
+import { gateChances, isConverterRefusedRate, routerOrder } from './gateChance'
 import { initSim, step } from './index'
 
 // A probabilistic Gate's chances read from the document (gateChance.ts): the
@@ -162,6 +165,99 @@ describe('gateChances', () => {
     expect(st.values.a / total).toBeCloseTo(c.branches[0].chance!, 1)
     expect(st.values.b / total).toBeCloseTo(c.branches[1].chance!, 1)
     expect(st.values.c / total).toBeCloseTo(c.branches[2].chance!, 1)
+  })
+})
+
+describe('#861 — the panel weighs each branch as the engine does: after its unit, and 0 for a rate refused on a Converter', () => {
+  // a Pool sends the Gate 1 a step; the engine's picks over many steps are counted against the panel's chances.
+  // Water has rate units on a 1 h step, so `24 CMD` is 1 m³ a step to the engine.
+  const KINDS: ResourceKindDecl[] = [{ name: 'water', conserved: false, baseUnit: 'm³', rateUnits: [{ name: 'CMD', factor: '1', per: 'd' }, { name: 'CMH', factor: '1', per: 'h' }] }]
+  const HOUR: DocTime = { step: { value: 1, unit: 'h' } }
+  const units = { kinds: KINDS, time: HOUR }
+  const wet = (n: LoopNode): LoopNode => (n.data.kind === 'pool' ? ({ ...n, data: { ...n.data, resourceType: 'water' } } as LoopNode) : n)
+  const withUnit = (e: LoopEdge, unit: string): LoopEdge => ({ ...e, data: { ...e.data, unit } }) as LoopEdge
+  /** P → G, then G's two branches; `into` puts a Converter before A */
+  const twoWay = (a: LoopEdge, b: LoopEdge, into: 'pool' | 'converter' = 'pool') => {
+    const nodes = [pool('P', 1e6), gate('G'), pool('A'), pool('B'), ...(into === 'converter' ? [converter('CA')] : [])].map(wet)
+    const edges = [res('PG', 'P', 'G', '1'), a, b, ...(into === 'converter' ? [res('CAout', 'CA', 'A', '1')] : [])]
+    return { nodes, edges }
+  }
+  /** the engine's picks: the steps on which each branch moved anything */
+  const picks = (g: { nodes: LoopNode[]; edges: LoopEdge[] }, n: number) => {
+    let st = initSim(g.nodes, units)
+    const count: Record<string, number> = { GA: 0, GB: 0 }
+    for (let i = 0; i < n; i++) {
+      const r = step(g.nodes, g.edges, st, 7, 6, units)
+      for (const e of r.report.events) if (e.amount > 0 && e.edgeId in count) count[e.edgeId]++
+      st = r.state
+    }
+    return count
+  }
+  const chances = (g: { nodes: LoopNode[]; edges: LoopEdge[] }) => gateChances(g.nodes, g.edges, 'G', 6, new Set(), units)!
+
+  it('a branch with a rate unit weighs its engine value, and the run lands on it at that chance', () => {
+    const g = twoWay(withUnit(res('GA', 'G', 'A', '24'), 'CMD'), res('GB', 'G', 'B', '24'))
+    const c = chances(g)
+    expect(c.status).toBe('fixed')
+    expect(c.branches.map((b) => [b.edgeId, b.weight])).toEqual([['GA', 1], ['GB', 24]])
+    expect(c.branches[0].chance).toBeCloseTo(1 / 25, 12)
+    const n = picks(g, 2000)
+    expect(n.GA + n.GB).toBe(2000)
+    expect(n.GA / 2000).toBeCloseTo(c.branches[0].chance!, 1)
+    // without the units the panel read 24 and 24, an even split the run never shows
+    expect(gateChances(g.nodes, g.edges, 'G', 6)!.branches.map((b) => b.chance)).toEqual([0.5, 0.5])
+  })
+
+  it('two branches in two units that are the same amount a step are an even split', () => {
+    const g = twoWay(withUnit(res('GA', 'G', 'A', '1'), 'CMH'), withUnit(res('GB', 'G', 'B', '24'), 'CMD'))
+    expect(chances(g).branches.map((b) => [b.weight, b.chance])).toEqual([[1, 0.5], [1, 0.5]])
+    const n = picks(g, 2000)
+    expect(n.GA / 2000).toBeCloseTo(0.5, 1)
+  })
+
+  it('`all` or a percent into a Converter weighs 0, as the engine reads it: 0 %, and the run never goes that way', () => {
+    for (const flow of ['all', '50%']) {
+      const g = twoWay(res('GA', 'G', 'CA', flow), res('GB', 'G', 'B', '1'), 'converter')
+      const c = chances(g)
+      expect(c.status, flow).toBe('fixed')
+      expect(c.branches.map((b) => [b.edgeId, b.weight, b.chance])).toEqual([['GA', 0, 0], ['GB', 1, 1]])
+      expect(picks(g, 500)).toEqual({ GA: 0, GB: 500 })
+    }
+  })
+
+  it('into Pools, `all` and a percent keep their weights, 1 and N / 100, as the engine reads them', () => {
+    const g = twoWay(res('GA', 'G', 'A', '50%'), res('GB', 'G', 'B', 'all'))
+    expect(chances(g).branches.map((b) => b.weight)).toEqual([0.5, 1])
+    expect(picks(g, 2000).GA / 2000).toBeCloseTo(1 / 3, 1)
+  })
+
+  it('every branch into a Converter refused as a rate: the weights add up to 0 and the Gate is inert, as in the run', () => {
+    const nodes = [pool('P', 1e6), gate('G'), converter('CA'), converter('CB'), pool('A'), pool('B')].map(wet)
+    const edges = [res('PG', 'P', 'G', '1'), res('GA', 'G', 'CA', 'all'), res('GB', 'G', 'CB', '50%'), res('CAout', 'CA', 'A', '1'), res('CBout', 'CB', 'B', '1')]
+    expect(chances({ nodes, edges })).toMatchObject({ status: 'inert', sum: 0 })
+    expect(picks({ nodes, edges }, 50)).toEqual({ GA: 0, GB: 0 })
+  })
+
+  it('a timetable line out of the Gate refuses the run: the store passes it with the refused lines, and no chance is shown', () => {
+    const table: Timetable = { id: 't', label: 'Tide', source: 'test', unit: 'CMH', timeUnit: 'h', read: 'hold', after: 'hold', end: '10', points: [['0', '30']] }
+    const g = twoWay(res('GA', 'G', 'A', '~t'), res('GB', 'G', 'B', '10'))
+    const refused = new Set(timetableFindings(g.nodes, g.edges, [table], KINDS, HOUR).map((f) => f.edgeId))
+    expect([...refused]).toEqual(['GA'])
+    const c = gateChances(g.nodes, g.edges, 'G', 6, refused, units)!
+    expect(c.status).toBe('refused')
+    expect(c.branches.map((b) => [b.edgeId, b.weight, b.chance])).toEqual([['GA', null, null], ['GB', 10, null]])
+    // the engine refuses the step: nothing moves and the step is not consumed
+    const st = initSim(g.nodes, units)
+    const r = step(g.nodes, g.edges, st, 7, 6, { ...units, timetables: [table] })
+    expect(r.report.events).toEqual([])
+    expect(r.state.step).toBe(st.step)
+  })
+
+  it('the engine and the panel share one refused-rate rule', () => {
+    expect(isConverterRefusedRate({ kind: 'all' }, 'gate', 'converter')).toBe(true)
+    expect(isConverterRefusedRate({ kind: 'percent', frac: 0.5 }, 'converter', 'pool')).toBe(true)
+    expect(isConverterRefusedRate({ kind: 'all' }, 'gate', 'pool')).toBe(false)
+    expect(isConverterRefusedRate({ kind: 'const', value: 2 }, 'gate', 'converter')).toBe(false)
   })
 })
 

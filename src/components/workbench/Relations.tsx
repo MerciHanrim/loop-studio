@@ -4,7 +4,7 @@ import { findReferences } from '../../model/dataImportReferences'
 import type { LoopEdge, LoopNode } from '../../model/types'
 import type { ModelSemanticsVersion } from '../../model/modelVersion'
 import { classifyLabelTiming, parseActivatorExpr, parseLabelExpr } from '../../engine/stateExpr'
-import { gateChances, type GateChances } from '../../engine/gateChance'
+import { gateChances, type GateChanceUnits, type GateChances } from '../../engine/gateChance'
 import { parseFlow } from '../../engine/flow'
 import { selectOnly, useGraphStore } from '../../store/graphStore'
 import { useSimStore } from '../../store/simStore'
@@ -117,11 +117,19 @@ function chanceNote(t: Tr, c: GateChances): string | null {
   return null
 }
 
-/** #895 — the lines whose flow refuses the run (the store's `flowRefusals`), for `gateChances`; a new Set only
- *  when the list changes, so the panels' memos hold */
+/** #895, #861 — the lines whose flow or table refuses the run (the store's `flowRefusals` and
+ *  `timetableRefusals`), for `gateChances`; a new Set only when a list changes, so the panels' memos hold */
 function useRefusedLines(): ReadonlySet<string> {
-  const list = useSimStore((s) => s.flowRefusals)
-  return useMemo(() => new Set(list.map((f) => f.edgeId)), [list])
+  const flows = useSimStore((s) => s.flowRefusals)
+  const tables = useSimStore((s) => s.timetableRefusals)
+  return useMemo(() => new Set([...flows.map((f) => f.edgeId), ...tables.map((f) => f.edgeId)]), [flows, tables])
+}
+
+/** #861 — the document's units, so a Gate's weights are the engine's; a new object only when one changes */
+function useGateUnits(): GateChanceUnits {
+  const kinds = useGraphStore((s) => s.kinds)
+  const time = useGraphStore((s) => s.time)
+  return useMemo(() => ({ kinds, time }), [kinds, time])
 }
 
 export function NodeRelations({ node }: { node: LoopNode }) {
@@ -176,7 +184,8 @@ export function NodeRelations({ node }: { node: LoopNode }) {
   const sections = all.filter((s) => s.rows.length > 0)
   // a probabilistic Gate: its outgoing rows read result · weight · chance
   const refused = useRefusedLines()
-  const chances = useMemo(() => gateChances(nodes, edges, id, modelVersion, refused), [nodes, edges, id, modelVersion, refused])
+  const units = useGateUnits()
+  const chances = useMemo(() => gateChances(nodes, edges, id, modelVersion, refused, units), [nodes, edges, id, modelVersion, refused, units])
   const branchOf = new Map((chances?.branches ?? []).map((b) => [b.edgeId, b]))
 
   if (sections.length === 0) return <p className="wb-rel__none">{t('rel.none')}</p>
@@ -257,7 +266,8 @@ export function EdgeRelation({ edge }: { edge: LoopEdge }) {
   const k = connectKindOf(edge)
   // a line out of a probabilistic Gate: the same chance its Gate's row shows
   const refused = useRefusedLines()
-  const chances = useMemo(() => (k === 'flow' ? gateChances(nodes, edges, edge.source, modelVersion, refused) : null), [k, nodes, edges, edge.source, modelVersion, refused])
+  const units = useGateUnits()
+  const chances = useMemo(() => (k === 'flow' ? gateChances(nodes, edges, edge.source, modelVersion, refused, units) : null), [k, nodes, edges, edge.source, modelVersion, refused, units])
   const srcName = nameOf(nodes, edge.source)
   const tgtName = nameOf(nodes, edge.target)
   const d = (edge.data ?? {}) as { expr?: unknown; timing?: unknown; when?: unknown }
