@@ -508,6 +508,7 @@ const ui = {
   'dist.seed': '種子',
   'dist.ended': '已結束',
   'dist.stale': '已過期——圖有變動，請重新執行以更新',
+  'dist.settingsDiffer': '結果使用的是不同的執行設定——請重新執行以使用目前的設定。',
   'dist.export.staleTitle': '結果已過期——重新執行後才能匯出',
   'dist.export.title': '匯出這次執行',
   'dist.export.seriesCsv': '序列 CSV',

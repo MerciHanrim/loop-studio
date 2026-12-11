@@ -210,7 +210,10 @@ export function MonteCarloDialog() {
               allowEmpty={false}
               commitOnConfirm
               onCommit={(n) => {
-                if (n != null) setConfig({ baseSeed: num(n, 0) })
+                // #863 — the PlayBar Seed's rule, kept by `setConfig`: an integer wraps into uint32 (shown at
+                // once), a fraction is refused and the field goes back to the seed. Only the committed value
+                // (Enter / leaving the field) reaches the store; the draft stays in the field.
+                if (n != null) setConfig({ baseSeed: n })
               }}
             />
           </label>

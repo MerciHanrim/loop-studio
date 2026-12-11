@@ -504,6 +504,7 @@ const ui = {
   'dist.seed': 'シード',
   'dist.ended': '終了',
   'dist.stale': '古い状態 — グラフが変わりました。更新するには再実行してください',
+  'dist.settingsDiffer': '結果は別の実行設定を使っています — 現在の設定を使うには再実行してください。',
   'dist.export.staleTitle': '結果が古い状態です — エクスポートするには再実行してください',
   'dist.export.title': 'この実行をエクスポート',
   'dist.export.seriesCsv': '系列 CSV',

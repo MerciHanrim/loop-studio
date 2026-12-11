@@ -498,6 +498,7 @@ const ui = {
   'dist.seed': 'seed',
   'dist.ended': 'Ended',
   'dist.stale': 'stale — graph changed; re-run to refresh',
+  'dist.settingsDiffer': 'Results use different settings — run again to use the current settings.',
   'dist.export.staleTitle': 'Result is stale — re-run to export',
   'dist.export.title': 'Export this run',
   'dist.export.seriesCsv': 'Series CSV',

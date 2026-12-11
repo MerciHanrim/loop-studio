@@ -542,6 +542,7 @@ const ui = {
   'dist.seed': 'ค่าตั้งต้น',
   'dist.ended': 'สิ้นสุด',
   'dist.stale': 'ล้าสมัย — กราฟเปลี่ยนไป รันใหม่เพื่อรีเฟรช',
+  'dist.settingsDiffer': 'ผลลัพธ์ใช้ค่าการรันที่ต่างออกไป — รันใหม่เพื่อใช้ค่าปัจจุบัน',
   'dist.export.staleTitle': 'ผลลัพธ์ล้าสมัย — รันใหม่ก่อนจึงส่งออกได้',
   'dist.export.title': 'ส่งออกการรันนี้',
   'dist.export.seriesCsv': 'Series CSV',

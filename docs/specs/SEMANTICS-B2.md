@@ -94,6 +94,14 @@ type RunConfig = {
 - `tracked` ids that are not current Pools are dropped into
   `result.droppedTracked`. Narrowing `tracked` is the main memory lever (§MC7.4).
 - A run executes `min(steps, stepsUntilEnded)` steps (§MC3).
+- Clarification (#863, 2026-12-11): `baseSeed` is validated where it is set, in the Monte Carlo store, as the
+  PlayBar Seed is: an integer is wrapped once with `>>> 0` (5000000000 → 705032704, −5 → 4294967291) and
+  shown so at once; a fraction, NaN or ±Infinity is refused and the seed kept. Until then the Monte Carlo
+  dialog stored any non-negative whole number as typed and floored a fraction, so a seed above
+  4294967295 ran as typed, was written to the file as typed, and was wrapped by every reader of the file.
+  The readers are unchanged: such a file still opens with the wrapped seed, and the runs it held are not
+  run again by that seed. A result keeps the `RunConfig` it ran with; the Distribution panel says when
+  the settings no longer match it (`docs/workbench.md` §WB7).
 
 ---
 

@@ -94,7 +94,14 @@ export function DistributionPanel() {
   const result = useMcStore((s) => s.result)
   const stale = useMcStore((s) => s.stale)
   const engineRevision = useMcStore((s) => s.resultEngineRevision)
+  const config = useMcStore((s) => s.config)
   if (!result) return null
+  // #863 (Lumi, 2026-12-11, D3) — the result stays valid for the settings it ran with, so this is no
+  // `stale` (that one follows the graph) and Export stays on: the note says only that the next Run will
+  // use other runs, steps or seed than the result on screen. Derived, not stored, so a result restored
+  // from a Workspace is compared too. Tracked Pools choose what is recorded, not the runs: left out.
+  const settingsDiffer =
+    result.config.runs !== config.runs || result.config.steps !== config.steps || result.config.baseSeed !== config.baseSeed
 
   return (
     <div className="dist">
@@ -112,6 +119,7 @@ export function DistributionPanel() {
           {t('dist.ended')} <b dir="ltr">{endedPct(result)}%</b>
         </span>
         {stale ? <span className="dist__stale">{t('dist.stale')}</span> : null}
+        {settingsDiffer ? <span className="dist__differs">{t('dist.settingsDiffer')}</span> : null}
         <span className="dist__spacer" />
         <ExportMenu result={result} disabled={stale} engineRevision={engineRevision} />
       </div>

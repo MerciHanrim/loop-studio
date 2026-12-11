@@ -115,9 +115,16 @@ test.describe('a number field sets its value on Enter or blur; a blank sets noth
     await fields.nth(1).fill('2.7')
     await fields.nth(1).blur()
     expect((await mc(page)).steps).toBe(2)
+    // #863 (Lumi, 2026-12-11, D1) — the Base seed takes the PlayBar Seed's rule (SEMANTICS-B1.md §B1.3): an
+    // integer wraps into uint32 (-3 was clamped to 0 before), a fraction is refused and the seed kept
     await fields.nth(2).fill('-3')
     await fields.nth(2).press('Enter')
-    expect((await mc(page)).baseSeed).toBe(0)
+    expect((await mc(page)).baseSeed).toBe(4294967293)
+    await expect(fields.nth(2)).toHaveValue('4294967293')
+    await fields.nth(2).fill('2.7')
+    await fields.nth(2).press('Enter')
+    expect((await mc(page)).baseSeed).toBe(4294967293)
+    await expect(fields.nth(2)).toHaveValue('4294967293')
   })
 })
 

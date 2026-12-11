@@ -527,6 +527,7 @@ const ui = {
   'dist.seed': 'البذرة',
   'dist.ended': 'انتهى',
   'dist.stale': 'قديم — تغيّر المخطط؛ أعِد التشغيل للتحديث',
+  'dist.settingsDiffer': 'تستخدم النتائج إعدادات مختلفة — أعِد التشغيل لاستخدام الإعدادات الحالية.',
   'dist.export.staleTitle': 'النتيجة قديمة — أعِد التشغيل للتصدير',
   'dist.export.title': 'تصدير هذا التشغيل',
   'dist.export.seriesCsv': 'السلاسل بصيغة CSV',

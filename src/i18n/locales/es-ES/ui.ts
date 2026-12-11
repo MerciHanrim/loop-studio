@@ -502,6 +502,7 @@ const ui = {
   // below shows the same number the other way round and uses the same word.
   'dist.ended': 'Finalizadas:',
   'dist.stale': 'desactualizado: el grafo cambió; vuelva a ejecutar para actualizar',
+  'dist.settingsDiffer': 'Los resultados usan otra configuración — vuelva a ejecutar para usar la configuración actual.',
   'dist.export.staleTitle': 'El resultado está desactualizado: vuelva a ejecutar para exportar',
   'dist.export.title': 'Exportar esta ejecución',
   'dist.export.seriesCsv': 'CSV de series',

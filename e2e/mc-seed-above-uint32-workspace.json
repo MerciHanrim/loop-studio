@@ -1,0 +1,275 @@
+{
+  "schema": "loop-studio/graph",
+  "version": 1,
+  "layoutVersion": 1,
+  "nodes": [
+    {
+      "id": "src",
+      "type": "source",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "kind": "source",
+        "label": "S",
+        "activation": "automatic",
+        "mode": "pushAny"
+      }
+    },
+    {
+      "id": "pool",
+      "type": "pool",
+      "position": {
+        "x": 240,
+        "y": 0
+      },
+      "data": {
+        "kind": "pool",
+        "label": "P",
+        "activation": "passive",
+        "initial": 0,
+        "capacity": null,
+        "mode": "pullAny"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e",
+      "source": "src",
+      "target": "pool",
+      "sourceHandle": "out",
+      "targetHandle": "in",
+      "type": "loop",
+      "data": {
+        "kind": "resource",
+        "flow": "1d6"
+      }
+    }
+  ],
+  "recommendedRunConfig": {
+    "baseSeed": 5000000000,
+    "runs": 20,
+    "steps": 10,
+    "tracked": []
+  },
+  "workspace": {
+    "schema": "loop-workspace/2",
+    "version": 2,
+    "mc": {
+      "config": {
+        "baseSeed": 5000000000,
+        "runs": 20,
+        "steps": 10,
+        "tracked": []
+      },
+      "result": {
+        "spec": "loop-mc/1",
+        "seedSpec": "loop-mc-seed/1",
+        "rngSpec": "loop-rng/1",
+        "config": {
+          "baseSeed": 5000000000,
+          "runs": 20,
+          "steps": 10,
+          "tracked": [],
+          "modelVersion": 1,
+          "kinds": []
+        },
+        "completedRuns": 20,
+        "droppedTracked": [],
+        "pools": [
+          {
+            "id": "pool",
+            "label": "P"
+          }
+        ],
+        "runSeeds": [
+          3180954029,
+          3097754488,
+          610155829,
+          92618486,
+          1038758019,
+          3393978885,
+          3258086086,
+          1643818024,
+          1575754131,
+          299876432,
+          831498698,
+          2526689076,
+          625224744,
+          3927708604,
+          1827866144,
+          107854936,
+          638855124,
+          1060618800,
+          2088321641,
+          1606777417
+        ],
+        "endedRuns": {
+          "atOrBeforeStep": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "series": {
+          "pool": {
+            "p10": [
+              0,
+              2,
+              4.9,
+              7.9,
+              12.600000000000001,
+              15,
+              17.8,
+              19.8,
+              24.9,
+              26.8,
+              29
+            ],
+            "p50": [
+              0,
+              4,
+              8,
+              11.5,
+              15,
+              18,
+              22,
+              25,
+              29.5,
+              31.5,
+              36
+            ],
+            "p90": [
+              0,
+              6,
+              10,
+              14.100000000000001,
+              17.1,
+              22.1,
+              26,
+              31,
+              34.300000000000004,
+              39,
+              43
+            ],
+            "mean": [
+              0,
+              3.9,
+              8,
+              11.45,
+              14.75,
+              18.45,
+              21.65,
+              25.1,
+              29.65,
+              32.7,
+              36.2
+            ],
+            "min": [
+              0,
+              1,
+              4,
+              6,
+              8,
+              10,
+              13,
+              14,
+              20,
+              24,
+              28
+            ],
+            "max": [
+              0,
+              6,
+              11,
+              17,
+              19,
+              23,
+              29,
+              32,
+              38,
+              43,
+              46
+            ]
+          }
+        },
+        "final": {
+          "pool": {
+            "values": [
+              43,
+              36,
+              36,
+              32,
+              31,
+              29,
+              36,
+              32,
+              34,
+              38,
+              41,
+              36,
+              41,
+              37,
+              46,
+              43,
+              34,
+              28,
+              42,
+              29
+            ],
+            "summary": {
+              "p10": 29,
+              "p50": 36,
+              "p90": 43,
+              "mean": 36.2,
+              "min": 28,
+              "max": 46
+            }
+          }
+        }
+      },
+      "resultGraphDigest": "58fc0d0d0f29795a5db9d3d7d40a80c97daa78263a604b86de70bc017ec8af57",
+      "engineRevision": 25,
+      "stale": false
+    },
+    "view": {
+      "timeline": "distribution",
+      "distributionPoolId": "pool",
+      "showMean": false
+    },
+    "canvas": {
+      "x": 40.44444444444446,
+      "y": 124.66666666666669,
+      "zoom": 0.8888888888888888
+    },
+    "simulation": {
+      "seed": 1,
+      "step": 0,
+      "ended": false,
+      "values": {
+        "pool": 0
+      },
+      "fired": [],
+      "triggerQueue": [],
+      "stateEvents": [],
+      "series": [
+        {
+          "step": 0,
+          "values": {
+            "pool": 0
+          }
+        }
+      ]
+    }
+  }
+}

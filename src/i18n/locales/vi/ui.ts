@@ -494,6 +494,7 @@ const ui = {
   'dist.seed': 'hạt giống',
   'dist.ended': 'Đã kết thúc',
   'dist.stale': 'đã cũ — đồ thị thay đổi; hãy chạy lại để làm mới',
+  'dist.settingsDiffer': 'Kết quả dùng thiết lập khác — hãy chạy lại để dùng thiết lập hiện tại.',
   'dist.export.staleTitle': 'Kết quả đã cũ — hãy chạy lại để xuất',
   'dist.export.title': 'Xuất lần chạy này',
   'dist.export.seriesCsv': 'CSV theo chuỗi',

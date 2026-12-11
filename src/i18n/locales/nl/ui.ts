@@ -488,6 +488,7 @@ const ui = {
   'dist.seed': 'seed',
   'dist.ended': 'Geëindigd',
   'dist.stale': 'verouderd — het diagram is gewijzigd; voer opnieuw uit om te vernieuwen',
+  'dist.settingsDiffer': 'De resultaten gebruiken andere instellingen — voer opnieuw uit om de huidige instellingen te gebruiken.',
   'dist.export.staleTitle': 'Het resultaat is verouderd — voer opnieuw uit om te exporteren',
   'dist.export.title': 'Deze run exporteren',
   'dist.export.seriesCsv': 'Reeksen-CSV',

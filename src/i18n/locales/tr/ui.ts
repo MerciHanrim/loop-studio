@@ -524,6 +524,7 @@ const ui = {
   'dist.seed': 'tohum',
   'dist.ended': 'Bitti',
   'dist.stale': 'eskimiş — grafik değişti; yenilemek için yeniden çalıştırın',
+  'dist.settingsDiffer': 'Sonuçlar farklı ayarlar kullanıyor — geçerli ayarları kullanmak için yeniden çalıştırın.',
   'dist.export.staleTitle': 'Sonuç eskimiş — dışa aktarmak için yeniden çalıştırın',
   'dist.export.title': 'Bu çalıştırmayı dışa aktar',
   'dist.export.seriesCsv': 'Seri CSV',
