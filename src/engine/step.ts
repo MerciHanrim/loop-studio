@@ -4151,8 +4151,17 @@ export function step(
     if (amount > EPSILON) notices.push({ kind: 'timetableUnmet', edgeId: l.edgeId, tableId: l.tableId, label: table.label, amount })
   }
 
-  // §M6-5 — one entry per group with a rule; a document with none has no key
-  const runs = runPlan ? runReports(runPlan.rules, nodes, edges, events, stateEvents, runLimit) : null
+  // §M6-5 — one entry per group with a rule; a document with none has no key. Each line
+  // is read at the rate this step ran it at (#860), and the reading publishes nothing, as
+  // a probe pass does: a diagnostic belongs to a path the committed pass ran. It draws
+  // nothing either: a range or dice line the step did not draw (its stage held off) ran at
+  // no rate, so the report never holds a number the engine did not use. A line the engine
+  // does not run (one on a Parameter) has no rate.
+  const reportEmitDiag = emitDiag
+  emitDiag = false
+  const ranAt = (e: LoopEdge): number => (!flowOf.has(e.id) || (isRandExpr(e) && !sampled.has(e.id)) ? 0 : rateOfCached(e))
+  const runs = runPlan ? runReports(runPlan.rules, nodes, edges, events, stateEvents, runLimit, ranAt) : null
+  emitDiag = reportEmitDiag
   if (runs) notices.push(...runNotices(runs, nodes))
 
   return {

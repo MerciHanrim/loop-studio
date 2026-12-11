@@ -546,3 +546,92 @@ describe('the read of a stored rule', () => {
     expect(a).toEqual(b)
   })
 })
+
+describe('#860 — the report reads each line at the rate the step ran it at (§M6-5)', () => {
+  // the report read a line's rate as `Number(flow)`: `@p`, `2d6` and `1-3` were no rate, so a
+  // group that moved its target had no basis line and read stopped, with a runHeld notice
+  const param = (id: string, value: number): LoopNode => ({ id, type: 'parameter', position: { x: 0, y: 0 }, data: { kind: 'parameter', label: id, value } }) as unknown as LoopNode
+  const pair = (feed: string, product: string, extra: LoopNode[] = []): G => ({
+    nodes: [pool('sig', 0), pool('tank', 1e6), param('p', 100), param('q', 10), stage('ro', 'pullAny', asks('0.5')), pool('store', 0), ...extra],
+    edges: [line('feed', 'tank', 'ro', feed), line('product', 'ro', 'store', product)],
+  })
+  const at = (g: G, seed: number): StepResult => step(g.nodes, g.edges, initSim(g.nodes), seed, MV)
+  const moves = (r: StepResult) => Object.fromEntries(r.report.events.map((e) => [e.edgeId, e.amount]))
+  /** the same document without the rule */
+  const unruled = (g: G): G => ({ ...g, nodes: g.nodes.map((n) => (n.id === 'ro' ? stage('ro', 'pullAny') : n)) })
+  /** the stage held off while `flag` is below 1 */
+  const held = (g: G): G => ({ nodes: [...g.nodes, pool('flag', 0)], edges: [...g.edges, activator('off', 'flag', 'ro', '>= 1')] })
+
+  it('a group on Parameter lines that moved its target reads met, with no notice', () => {
+    const r = go(pair('@p', '@p'))
+    expect(moves(r)).toEqual({ feed: 50, product: 50 })
+    expect(r.report.runs![0]).toMatchObject({ target: 0.5, moved: 0.5, basis: 'feed', state: 'met', why: null })
+    expect(r.report.notices).toEqual([])
+    expect(r.report.diagnostics).toEqual([])
+  })
+
+  it('a group on dice and range lines reads met at each step’s own draw, on every seed', () => {
+    for (const [feed, product] of [['2d6', '2d6'], ['1-3', '1-3'], ['2d6', '1-3']]) {
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const r = at(pair(feed, product), seed)
+        const run = r.report.runs![0]!
+        expect(run.state, `${feed} / ${product}, seed ${seed}`).toBe('met')
+        expect(run.moved).toBeCloseTo(0.5, 12)
+        expect(run.basis).not.toBeNull()
+        expect(r.report.notices).toEqual([])
+      }
+    }
+  })
+
+  it('the basis is the line with the larger engine rate, whatever the text says', () => {
+    // @p is 100 and @q is 10: the Parameter line is the basis over a stated 40, the stated 40 over @q
+    expect(report(pair('@p', '40'))).toMatchObject({ basis: 'feed', moved: 0.5, state: 'met' })
+    expect(report(pair('@q', '40'))).toMatchObject({ basis: 'product', moved: 0.5, state: 'met' })
+  })
+
+  it('a group that moved part of its target on Parameter lines reads short, naming the Pool', () => {
+    const g = pair('@p', '@p')
+    const r = go({ ...g, nodes: g.nodes.map((n) => (n.id === 'tank' ? pool('tank', 20) : n)) })
+    expect(moves(r)).toEqual({ feed: 20, product: 20 })
+    expect(r.report.runs![0]).toMatchObject({ moved: 0.2, state: 'short', why: 'supply', pool: 'tank' })
+  })
+
+  it('a percent or `all` on the lines moves nothing and still reads stopped, beside the engine’s own words', () => {
+    // the engine refuses both on a Converter's connection (#396, #471 item 5); the reason the
+    // run row gives for it is a separate issue, so this pins today's reading
+    for (const flow of ['50%', 'all']) {
+      const r = go(pair(flow, flow))
+      expect(r.report.events, flow).toEqual([])
+      expect(r.report.runs![0]).toMatchObject({ moved: 0, basis: null, state: 'stopped' })
+      expect(r.report.diagnostics).toHaveLength(2)
+    }
+  })
+
+  it('reading the rates publishes no diagnostic of its own, while the group runs and while it is held off', () => {
+    // the same document without the rule says the same words: the report adds none, even for a
+    // refused line or a draw on a group the activator holds off
+    for (const g of [pair('50%', '2d6'), pair('all', '@p'), held(pair('50%', '2d6')), held(pair('0d6', '1-3'))]) {
+      for (const seed of [1, 2]) expect(at(g, seed).report.diagnostics).toEqual(at(unruled(g), seed).report.diagnostics)
+    }
+    expect(at(held(pair('50%', '2d6')), 1).report.runs![0]).toMatchObject({ state: 'off', why: 'activator' })
+  })
+
+  it('reading the rates draws nothing: a stage held off on dice and range lines has no basis, and the next step moves what it would have', () => {
+    // a draw is a function of (seed, step, line), so the step after must be the one the same
+    // document without the rule takes, at half the run; the held-off step itself is that one too
+    const g = held(pair('2d6', '1-3'))
+    const release = (r: StepResult) => ({ ...r.state, values: { ...r.state.values, flag: 1 } })
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const r1 = at(g, seed)
+      const u1 = at(unruled(g), seed)
+      expect(r1.report.runs![0]).toMatchObject({ state: 'off', why: 'activator', basis: null, moved: 0 })
+      expect(r1.state).toEqual(u1.state)
+      const r2 = step(g.nodes, g.edges, release(r1), seed, MV)
+      const u2 = step(unruled(g).nodes, unruled(g).edges, release(u1), seed, MV)
+      const full = moves(u2)
+      expect(Object.keys(full).sort(), `seed ${seed}: both lines run on the next step`).toEqual(['feed', 'product'])
+      expect(moves(r2)).toEqual({ feed: full.feed! / 2, product: full.product! / 2 })
+      expect(r2.report.runs![0]).toMatchObject({ state: 'met', moved: 0.5 })
+    }
+  })
+})

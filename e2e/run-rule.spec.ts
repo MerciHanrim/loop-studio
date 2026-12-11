@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { expect, importGraph, openApp, test } from './support/loop'
+import { ensureTimelineOpen, expect, importGraph, openApp, test } from './support/loop'
+import { showStrip } from './support/timelineTabs'
 
 // SEMANTICS-M6.md — a run rule through the real run path. The document here is built
 // for this spec and is no bundled Template. It has no line that reads the table: only
@@ -86,4 +88,53 @@ test('a rule on a group with a Gate is refused before Play, and moves nothing', 
   await page.evaluate(() => (window as unknown as Bridge).__loop.mc.getState().openDialog())
   await expect(page.locator('.mcdlg__refused')).toContainText('cannot steer a group with a Gate')
   await expect(page.getByRole('button', { name: /^Run \d+ runs$/ })).toBeDisabled()
+})
+
+test('#860 — a stage on Parameter lines that ran its target reads Run on every screen, not Stopped', async ({ page }) => {
+  // a tank rule asking half a run (Signal at 0 of band 1), on two lines that read Parameter p = 100: the
+  // engine moves 50 a step. The report read `@p` as no rate and said the stage did not run.
+  const plain = (s: string) => s.replace(/[⁦-⁩]/g, '')
+  const doc = JSON.stringify({
+    schema: 'loop-studio/graph/6', version: 1,
+    nodes: [
+      { ...pool('sig', 0), data: { ...pool('sig', 0).data, label: 'Signal' } },
+      pool('tank', 1000),
+      { id: 'p', type: 'parameter', position: { x: 0, y: 240 }, data: { kind: 'parameter', label: 'p', value: 100 } },
+      { id: 'ro', type: 'converter', position: { x: 240, y: 0 }, data: { kind: 'converter', label: 'RO', activation: 'automatic', mode: 'pullAny', run: { tank: 'sig', level: '0.5', band: '1', side: 'fill' } } },
+      { ...pool('store', 0), position: { x: 480, y: 0 } },
+    ],
+    edges: [line('feed', 'tank', 'ro', '@p'), line('product', 'ro', 'store', '@p')],
+  })
+  await openApp(page)
+  await importGraph(page, doc)
+  await ensureTimelineOpen(page)
+  await advance(page)
+  await advance(page)
+  await expect.poll(async () => (await values(page))?.store).toBe(100)
+
+  // the canvas tag and the run row
+  await expect(page.locator('.react-flow__node[data-id="ro"] .stage-tag__state')).toHaveText(/Run/)
+  expect(plain(await page.locator('.react-flow__node[data-id="ro"] .stage-tag__state').innerText())).toBe('Run 50 %')
+  await expect(page.getByText(/did not run/)).toHaveCount(0)
+
+  // the Timeline: the stage's strip
+  await showStrip(page, 'run:ro')
+  const strip = page.locator('[data-run-strip="ro"]')
+  await expect(strip).toBeVisible()
+  expect(plain((await strip.getAttribute('aria-label'))!)).toBe('Run of RO. Last step: target 50 %, ran 50 %.')
+
+  // the run's CSV (one file here: no unit is shown, so the button saves it): the stage's target,
+  // moved and state columns
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.timeline__legend .timeline__csv').click()])
+  expect(dl.suggestedFilename()).toBe('loop-studio-run.csv')
+  const rows = readFileSync((await dl.path())!, 'utf8').replace(/^﻿/, '').trimEnd().split('\r\n').map((r) => r.split(','))
+  expect(rows[0].slice(-3)).toEqual(['RO (target) [ro]', 'RO (moved) [ro]', 'RO (state) [ro]'])
+  expect(rows[2].slice(-3)).toEqual(['0.5', '0.5', 'met']) // step 1, under the head and step 0
+  expect(rows[3].slice(-3)).toEqual(['0.5', '0.5', 'met'])
+
+  // the Timeline's step reading, for a keyboard
+  await page.locator('.timeline__plot').focus()
+  await page.keyboard.press('End')
+  await expect(page.locator('.timeline__reading')).toContainText('RO')
+  expect(plain(await page.locator('.timeline__reading').innerText())).toContain('Run 50 %')
 })
