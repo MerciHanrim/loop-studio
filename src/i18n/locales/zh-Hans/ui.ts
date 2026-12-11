@@ -485,6 +485,7 @@ const ui = {
   'dist.seed': '种子',
   'dist.ended': '已结束',
   'dist.stale': '已过期——图已改变，请重新运行',
+  'dist.settingsDiffer': '结果使用的是不同的运行设置——请重新运行以使用当前设置。',
   'dist.export.staleTitle': '结果已过期——重新运行后才能导出',
   'dist.export.title': '导出这次运行',
   'dist.export.seriesCsv': '序列 CSV',

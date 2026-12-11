@@ -530,6 +530,21 @@ centred at most 6px above the x axis (`END_LABEL_CLEAR`), so its box ends above 
 label by 4px (the MMO Template's Deaths at step 30, at the 140px floor). The test checks
 every end label against the axis labels and the other end labels on five Templates.
 
+**The Distribution view says when its result ran with other settings** (#863, Lumi,
+2026-12-11). Its stats row shows the result's own runs, steps and seed. When the Monte
+Carlo settings no longer match them (any of the three; tracked Pools are left out, as they
+choose what is recorded, not the runs), the row says "Results use different settings —
+run again to use the current settings." It is apart from the stale mark, which follows
+the graph: the result is still the right result for its own settings, so Export stays on
+and exports those settings. The note is worked out from the result and the settings, not
+stored, so a result restored from a Workspace shows it at once, and setting the values
+back removes it. It takes the row's free room and wraps its own text, and the Export
+button keeps the row's end on whichever line it falls (measured 2026-12-11 in en, de, th
+and ar at 1280 and 768 px, with and without the stale mark: the button ends at the row's
+end in all 16, and its menu stays inside the window). Before, a button pushed to the start
+of a line opened its menu, which opens upward from the button's right edge, past the
+window's left edge.
+
 ## WB8. Status bar
 
 From the start: the List toggle (§WB1a), the node and connection counts, the last

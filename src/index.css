@@ -6981,9 +6981,24 @@ a.sheet__row {
   font-variant-numeric: tabular-nums;
   color: var(--ink-1);
 }
-.dist__stale {
+.dist__stale,
+.dist__differs {
   color: var(--warn);
   font-size: 10px;
+}
+/* #863 — a sentence, beside an Export that stays on: it takes the row's room and wraps its own text, so
+   the Export button keeps the end of the row. Laid out at its whole width, a long seed sent the button
+   to the start of the next row, and its menu, which opens upward from the button's right edge, past
+   the left edge of the window. */
+.dist__differs {
+  flex: 1 1 0;
+  min-width: 12em;
+}
+.dist__differs + .dist__spacer {
+  display: none;
+}
+.dist__stats > .menu {
+  margin-inline-start: auto;
 }
 .dist__spacer {
   flex: 1;

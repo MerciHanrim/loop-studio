@@ -494,6 +494,7 @@ const ui = {
   'dist.seed': '시드',
   'dist.ended': '종료',
   'dist.stale': '오래됨 — 그래프가 바뀌었습니다. 다시 실행해 갱신하세요',
+  'dist.settingsDiffer': '결과는 다른 설정을 사용합니다 — 현재 설정을 적용하려면 다시 실행하세요.',
   'dist.export.staleTitle': '결과가 오래됨 — 내보내려면 다시 실행하세요',
   'dist.export.title': '이 실행 내보내기',
   'dist.export.seriesCsv': '시리즈 CSV',

@@ -508,6 +508,7 @@ const ui = {
   'dist.seed': 'seed',
   'dist.ended': 'Terminate',
   'dist.stale': 'non aggiornato — il grafo è cambiato; riesegui per aggiornarlo',
+  'dist.settingsDiffer': 'I risultati usano impostazioni diverse — riesegui per usare le impostazioni attuali.',
   'dist.export.staleTitle': 'Il risultato non è aggiornato — riesegui per esportarlo',
   'dist.export.title': 'Esporta questa esecuzione',
   'dist.export.seriesCsv': 'CSV delle serie',

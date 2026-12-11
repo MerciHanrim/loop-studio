@@ -494,6 +494,7 @@ const ui = {
   // the same shape `es-419` was measured into at 0 / 43 / 100 %
   'dist.ended': 'Finalizadas:',
   'dist.stale': 'desatualizado — o grafo mudou; execute de novo para atualizar',
+  'dist.settingsDiffer': 'Os resultados usam outras configurações — execute de novo para usar as configurações atuais.',
   'dist.export.staleTitle': 'O resultado está desatualizado — execute de novo para exportar',
   'dist.export.title': 'Exportar esta execução',
   'dist.export.seriesCsv': 'CSV de séries',

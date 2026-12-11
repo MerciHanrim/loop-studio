@@ -534,6 +534,7 @@ const ui = {
   'dist.seed': 'graine',
   'dist.ended': 'Terminé',
   'dist.stale': 'périmé — le graphe a changé ; relancez pour actualiser',
+  'dist.settingsDiffer': 'Les résultats utilisent d’autres réglages — relancez pour utiliser les réglages actuels.',
   'dist.export.staleTitle': 'Résultat périmé — relancez pour exporter',
   'dist.export.title': 'Exporter cette exécution',
   'dist.export.seriesCsv': 'CSV de séries',

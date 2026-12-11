@@ -111,7 +111,19 @@ export const useMcStore = create<McStore>((set, get) => ({
   view: 'live',
   dialogOpen: false,
 
-  setConfig: (patch) => set({ config: { ...get().config, ...patch } }),
+  setConfig: (patch) => {
+    // #863 — the base seed is a uint32 validated like the PlayBar Seed (SEMANTICS-B1.md §B1.3, SEMANTICS-B2.md
+    // `RunConfig`): an integer is wrapped once with `>>> 0`, anything else (a fraction, NaN, ±Infinity) is
+    // refused and the seed kept. Until then the dialog stored 5000000000 as typed, the run used it, and every
+    // reader of the exported file wrapped it to 705032704: the file reopened as another seed.
+    const next = { ...patch }
+    if ('baseSeed' in next) {
+      const s = next.baseSeed
+      if (typeof s === 'number' && Number.isInteger(s)) next.baseSeed = s >>> 0
+      else delete next.baseSeed
+    }
+    set({ config: { ...get().config, ...next } })
+  },
 
   applyRecommended: (m) => {
     // Display preferences apply on EVERY document load — the file's value, or the

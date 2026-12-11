@@ -541,6 +541,7 @@ const ui = {
   'dist.seed': 'Startwert',
   'dist.ended': 'Beendet',
   'dist.stale': 'veraltet — der Graph hat sich geändert; für eine Aktualisierung neu ausführen',
+  'dist.settingsDiffer': 'Die Ergebnisse verwenden andere Einstellungen — neu ausführen, um die aktuellen Einstellungen zu verwenden.',
   'dist.export.staleTitle': 'Ergebnis ist veraltet — für den Export neu ausführen',
   'dist.export.title': 'Diesen Lauf exportieren',
   'dist.export.seriesCsv': 'Reihen-CSV',
