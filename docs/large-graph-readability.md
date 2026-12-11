@@ -1147,6 +1147,20 @@ so the keyboard gesture stops being the only discovery path.
   `onSelectionStart`), clear React Flow's rectangle, and the in-flight drag
   commits nothing on release. Measured before the fix: the rectangle stayed on
   screen, kept tracking the pointer, and the release committed the box.
+  **It also ends React Flow's edge auto-pan (#865, Lumi 2026-12-12).** A box
+  held near the pane's edge pans the canvas from a frame loop that stops only
+  in the pane's own `pointerup` / `pointercancel` handlers; with the tool off
+  neither reaches that cleanup, so the canvas went on panning after the release
+  (measured: 90 frames later the view had moved over 1000 px). After restoring
+  the selection, `Esc` sends the pane a `pointercancel` for the box's own
+  pointer (recorded at `onSelectionStart`), while the handlers are still bound,
+  then turns the tool off. Only a box in flight gets it, and only the pane.
+  Until the button is released it then starts nothing: no box (the tool is
+  off), no pan (that needs a new press), and the release's click is swallowed
+  by React Flow, so the restored selection stays. A window `blur` while a box
+  is held leaves the tool armed and the box live, and the release ends it
+  normally; nothing in the app turns the tool off on blur or on the page going
+  hidden, so `Esc` is the only path that needed this.
 - **A cancelled pointer spends the tool too.** If the browser takes the pointer
   away mid-box there is no `pointerup`, so React Flow never fires
   `onSelectionEnd`: on `pointercancel` we disarm, *and* clear React Flow's
