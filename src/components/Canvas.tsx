@@ -680,6 +680,9 @@ export function Canvas() {
   // the selection a rubber-band box started from, so Esc can put it back
   // (§LGR12.1). Non-null exactly while a box is in flight.
   const selectionBeforeBox = useRef<{ nodes: string[]; edges: string[] } | null>(null)
+  // the pointer drawing that box, from its first move (#865): Esc ends React
+  // Flow's side of the gesture with a `pointercancel` for this same pointer.
+  const boxPointer = useRef<{ pointerId: number; pointerType: string; isPrimary: boolean } | null>(null)
   const clearRfSelectionBox = useCallback(
     () => rfStore.setState({ userSelectionActive: false, userSelectionRect: null }),
     [rfStore],
@@ -690,6 +693,7 @@ export function Canvas() {
   const cancelRegionSelect = useCallback(() => {
     disarmRegionSelect()
     selectionBeforeBox.current = null
+    boxPointer.current = null
     clearRfSelectionBox()
   }, [disarmRegionSelect, clearRfSelectionBox])
 
@@ -725,6 +729,21 @@ export function Canvas() {
           .edges.filter((x) => !!x.selected !== wantE.has(x.id))
           .map((x) => ({ id: x.id, type: 'select' as const, selected: wantE.has(x.id) }))
         if (eChanges.length) onEdgesChange(eChanges)
+        // #865 (Lumi, 2026-12-12, D1) — then end React Flow's side BEFORE the
+        // tool goes off. Its edge auto-pan loop stops only in the pane's
+        // `pointerup` / `pointercancel` handlers, and with the tool off neither
+        // reaches that cleanup, so the canvas kept panning after the release.
+        // A `pointercancel` for the box's own pointer, while the handlers are
+        // still bound, releases its pointer capture and stops the loop; the
+        // window listener below clears the rectangle and disarms, as for a
+        // browser cancel. Sent only for a box in flight, to the pane only.
+        // D2: the button still held then starts nothing (no box: the tool is
+        // off; no pan: that needs a new press), and React Flow swallows the
+        // release's click, so the selection put back here stays.
+        const p = boxPointer.current
+        const pane = rfStore.getState().domNode?.querySelector('.react-flow__pane')
+        if (p && pane) pane.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, ...p }))
+        boxPointer.current = null
         clearRfSelectionBox()
       }
       disarmRegionSelect()
@@ -735,7 +754,7 @@ export function Canvas() {
       document.removeEventListener('keydown', onKey, true)
       window.removeEventListener('pointercancel', cancelRegionSelect, true)
     }
-  }, [regionSelectArmed, disarmRegionSelect, cancelRegionSelect, clearRfSelectionBox, onNodesChange, onEdgesChange])
+  }, [regionSelectArmed, disarmRegionSelect, cancelRegionSelect, clearRfSelectionBox, onNodesChange, onEdgesChange, rfStore])
 
   // §LGR12.1 — while armed, a drag that starts on a connection or a frame's
   // name chip draws the box too (2026-10-28, Lumi: before, it did nothing).
@@ -1357,16 +1376,21 @@ export function Canvas() {
         // all, so scroll-zoom simply stays off until the popover is gone.
         panOnDrag={!frameToolArmed && !regionSelectArmed && !framePropsOpen}
         selectionOnDrag={regionSelectArmed}
-        onSelectionStart={() => {
+        onSelectionStart={(e) => {
           selectionBeforeBox.current = {
             nodes: nodes.filter((n) => n.selected).map((n) => n.id),
             edges: edges.filter((x) => x.selected).map((x) => x.id),
           }
+          // React Flow starts the box from a pointer move: keep that pointer (#865)
+          const pe = e.nativeEvent
+          boxPointer.current =
+            pe instanceof PointerEvent ? { pointerId: pe.pointerId, pointerType: pe.pointerType, isPrimary: pe.isPrimary } : null
         }}
         // §LGR12 — one shot: releasing the box confirms the selection and puts
         // the canvas back to plain panning.
         onSelectionEnd={() => {
           selectionBeforeBox.current = null
+          boxPointer.current = null
           disarmRegionSelect()
         }}
         // issue #616 item 3 — a camera move from the user's input (the event is null for a
