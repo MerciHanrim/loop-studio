@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildTable, fillGaps, gapChoiceFits, gapRows, parseTableText, pickColumns, proposeEnd, tableId, type ImportRow, type TableForm } from './timetableImport'
+import { MAX_TIMETABLE_POINTS } from './timetable'
+import { buildTable, fewestPoints, fillGaps, gapChoiceFits, gapRows, parseTableText, pickColumns, proposeEnd, tableId, type ImportRow, type TableForm } from './timetableImport'
 
 const rows = (text: string, time = 0, rate = 1) => pickColumns(parseTableText(text)!, time, rate)
 const row = (n: number, time: string, rate: string): ImportRow => ({ row: n, time, rate })
@@ -122,5 +123,52 @@ describe('the table', () => {
   it('refuses an end that breaks the rule, and a first time that is not 0', () => {
     expect(buildTable([row(2, '0', '10'), row(3, '6', '20')], form, [])).toMatchObject({ ok: false, problem: { code: 'bad-end' } })
     expect(buildTable([row(2, '1', '10')], form, [])).toMatchObject({ ok: false, problem: { code: 'first-not-zero', row: 2 } })
+  })
+})
+
+// #859 — a file far above the 20,000-point limit emptied the page: the width of
+// the rows was taken with `Math.max(...rows)`, which overflows the stack. It is
+// now read and refused with the limit; the dialog says the limit from the fewest
+// points the rows can make, before Name and Source.
+describe('a file above the 20,000-point limit', () => {
+  /** a time,rate file of `n` rows: hour i at rate 1, or at `last` for the last row */
+  const file = (n: number, last = '1') => ['time,rate', ...Array.from({ length: n }, (_, i) => `${i},${i === n - 1 ? last : '1'}`)].join('\n')
+  const atEnd = (n: number) => ({ ...form, end: String(n) })
+
+  it('200,000 rows are read, at a size a spread of the rows cannot take', () => {
+    const t = parseTableText(file(200_000))!
+    expect(t.columns).toEqual(['time', 'rate'])
+    expect(t.rows).toHaveLength(200_000)
+    // the path the old code took really fails at this size in this engine
+    expect(() => Math.max(...t.rows.map((r) => r.length))).toThrow(RangeError)
+  })
+
+  it('200,000 rows make no table: the limit is the problem', () => {
+    const r = rows(file(200_000))
+    expect(fewestPoints(r, 'hold', 'stop')).toBe(200_000)
+    expect(buildTable(r, atEnd(200_000), [])).toMatchObject({ ok: false, problem: { code: 'too-many-points' } })
+  })
+
+  it('20,000 rows are a table, 20,001 are not', () => {
+    expect(MAX_TIMETABLE_POINTS).toBe(20_000)
+    const at = rows(file(20_000))
+    expect(fewestPoints(at, 'hold', 'stop')).toBe(20_000)
+    expect(buildTable(at, atEnd(20_000), []).ok).toBe(true)
+    const over = rows(file(20_001))
+    expect(fewestPoints(over, 'hold', 'stop')).toBe(20_001)
+    expect(buildTable(over, atEnd(20_001), [])).toMatchObject({ ok: false, problem: { code: 'too-many-points' } })
+  })
+
+  it('a gap the person can remove, or a last row that closes a repeating table, is not counted', () => {
+    // 20,001 rows, one of them a gap: removing it leaves 20,000
+    const gapped = rows(file(20_001)).map((x, i) => (i === 500 ? { ...x, rate: '' } : x))
+    expect(gapRows(gapped)).toHaveLength(1)
+    expect(fewestPoints(gapped, 'hold', 'stop')).toBe(20_000)
+    // 20,001 rows whose last value is the first: a repeat drops the last row
+    const closing = rows(file(20_001))
+    expect(proposeEnd(closing, 'hold', 'repeat').dropLast).toBe(true)
+    expect(fewestPoints(closing, 'hold', 'repeat')).toBe(20_000)
+    // ending on another value, the repeat keeps every row
+    expect(fewestPoints(rows(file(20_001, '2')), 'hold', 'repeat')).toBe(20_001)
   })
 })

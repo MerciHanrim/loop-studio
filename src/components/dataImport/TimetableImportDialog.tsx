@@ -1,8 +1,8 @@
 import { useId, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useT, type MessageKey } from '../../i18n'
 import { fieldUnitOptions, fieldUnitText, TIME_UNITS, type TimeUnit } from '../../model/units'
-import type { TimetableAfter, TimetableMeaning, TimetableProblemCode, TimetableRead } from '../../model/timetable'
-import { buildTable, fillGaps, gapChoiceFits, gapRows, parseTableText, pickColumns, proposeEnd, type GapChoice } from '../../model/timetableImport'
+import { MAX_TIMETABLE_POINTS, type TimetableAfter, type TimetableMeaning, type TimetableProblemCode, type TimetableRead } from '../../model/timetable'
+import { buildTable, fewestPoints, fillGaps, gapChoiceFits, gapRows, parseTableText, pickColumns, proposeEnd, type GapChoice } from '../../model/timetableImport'
 import { useGraphStore } from '../../store/graphStore'
 import { Icon } from '../../ui/icons'
 import { readUploadedText, type UploadProblem } from '../../ui/readUploadedText'
@@ -118,10 +118,18 @@ function Form({ rootRef, onClose }: { rootRef: React.RefObject<HTMLDivElement | 
   const end = endDraft ?? proposal.end
   const closes = proposal.dropLast && end === proposal.end
   const finalRows = closes ? filled.slice(0, -1) : filled
+  // #859 — the limit is said as soon as the rows are read, before Name and Source,
+  // which cannot bring a table down. Before a gap is decided, the fewest points
+  // any choice can make count (no more than the rows that are not gaps).
+  const fewest = useMemo(
+    () => (waiting && rows.length - gaps.length > MAX_TIMETABLE_POINTS ? fewestPoints(rows, read, after) : 0),
+    [waiting, rows, gaps, read, after],
+  )
+  const overLimit = (waiting ? fewest : finalRows.length) > MAX_TIMETABLE_POINTS
   const taken = timetables.map((x) => x.id)
   const built = useMemo(
-    () => (waiting || finalRows.length === 0 ? null : buildTable(finalRows, { label, source, unit: unit || '-', timeUnit, read, after, end, means }, taken)),
-    [waiting, finalRows, label, source, unit, timeUnit, read, after, end, means, taken],
+    () => (waiting || overLimit || finalRows.length === 0 ? null : buildTable(finalRows, { label, source, unit: unit || '-', timeUnit, read, after, end, means }, taken)),
+    [waiting, overLimit, finalRows, label, source, unit, timeUnit, read, after, end, means, taken],
   )
 
   const problemText = (): string | null => {
@@ -209,6 +217,7 @@ function Form({ rootRef, onClose }: { rootRef: React.RefObject<HTMLDivElement | 
           </div>
         ) : null}
         {rows.length > 0 ? <p className="ttable__note">{t('timetable.import.count', { n: rows.length })}</p> : null}
+        {overLimit ? <p className="ttable__problem" role="status" data-over-limit="">{t('timetable.import.problem.many')}</p> : null}
 
         {gaps.length > 0 ? (
           <fieldset className="ttable__gap">
