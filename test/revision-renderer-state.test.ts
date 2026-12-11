@@ -101,7 +101,12 @@ describe('a revision file of before the fix', () => {
     const out = JSON.parse(plan.text) as File
     expect(out.project.revisionId).toBe(file.project.revisionId)
     expect(out.project.contentDigest).toBe(file.project.contentDigest)
-    expect(out.project).toEqual(file.project)
+    // written again by this build: `meta.tool` names it, every other project field is the file's
+    type WithMeta = File['project'] & { meta: { tool: string } }
+    const { meta: outMeta, ...outRest } = out.project as WithMeta
+    const { meta: fileMeta, ...fileRest } = file.project as WithMeta
+    expect(outRest).toEqual(fileRest)
+    expect(outMeta).toEqual({ ...fileMeta, tool: `loop-studio/${__APP_VERSION__}` })
     for (const n of out.nodes) expect(Object.keys(n)).toEqual(NODE_KEYS)
     for (const e of out.edges) expect(Object.keys(e)).toEqual(EDGE_KEYS)
     expect(out.nodes).toEqual(file.nodes.map((n) => fields(n, NODE_KEYS)))
