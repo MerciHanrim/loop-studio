@@ -410,7 +410,10 @@ export const RUN_REACHED = 1 - EPSILON
 const lowestId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 /** §M6-5 — the step's report: one entry per group that holds a rule, read from what
- *  the engine did. Takes the derived graph, whose lines hold engine rates. */
+ *  the engine did. Takes the derived graph and `rateOf`, the rate the step ran each
+ *  line at (#860): a Parameter's value, the step's draw for a range or dice (0 when the
+ *  step drew none), 0 for a rate the engine refuses. The report reads no flow text of its own: read as a
+ *  number, `@p` or `2d6` was no rate, and a group that moved its target read as stopped. */
 export function runReports(
   rules: readonly RuleTarget[],
   nodes: readonly LoopNode[],
@@ -418,6 +421,7 @@ export function runReports(
   events: readonly FlowEvent[],
   stateEvents: readonly StateEvent[],
   limits: ReadonlyMap<string, RunLimit>,
+  rateOf: (e: LoopEdge) => number,
 ): RunGroupReport[] {
   const groups = new Map<string, { members: string[]; rules: RuleTarget[] }>()
   for (const r of rules) {
@@ -431,7 +435,6 @@ export function runReports(
   for (const { members, rules: held } of groups.values()) {
     const target = Math.min(...held.map((r) => r.target))
     const decider = held.filter((r) => r.target === target).sort((a, b) => lowestId(a.stage, b.stage))[0]!
-    const rateOf = (e: LoopEdge) => Number((e.data as { flow?: unknown }).flow)
     // `moved` is read off the events, and a move at or under the display threshold (1e-9)
     // has none (SEMANTICS-E.md §E15): the largest line's move is the last of the group's to
     // fall under it, so `moved` is 0 only when no line of the group has an event

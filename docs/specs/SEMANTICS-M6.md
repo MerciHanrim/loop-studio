@@ -89,7 +89,7 @@ A group runs at the smallest target of its members. `pull all` means reaching th
 ```
 
 - `target` is the smallest of the rules' targets, and `decidedBy` the stage that gave it, the lowest id on a tie.
-- `basis` is the group's line with the largest engine rate, the lowest id on a tie. `moved` is read off the step's events, and a move at or below 10⁻⁹ moves but has no event ([`SEMANTICS-E.md`](SEMANTICS-E.md) §E15, §E16): the largest line is the last whose move falls under that threshold. *Before engine revision 16* the reason was the engine's amount floor, under which a line moved nothing.
+- `basis` is the group's line with the largest engine rate, the lowest id on a tie. A line's engine rate is the rate the step ran it at: a Parameter's value, the step's draw for a range or dice, the number for a stated or converted rate, and 0 for a rate the engine refuses, such as a percent or `all` on a Converter's connection (#860; until then the report read only a line written as a plain number, and a group on `@p` or `2d6` lines that moved its target read `stopped`). Reading the rates publishes no diagnostic and draws nothing: a range or dice line the step did not draw, as on a stage an activator holds off, has the rate 0. `moved` is read off the step's events, and a move at or below 10⁻⁹ moves but has no event ([`SEMANTICS-E.md`](SEMANTICS-E.md) §E15, §E16): the largest line is the last whose move falls under that threshold. *Before engine revision 16* the reason was the engine's amount floor, under which a line moved nothing.
 - `moved` is the amount on the basis line over its rate.
 - `state`, in this order, with no absolute tolerance:
 
