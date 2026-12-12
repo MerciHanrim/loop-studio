@@ -236,7 +236,7 @@ function of `S(k)` (M-INV-6).
 | unknown reference | `M_REG_UNKNOWN_REF` (wraps `REF_UNKNOWN`) | a reference names nothing in the graph |
 | wrong-kind reference | `M_REG_WRONG_KIND` (wraps `REF_WRONG_KIND`) | a reference names a non-{pool,parameter,register} node |
 | unreferenceable target | `M_REG_INVALID_ID` (wraps `REF_INVALID_ID`) | a target node's id contains a Unicode control char (`loop-expr/1` §X3.2) — a GraphDoc id-validity problem |
-| cycle | `M_REG_CYCLE` | on a Register→Register dependency cycle |
+| cycle | `M_REG_CYCLE` | on a Register→Register dependency cycle: it reaches itself through one or more references (a self-reference included), whatever order the Registers are declared in (#875) |
 | depends on invalid | `M_REG_DEPENDS_ON_INVALID` | references a Register that is itself `invalid` |
 
 The model codes are a **stable enumerated contract** (M-INV-5).
