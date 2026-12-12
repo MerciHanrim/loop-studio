@@ -117,6 +117,9 @@ export type ApplyResult =
       /** `invalid-selection` (#855) — Parameters taken without the imported
        *  tables they depend on, and those tables (for the dialog's own words) */
       needsTables?: { hunks: string[]; tables: { id: string; label: string }[] }
+      /** `invalid-selection` (#871) — lines taken without a node one of their
+       *  ends needs, and those nodes */
+      needsNodes?: { edge: string; nodes: string[] }[]
       /** `invalid-selection` from full-graph validation — the concrete reasons */
       reasons?: string[]
       /** `invalid-selection` (#558) — the values whose unit the result would
@@ -837,7 +840,15 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           plan,
           selection: opts.selection,
         })
-        if (!built.ok) return { ok: false, reason: 'invalid-selection', detail: built.detail, ...(built.needsTables ? { needsTables: built.needsTables } : {}) }
+        if (!built.ok) {
+          return {
+            ok: false,
+            reason: 'invalid-selection',
+            detail: built.detail,
+            ...(built.needsTables ? { needsTables: built.needsTables } : {}),
+            ...(built.needsNodes ? { needsNodes: built.needsNodes } : {}),
+          }
+        }
         // the picked field combination must yield a valid GraphDoc — normalize
         // must not need to repair it (review round 2)
         const valid = validateResultGraph(built.nodes, built.edges)

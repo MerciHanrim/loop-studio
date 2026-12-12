@@ -496,6 +496,8 @@ const ui = {
   'review.hunk.dataImportsChanges': 'Modifie : {names}',
   'review.hunk.dataImportsRemoves': 'Retire de ce document : {names}',
   'review.hunk.needsTable': 'a besoin du tableau importé {name}',
+  'review.hunk.needsNode': 'a besoin du nœud {nodes}, que vous n’avez pas pris. Prenez aussi ce nœud, ou laissez cette connexion.',
+  'review.hunk.missingNode': 'relie le nœud {nodes}, que votre document a supprimé et que la proposition ne rétablit pas, donc cette connexion ne peut pas être prise',
   'review.diff.phases': 'phases',
   'review.hunk.phasesTitle': 'Phases de l’exécution',
   'review.hunk.phasesTake': 'Prendre les phases de la proposition (les vôtres : {yours}, la proposition : {theirs})',

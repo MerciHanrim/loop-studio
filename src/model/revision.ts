@@ -1714,6 +1714,17 @@ export type ProposalHunk = {
    *  removing the node. A STRUCTURAL CONFLICT: the node can't be removed, the
    *  hunk `verdict` is `conflict`, and it feeds `nConf` (⇒ `divergent`). */
   blockedBy?: string[]
+  /** #871 — an edge `add` or `change` hunk: nodes the line would end on (either
+   *  end) that your document does not hold, but that a node hunk of this plan can
+   *  bring back — an `add` of the node, or a `change` of a node your document
+   *  deleted ("take theirs" re-adds it whole). Taking the line needs that node's
+   *  hunk too (`linesWithoutNodes`). */
+  needsNodes?: string[]
+  /** #871 — an edge `add` or `change` hunk: nodes the line would end on that your
+   *  document does not hold and that nothing in this plan brings back. A
+   *  STRUCTURAL CONFLICT: the line cannot be taken (an `add`'s `verdict`, a moved
+   *  end's `source` / `target` field, is `conflict`; counted in `nConf`). */
+  missingNodes?: string[]
 }
 /** SEMANTICS-R5.md §R5-6 — the single graph-level `frames` hunk in a three-way
  *  plan. The whole projected array is compared as ONE atomic `cosmetic` unit
@@ -1883,6 +1894,29 @@ export function computeThreeWay(
       h.blockedBy = blockedBy
       h.verdict = 'conflict' // structural — counted in nConf
     }
+  }
+
+  // #871 — the mirror for a line's ends: an edge hunk that, taken, would leave a
+  // line ending on a node your document does not hold. A node hunk that can bring
+  // the node back makes it a dependency (`needsNodes`); with none, it is a
+  // STRUCTURAL CONFLICT (`missingNodes`) and the line can never be taken.
+  const targetNodeIds = new Set(target.nodes.map((n) => n.id))
+  const nodeHunks = new Map(hunks.filter((h) => h.elementType === 'node').map((h) => [h.id, h]))
+  const canBringBack = (id: string): boolean => {
+    const n = nodeHunks.get(id)
+    return !!n && (n.kind === 'add' || (n.kind === 'change' && n.yours === null))
+  }
+  for (const h of hunks) {
+    if (h.elementType !== 'edge' || h.kind === 'remove') continue
+    const ends = lineEndsIfTaken(h).filter((e) => !targetNodeIds.has(e.node))
+    if (!ends.length) continue
+    const needs = [...new Set(ends.filter((e) => canBringBack(e.node)).map((e) => e.node))].sort()
+    const missing = ends.filter((e) => !canBringBack(e.node))
+    if (needs.length) h.needsNodes = needs
+    if (!missing.length) continue
+    h.missingNodes = [...new Set(missing.map((e) => e.node))].sort()
+    for (const f of h.fields ?? []) if (missing.some((e) => e.field === f.field)) f.verdict = 'conflict'
+    h.verdict = 'conflict' // structural — counted in nConf
   }
 
   let nConf = 0
@@ -2115,6 +2149,9 @@ export type SelectiveApplyResult =
        *  table it depends on (`dataImportsDependents`): the hunks, and the
        *  tables (id and label) the `dataImports` line would bring */
       needsTables?: { hunks: string[]; tables: { id: string; label: string }[] }
+      /** #871 — set when the refusal is a line taken without a node one of its
+       *  ends needs (`linesWithoutNodes`): each line and those nodes */
+      needsNodes?: { edge: string; nodes: string[] }[]
     }
 
 /** #855 — the fields of a Parameter `change` hunk that tie it to its imported row */
@@ -2192,6 +2229,58 @@ export function tablesSplitBy(plan: ThreeWayPlan, selection: HunkSelection): { h
   return { hunks, tables: [...ids].map((id) => ({ id, label: label(id) })) }
 }
 
+/** #871 — one end of a line an edge hunk would leave if taken: the node, and the
+ *  `source` / `target` field that moves it (absent where the hunk puts the whole
+ *  line in: an `add`, or a `change` of a line your document deleted) */
+type LineEnd = { node: string; field?: 'source' | 'target' }
+function lineEndsIfTaken(h: ProposalHunk): LineEnd[] {
+  if (h.kind === 'add' || (h.kind === 'change' && h.yours === null)) {
+    const p = h.proposed as CanonicalEdge | undefined
+    return p ? [{ node: p.source }, { node: p.target }] : []
+  }
+  if (h.kind !== 'change') return []
+  return (h.fields ?? [])
+    .filter((f) => (f.field === 'source' || f.field === 'target') && typeof f.proposed === 'string')
+    .map((f) => ({ node: f.proposed as string, field: f.field as 'source' | 'target' }))
+}
+/** a `change` hunk of which `selection` takes at least one field */
+const takesAnyField = (h: ProposalHunk, selection: HunkSelection): boolean =>
+  (h.fields ?? []).some((f) => (selection.fieldChoices[h.id] ?? {})[f.field] === 'proposed')
+
+/** #871 — the lines `selection` takes that would end on a node the result does
+ *  not hold: a `missingNodes` node (nothing brings it back), or a `needsNodes`
+ *  node whose own hunk is not taken. Either end counts. Empty when the selection
+ *  is sound. The Review dialog (defaults, row notes, Apply) and
+ *  `buildSelectiveApply` both use it. */
+export function linesWithoutNodes(plan: ThreeWayPlan, selection: HunkSelection): { edge: string; nodes: string[] }[] {
+  const nodeHunks = new Map(plan.hunks.filter((h) => h.elementType === 'node').map((h) => [h.id, h]))
+  const brought = (id: string): boolean => {
+    const n = nodeHunks.get(id)
+    if (!n) return false
+    if (n.kind === 'add') return selection.accept[n.id] === true
+    return n.kind === 'change' && n.yours === null && takesAnyField(n, selection)
+  }
+  const takesEnd = (h: ProposalHunk, e: LineEnd): boolean =>
+    h.kind === 'add'
+      ? selection.accept[h.id] === true
+      : e.field === undefined
+        ? takesAnyField(h, selection)
+        : (selection.fieldChoices[h.id] ?? {})[e.field] === 'proposed'
+  const out: { edge: string; nodes: string[] }[] = []
+  for (const h of plan.hunks) {
+    if (h.elementType !== 'edge') continue
+    const needs = h.needsNodes ?? []
+    const absent = [...needs, ...(h.missingNodes ?? [])]
+    if (!absent.length) continue
+    const lacking = lineEndsIfTaken(h)
+      .filter((e) => absent.includes(e.node) && takesEnd(h, e))
+      .filter((e) => !needs.includes(e.node) || !brought(e.node))
+      .map((e) => e.node)
+    if (lacking.length) out.push({ edge: h.id, nodes: [...new Set(lacking)].sort() })
+  }
+  return out
+}
+
 /**
  * §R7.2 — `target content + accepted hunks`. Operates on the REAL editor graphs
  * (not canonical) so element identity / render fields survive. Rejected hunks
@@ -2247,6 +2336,16 @@ export function buildSelectiveApply(input: {
       reason: 'invalid-selection',
       detail: `Parameter ${split.hunks.join(', ')} needs the imported table ${split.tables.map((t) => t.label).join(', ')}. Take the imported tables with it, or leave it.`,
       needsTables: split,
+    }
+  }
+  // #871 — a line is never taken apart from a node either of its ends needs
+  const lines = linesWithoutNodes(plan, selection)
+  if (lines.length) {
+    return {
+      ok: false,
+      reason: 'invalid-selection',
+      detail: lines.map((l) => `Edge ${l.edge} needs node ${l.nodes.join(', ')}, which the result would not hold. Take that node as well, or leave the edge.`).join(' '),
+      needsNodes: lines,
     }
   }
 

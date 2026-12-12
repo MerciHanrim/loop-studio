@@ -3,7 +3,7 @@ import { useReactFlow } from '@xyflow/react'
 import type { UnitLine } from '../model/applyDiagnostics'
 import { kindsDiff, type KindsDiffRow } from '../model/kindsDiff'
 import { anyUnchecked } from '../model/phases'
-import { dataImportsDependents, digestOfCanonical, tablesSplitBy, type DataImportsHunk, type FramesHunk, type HunkSelection, type PhasesHunk, type ProposalHunk, type ThreeWayPlan } from '../model/revision'
+import { dataImportsDependents, digestOfCanonical, linesWithoutNodes, tablesSplitBy, type DataImportsHunk, type FramesHunk, type HunkSelection, type PhasesHunk, type ProposalHunk, type ThreeWayPlan } from '../model/revision'
 import type { TimeUnit } from '../model/units'
 import { useDataImportStore } from '../store/dataImportStore'
 import { snapshotFrames, useFrameStore } from '../store/frameStore'
@@ -148,6 +148,12 @@ function defaultSelection(plan: ThreeWayPlan, graph: Pick<HunkSelection, 'kinds'
   for (const id of split?.hunks ?? []) {
     delete accept[id]
     delete fieldChoices[id]
+  }
+  // #871 — nor a line whose end needs a node the defaults do not take (a line
+  // nothing can complete is a conflict, never seeded): leave the line too
+  for (const { edge } of linesWithoutNodes(plan, seeded)) {
+    delete accept[edge]
+    delete fieldChoices[edge]
   }
   // #558 / SEMANTICS-R13.md §R13-6 — the kinds table, the step length, the
   // timetables and the phases: a CLEAN one is pre-accepted, and the phases only
@@ -379,12 +385,21 @@ function HunkList({
   // #855 — the table each Parameter line needs, named on the line
   const needs = dataImportsDependents(plan)
   const tableLabel = (id: string) => plan.dataImports?.proposed?.find((x) => x.sourceTableId === id)?.label ?? id
+  // #871 — the nodes each taken line still lacks, recomputed on every choice
+  const lacking = new Map(linesWithoutNodes(plan, sel).map((l) => [l.edge, l.nodes]))
   if (!actionable.length && !framesRow && !tablesRow && !phasesRow && !unitRows) return <p className="review__stamp">{t('review.hunks.none')}</p>
   return (
     <ul className="review__hunks">
       {actionable.map((h) => (
         <li key={`${h.elementType}:${h.id}`} className={`review__hunk review__hunk--${h.verdict}`}>
-          <HunkRow h={h} sel={sel} onToggleAccept={onToggleAccept} onField={onField} needsTable={needs.has(h.id) ? tableLabel(needs.get(h.id)!) : null} />
+          <HunkRow
+            h={h}
+            sel={sel}
+            onToggleAccept={onToggleAccept}
+            onField={onField}
+            needsTable={needs.has(h.id) ? tableLabel(needs.get(h.id)!) : null}
+            lacksNodes={h.elementType === 'edge' ? (lacking.get(h.id) ?? null) : null}
+          />
         </li>
       ))}
       {framesRow ? (
@@ -414,6 +429,7 @@ function HunkRow({
   onToggleAccept,
   onField,
   needsTable,
+  lacksNodes,
 }: {
   h: ProposalHunk
   sel: HunkSelection
@@ -421,13 +437,36 @@ function HunkRow({
   onField: (id: string, field: string, choice: 'proposed' | 'yours') => void
   /** #855 — the label of the imported table this Parameter line depends on */
   needsTable: string | null
+  /** #871 — an edge line the selection takes: the nodes its ends still lack */
+  lacksNodes: string[] | null
 }) {
   const t = useT()
-  const needs = needsTable !== null ? (
-    <div className="review__hunk-dep" data-needs-table="">
-      {t('review.hunk.needsTable', { name: isolateAuto(needsTable) })}
-    </div>
-  ) : null
+  // #871 — a line's ends: a node nothing brings back makes it untakeable; a node
+  // another line brings back is named while the selection takes this line without it
+  const missing = h.missingNodes ?? []
+  const lackedNeeds = (lacksNodes ?? []).filter((n) => !missing.includes(n))
+  const needs = (
+    <>
+      {needsTable !== null ? (
+        <div className="review__hunk-dep" data-needs-table="">
+          {t('review.hunk.needsTable', { name: isolateAuto(needsTable) })}
+        </div>
+      ) : null}
+      {missing.length ? (
+        <div className="review__hunk-dep review__hunk-dep--blocked" data-missing-node="">
+          {t('review.hunk.missingNode', { nodes: isolateLtr(missing.join(', ')) })}
+        </div>
+      ) : null}
+      {lackedNeeds.length ? (
+        <div className="review__hunk-dep review__hunk-dep--blocked" data-needs-node="">
+          {t('review.hunk.needsNode', { nodes: isolateLtr(lackedNeeds.join(', ')) })}
+        </div>
+      ) : null}
+    </>
+  )
+  /** a "take theirs" that would put a line on a node nothing brings back */
+  const cannotTake = (field: string, proposed: unknown): boolean =>
+    missing.length > 0 && (h.yours === null || ((field === 'source' || field === 'target') && missing.includes(proposed as string)))
   if (h.kind !== 'change') {
     const blocked = !!h.blockedBy?.length
     return (
@@ -436,13 +475,13 @@ function HunkRow({
           <input
             type="checkbox"
             checked={!!sel.accept[h.id]}
-            disabled={h.verdict === 'noop' || blocked}
+            disabled={h.verdict === 'noop' || blocked || missing.length > 0}
             onChange={(e) => onToggleAccept(h.id, e.target.checked)}
           />
           <span>
             {h.kind === 'add' ? t('review.hunk.add') : t('review.hunk.remove')} {h.elementType}{' '}
             <code dir="ltr">{h.id}</code>
-            {h.verdict === 'conflict' && !blocked ? (
+            {h.verdict === 'conflict' && !blocked && !missing.length ? (
               <span className="review__hunk-tag">{t('review.hunk.bothChanged')}</span>
             ) : null}
           </span>
@@ -497,6 +536,7 @@ function HunkRow({
                       type="radio"
                       name={`${h.id}:${f.field}`}
                       checked={choice === 'proposed'}
+                      disabled={cannotTake(f.field, f.proposed)}
                       onChange={() => onField(h.id, f.field, 'proposed')}
                     />
                     {t('review.field.takeTheirs')}
@@ -635,7 +675,10 @@ function ReviewDialog({ pending }: { pending: PendingProposal }) {
   // #855 — Parameters taken without the imported table they depend on: the same
   // rule `buildSelectiveApply` refuses with, shown before the Apply is pressed
   const tablesSplit = useMemo(() => (plan && mode === 'hunks' ? tablesSplitBy(plan, sel) : null), [plan, mode, sel])
-  const selectionRefused = diagLines.some((l) => l.kind === 'refuse') || tablesSplit !== null
+  // #871 — lines taken without a node one of their ends needs: named on the line's
+  // own row (HunkList), and the Apply stays off, by the rule `buildSelectiveApply` uses
+  const linesLacking = useMemo(() => (plan && mode === 'hunks' ? linesWithoutNodes(plan, sel) : []), [plan, mode, sel])
+  const selectionRefused = diagLines.some((l) => l.kind === 'refuse') || tablesSplit !== null || linesLacking.length > 0
 
   // #423 — the desktop dialog keeps the shared dialog contract: focus moves in,
   // Tab stays inside, the page behind is inert, and Escape goes to the top
