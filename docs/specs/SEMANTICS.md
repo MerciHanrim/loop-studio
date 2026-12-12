@@ -154,7 +154,11 @@ edges in **edge-creation** order.
 2. per edge: `want = evalDet(flow)` (a Source edge's `all` / `%` / random all
    evaluate to `0`; only a constant supplies resources), `m = min(want,
    headroom(target))`, then `working[target] += m` and emit an event if
-   `m > epsilon`.
+   `m > epsilon`. Where the headroom holds the line, `m` is the headroom
+   exactly, so the Pool is exactly full; it is not the largest double under
+   the headroom (issue #868, `ENGINE_REVISION` 26). The lines are still taken
+   in edge-creation order, so the order decides how the room is split between
+   them, but not whether the Pool is full.
 
 Sources have infinite supply and never contend; `want − m` is simply not
 created (I4).

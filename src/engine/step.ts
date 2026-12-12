@@ -417,10 +417,12 @@ export function step(
     u64[0] += BigInt(d)
     return f64[0]
   }
-  // Exact arithmetic on doubles: a double as an integer count of 2^-160.
+  // Exact arithmetic on doubles: a double as an integer count of 2^-1074, the smallest double,
+  // so EVERY double is an exact count (#868: on 2^-160 a double under 2^-160 read as 0, and the
+  // bits of one under about 2^-107 were dropped; a Drain then left them in its Pool).
   // Sums and differences of doubles are then exact integer sums (no division, no fractions).
-  const X_SHIFT = 160n
-  const X_UNIT = 2 ** -160
+  const X_SHIFT = 1074n
+  const X_BIG = 1n << 1000n
   const toX = (x: number): bigint => {
     if (x === 0 || !Number.isFinite(x)) return 0n
     f64[0] = x
@@ -432,8 +434,24 @@ export function step(
     const v = sh >= 0n ? mant << sh : mant >> -sh
     return bits >> 63n ? -v : v
   }
-  /** the double nearest an exact value (ties to even) */
-  const xNear = (b: bigint): number => Number(b) * X_UNIT
+  /** the double nearest an exact value (ties to even). Under 2^1000 counts, `Number(b)` is the
+   *  nearest double and scaling it by 2^-1074 is exact (a count under 2^52 is itself exact, and
+   *  scales onto a subnormal; one above scales onto a normal double). Above, the count is cut
+   *  to about 1000 bits with a sticky last bit, so `Number` still rounds once and correctly,
+   *  and the scale back is exact (the value is then above 2^-75). */
+  const xNear = (b: bigint): number => {
+    const neg = b < 0n
+    const a = neg ? -b : b
+    let v: number
+    if (a < X_BIG) v = Number(a) * 2 ** -1074
+    else {
+      const s = a.toString(16).length * 4 - 1000
+      let q = a >> BigInt(s)
+      if (q << BigInt(s) !== a) q |= 1n
+      v = Number(q) * 2 ** (s - 1074)
+    }
+    return neg ? -v : v
+  }
   /** the largest double within an exact value that is above 0 (0 otherwise) */
   const xDown = (b: bigint): number => {
     if (b <= 0n) return 0
@@ -825,7 +843,7 @@ export function step(
   // within the step is its stored double plus those amounts; it is stored as the nearest double
   // when the step ends, and that is the only rounding. What the engine decides on in between
   // (a room, what is available) is read FROM this ledger and rounded to the safe side onto the
-  // fine unit (2^-160): a level up, an available amount down, so that nothing is decided that
+  // fine unit (2^-1074): a level up, an available amount down, so that nothing is decided that
   // the exact ledger does not hold.
   const lvR = new Map<string, Rat>() // a Pool's exact level within the step
   const takenR = new Map<string, Rat>() // exactly what has been taken from it
@@ -833,7 +851,7 @@ export function step(
   const inboxR = new Map<string, Rat>() // exactly what a router has been handed
   const movesR: { edgeId: string; from: string; to: string; amount: Rat; shown: number }[] = [] // the record of moves (`shown`: the nearest double, worked once)
   const levelR = (id: string): Rat => lvR.get(id) ?? ratOfDouble(working[id] ?? 0)
-  const X_ONE = 1n << 160n
+  const X_ONE = 1n << X_SHIFT
   const floorX = (r: Rat): bigint => {
     const n = r.num * X_ONE
     const q = n / r.den
@@ -1322,8 +1340,22 @@ export function step(
         diagnostics.push(`Source "${src.data.label}" pushes to a non-Pool; ignored in Engine A.`)
         continue
       }
-      const h = roomP(p.e.target)
-      const moved = nzPool(Math.max(0, Math.min(p.want, h)))
+      // #868 — a line the room holds moves EXACTLY the room, not the largest double under it:
+      // the Pool is then exactly full. The double under the room left a sliver (a Source with
+      // lines 0.1 then 5 into a capacity of 1 left 8.3e-17 of room), a Converter fired on it,
+      // and the order of the Source's lines changed what happened downstream.
+      const room = roomX(p.e.target)
+      if (room !== null && toX(Math.max(0, p.want)) >= room) {
+        if (room > 0n) {
+          const r = reduceR(room, X_ONE)
+          const moved = rnR(r)
+          moveLevel(p.e.target, moved, r)
+          did += moved
+          emit(p.e, src.id, p.e.target, moved, r)
+        }
+        continue
+      }
+      const moved = nzPool(Math.max(0, p.want))
       if (moved > 0) {
         moveLevel(p.e.target, moved)
         did += moved
