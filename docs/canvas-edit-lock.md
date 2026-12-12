@@ -56,7 +56,7 @@ Opening another document is not an edit of the open one, so it is allowed while 
 At a boundary:
 
 1. **The undo history starts empty.** Undo and Redo are disabled; Undo can never go back into the previous document. The confirmation the app asks before replacing a diagram (unless it is the untouched first-run sample) is the safety net.
-2. **The lock is the new document's.** A document whose `recommendedRunConfig.canvasLocked` is `true` opens locked; every other one, a new empty document included, opens unlocked. The value is written once, as part of the swap and before the new graph is set, so a locked Template or file never shows, renders or autosaves an unlocked moment, and the `applyRecommended` the caller runs afterwards finds it already set.
+2. **The lock is the new document's.** A document whose `recommendedRunConfig.canvasLocked` is `true` opens locked; so does a Project revision, or a proposal opened as a document, whose `runSettings.canvasLocked` is `true` (#874: when a file has a plain-object `runSettings`, that alone decides, even `{}`; see SEMANTICS-R.md §R1 "Run settings"). Every other one, a new empty document included, opens unlocked. The value is written once, as part of the swap and before the new graph is set, so a locked Template or file never shows, renders or autosaves an unlocked moment, and the `applyRecommended` the caller runs afterwards finds it already set.
 
 `loadDoc` takes a required `mode` with no default, so a new caller has to say which load it is:
 
@@ -79,7 +79,7 @@ The lock button — the tool row's last button on the desktop workbench (before 
 
 ## 6. Persistence
 
-The lock is kept in `localStorage` (`loop-studio:canvas-locked`) so a plain reload or a PWA update keeps it. It is never part of the GraphDoc content, the digest, undo or `simulationRev`; a file carries it only as `recommendedRunConfig.canvasLocked`, written by an export while the lock is on.
+The lock is kept in `localStorage` (`loop-studio:canvas-locked`) so a plain reload or a PWA update keeps it. It is never part of the GraphDoc content, the digest, undo or `simulationRev`; a file carries it only as `recommendedRunConfig.canvasLocked` (Graph JSON, Workspace, a share link) or, in a Project revision or a proposal, as `runSettings.canvasLocked` (#874, outside every digest), written by an export while the lock is on.
 
 The phone is view-only (`docs/mobile.md` §MV3a) and has no lock control; a Template opened there still sets the lock a later desktop visit sees.
 

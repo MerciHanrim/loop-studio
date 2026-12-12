@@ -77,8 +77,9 @@ payload. Autosave **does** now also persist the small `project` **header** —
   "version": 1,
   "nodes": [ /* … the current / proposed graph … */ ],
   "edges": [ /* … */ ],
-  "recommendedRunConfig": { /* … optional, as today … */ },
+  "recommendedRunConfig": { /* … optional, as today; no build writes it into a Project file — see "Run settings" below … */ },
   "workspace": { /* … optional loop-workspace/1 payload, unchanged … */ },
+  "runSettings": { "baseSeed": 1, "runs": 200, "steps": 150, "tracked": ["…"] },  // #874 — optional, reference only, OUTSIDE every digest
 
   "project": {
     "schema": "loop-revision/1",
@@ -134,6 +135,56 @@ real ancestor out. A lineage that is only read (a file's, the autosaved
 header's) is kept as written, and an unchanged re-export writes it again as it
 is (§R2.2). A repeat that an older writer put there goes the next time a
 lineage is composed from it.
+
+**Run settings (#874).** A `Project revision` and a proposal carry the
+session's run settings as `runSettings`: reference information that never
+changes the identity of the content.
+
+- **Written** by every `Project revision` export (both paths of §R2) and every
+  proposal (§R6), from the settings in effect at that moment, just before
+  `project`, by a fixed field list in this order: `baseSeed` (an integer
+  0 … 2³²−1), `runs` and `steps` (integers ≥ 1), `tracked` (`[]` for every Pool,
+  or the tracked Pool ids), then `timelineSeries` only when it is not automatic
+  (`"all"` or a sorted id list), then `canvasLocked: true` only when the canvas
+  is locked. Never inside `base.content`.
+- **Outside every digest.** `runSettings` is not part of `canonicalContent`
+  (§R4.2): not in `contentDigest`, `base.contentDigest`, `baselineDigest` or the
+  dirty flag. So a settings change alone leaves the document clean, makes no new
+  revision (only a dirty export mints one, §R2.2) and no undo entry, and a
+  re-export after it keeps the revision id and writes the new settings. Two files
+  with the same `revisionId` can differ in `runSettings` only, as they can in
+  `meta.author`.
+- **Applied** when a revision file is opened (§R10 step 4, and a file whose
+  `project` is dropped) and on "Open as a document" (§R10.5): the Monte Carlo
+  seed, runs, steps and tracked Pools, the Timeline series and the canvas lock,
+  the lock inside the one `loadDoc` swap. Each field is validated on its own
+  (`baseSeed` a finite integer, then `>>> 0`; `runs` / `steps` an integer ≥ 1;
+  `tracked` filtered to the opened graph's Pools, an explicit list that empties
+  falling to the first Pool; `timelineSeries` through `readTimelineSeries`; only
+  `canvasLocked: true` locks). A field that fails is treated as absent: the
+  Monte Carlo field keeps the session's value, the series is automatic, the
+  canvas unlocked. **Never applied by the Review or an Apply** (§R7.2): they
+  keep the session's settings.
+- **Which settings an open applies.** `runSettings` when it is a plain object,
+  even `{}`, and then it alone. When it is absent or any other form (null, an
+  array, a string), the file's `recommendedRunConfig` is applied as before; with
+  neither, the Monte Carlo config stays as it was, the series is automatic and
+  the canvas unlocked. The two are never merged.
+- **`recommendedRunConfig` in a Project file keeps its own, older role.** No
+  build writes it there. When a file carries it, it is read as before this
+  change: inside the projection and so inside `contentDigest` (§R4.2), and
+  applied on open when `runSettings` is absent. Such a file opens dirty, because
+  the live content the app digests holds no run settings. It is never read as
+  `runSettings`, and `runSettings` is never read into the projection.
+- **An unchanged re-export** writes the settings in effect. Right after a
+  revision file is opened those are the file's own, so its re-export is
+  byte-identical only when its `runSettings` was complete and valid and no value
+  was changed on open by normalisation (`baseSeed >>> 0`) or by the Pool filter
+  of `tracked`. An older file without the key gets it on re-export, and a value
+  cleaned on open is written cleaned, so those bytes differ (the revision id
+  stays the same).
+- An older build ignores `runSettings`: it opens the project as before, clean,
+  with the session's settings.
 
 ---
 
@@ -341,6 +392,9 @@ canonicalContent(doc) = {
   "edges": [ edge(e) for e in doc.edges ] sorted by e.id ascending,
   "recommendedRunConfig": rrc(doc.recommendedRunConfig)   // key omitted entirely if the result is empty
 }
+// #874 — the app writes no recommendedRunConfig into a Project file, so this
+// slot is filled only for a file that carries one (§R1 "Run settings").
+// `runSettings` is never projected.
 
 node(n) = {
   "id":       n.id,
@@ -430,7 +484,9 @@ For nodes, and independently for edges, partition ids into:
 - **`unchanged`** — id in both, projections equal (not listed, only counted).
 
 `recommendedRunConfig` is diffed per key → `added` / `removed` / `changed`
-`{ key, base, proposed }`.
+`{ key, base, proposed }`. Since the app writes none into a Project file (§R1
+"Run settings"), run-config hunks arise only from files that carry one;
+`runSettings` is never diffed.
 
 ### R5.2 Tags & summary
 
@@ -524,16 +580,21 @@ confirmation — the user's hunk selection is the consent.
 
 ### R7.2 The resulting content
 
-- **Whole-proposal apply** → the proposed `nodes` / `edges` /
-  `recommendedRunConfig` **verbatim** (adopt the proposal's graph).
+- **Whole-proposal apply** → the proposed content **verbatim** (adopt the
+  proposal's graph). #874: this includes a `recommendedRunConfig` only as
+  revision content of a file that carries one; it never changes the session's
+  run settings.
 - **Per-hunk (selective) apply** → `target content + accepted hunks`, each hunk
   id-scoped and independently applicable (§R7A.3): `add` inserts the proposed
   element; `remove` deletes it (and its now-dangling edges, as the editor does);
   `change` sets the accepted fields (whole-element or field-level) on the
   target's element. Rejected hunks leave the target as it was.
-- **Run / workspace / sim state is not applied.** An opt-in *"also take the
-  proposal's run config"* copies only `recommendedRunConfig` (and, if present,
-  `workspace.mc.config`) — never a sim snapshot, never an MC result.
+- **Run / workspace / sim state is not applied.** An Apply keeps the session's
+  run settings (Monte Carlo config, Timeline series, canvas lock), whatever the
+  proposal's `runSettings` or `recommendedRunConfig` hold (#874, §R1 "Run
+  settings"). There is no "also take the proposal's run config" opt-in; "Open as
+  a document" is the way to take a proposal's settings. Never a sim snapshot,
+  never an MC result.
 
 ### R7.3 Atomicity
 
@@ -825,7 +886,7 @@ in `loop-revision/2`.
 | **D6** | Proposal carries the base | `project.base` includes a complete **`content`** snapshot (the canonical projection of the base) plus its digest, so three-way diff and per-hunk apply are fully offline-computable. |
 | **D7** | Apply granularity | **both** whole-proposal and per-hunk selective apply are part of `loop-revision/1` — the file contract (D6) is complete for both from freeze. Implementation may ship whole-apply first; the wire format does not change. |
 | **D8** | Apply result | always a **new** revision: fresh `revisionId`, `parentId` = pre-apply target, `projectId` unchanged, `appliedProposal` recorded, applier as `meta.author`; the proposal's id/author never adopted. A whole-proposal apply confirms unless `exact`; per-hunk apply's consent is the hunk selection. |
-| **D9** | Apply scope & atomicity | structural graph + `recommendedRunConfig` (run/sim/workspace **not** applied; opt-in copies only the run config); one `loadDoc`, one `simulationRev` bump, paused/step 0, one undo entry; writes no file. |
+| **D9** | Apply scope & atomicity | structural graph (+ `recommendedRunConfig` only as content of a file that carries one); run settings / sim / workspace **not** applied, and no opt-in to take them (#874 — the session keeps its settings; "Open as a document" takes a proposal's `runSettings`); one `loadDoc`, one `simulationRev` bump, paused/step 0, one undo entry; writes no file. |
 | **D10** | Classification (§R7A.2) | **decided: no `fast-forward` class.** `target.parentId === base.revisionId ∧ nConf === 0` is a *clean divergence with a visible parent link*, not a Git-style fast-forward, and must not be treated as a safer apply. Three mutually-exclusive classes over `target.revisionId` + digests + `nConf` only (`lineage[]` / `parentId` are display-only): `exact` (revisionId **and** digest match), `divergent` (¬exact ∧ `nConf ≥ 1`), `unknown ancestry` (¬exact ∧ `nConf === 0`). **`exact` is the sole class that skips the whole-apply confirmation**; every other whole-apply confirms. Per-hunk apply: hunk selection + Apply is itself the consent; conflicts still resolved per field. `nConf === 0` may be surfaced as "No field conflicts" but is never a confirmation-skipping grade. |
 | **D11** | Conflict model | no 3-way merge / rebase; per-hunk conflicts show `base` / `proposed` / `yours`, resolved by explicit per-item choice; whole-apply on a non-exact base needs explicit consent. |
 | **D12** | Author trust | `meta.*` unverified, display-only, UI-labelled "claimed, not verified"; no logic depends on them; `author.name` from a device-local setting, disclosed once to travel in exported files; byte-capped. |

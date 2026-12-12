@@ -24,6 +24,7 @@ import { t } from '../i18n'
 import './dataImportStore'
 import './frameStore'
 import { liveDocument, useGraphStore } from './graphStore'
+import { useMcStore } from './mcStore'
 import { classifyProposalOn, proposalAlreadyHeld, useProjectStore, type ApplyResult } from './projectStore'
 import { reviewTargetOf, type ReviewTarget } from './reviewTarget'
 import { importFile, type ImportOutcome, type Viewport } from './workspaceIO'
@@ -337,7 +338,14 @@ export function applyPendingProposal(
 /** §R10.5 — "Open as a document": adopt the proposed content, no apply, no new
  *  revision, base pinned for re-export. */
 export function openPendingProposalAsDocument(p: PendingProposal): void {
-  useProjectStore.getState().openProposalAsDocument(p.project, p.base, proposedGraph(p))
+  // #874 (SEMANTICS-R.md §R1 "Run settings") — another document: the
+  // proposal's reference run settings apply here, and only here (never in the
+  // Review or an Apply). The lock is set inside the one swap; the Monte Carlo
+  // config and the Timeline series right after it, as a file open does. A
+  // proposal without them opens unlocked with the settings left as they were.
+  const { runSettings } = deserialize(p.proposedText)
+  useProjectStore.getState().openProposalAsDocument(p.project, p.base, proposedGraph(p), { canvasLocked: runSettings?.canvasLocked === true })
+  if (runSettings) useMcStore.getState().applyRecommended(runSettings)
 }
 
 export type { Viewport }

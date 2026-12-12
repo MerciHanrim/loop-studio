@@ -211,6 +211,12 @@ describe('Project revision file — routeImport(kind: revision)', () => {
     if (!plan.ok) throw new Error('plan')
     useProjectStore.getState().commitRevisionExport(plan.plan)
     const file = JSON.parse(plan.text)
+    // #874 — this build also writes `runSettings`, which an open applies INSTEAD
+    // of `recommendedRunConfig` when present (SEMANTICS-R.md §R1 "Run settings").
+    // These cases are about a revision file whose settings live in
+    // `recommendedRunConfig` (no `runSettings`), so the key goes; the
+    // `runSettings` path has its own tests in revisionRunSettings.test.ts.
+    delete file.runSettings
     if (ts !== undefined) file.recommendedRunConfig = { ...(file.recommendedRunConfig ?? {}), timelineSeries: ts }
     return JSON.stringify(file)
   }

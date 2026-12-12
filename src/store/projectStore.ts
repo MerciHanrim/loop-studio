@@ -43,6 +43,7 @@ import type { DocPhase, DocTime, ImportSourceTable, ModelSemanticsVersion, Resou
 import { bootProjectHeader, isEditBlocked, liveDocument, rebaseHistoryOnProjectHeader, setAutosaveProjectHeader, setDocumentBoundarySink, setHistorySidecar, useGraphStore } from './graphStore'
 import { useDataImportStore } from './dataImportStore'
 import { useFrameStore } from './frameStore'
+import { runSettingsForExport } from './mcStore'
 import type { ReviewTarget } from './reviewTarget'
 import { storagePort } from '../storage/storagePort'
 
@@ -170,6 +171,9 @@ type ProjectState = {
     project: ProjectPayload,
     base: ProposalBase,
     proposed: { nodes: LoopNode[]; edges: LoopEdge[]; modelVersion?: ModelSemanticsVersion; frames?: readonly SavedFrame[]; dataImports?: readonly ImportSourceTable[]; kinds?: readonly ResourceKindDecl[]; time?: DocTime; timetables?: readonly Timetable[]; phases?: readonly DocPhase[] },
+    /** #874 — the lock from the proposal's `runSettings`, set inside the swap
+     *  (absent ⇒ unlocked, as before) */
+    opts?: { canvasLocked?: boolean },
   ) => void
   /** §R7A.2 — classify a proposal against the open revision without applying
    *  (for the Review UI). Same gates as `applyProposal`. */
@@ -625,6 +629,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           project: { projectId, revisionId: mkId('rev'), parentId: null, lineage: [] },
           dirty: false,
           meta: authoredMeta({ createdAt: now }),
+          runSettings: runSettingsForExport(), // #874 — reference only, outside the digest
           now,
           mint: () => mkId('rev'),
           maxBytes: opts.maxBytes,
@@ -640,6 +645,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           project: { projectId: o.projectId, revisionId: o.revisionId, parentId: o.parentId, lineage: o.lineage, appliedProposal: o.appliedProposal },
           dirty: isDirty,
           meta: authoredMeta(o.meta),
+          runSettings: runSettingsForExport(), // #874 — reference only, outside the digest
           now,
           mint: () => mkId('rev'),
           maxBytes: opts.maxBytes,
@@ -729,6 +735,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         // not the current (edited) content; the dirty-origin gate is skipped.
         pinnedBase: o.role === 'proposal' ? o.pinnedBase : undefined,
         meta: authoredMeta(o.meta),
+        runSettings: runSettingsForExport(), // #874 — reference only, outside the digest
         now,
         mint: () => mkId('rev'),
         maxBytes: opts.maxBytes,
@@ -752,12 +759,12 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       persist(next)
     },
 
-    openProposalAsDocument: (project, base, proposed) => {
+    openProposalAsDocument: (project, base, proposed, opts = {}) => {
       // §R10.5 — one atomic swap: load the proposed graph, then adopt a
       // `proposal` header that PINS the original base for §R6 re-export.
       // #334 — another document: the history starts empty (Undo never returns
-      // to the previous document), and it opens unlocked (a proposal's run
-      // settings are not applied, so it carries no recommended lock).
+      // to the previous document). #874 — it takes the lock of the proposal's
+      // `runSettings` (the caller reads them), unlocked when it has none.
       // LGR Slice 5 — adopt the proposal's saved frames too (`[]` when it has
       // none ⇒ a clean replace); part of the same one `loadDoc`.
       // §M2-1 — the proposal's OWN model-semantics version is preserved (a v2
@@ -766,7 +773,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         { nodes: proposed.nodes, edges: proposed.edges },
         {
           mode: 'document-boundary',
-          canvasLocked: false,
+          canvasLocked: opts.canvasLocked === true,
           // issue #344 step 3 — a proposal whose header declares semantics
           // before `loop-revision/10` keeps its recorded label places (§ER15.1)
           recordLabels: recordKeepsLabels(project),

@@ -7,7 +7,7 @@
 // (§W5.1). The download / upload UI and the size prompt are Slice C.
 
 import type { MonteCarloResult, StateEvent } from '../engine'
-import { deserialize, serialize } from '../model/serialize'
+import { appliedRunSettings, deserialize, serialize } from '../model/serialize'
 import {
   WORKSPACE_MAX_BYTES,
   buildWorkspacePayload,
@@ -133,7 +133,9 @@ export async function importFile(
   // ── from here: synchronous ──────────────────────────────────────────
   // #643 — the option list is `fileOpenOptions`, shared with the `loadJSON` test hook
   useGraphStore.getState().loadDoc({ nodes: parsed.nodes, edges: parsed.edges }, fileOpenOptions(parsed, opts)) // the ONE bump
-  useMcStore.getState().applyRecommended(parsed.recommendedRunConfig)
+  // #874 — a Project revision's `runSettings` when it carries them (even `{}`),
+  // otherwise `recommendedRunConfig` as before; never the two merged
+  useMcStore.getState().applyRecommended(appliedRunSettings(parsed))
 
   if (parsed.workspace == null) {
     return { workspace: false, warnings: [] } // plain graph — done
