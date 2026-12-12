@@ -333,6 +333,7 @@ const ui = {
   'import.error.badStateMode': 'يستخدم الاتصال {edge} الوضع {mode}، ولا يدعمه Loop Studio، لذا لم يُفتح هذا المخطط.',
   'import.error.badEdgeFlow': 'يحتوي الاتصال {edge} على تدفّق لا يستطيع Loop Studio قراءته، لذا لم يُفتح هذا المخطط.',
   'import.error.badNode': 'إحدى العقد في هذا الملف بلا معرّف أو بلا موضع أو بلا بيانات.',
+  'import.error.badEdge': 'أحد الاتصالات في هذا الملف بلا معرّف أو ينقصه أحد طرفيه.',
   'import.structuralWarning': 'لهذا المخطط مشكلات بنيوية وتُتجاهل تلك الاتصالات:\n{detail}',
   'import.modelLayerUnreadable': 'محتوى طبقة النموذج في هذا الملف غير قابل للقراءة ({detail})؛ وتُجوهلت بيانات مشروعه.',
   'mobile.more.import': 'استيراد ملف',

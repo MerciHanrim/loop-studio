@@ -308,6 +308,7 @@ const ui = {
   'import.error.badStateMode': 'De verbinding {edge} heeft modus {mode}, die Loop Studio niet ondersteunt. Dit diagram is daarom niet geopend.',
   'import.error.badEdgeFlow': 'De verbinding {edge} heeft een stroom die Loop Studio niet kan lezen. Dit diagram is daarom niet geopend.',
   'import.error.badNode': 'Een knoop in dit bestand heeft geen id, geen positie of geen gegevens.',
+  'import.error.badEdge': 'Een verbinding in dit bestand heeft geen id of mist een van haar uiteinden.',
   'import.structuralWarning': 'Dit diagram heeft structurele problemen en die verbindingen worden genegeerd:\n{detail}',
   'import.modelLayerUnreadable': 'De inhoud van de modellaag van dit bestand is niet leesbaar ({detail}); de projectgegevens zijn genegeerd.',
   'mobile.more.import': 'Bestand importeren',

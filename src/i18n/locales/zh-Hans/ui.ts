@@ -305,6 +305,7 @@ const ui = {
   'import.error.badStateMode': '连线 {edge} 使用的模式 {mode} 不受 Loop Studio 支持，因此未打开此图。',
   'import.error.badEdgeFlow': '连线 {edge} 的流量无法被 Loop Studio 读取，因此未打开此图。',
   'import.error.badNode': '此文件中的某个节点缺少 id、位置或数据。',
+  'import.error.badEdge': '此文件中的某条连线缺少 id 或缺少一端。',
   'import.structuralWarning': '这张图存在结构问题，下列连接被忽略：\n{detail}',
   'import.modelLayerUnreadable': '这个文件的模型层内容无法读取（{detail}），它的项目数据已被忽略。',
   'mobile.more.import': '导入文件',

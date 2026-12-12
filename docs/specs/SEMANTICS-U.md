@@ -281,6 +281,15 @@ For a recognised prefix, run the full §U1.5 pipeline **to completion**:
    a node in a current-layout document passed every stage and failed during
    the load (§U5.5).
 
+   *Reviewer's decision (#876, 2026-12-13):* the same for a connection. An
+   entry of `edges` that is not a plain object (`null`, a number, text, an
+   array) or whose `id`, `source` or `target` is not a non-empty string is
+   refused by `deserialize` (stage 4, `bad-edge`), before anything else reads
+   the entries. Nothing is made up for a missing field and no entry is
+   dropped. Before this, `null` failed with a script error, and the other
+   shapes were kept as connections with no id or no ends. Whether an end
+   names a node in the document is not part of this check.
+
 **If any stage fails**, the load is abandoned: the **current graph, sim, and MC
 state — including any run in progress — are left exactly as they were**, one
 console warning is emitted ("a share link was present but could not be read"),

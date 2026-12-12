@@ -324,6 +324,7 @@ const ui = {
   'import.error.badStateMode': 'La connessione {edge} ha la modalità {mode}, che Loop Studio non supporta, quindi questo diagramma non è stato aperto.',
   'import.error.badEdgeFlow': 'La connessione {edge} ha un flusso che Loop Studio non riesce a leggere, quindi questo diagramma non è stato aperto.',
   'import.error.badNode': 'Un nodo di questo file non ha id, non ha posizione o non ha dati.',
+  'import.error.badEdge': 'Una connessione di questo file non ha id o le manca una delle sue estremità.',
   'import.structuralWarning': 'Questo grafo ha problemi strutturali e quelle connessioni vengono ignorate:\n{detail}',
   'import.modelLayerUnreadable': 'Il contenuto del livello di modello di questo file non è leggibile ({detail}); i suoi dati di progetto sono stati ignorati.',
   'mobile.more.import': 'Importa un file',

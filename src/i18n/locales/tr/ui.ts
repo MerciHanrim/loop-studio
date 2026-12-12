@@ -319,6 +319,7 @@ const ui = {
   'import.error.badStateMode': '{edge} bağlantısı {mode} kipini kullanıyor; Loop Studio bu kipi desteklemediği için bu diyagram açılmadı.',
   'import.error.badEdgeFlow': '{edge} bağlantısının akışı Loop Studio tarafından okunamıyor; bu nedenle bu diyagram açılmadı.',
   'import.error.badNode': 'Bu dosyadaki bir düğümün kimliği, konumu ya da verisi yok.',
+  'import.error.badEdge': 'Bu dosyadaki bir bağlantının kimliği yok ya da uçlarından biri eksik.',
   'import.structuralWarning':
     'Bu grafikte yapısal sorunlar var ve şu bağlantılar yok sayılıyor:\n{detail}',
   'import.modelLayerUnreadable':

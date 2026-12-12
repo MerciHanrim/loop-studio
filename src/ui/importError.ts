@@ -14,6 +14,7 @@ const KEY: Record<GraphFileErrorCode, MessageKey> = {
   'not-loop-studio': 'import.error.notLoopStudio',
   'missing-nodes-edges': 'import.error.missingNodesEdges',
   'bad-node': 'import.error.badNode',
+  'bad-edge': 'import.error.badEdge',
   'bad-timetable': 'import.error.badTimetable',
   'bad-run-rule': 'import.error.badRunRule',
   'bad-state-mode': 'import.error.badStateMode',
