@@ -448,10 +448,15 @@ the focus on a toolbar or menu button, the status bar, a row of the left
 panel's list, the Add button that had just made the node, or no control at
 all. There the keys now change neither the document nor the undo history;
 the Inspector's Delete button and Ctrl+Z are unchanged. React Flow's own
-delete key stays off (`deleteKeyCode={null}`). A Shift+click on a node
-leaves the focus where it was (Shift is React Flow's box key, and its press
-is prevented), so after one made from outside the canvas the keys do
-nothing until the canvas has the keyboard.
+delete key stays off (`deleteKeyCode={null}`). A Shift+press on the canvas
+moves the focus to it: Shift is React Flow's box key, and with it held the
+pane prevents a press on a node or a line, so the browser left the focus on
+the toolbar and a node Shift+clicked from there could not be deleted with the
+key (Lumi's review of the first head). Only the focus moves: what the press
+selects, the Inspector and Control+click multi-select are unchanged, and a
+focus already inside the canvas stays. So does a text field's: a Shift+click
+that changes the node while the Inspector's Hex field holds an unconfirmed
+colour keeps the focus in the field and drops the draft (#615 item 3).
 
 ---
 

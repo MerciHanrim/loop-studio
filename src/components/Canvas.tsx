@@ -21,7 +21,7 @@ import { connectVerdict } from '../model/connectKind'
 import { useFitAll } from './useFitAll'
 import { useUiStore } from '../store/uiStore'
 import { useIsMobile } from '../ui/media'
-import { blocksCanvasKey, isCanvasFocus } from '../ui/keyboardTarget'
+import { blocksCanvasKey, isCanvasFocus, isTextEntryTarget } from '../ui/keyboardTarget'
 import { createKeyGesture } from '../ui/keyGestureLifetime'
 import { createNodeDragEnd } from '../ui/nodeDragEnd'
 import { dragSnap, keyMoveGuides } from '../model/layout/dragSnap'
@@ -1095,6 +1095,30 @@ export function Canvas() {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [noEdit, deleteElements])
+
+  // #866 (Lumi, 2026-12-12) — a Shift+press on the canvas gives it the
+  // keyboard. Shift is React Flow's box key: with it held, the pane's
+  // pointer-down handler takes a press on a node or a line as the start of a
+  // box and prevents it, so the browser leaves the focus where it was. After a
+  // Shift+click on a node made with the focus on the toolbar, the node was
+  // selected on the canvas but Delete (a canvas key, above) did nothing.
+  // Window capture, ahead of React Flow's handler, which stops the event. Only
+  // the focus moves: the selection, the Inspector and React Flow's handling of
+  // the press are unchanged, and a focus already inside the canvas stays. A
+  // text field keeps it too (its draft and its own Delete / Backspace): the
+  // #615 path, where a Shift+click changes the node while the Inspector's Hex
+  // field keeps the focus and drops its unconfirmed draft, stays as it was.
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (!e.shiftKey || e.button !== 0 || !e.isPrimary) return
+      const el = canvasRef.current
+      if (!el || !(e.target instanceof Node) || !el.contains(e.target)) return
+      if (el.contains(document.activeElement) || isTextEntryTarget(document.activeElement)) return
+      el.focus({ preventScroll: true })
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    return () => window.removeEventListener('pointerdown', onDown, true)
+  }, [])
 
   // §LGR6.7 — F2. React Flow moves a selected node with the arrow keys and
   // reports it as a `position` change with `dragging: false`; `onNodesChange`

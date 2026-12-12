@@ -164,6 +164,45 @@ test.describe('#866 Delete and Backspace act only while the canvas has the keybo
       await expect.poll(() => snapshot(page)).toBe(before.replace('frames=1', 'frames=0').replace(/past=(\d+)/, (_, n) => `past=${Number(n) + 1}`))
     })
 
+    // Lumi's review of 435a7242: the guard made a Shift+click from the toolbar a dead end (Shift is React Flow's box
+    // key; its press is prevented, so the focus stayed on the toolbar). A Shift+press on the canvas now moves the
+    // focus to the canvas; the selection it makes, the Inspector and Control+click multi-select are unchanged.
+    for (const key of ['Delete', 'Backspace'] as const) {
+      test(`toolbar focus, Shift+click a node: the canvas has the keyboard, ${key} deletes, Ctrl+Z restores`, async ({ page }) => {
+        await load(page)
+        await toolButton(page, 'select').click()
+        await expect(toolButton(page, 'select')).toBeFocused()
+        await node(page, 'a').click({ modifiers: ['Shift'] })
+        expect(await focusInCanvas(page)).toBe(true)
+        await expect.poll(() => snapshot(page)).toBe('nodes=a*,b,c edges=e1 frames=0 past=0 future=0')
+        await expect(page.locator('.inspector').getByRole('textbox', { name: 'Label', exact: true })).toHaveValue('Alpha')
+        await page.keyboard.press(key)
+        await expect.poll(() => snapshot(page)).toBe('nodes=b,c edges= frames=0 past=1 future=0')
+        await page.keyboard.press('Control+z')
+        await expect.poll(() => snapshot(page)).toMatch(/^nodes=a\*?,b,c edges=e1 frames=0 past=0 future=1$/)
+      })
+    }
+
+    test('toolbar focus, Control+click two nodes: both selected (multi-select unchanged), Delete removes both', async ({ page }) => {
+      await load(page)
+      await toolButton(page, 'select').click()
+      await node(page, 'a').click({ modifiers: ['Control'] })
+      await node(page, 'c').click({ modifiers: ['Control'] })
+      await expect.poll(() => snapshot(page)).toBe('nodes=a*,b,c* edges=e1 frames=0 past=0 future=0')
+      expect(await focusInCanvas(page)).toBe(true)
+      await page.keyboard.press('Delete')
+      await expect.poll(() => snapshot(page)).toBe('nodes=b edges= frames=0 past=1 future=0')
+    })
+
+    test('a Shift+click with the focus already on a node keeps it there; the selection is as before', async ({ page }) => {
+      await load(page)
+      await node(page, 'a').click()
+      await expect(node(page, 'a')).toBeFocused()
+      await node(page, 'b').click({ modifiers: ['Shift'] })
+      await expect(node(page, 'a')).toBeFocused()
+      await expect.poll(() => snapshot(page)).toBe('nodes=a,b*,c edges=e1 frames=0 past=0 future=0')
+    })
+
     test('a focused frame: Delete removes it, one undo entry', async ({ page }) => {
       await load(page)
       await page.evaluate((r) => (window as unknown as Bridge).__loop.frame.getState().addFrame(r), FRAME)
