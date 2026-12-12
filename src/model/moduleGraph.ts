@@ -30,7 +30,7 @@ import { minimumModelVersion, normalizeGraph } from './serialize'
 import type { ModelSemanticsVersion } from './serialize'
 import { kindMergeConflicts, kindsDeclareUnits, mergeKinds, type ResourceKindDecl } from './kinds'
 import { anyFieldUnit, applyUnits } from './engineValues'
-import type { RunRule } from './runRule'
+import { ruleScale, type RunRule } from './runRule'
 import { normalizeResourceType } from './model/resourceType'
 import type { LoopEdge, LoopNode } from './types'
 import { stepSeconds, type DocTime } from './units'
@@ -311,13 +311,17 @@ export function insertGraph(host: GraphDocLike, mod: GraphDocLike, opts: InsertO
   // per-time unit that read as the base unit for want of a step length, a
   // module unit the merge could not keep, …)
   // (the module side is its RE-ISSUED content: fresh ids, `@ref`s rewritten)
-  const moved = enginesValuesMoved(
-    applyUnits(outNodes, outEdges, mod.kinds, mod.time),
-    applyUnits(host.nodes, host.edges, host.kinds, host.time),
-    applyUnits(nodes, edges, kinds, time),
-    host.nodes.length,
-    host.edges.length,
-  )
+  const moved = [
+    ...enginesValuesMoved(
+      applyUnits(outNodes, outEdges, mod.kinds, mod.time),
+      applyUnits(host.nodes, host.edges, host.kinds, host.time),
+      applyUnits(nodes, edges, kinds, time),
+      host.nodes.length,
+      host.edges.length,
+    ),
+    // #870 — and a tank rule's level and band, as the run reads them
+    ...ruleScalesMoved({ nodes: outNodes, kinds: mod.kinds, time: mod.time }, { nodes: host.nodes, kinds: host.kinds, time: host.time }, { nodes, kinds, time }, host.nodes.length),
+  ]
   if (moved.length > 0) {
     return { ok: false, reason: `The structure was not inserted, because it would change what these fields move: ${moved.join(', ')}.` }
   }
@@ -374,6 +378,29 @@ function enginesValuesMoved(
   return out
 }
 
+type RuleSide = { nodes: readonly LoopNode[]; kinds?: readonly ResourceKindDecl[]; time?: DocTime }
+
+/** #870 (§M4-4) — the tank rules whose level or band the run reads differently in the
+ *  merged document than in their own, as `label.run.level` / `label.run.band`. The values
+ *  compared are what the run reads (`ruleScale`), not the text, so a rule is refused only
+ *  where its meaning changes. A rule with no value in effect on either side (its own unit
+ *  is one the run refuses) is not compared: that document could not run it before. */
+function ruleScalesMoved(modAlone: RuleSide, hostAlone: RuleSide, merged: RuleSide, hostNodes: number): string[] {
+  const out: string[] = []
+  const label = (n: { id: string; data?: unknown }) => String((n.data as { label?: unknown } | undefined)?.label || n.id)
+  merged.nodes.forEach((n, i) => {
+    const run = (n.data as { run?: RunRule }).run
+    if (!run) return
+    const own = i < hostNodes ? hostAlone : modAlone
+    const before = ruleScale(run, own.nodes, own.kinds, own.time)
+    const after = ruleScale(run, merged.nodes, merged.kinds, merged.time)
+    if (!before || !after) return
+    if (!Object.is(before.level, after.level)) out.push(`${label(n)}.run.level`)
+    if (!Object.is(before.band, after.band)) out.push(`${label(n)}.run.band`)
+  })
+  return out
+}
+
 // ── extract ───────────────────────────────────────────────────────────────────
 
 export type DanglingRef = { from: string; targetId: string }
@@ -408,6 +435,15 @@ export function extractModule(src: GraphDocLike, selectedIds: readonly string[])
     const r = parse(String((n.data as { expr?: unknown }).expr ?? '0'))
     if (!r.ok) continue // a malformed expr is a separate problem, not this guard's
     for (const rid of refsOf(r.ast)) if (!sel.has(rid)) dangling.push({ from: n.id, targetId: rid })
+  }
+  // #870 — a run rule's tank and its 100 % line are references too (insert refuses them);
+  // the line must be fully inside the selection, as every line the module keeps
+  const keptEdges = new Set(selEdges.map((e) => e.id))
+  for (const n of selNodes) {
+    const run = (n.data as { run?: RunRule }).run
+    if (!run) continue
+    if (run.tank !== undefined && !sel.has(run.tank)) dangling.push({ from: n.id, targetId: run.tank })
+    if (run.rated !== undefined && !keptEdges.has(run.rated)) dangling.push({ from: n.id, targetId: run.rated })
   }
   for (const e of selEdges) {
     // #619 item 2 — an activator that reads a Parameter outside the selection
