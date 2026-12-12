@@ -179,7 +179,19 @@ export type GateStatus = {
 
 /** A notice `step` reports as data; the catalogs carry its sentence
  *  (`playbar.diag.<kind>`). */
-export type StepNotice = NodeLossNotice | TimetableEndedNotice | TimetableUnmetNotice | RunNotice
+export type StepNotice = NodeLossNotice | TimetableEndedNotice | TimetableUnmetNotice | RunNotice | RangeExceededNotice
+
+/** #869 — the step was refused whole: one of its amounts would pass the largest double
+ *  (about 1.8e308). `poolId` / `label` name the Pool whose level, or whose incoming amount,
+ *  passed it; where the amount went into a router instead, `poolId` is null and `line` names
+ *  the line by its ends' labels. Nothing moved; the step count and the values are as they were.
+ *  The Play loop stops on this notice, and Monte Carlo fails the run on it. */
+export type RangeExceededNotice = {
+  kind: 'rangeExceeded'
+  poolId: string | null
+  label: string
+  line: { edgeId: string; from: string; to: string } | null
+}
 
 /** loop-model/6 (SEMANTICS-M6.md §M6-5) — a ruled group that did not reach its target
  *  (`limit` is null when the engine's floor held it, `pool` is the Pool's label and

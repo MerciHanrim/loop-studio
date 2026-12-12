@@ -99,7 +99,10 @@ export type PreparedResult = {
  *  and the scheduler pass around. */
 export type PreparedTransition = PreparedResult & { transitionId: number }
 
-export type CommitResult = 'committed' | 'stale' | 'already-settled'
+/** `failed` (#869): the engine threw; nothing was committed and `stepError` says why */
+export type CommitResult = 'committed' | 'stale' | 'already-settled' | 'failed'
+/** #869 — the engine refused the step whole (an amount would pass the largest double) */
+const refusedWhole = (notices: readonly StepNotice[]): boolean => notices.some((x) => x.kind === 'rangeExceeded')
 
 type SimStore = {
   status: SimStatus
@@ -138,6 +141,11 @@ type SimStore = {
    *  (`StepReport.notices`), which the run bars word in the user's language;
    *  the same lifecycle as `diagnostics`. */
   notices: StepNotice[]
+  /** #869 — a step the engine could not work out (it threw: an error no refusal covers). The
+   *  run stops (Play pauses), nothing is committed, and the run bars word this text in the
+   *  user's language beside the diagnostics. The same lifecycle as `diagnostics`; `null`
+   *  otherwise. Session-only, never serialized. */
+  stepError: string | null
   /** #477 — the engine's per-Gate execution evidence of the same step
    *  (`StepReport.gates`): the Gate's state LED and the Inspector's line read
    *  it; a Gate with no entry shows no LED (`off`). The same lifecycle as
@@ -511,7 +519,8 @@ export const useSimStore = create<SimStore>((set, get) => {
     // §PBO5 — the steady-state verdict for the step about to commit. Computed as
     // a CANDIDATE here; `steadyWindow` is only replaced on the `'committed'`
     // path below, so a step that never commits never enters the window.
-    const nextWindow = [
+    // #869 — a step the engine refused whole moved nothing: it is not a sample of a steady run
+    const nextWindow = refusedWhole(p.derived.notices) ? steadyWindow : [
       ...steadyWindow,
       {
         step: p.toState.step,
@@ -519,7 +528,7 @@ export const useSimStore = create<SimStore>((set, get) => {
         flow: flowTotals(p.derived.events), // raw Σ FlowEvent.amount per edge
       } satisfies SteadySample,
     ].slice(-STEADY_N)
-    const nextSteadyState = isSteady(nextWindow)
+    const nextSteadyState = refusedWhole(p.derived.notices) ? false : isSteady(nextWindow)
 
     // #537 — the run's first stop of a core process: a pause when auto-play is running
     let pause: AutoPause | null = null
@@ -550,6 +559,7 @@ export const useSimStore = create<SimStore>((set, get) => {
       arrivedPoolIds: [...p.derived.arrivedPoolIds],
       diagnostics: [...p.derived.diagnostics], // #396 — this step's, replacing the last step's
       notices: [...p.derived.notices],
+      stepError: null,
       gates: [...p.derived.gates],
       smallMoves: p.derived.smallMoves,
       boundaryOutflow: [...p.derived.boundaryOutflow],
@@ -571,7 +581,9 @@ export const useSimStore = create<SimStore>((set, get) => {
         p.toState.step === p.fromStep
           ? s.series
           : [...s.series, { step: p.toState.step, values: p.toState.values, ...(p.derived.timetableLines.length > 0 ? { timetableLines: p.derived.timetableLines } : {}), ...(p.derived.runs.length > 0 ? { runs: p.derived.runs } : {}) }].slice(-MAX_SERIES),
-      status: p.toState.ended ? 'ended' : pause ? 'paused' : s.status === 'idle' ? 'paused' : s.status,
+      // #869 — a step the engine refused whole (an amount past the largest double) stops Play:
+      // the next beat would only be refused again
+      status: p.toState.ended ? 'ended' : pause || refusedWhole(p.derived.notices) ? 'paused' : s.status === 'idle' ? 'paused' : s.status,
       autoPause: pause ?? s.autoPause,
       commitEpoch: s.commitEpoch + 1,
       lastSettledTransitionId: p.transitionId,
@@ -582,9 +594,28 @@ export const useSimStore = create<SimStore>((set, get) => {
     return 'committed'
   }
 
+  /** #869 — `prepareTransition` that never throws. An error the engine raised (one no refusal
+   *  covers) stops the run: Play pauses, nothing is committed, the step and the values stay, and
+   *  `stepError` carries the text the run bars word. `null` then. */
+  const safePrepare = (): PreparedResult | null => {
+    try {
+      return prepareTransition()
+    } catch (e) {
+      set((s) => ({
+        status: s.status === 'running' ? 'paused' : s.status,
+        stepError: e instanceof Error ? e.message : String(e),
+        diagnostics: [],
+        notices: [],
+      }))
+      return null
+    }
+  }
+
   /** legacy immediate path (§PB2.8) — Step-from-idle and tests. */
   const advance = (): CommitResult => {
-    const p = armPrepared(prepareTransition())
+    const prep = safePrepare()
+    if (prep === null) return 'failed'
+    const p = armPrepared(prep)
     const r = commitPrepared(p)
     if (r !== 'committed') set({ activeTransitionId: null }) // no leak on a raced call
     return r
@@ -612,7 +643,9 @@ export const useSimStore = create<SimStore>((set, get) => {
    *  does not decide whether to continue — the loop does, gated on `status`. */
   const beginTransition = (tier: PlaybackTier) => {
     if (get().status === 'ended' || isHidden() || get().activeTransitionId != null) return
-    const p = armPrepared(prepareTransition())
+    const prep = safePrepare()
+    if (prep === null) return // #869 — the run stopped; `stepError` says why
+    const p = armPrepared(prep)
     prepared = p
     tauStartedAt = now()
     // docs/simulation-playback-ordering.md §PBO1/§PBO2 — derive the ordered
@@ -735,6 +768,7 @@ export const useSimStore = create<SimStore>((set, get) => {
     arrivedPoolIds: [],
     diagnostics: [],
     notices: [],
+    stepError: null,
     gates: [],
     smallMoves: NO_SMALL_MOVES,
     boundaryOutflow: [],
@@ -789,6 +823,7 @@ export const useSimStore = create<SimStore>((set, get) => {
       if (refused()) return // the graph cannot be initialised or is refused — see `initError` / `refusals`
       // issue #330 PR 3 — Step always draws the full tier (§PB6.1)
       beginTransition('full')
+      if (get().activeTransitionId == null) return // #869 — the engine threw; `stepError` says why
       if (typeof requestAnimationFrame === 'undefined' || reducedMotion()) {
         // no animation clock (SSR / vitest), or reduced motion ⇒ a Step's
         // one-step choreography settles instantly (§PB9 — no artificial wait).
@@ -817,6 +852,7 @@ export const useSimStore = create<SimStore>((set, get) => {
         arrivedPoolIds: [],
         diagnostics: [], // #396 — Reset, a graph edit and a document change leave none behind
         notices: [],
+        stepError: null,
         gates: [],
         smallMoves: NO_SMALL_MOVES,
         boundaryOutflow: [],
@@ -866,6 +902,7 @@ export const useSimStore = create<SimStore>((set, get) => {
         arrivedPoolIds: [],
         diagnostics: [], // #396 — a snapshot carries no step report
         notices: [],
+        stepError: null,
         gates: [],
         smallMoves: NO_SMALL_MOVES,
         boundaryOutflow: [],

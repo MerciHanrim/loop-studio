@@ -139,7 +139,7 @@ import {
 // every other direct `from './step'` import of it — unchanged. A bare
 // `import` does not re-export a name, so this line is required.
 export { ROUTER_KINDS } from './stateExpr'
-import { EPSILON, type FlowEvent, type GateStatus, type RunLimit, type SimState, type SimValues, type StateEvent, type StepNotice, type StepResult, type TimetableLineReport, type TriggerQueueEntry } from './types'
+import { EPSILON, type FlowEvent, type GateStatus, type RangeExceededNotice, type RunLimit, type SimState, type SimValues, type StateEvent, type StepNotice, type StepResult, type TimetableLineReport, type TriggerQueueEntry } from './types'
 
 // Engine A — the deterministic core. Implements SEMANTICS.md §6 exactly:
 // Phase 1 push (Sources), then Phase 2 pull (Gate / Converter / Drain / End)
@@ -161,6 +161,21 @@ import { EPSILON, type FlowEvent, type GateStatus, type RunLimit, type SimState,
 const nz = (x: number) => (Math.abs(x) < EPSILON ? 0 : x)
 // ── exact fractions (`../model/rational`), for the exact test of a Pool's room
 const RAT0 = fromInt(0)
+// #869 — the top of the range of doubles. The largest double is (2^53 − 1) · 2^971; an exact amount
+// rounds to it up to half its last place above it, and to Infinity from there (its significand is
+// odd, so the tie goes up, as IEEE rounding does)
+const MAX_R: Rat = { num: BigInt(Number.MAX_VALUE), den: 1n }
+const MAX_HALF_UP_R: Rat = { num: BigInt(Number.MAX_VALUE) + (1n << 970n), den: 1n }
+/** #869 — an amount of the step would pass the largest double: a Pool's level (`poolId`), or the
+ *  amount on a line (`edgeId`). `step` refuses the whole step: nothing moves, the step count and
+ *  the values stay as they were, and a `rangeExceeded` notice names where it happened. */
+class RangeExceeded extends Error {
+  readonly at: { poolId?: string; edgeId?: string }
+  constructor(at: { poolId?: string; edgeId?: string }) {
+    super('range exceeded')
+    this.at = at
+  }
+}
 /** What a `pull all` node that asks `demand` in all may be short of and still run
  *  (SEMANTICS-E.md §E11, §E11a): the absolute epsilon where it asks more than that; where its
  *  whole demand is at or under the epsilon, that part of the demand (an absolute 1e-9 there
@@ -243,6 +258,11 @@ export type StepOptions = {
   runTargets?: Readonly<Record<string, number>>
 }
 
+/** One step of the simulation (SEMANTICS.md §6). #869 — a step one of whose amounts would pass
+ *  the largest double is refused whole: the state comes back as it was (the step count, the
+ *  values, the trigger queue), nothing is in the record, and a `rangeExceeded` notice names the
+ *  Pool, or the line where the amount goes into a router. The Play loop stops on it and Monte
+ *  Carlo fails the run on it (`StepReport.notices`). */
 export function step(
   nodes: LoopNode[],
   edges: LoopEdge[],
@@ -250,6 +270,30 @@ export function step(
   seed = 1,
   modelVersion: ModelVersion = 1,
   opts: StepOptions = {},
+): StepResult {
+  try {
+    return stepExact(nodes, edges, prev, seed, modelVersion, opts)
+  } catch (e) {
+    if (!(e instanceof RangeExceeded)) throw e
+    const node = (id: string) => nodes.find((n) => n.id === id)
+    const edge = e.at.edgeId === undefined ? undefined : edges.find((x) => x.id === e.at.edgeId)
+    const notice: RangeExceededNotice = e.at.poolId !== undefined
+      ? { kind: 'rangeExceeded', poolId: e.at.poolId, label: node(e.at.poolId)?.data.label ?? e.at.poolId, line: null }
+      : { kind: 'rangeExceeded', poolId: null, label: '', line: { edgeId: e.at.edgeId ?? '', from: edge ? node(edge.source)?.data.label ?? edge.source : '', to: edge ? node(edge.target)?.data.label ?? edge.target : '' } }
+    return {
+      state: { step: prev.step, values: prev.values, ended: prev.ended, fired: [], triggerQueue: prev.triggerQueue },
+      report: { events: [], activated: [], fired: [], stateEvents: [], diagnostics: [], gates: [], notices: [notice] },
+    }
+  }
+}
+
+function stepExact(
+  nodes: LoopNode[],
+  edges: LoopEdge[],
+  prev: SimState,
+  seed: number,
+  modelVersion: ModelVersion,
+  opts: StepOptions,
 ): StepResult {
   // SEMANTICS.md §6 — "if `ended` was set, the run stops": an ended state is a
   // fixed point of `step`. Nothing is evaluated, nothing moves, the step count
@@ -284,8 +328,12 @@ export function step(
     // choice between that one and the next is exact; so the start need not be the nearest
     const f = nearestDouble(r)
     if (f === f) return f
+    // #869 — at the top of the range there is no next double to compare with (it is Infinity):
+    // the largest double up to half its last place above it, Infinity from there
+    if (cmpR(r, MAX_R) >= 0) return cmpR(r, MAX_HALF_UP_R) < 0 ? Number.MAX_VALUE : Infinity
     let v = nearD(r)
     if (!(v > 0)) return 0
+    if (v > Number.MAX_VALUE) v = Number.MAX_VALUE // a start just under the largest double
     while (v > 0 && cmpR(ratOfDouble(v), r) > 0) v = nextTo(v, -1)
     while (cmpR(ratOfDouble(nextTo(v, 1)), r) <= 0) v = nextTo(v, 1)
     const up = nextTo(v, 1)
@@ -456,6 +504,7 @@ export function step(
   const xDown = (b: bigint): number => {
     if (b <= 0n) return 0
     let v = xNear(b)
+    if (v > Number.MAX_VALUE) v = Number.MAX_VALUE // #869 — past the largest double, it is the largest within (toX reads Infinity as 0)
     while (v > 0 && toX(v) > b) v = nextTo(v, -1)
     return v
   }
@@ -949,8 +998,10 @@ export function step(
   /** the largest double within a fraction that is above 0 (0 otherwise) */
   const downTo = (x: Rat): number => {
     if (cmpR(x, RAT0) <= 0) return 0
+    if (cmpR(x, MAX_R) >= 0) return Number.MAX_VALUE // #869 — no double above it to look at
     let v = nearD(x) // (the loops below find the same double from any double near it)
     if (!(v > 0)) return 0
+    if (v > Number.MAX_VALUE) v = Number.MAX_VALUE
     while (v > 0 && cmpR(ratOfDouble(v), x) > 0) v = nextTo(v, -1)
     while (v > 0 && cmpR(ratOfDouble(nextTo(v, 1)), x) <= 0) v = nextTo(v, 1)
     return v
@@ -962,6 +1013,7 @@ export function step(
     const b = addR(levelR(id), r ?? ratOfDouble(delta))
     lvR.set(id, b)
     working[id] = rnR(b)
+    if (working[id] === Infinity) throw new RangeExceeded({ poolId: id }) // #869 — refused whole, in `step`
   }
   const takeFrom = (poolId: string, amt: number, r?: Rat) => {
     takenR.set(poolId, addR(takenR.get(poolId) ?? RAT0, r ?? ratOfDouble(amt)))
@@ -976,6 +1028,9 @@ export function step(
     // (a double moved as it is, is its own nearest double; and the record keeps the nearest
     // double it worked out, so the report does not work it out again)
     const shown = r === undefined ? amount : rnR(x)
+    // #869 — an amount on a line past the largest double: the step is refused whole (`step`),
+    // naming the Pool it was going into, or the line where it goes into a router
+    if (shown === Infinity) throw new RangeExceeded(isPool(to) ? { poolId: to, edgeId: e.id } : { edgeId: e.id })
     movesR.push({ edgeId: e.id, from, to, amount: x, shown })
     if (!isPool(to) && !isPool(from)) inboxR.set(to, addR(inboxR.get(to) ?? RAT0, x)) // handed from a router to a router (a Pool line goes into the member's own turn)
     if (shown > EPSILON) events.push({ edgeId: e.id, from, to, amount: shown })
@@ -1253,6 +1308,8 @@ export function step(
   }
   const labelTargets = new Set<string>()
   const labelApplied: { e: LoopEdge; delta: number }[] = []
+  const labelStart = new Map<string, number>() // #869 — each target's level before its labels
+  for (const item of pendingPhase0) if (!labelStart.has(item.e.target)) labelStart.set(item.e.target, working[item.e.target] ?? 0)
   for (const item of pendingPhase0) {
     const e = item.e
     const operand = item.token === 'S' ? S[e.source] ?? 0 : item.n
@@ -1266,7 +1323,25 @@ export function step(
   // correction (clamped − unclamped) so it can be reported once, un-attributed.
   const clampAdjByTarget = new Map<string, number>()
   for (const tid of labelTargets) {
-    const unclamped = working[tid] ?? 0
+    let unclamped = working[tid] ?? 0
+    if (!Number.isFinite(unclamped)) {
+      // #869 — the labels added past the largest double in doubles. Work the labels out again
+      // exactly: a capacity under the exact level holds it there; with none, or the exact level
+      // above the largest double, the step is refused whole (`step`)
+      let x = ratOfDouble(labelStart.get(tid) ?? 0)
+      for (const item of pendingPhase0) {
+        if (item.e.target !== tid) continue
+        const operand = ratOfDouble(item.token === 'S' ? S[item.e.source] ?? 0 : item.n)
+        x = item.op === '+' ? addR(x, operand) : item.op === '-' ? subR(x, operand) : operand
+      }
+      const c = cap(byId.get(tid)!)
+      if (Number.isFinite(c) && cmpR(x, ratOfDouble(c)) >= 0) unclamped = Math.min(rnR(x), Number.MAX_VALUE) // the clamp below holds it at `c`; its correction stays finite
+      else if (cmpR(x, RAT0) <= 0) unclamped = 0
+      else {
+        unclamped = rnR(x)
+        if (unclamped === Infinity) throw new RangeExceeded({ poolId: tid })
+      }
+    }
     const clamped = Math.min(cap(byId.get(tid)!), Math.max(0, unclamped))
     working[tid] = clamped
     clampAdjByTarget.set(tid, nz(clamped - unclamped))

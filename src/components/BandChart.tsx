@@ -8,6 +8,7 @@ import { useForcedColors } from '../ui/media'
 import { livePoolColours, paletteColour } from '../ui/poolColours'
 import { usePoolViews } from '../store/viewUnitsStore'
 import { useT } from '../i18n'
+import { isolateAuto } from '../i18n/bidiIsolate'
 
 // P2 band chart — one Pool. Low-opacity p10–p90 area (data, not decoration),
 // a 1.5px p50 Track, a Bead at the last point, and an optional 4-4 dashed mean.
@@ -19,9 +20,11 @@ const PAD = { l: 40, r: 16, t: 12, b: 20 }
 const NICE = [1, 1.2, 1.4, 1.5, 1.6, 1.8, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 10]
 function niceCeil(v: number): number {
   if (v <= 0) return 1
+  // #869 — the top of an axis is a double: near the largest double it tops out there
+  if (!(v < Number.MAX_VALUE)) return Number.MAX_VALUE
   const mag = 10 ** Math.floor(Math.log10(v))
   const n = v / mag
-  return (NICE.find((s) => n <= s + 1e-9) ?? 10) * mag
+  return Math.min((NICE.find((s) => n <= s + 1e-9) ?? 10) * mag, Number.MAX_VALUE)
 }
 
 export function BandChart({ result }: { result: MonteCarloResult }) {
@@ -82,6 +85,8 @@ export function BandChart({ result }: { result: MonteCarloResult }) {
     if (!band) return null
     let peak = 0
     for (const v of band.p90) peak = Math.max(peak, shownNumber(v, poolView))
+    // #869 — past the largest double in the view unit: no band is drawn, the chart says so
+    if (!Number.isFinite(peak)) return { overRange: true as const, w, h, lastP50: band.p50[band.p50.length - 1] ?? 0 }
     const top = niceCeil(peak * 1.1) || 1
     const on = viewIsOn(ids, views)
     const mark = on ? axisMark : chartNumber
@@ -106,6 +111,7 @@ export function BandChart({ result }: { result: MonteCarloResult }) {
 
     const lastS = band.p50.length - 1
     return {
+      overRange: false as const,
       w,
       h,
       top,
@@ -163,6 +169,12 @@ export function BandChart({ result }: { result: MonteCarloResult }) {
       </div>
 
       <div className="band__plot" ref={wrapRef}>
+        {view.overRange ? (
+          // #869 — a band too large to draw in the Pool's view unit is named, not drawn at the top
+          <p className="timeline__over" role="note" data-testid="band-over-range">
+            {t('timeline.outOfRange', { label: isolateAuto(pools.find((p) => p.id === poolId)?.label ?? poolId), unit: isolateAuto(poolView?.unit ?? '') })}
+          </p>
+        ) : (
         <svg className="band__svg" viewBox={`0 0 ${w} ${h}`} width={w} height={h}>
           <line className="band__axis" x1={view.padL} y1={h - PAD.b} x2={w - PAD.r} y2={h - PAD.b} />
           <line className="band__axis" x1={view.padL} y1={PAD.t} x2={view.padL} y2={h - PAD.b} />
@@ -188,6 +200,7 @@ export function BandChart({ result }: { result: MonteCarloResult }) {
           <path className="band__p50" d={view.p50} fill="none" />
           <circle className="band__bead" cx={view.beadX} cy={view.beadY} r="2.6" />
         </svg>
+        )}
       </div>
     </div>
   )

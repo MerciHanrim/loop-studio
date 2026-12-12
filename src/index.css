@@ -5107,6 +5107,16 @@ a.sheet__row {
   flex: none;
   white-space: nowrap;
 }
+/* #869 — a Pool too large to draw in its view unit, named above the plot */
+.timeline__over {
+  margin: 0;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.timeline__over p {
+  margin: 0;
+}
 /* docs/timeline-series-contract.md §5 — ALWAYS ONE ROW. `nowrap` + `min-width: 0`
    + `overflow: hidden` mean the row can never grow the head. The chips of
    EVERY drawn series sit in their own strip (`.timeline__keys`), which takes

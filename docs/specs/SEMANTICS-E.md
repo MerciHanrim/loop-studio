@@ -199,6 +199,14 @@ It matters for a group that fits at its cap and at no smaller number above 0. A 
 
 This rule asks one point, the cap. A group whose numbers that fit include a single point under the cap, where some other margin is met exactly, is not covered by it.
 
+## An amount past the largest double
+
+**E23. A step whose result would pass the largest double is refused whole.** The ledger is exact, but a Pool's level, a move's shown amount and a line's amount are doubles. Where any of them would pass the largest double (`Number.MAX_VALUE`, about 1.8 × 10³⁰⁸), the step is refused whole: the state stays the one before it (the step number, every value, `ended` and the trigger queue), no move or event is recorded, and the report carries one `rangeExceeded` notice. The notice names the Pool, or, where the amount would pass the limit on a line into a router, the line and its two ends. A capped Pool takes what fits under its capacity, as before (§E3); a capacity of the largest double is a cap like any other. A `label` result that would pass the limit is refused the same way, unless the Pool's capacity holds it. A Pool holding exactly the largest double gives it (an `all` line, a 50% line, a Drain), as any other level. Play pauses at a refused step and Step stays at it; a Monte Carlo run that reaches one fails with the run, the step and the cause, and keeps no partial result. (Issue #869; engine revision 26, which no finished step or run changes: a step past the limit threw before.)
+
+An error the engine meets in a step that is not a refusal still stops the run: Play pauses, nothing of the step is committed, and the run bar says the step could not be worked out.
+
+A view unit that makes a shown amount pass the largest double (1e306 m³ in litres) does not draw that Pool on the Timeline or the Monte Carlo band, and the chart says which Pool it left off. The amount is never clamped to the largest double.
+
 ## What does not change
 
 - The order of a step: Phase 0 (state connections), Phase 1 (Sources), Phase 2 (the routers in their order), Phase 2.5, the commit; the snapshot `S`, and that a pull is measured against it and against what earlier nodes took (SEMANTICS.md §2, §10).
@@ -317,3 +325,6 @@ That mend had been tried once and taken out: read off the exact amounts, the ver
 - `src/engine/exactMovesCases.test.ts`, "a plan that fits at one number only, its exact cap": §E22 on E-open 1's graph at nine scales, with `pull all` members, and two controls where a margin is passed at the cap.
 - `src/engine/exactMovesCases.test.ts`, "a planned `pull all` Converter reads what arrived off the record of moves": E-open 2 and 4 as settled, and a real shortfall that still stops.
 - `src/model/engineValues.test.ts`: a rate with a unit under the display threshold moves.
+- `src/engine/largeAmounts.test.ts`: §E23. A Pool of exactly the largest double gives it (a Gate's `all` line, a Drain, a 50% line, a cap of the largest double); every shape past the limit is refused whole with the Pool or the line named; a self-doubling label stops at the step it would pass; a Monte Carlo run that reaches a refusal fails, and one that stays under the limit completes.
+- `src/store/simStore.largeAmounts.test.ts`: §E23 in the store. Play pauses at a refused step with the step, the values and the Timeline unchanged; Step stays at it; an error the engine throws pauses Play, commits nothing and leaves no transition armed, and the next good step or Reset clears it.
+- `src/model/largeAmountsDisplay.test.ts`, `e2e/large-amounts.spec.ts`: an amount past the largest double in a view unit is printed exactly and left off the chart with a note; the page stays.

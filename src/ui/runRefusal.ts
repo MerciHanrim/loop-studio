@@ -18,7 +18,7 @@ import type { FlowFinding } from '../model/flowValue'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { useGraphStore } from '../store/graphStore'
 import { useSimStore } from '../store/simStore'
-import { documentPoolAmounts, flowRefusalText, runNoticeText, runRefusalText, runStreak, timetableNoticeText, timetableRefusalText } from './runMessages'
+import { documentPoolAmounts, flowRefusalText, rangeExceededText, runNoticeText, runRefusalText, runStreak, timetableNoticeText, timetableRefusalText } from './runMessages'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -94,15 +94,20 @@ export function useRunDiagnostics(): string[] {
   const t = useT()
   const engineDiagnostics = useSimStore((s) => s.diagnostics)
   const notices = useSimStore((s) => s.notices)
+  const stepError = useSimStore((s) => s.stepError)
   const movesNotShown = useSimStore((s) => s.smallMoves.moves.length)
   return useMemo(
     () => [
+      // #869 — the engine could not work the step out; the run stopped
+      ...(stepError !== null ? [t('playbar.diag.stepFailed', { detail: isolateAuto(stepError) })] : []),
       ...notices.map((x) =>
         x.kind === 'runHeld' || x.kind === 'runCapped'
           ? runNoticeText(x, runStreak(useSimStore.getState().series, x.group), t, documentPoolAmounts())
           : x.kind === 'timetableEnded' || x.kind === 'timetableUnmet'
             ? timetableNoticeText(x, t)
-            : t(x.kind === 'multiSupplyHeld' ? 'playbar.diag.multiSupplyHeld' : 'playbar.diag.multiSupplyLoss', {
+            : x.kind === 'rangeExceeded'
+              ? rangeExceededText(x, t)
+              : t(x.kind === 'multiSupplyHeld' ? 'playbar.diag.multiSupplyHeld' : 'playbar.diag.multiSupplyLoss', {
                 label: isolateAuto(x.label),
                 amount: x.amount,
               }),
@@ -110,6 +115,6 @@ export function useRunDiagnostics(): string[] {
       ...(movesNotShown > 0 ? [t('playbar.diag.movesNotShown', { n: movesNotShown })] : []),
       ...engineDiagnostics,
     ],
-    [notices, movesNotShown, engineDiagnostics, t],
+    [notices, stepError, movesNotShown, engineDiagnostics, t],
   )
 }
