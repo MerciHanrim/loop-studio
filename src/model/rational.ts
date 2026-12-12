@@ -198,7 +198,7 @@ export function toSignificant15(x: number): number {
 export function displayRational(r: Rational): { text: string; approx: boolean } {
   const exact = terminatingDecimal(r)
   if (exact !== null) return { text: exact, approx: false }
-  return { text: `≈ ${plainDecimal(toSignificant15(toDouble(r)))}`, approx: true }
+  return { text: `≈ ${roundTo15Digits(r)}`, approx: true }
 }
 
 /** a double's shortest decimal written out in plain digits — never the
@@ -221,5 +221,24 @@ export function exactWithin15Digits(r: Rational): string | null {
 /** the rational rounded to 15 significant digits, as a decimal text (through
  *  the nearest double, which is exact at 15 digits for every value here) */
 export function roundTo15Digits(r: Rational): string {
-  return plainDecimal(toSignificant15(toDouble(r)))
+  // (#869: the 15-digit rounding of a double near the largest one can be past it —
+  // 1.7976931348623157e308 rounds to 1.79769313486232e308 — and then it is done without a double)
+  const x = toSignificant15(toDouble(r))
+  if (Number.isFinite(x)) return plainDecimal(x)
+  return roundBeyondDoubles(r)
+}
+
+/** #869 — a rational past the largest double (a large amount shown in a small unit: 1e306 m³ is
+ *  1e309 L) rounded to 15 significant digits without a double, as `toPrecision` rounds (a tie
+ *  goes up), in plain digits. Its integer part has far more than 15 digits, so the rounding is
+ *  of an integer: the digits past the 15th are dropped and the 15th is rounded. */
+function roundBeyondDoubles(r: Rational): string {
+  if (r.num < 0n) return `-${roundBeyondDoubles({ num: -r.num, den: r.den })}`
+  const whole = r.num / r.den
+  const drop = BigInt(Math.max(0, whole.toString().length - MAX_SIGNIFICANT_DIGITS))
+  const unit = 10n ** drop
+  const den = r.den * unit
+  let q = r.num / den
+  if ((r.num - q * den) * 2n >= den) q += 1n
+  return (q * unit).toString()
 }

@@ -1,4 +1,4 @@
-import type { RunGroupReport, RunNotice, TimetableEndedNotice, TimetableUnmetNotice } from '../engine/types'
+import type { RangeExceededNotice, RunGroupReport, RunNotice, TimetableEndedNotice, TimetableUnmetNotice } from '../engine/types'
 import type { MessageKey } from '../i18n'
 import { isolateAuto, isolateLtr } from '../i18n/bidiIsolate'
 import type { FlowFinding } from '../model/flowValue'
@@ -18,6 +18,13 @@ type T = (key: MessageKey, params?: Record<string, string | number>) => string
 export function timetableNoticeText(x: TimetableEndedNotice | TimetableUnmetNotice, t: T): string {
   if (x.kind === 'timetableEnded') return t('playbar.diag.timetableEnded', { label: isolateAuto(x.label) })
   return t('playbar.diag.timetableUnmet', { label: isolateAuto(x.label), amount: x.amount })
+}
+
+/** #869 — a step refused whole because an amount would pass the largest number the engine
+ *  holds: the Pool it would have gone over in, or the line where it went into a router */
+export function rangeExceededText(x: RangeExceededNotice, t: T): string {
+  if (x.line) return t('playbar.diag.rangeExceededLine', { from: isolateAuto(x.line.from), to: isolateAuto(x.line.to) })
+  return t('playbar.diag.rangeExceeded', { label: isolateAuto(x.label) })
 }
 
 /** why a rule refuses the run, named by its stage. One sentence serves every code with

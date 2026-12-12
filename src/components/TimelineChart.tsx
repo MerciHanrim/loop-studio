@@ -49,10 +49,13 @@ const reducedMotion = () =>
 const NICE = [1, 1.2, 1.4, 1.5, 1.6, 1.8, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 10]
 function niceCeil(v: number): number {
   if (v <= 0) return 1
+  // #869 — the top of an axis is a double: a peak near the largest double tops out there (the
+  // round step above it, or the peak times 1.12, would be Infinity and the axis NaN)
+  if (!(v < Number.MAX_VALUE)) return Number.MAX_VALUE
   const mag = 10 ** Math.floor(Math.log10(v))
   const n = v / mag
   const step = NICE.find((s) => n <= s + 1e-9) ?? 10
-  return step * mag
+  return Math.min(step * mag, Number.MAX_VALUE)
 }
 
 function exportRunCsv(pools: { id: string; label: string }[], series: { step: number; values: Record<string, number> }[]) {
@@ -461,11 +464,16 @@ export function TimelineChart() {
     // SEMANTICS-M4.md §M4-8 — one number line: a point's height is the number
     // shown for it, so a tick is true of every series in its own unit
     const heightOf = (id: string, value: number) => shownNumber(value, views.get(id))
+    // #869 — a Pool whose number in its view unit passes the largest double has no height on
+    // this line: it is not drawn, and the chart says so (`overRange`), never drawn at the top
+    const overRange = new Set<string>()
+    for (const pt of series) for (const p of shownPools) if (!Number.isFinite(heightOf(p.id, pt.values[p.id] ?? 0))) overRange.add(p.id)
+    const drawnPools = overRange.size ? shownPools.filter((p) => !overRange.has(p.id)) : shownPools
     let peak = 0
     let maxStep = 1
     for (const pt of series) {
       maxStep = Math.max(maxStep, pt.step)
-      for (const p of shownPools) peak = Math.max(peak, heightOf(p.id, pt.values[p.id] ?? 0))
+      for (const p of drawnPools) peak = Math.max(peak, heightOf(p.id, pt.values[p.id] ?? 0))
     }
     // Rolling X domain: the series holds only the last MAX_SERIES steps, so the
     // axis runs from the EARLIEST retained step, not from 0 — otherwise a
@@ -474,7 +482,7 @@ export function TimelineChart() {
     // numbers are untouched; only the mapping to pixels changes.
     const minStep = series.length ? series[0].step : 0
     const domainSpan = Math.max(1, maxStep - minStep)
-    const top = niceCeil(peak * 1.12)
+    const top = niceCeil(peak * 1.12) // (#869: at most the largest double)
     const poolIds = shownPools.map((p) => p.id)
     const on = viewIsOn(poolIds, views)
     const mark = on ? axisMark : fmt
@@ -521,7 +529,7 @@ export function TimelineChart() {
       }
     })
 
-    const lines = shownPools.map((p) => {
+    const lines = drawnPools.map((p) => {
       const last = series.length ? series[series.length - 1].values[p.id] ?? 0 : 0
       let seg: { d: string; len: number } | null = null
       if (series.length >= 2) {
@@ -610,7 +618,7 @@ export function TimelineChart() {
     })
 
     const guideX = status === 'paused' && maxStep > 0 ? x(stepIndex) : null
-    return { w, h, top, padL, mark, axis: axisUnit(poolIds, views), minStep, maxStep, x, y, lines, regLines, guideX, endLabels: endLabelsOut, endMore }
+    return { w, h, top, padL, mark, axis: axisUnit(poolIds, views), minStep, maxStep, x, y, lines, regLines, guideX, endLabels: endLabelsOut, endMore, overRange: shownPools.filter((p) => overRange.has(p.id)) }
   }, [series, shownPools, shownRegisters, regByStep, status, stepIndex, size, views, padR])
 
   const rm = reducedMotion()
@@ -836,6 +844,14 @@ export function TimelineChart() {
           {showDistribution ? <DistributionPanel /> : null}
 
           <TabPanelWrap on={tabbed} id={`${tabsId}-panel-stock`} labelledBy={`${tabsId}-tab-stock`} hidden={onStrips}>
+          {/* #869 — a Pool too large to draw in its view unit is named, not drawn at the top */}
+          {!showDistribution && view.overRange.length > 0 ? (
+            <div className="timeline__over" role="note" data-testid="timeline-over-range">
+              {view.overRange.map((p) => (
+                <p key={p.id}>{t('timeline.outOfRange', { label: isolateAuto(p.label), unit: isolateAuto(views.get(p.id)?.unit ?? '') })}</p>
+              ))}
+            </div>
+          ) : null}
           <div
             className="timeline__plot"
             ref={plotRef}

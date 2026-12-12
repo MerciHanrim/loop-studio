@@ -6,7 +6,7 @@ import { useT } from '../i18n'
 import { isolateAuto, isolateLtr } from '../i18n/bidiIsolate'
 import { resolveKinds } from '../model/kinds'
 import { hasTableMeaning } from '../model/modelVersion'
-import { exactDouble, plainDecimal, toDouble, toSignificant15 } from '../model/rational'
+import { exactDouble, roundTo15Digits, toDouble } from '../model/rational'
 import { meaningOf, stepRates, timetableLines, timetablePolyline, timetableRateAt, timetableRateFactor, type Timetable } from '../model/timetable'
 import { stepSeconds, TIME_UNIT_SECONDS } from '../model/units'
 import { endWordCentres, WORD_GAP } from '../ui/stripEndLabels'
@@ -31,10 +31,12 @@ function niceTop(v: number): number {
   if (v <= 0) return 1
   const mag = 10 ** Math.floor(Math.log10(v))
   const n = v / mag
-  return ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((s) => n <= s + 1e-9) ?? 10) * mag
+  // (#869: the top of an axis is a double — a rate near the largest double tops out there)
+  return Math.min(([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((s) => n <= s + 1e-9) ?? 10) * mag, Number.MAX_VALUE)
 }
 
-const shown = (x: number) => plainDecimal(toSignificant15(x))
+/** 15 significant digits in plain digits (#869: near the largest double too) */
+const shown = (x: number) => roundTo15Digits(exactDouble(x))
 
 // which tables get a strip: `useReadTables` (./useReadTables, #712)
 

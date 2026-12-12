@@ -249,7 +249,12 @@ export function simulateRun(
   let endedAt = -1
   for (let t = 1; t <= config.steps; t++) {
     if (!ended) {
-      st = step(nodes, edges, st, seed, config.modelVersion ?? 1, { kinds: config.kinds, time: config.time, timetables: config.timetables }).state
+      const r = step(nodes, edges, st, seed, config.modelVersion ?? 1, { kinds: config.kinds, time: config.time, timetables: config.timetables })
+      // #869 — a step refused whole (an amount past the largest double) fails the run: carrying
+      // its values forward would make an incomplete run read as a finished one
+      const over = r.report.notices.find((x) => x.kind === 'rangeExceeded')
+      if (over) throw new Error(`run ${run + 1}, step ${t}: ${over.line ? `the amount from ${over.line.from} to ${over.line.to}` : over.label} would pass the largest number a run can hold`)
+      st = r.state
       if (st.ended) {
         ended = true
         endedAt = st.step // a `stop` table ends the run before step `t`

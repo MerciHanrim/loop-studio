@@ -5,7 +5,7 @@
 // is presentation of an engine value in the base unit.
 import type { ResourceKindDecl } from './kinds'
 import type { LoopNode } from './types'
-import { div, equals, exactDouble, parseDecimal, plainDecimal, toDouble, toSignificant15, MAX_SIGNIFICANT_DIGITS } from './rational'
+import { div, equals, exactDouble, parseDecimal, plainDecimal, roundTo15Digits, toDouble, MAX_SIGNIFICANT_DIGITS } from './rational'
 import { isPlainNumber } from '../engine/flow'
 import { authoredText, fieldUnitOptions, fieldUnitText, poolKindName, reexpress, reexpressField, resolveFieldUnit, TIME_UNITS, unitRatio, UNIT_SEPARATOR, type DocTime, type FieldRole, type FieldUnit } from './units'
 
@@ -62,7 +62,7 @@ export const chartNumber = (n: number): string => (Number.isInteger(n) ? String(
 
 /** an axis mark in a view unit: a round mark, not an engine value, so it carries
  *  no `≈`; plain digits, and no float residue (`0.30000000000000004`) */
-export const axisMark = (n: number): string => plainDecimal(toSignificant15(n))
+export const axisMark = (n: number): string => roundTo15Digits(exactDouble(n)) // (#869: at the largest double too)
 
 const withUnit = (text: string, unit: string | undefined): string => (unit ? `${text} ${unit}` : text)
 
@@ -75,7 +75,10 @@ function compact(value: number, fu: FieldUnit): string {
   const r = div(exactDouble(value), unitRatio(fu, undefined))
   const x = toDouble(r)
   const whole = String(Math.trunc(Math.abs(x))).length
-  const shown = plainDecimal(Number(x.toPrecision(Math.min(MAX_SIGNIFICANT_DIGITS, Math.max(COMPACT_DIGITS, whole)))))
+  const rounded = Number(x.toPrecision(Math.min(MAX_SIGNIFICANT_DIGITS, Math.max(COMPACT_DIGITS, whole))))
+  // #869 — past the largest double in this unit (or rounded past it): its integer part alone is
+  // over 15 digits, so the chip shows the 15-digit rounding, worked out without a double
+  const shown = Number.isFinite(rounded) ? plainDecimal(rounded) : roundTo15Digits(r)
   return equals(parseDecimal(shown) ?? r, r) ? shown : `≈ ${shown}`
 }
 

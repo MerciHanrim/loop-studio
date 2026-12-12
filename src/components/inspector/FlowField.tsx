@@ -4,7 +4,7 @@ import { useId } from 'react'
 import { parseFlow } from '../../engine'
 import { resolveKinds } from '../../model/kinds'
 import { hasTableMeaning, hasTimetables } from '../../model/modelVersion'
-import { plainDecimal, toSignificant15 } from '../../model/rational'
+import { exactDouble, roundTo15Digits } from '../../model/rational'
 import { firstUncoveredStep, meaningOf, timetableRef } from '../../model/timetable'
 import { useGraphStore } from '../../store/graphStore'
 import { useSimStore } from '../../store/simStore'
@@ -170,7 +170,7 @@ function TimetableNote({ flow }: { flow: string }) {
   const first = time ? firstUncoveredStep(table, time) : null
   const lastStep = first === null ? null : first - 1
   const available = hasTableMeaning(modelVersion) && meaningOf(table) === 'available'
-  const amount = (x: number) => plainDecimal(toSignificant15(x))
+  const amount = (x: number) => roundTo15Digits(exactDouble(x)) // (#869: near the largest double too)
   return (
     <span className="inspector__notes">
       {refusal && <span className="inspector__note inspector__note--warn">{timetableRefusalText(refusal, timetables, t)}</span>}
