@@ -218,15 +218,25 @@ describe('#874 — an unchanged re-export and its bytes', () => {
 })
 
 describe('#874 — proposals', () => {
-  /** r0 holds Pools A, B; the proposal renames A, made with `made` settings */
-  async function proposalMadeWith(made: S): Promise<string> {
+  /** r0 holds Pools A, B; the proposal renames A, made with `made` settings.
+   *  `keys` rewrites its settings keys (`undefined` drops one); a
+   *  `recommendedRunConfig` is content, so the proposal's digest covers it. */
+  async function proposalMadeWith(made: S, keys?: { runSettings?: unknown; recommendedRunConfig?: Record<string, unknown> }): Promise<string> {
     exportRevision()
     setSession(made)
     const pf = JSON.parse(makeProposal())
     pf.nodes[0].data.label = 'Proposed'
-    pf.project.contentDigest = digestOfCanonical(canonicalContent({ nodes: pf.nodes, edges: pf.edges }))
+    if (keys) {
+      if ('runSettings' in keys && keys.runSettings !== undefined) pf.runSettings = keys.runSettings
+      else delete pf.runSettings
+      if (keys.recommendedRunConfig) pf.recommendedRunConfig = keys.recommendedRunConfig
+    }
+    pf.project.contentDigest = digestOfCanonical(
+      canonicalContent({ nodes: pf.nodes, edges: pf.edges, ...(pf.recommendedRunConfig ? { recommendedRunConfig: pf.recommendedRunConfig } : {}) } as never),
+    )
     return JSON.stringify(pf, null, 2)
   }
+  const RRC = { baseSeed: 3, runs: 11, steps: 22, tracked: [] as string[], timelineSeries: 'all', canvasLocked: true }
 
   it('the Review and an Apply keep the session settings', async () => {
     const prop = await proposalMadeWith(MINE)
@@ -247,11 +257,65 @@ describe('#874 — proposals', () => {
     expect(G().past).toHaveLength(0)
   })
 
-  it('"Open as a document" of a proposal without the key: unlocked, settings left as they were', async () => {
-    const prop = withKey(await proposalMadeWith(MINE), 'runSettings', undefined)
+  // the same rule as a file open (`appliedRunSettings`) — Lumi's three cases
+  it('"Open as a document", only `recommendedRunConfig`: it applies, as a file open would', async () => {
+    const prop = await proposalMadeWith(MINE, { recommendedRunConfig: RRC })
+    expect('runSettings' in JSON.parse(prop)).toBe(false)
+    setSession({ ...OTHER, series: [B] })
+    openPendingProposalAsDocument(await route(prop))
+    expect(session()).toEqual({ baseSeed: 3, runs: 11, steps: 22, tracked: [], locked: true, series: 'all' })
+  })
+
+  it('"Open as a document", both keys with `runSettings` {}: {} wins — Monte Carlo config kept, unlocked, automatic series', async () => {
+    const prop = await proposalMadeWith(MINE, { runSettings: {}, recommendedRunConfig: RRC })
     const before: S = { ...OTHER, series: [B] }
     setSession(before)
     openPendingProposalAsDocument(await route(prop))
-    expect(session()).toEqual(before)
+    expect(session()).toEqual({ ...before, locked: false, series: 'auto' })
+  })
+
+  it('"Open as a document", neither key: Monte Carlo config kept, the lock and the series to their defaults', async () => {
+    const prop = await proposalMadeWith(MINE, {})
+    const f = JSON.parse(prop)
+    expect('runSettings' in f || 'recommendedRunConfig' in f).toBe(false)
+    const before: S = { ...OTHER, locked: true, series: [B] }
+    setSession(before)
+    openPendingProposalAsDocument(await route(prop))
+    expect(session()).toEqual({ ...before, locked: false, series: 'auto' })
+  })
+
+  it('a revision file and "Open as a document" apply the same settings for the same keys', async () => {
+    const cases: Array<{ runSettings?: unknown; recommendedRunConfig?: Record<string, unknown> }> = [
+      { recommendedRunConfig: RRC },
+      { runSettings: {}, recommendedRunConfig: RRC },
+      {},
+      { runSettings: { steps: 120, canvasLocked: true }, recommendedRunConfig: RRC },
+    ]
+    for (const keys of cases) {
+      // the proposal file opened as a document
+      useUiStore.getState().setCanvasLocked(false)
+      G().newGraph()
+      G().addNodeAt('pool', { x: 0, y: 0 })
+      G().addNodeAt('pool', { x: 200, y: 0 })
+      useProjectStore.setState({ open: null, dirty: false, activePlanId: null })
+      const prop = await proposalMadeWith(MINE, keys)
+      setSession({ ...OTHER, series: [B] })
+      openPendingProposalAsDocument(await route(prop))
+      const viaProposal = session()
+      // a revision file with the same keys, opened from the same session
+      const f = JSON.parse(exportRevision())
+      delete f.runSettings
+      if (keys.runSettings !== undefined) f.runSettings = keys.runSettings
+      if (keys.recommendedRunConfig) {
+        f.recommendedRunConfig = keys.recommendedRunConfig
+        f.project.contentDigest = digestOfCanonical(canonicalContent({ nodes: f.nodes, edges: f.edges, recommendedRunConfig: keys.recommendedRunConfig } as never))
+      }
+      useUiStore.getState().setCanvasLocked(false)
+      G().newGraph()
+      useProjectStore.setState({ open: null, dirty: false, activePlanId: null })
+      setSession({ ...OTHER, series: [B] })
+      await routeImport(JSON.stringify(f))
+      expect(session(), JSON.stringify(keys)).toEqual(viaProposal)
+    }
   })
 })

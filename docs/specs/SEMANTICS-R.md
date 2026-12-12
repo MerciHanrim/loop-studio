@@ -165,11 +165,13 @@ changes the identity of the content.
   Monte Carlo field keeps the session's value, the series is automatic, the
   canvas unlocked. **Never applied by the Review or an Apply** (§R7.2): they
   keep the session's settings.
-- **Which settings an open applies.** `runSettings` when it is a plain object,
-  even `{}`, and then it alone. When it is absent or any other form (null, an
-  array, a string), the file's `recommendedRunConfig` is applied as before; with
-  neither, the Monte Carlo config stays as it was, the series is automatic and
-  the canvas unlocked. The two are never merged.
+- **Which settings an open applies** — one rule for a revision file and for
+  "Open as a document" alike, so the same file applies the same settings by
+  either path: `runSettings` when it is a plain object, even `{}`, and then it
+  alone. When it is absent or any other form (null, an array, a string), the
+  file's `recommendedRunConfig` is applied as before; with neither, the Monte
+  Carlo config stays as it was, the series is automatic and the canvas
+  unlocked. The two are never merged.
 - **`recommendedRunConfig` in a Project file keeps its own, older role.** No
   build writes it there. When a file carries it, it is read as before this
   change: inside the projection and so inside `contentDigest` (§R4.2), and

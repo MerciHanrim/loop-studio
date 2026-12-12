@@ -763,8 +763,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       // §R10.5 — one atomic swap: load the proposed graph, then adopt a
       // `proposal` header that PINS the original base for §R6 re-export.
       // #334 — another document: the history starts empty (Undo never returns
-      // to the previous document). #874 — it takes the lock of the proposal's
-      // `runSettings` (the caller reads them), unlocked when it has none.
+      // to the previous document). #874 — it takes the lock of the settings the
+      // caller applies (`appliedRunSettings` of the proposal), unlocked when none.
       // LGR Slice 5 — adopt the proposal's saved frames too (`[]` when it has
       // none ⇒ a clean replace); part of the same one `loadDoc`.
       // §M2-1 — the proposal's OWN model-semantics version is preserved (a v2
