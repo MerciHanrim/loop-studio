@@ -125,6 +125,16 @@ plain / Workspace / Project files apart by which keys are present — no schema
 bump, no `version` collision. **A Project file is a valid Workspace file is a
 valid Graph file** (R-INV-1).
 
+**Composing a `lineage` (#873).** Every lineage the app composes anew (a
+`Project revision` on the dirty path §R2.2, a proposal §R6, an Apply §R7.1)
+is the new parent first, then the older lineage in its own order with any id
+already listed dropped (the first kept), and only then cut to `LINEAGE_MAX`.
+So a lineage the app composes never repeats an id, and a repeat never pushes a
+real ancestor out. A lineage that is only read (a file's, the autosaved
+header's) is kept as written, and an unchanged re-export writes it again as it
+is (§R2.2). A repeat that an older writer put there goes the next time a
+lineage is composed from it.
+
 ---
 
 ## R2. Revision immutability & the dirty flag
@@ -183,7 +193,8 @@ prior step succeeded**:
   same revision, and the session and its autosaved header keep it.
 - **Session was dirty** → mint **one** new `revisionId` (§R11); `parentId` =
   the pre-export baseline `revisionId`; `role: "revision"`; `lineage` =
-  `[parentId, ...oldLineage].slice(0, LINEAGE_MAX)`; write the file; **then
+  `parentId` followed by `oldLineage`, composed as in §R1 (no id repeated,
+  then the `LINEAGE_MAX` cut); write the file; **then
   update the session baseline in one step** to
   `{ revisionId: <new>, parentId, baselineDigest = fullContentDigest(current
   graph), lineage, meta }`. `dirty` is now `false`. The new revision is made
@@ -476,6 +487,12 @@ Editing a proposal in-app: it behaves like an open revision (its own
 `baselineDigest` is of the proposed content) but its `role` / `base` are
 preserved on the next `Make a proposal` export.
 
+`project.lineage` of a proposal is its base's `revisionId`, then the open
+lineage, composed as in §R1. A proposal opened as a document already carries
+a lineage that starts with that same base, so the base is written once: a
+proposal re-exported from an opened proposal has the same lineage as the one
+it came from, the base followed by the base's ancestors (#873).
+
 ---
 
 ## R7. Apply — the result is always a NEW local revision
@@ -498,7 +515,8 @@ confirmation — the user's hunk selection is the consent.
 - `appliedProposal` = `{ proposalId: proposal.project.revisionId, baseId:
   proposal.project.base.revisionId, baseDigest:
   proposal.project.base.contentDigest }` — provenance only;
-- `lineage` rebuilt from the target;
+- `lineage` rebuilt from the target: its `revisionId`, then its lineage,
+  composed as in §R1;
 - `meta.author` = the **applier's** device-local author (the proposal's author
   is preserved **only** inside `appliedProposal` provenance and the Review view;
   it is **not** promoted to the verified author of the result);

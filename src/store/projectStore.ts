@@ -6,7 +6,7 @@ import {
   AUTHOR_NAME_MAX_BYTES,
   AUTHOR_NOTE_MAX_BYTES,
   HEX64,
-  LINEAGE_MAX,
+  extendLineage,
   buildSelectiveApply,
   canonicalContent,
   canonicalJson,
@@ -1039,7 +1039,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         revisionId: mkId('rev'),
         parentId: preHeader.revisionId,
         role: 'revision',
-        lineage: [preHeader.revisionId, ...preHeader.lineage].slice(0, LINEAGE_MAX),
+        lineage: extendLineage(preHeader.revisionId, preHeader.lineage), // #873
         meta,
         baselineDigest: postGraphDigest,
         appliedProposal: {
