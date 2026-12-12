@@ -99,10 +99,11 @@ describe('loop-workspace/2 — reading the revision (§W2-2)', () => {
     expect(useMcStore.getState()).toMatchObject({ status: 'done', stale: false, resultEngineRevision: ENGINE_REVISION })
   })
 
-  // #856 moved the revision to 24 (a flow the engine cannot read refuses the run) and #895 to 25 (a flow that
-  // reads a negative Parameter refuses it too); a result saved by either earlier revision is attached stale
-  it.each([23, 24])('#856 / #895: a result saved by revision %i is attached stale by revision 25 with one notice', async (saved) => {
-    expect(ENGINE_REVISION).toBe(25)
+  // #856 moved the revision to 24 (a flow the engine cannot read refuses the run), #895 to 25 (a flow that
+  // reads a negative Parameter refuses it too) and #868 to 26 (a room-held Source line moves the exact room;
+  // a Pool is read exactly down to the smallest double); a result saved by any earlier revision is attached stale
+  it.each([23, 24, 25])('#856 / #895 / #868: a result saved by revision %i is attached stale by revision 26 with one notice', async (saved) => {
+    expect(ENGINE_REVISION).toBe(26)
     const poolId = buildGraph()
     const digest = await semanticDigest(graph())
     const out = await importFile(file(poolId, { result: fakeResult(poolId), resultGraphDigest: digest, engineRevision: saved }))

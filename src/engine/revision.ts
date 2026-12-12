@@ -160,4 +160,10 @@
 //                       Parameter holding a negative value refuses the step the same way
 //                       (it ran as 1, SEMANTICS-M2.md §M2-3.1). A Parameter may still hold a
 //                       negative value, and every document without such a line runs as before
-export const ENGINE_REVISION = 25
+//   26                  issue #868 — a Source line held by a capped Pool's room moves exactly
+//                       the room, so the Pool is exactly full (it moved the largest double
+//                       under the room, and a Converter could fire on the sliver left); and
+//                       what a Pool holds is read exactly down to the smallest double (on a
+//                       grid of 2^-160, a Drain left the bits of an amount under about 2^-107,
+//                       and an amount under 2^-160 moved on no line). No bundled example changes
+export const ENGINE_REVISION = 26

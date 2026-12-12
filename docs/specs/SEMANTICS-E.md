@@ -60,6 +60,8 @@ There is no exception since engine revision 19 (§E21). Until then the lower hol
 
 **E7. No move is dropped for its size.** An amount above 0 that the rules of the step give a line is moved, is in the record, and changes the levels of the Pools at its ends, however small it is. This holds for every kind of line: from a Pool into a Gate, a Converter, a Drain or an End; from a Source into a Pool; between routers; from a router into a Pool; and for the amount a timetable gives a line in a step.
 
+It also holds for what a Pool holds, down to the smallest double (`5e-324`). The engine reads a Pool's level and what it can give exactly on a grid of `2^-1074`, so every double is exact on it. Until `ENGINE_REVISION` 26 the grid was `2^-160`: a Drain, an End or a Converter left the bits of an amount under about `2^-107` in its Pool, and an amount under `2^-160` moved on no line (issue #868).
+
 **E8. An amount a plan is to move is not made 0 for being at or under `1e-9`.** The searches of a plan pull what a source Gate still needs while that is above 0.
 
 **E9. A node has fired where what it actually moved in the step is above 0.** The display threshold has no part in it: a node whose every move is at or under `1e-9`, and which therefore has no event, has fired.
