@@ -10,7 +10,8 @@
 // The topological pass is an iterative Kahn sort, so an arbitrarily long
 // acyclic Register chain never recurses. The (normally tiny) set of Registers
 // that fail to sort (those on / downstream of a cycle) is classified with an
-// explicit-stack DFS — no recursion, no depth limit, exact at any size.
+// explicit-stack strongly-connected-components pass (Tarjan) — no recursion,
+// no depth limit, exact at any size and independent of declaration order.
 
 import { type ExprNode, evaluate, parse, refsOf } from '../expr'
 
@@ -154,7 +155,7 @@ export function evaluateRegisters(view: RegisterSnapshotView): Map<string, Regis
   }
 
   // 4. whatever is left is on, or downstream of, a cycle. Classify it with an
-  //    explicit-stack DFS over just this sub-graph (no recursion, no depth cap).
+  //    explicit-stack SCC pass over just this sub-graph (no recursion, no depth cap).
   const unresolved = ids.filter((id) => !result.has(id))
   if (unresolved.length > 0) {
     const onCycle = cycleMembers(unresolved, deps)
@@ -171,43 +172,60 @@ export function evaluateRegisters(view: RegisterSnapshotView): Map<string, Regis
 }
 
 /**
- * Return the ids in `nodes` that lie on a dependency cycle (a non-trivial SCC,
- * or a self-loop), via an explicit-stack colour DFS. No depth limit and no
- * approximation — the classification is exact for a dependency graph of any
- * size (§M3.4: `M_REG_CYCLE` vs `M_REG_DEPENDS_ON_INVALID`).
+ * Return the ids in `nodes` that lie on a dependency cycle between two or more
+ * Registers: every member of a strongly connected component of size ≥ 2
+ * (Tarjan, with explicit stacks — no recursion, no depth limit). `deps` holds
+ * no self-reference; the caller adds self-referential Registers itself. Exact
+ * for a graph of any size and independent of declaration order (§M3.4:
+ * `M_REG_CYCLE` vs `M_REG_DEPENDS_ON_INVALID`). #875 — the colour DFS this
+ * replaces skipped an edge to an already finished node of the same component,
+ * so a cycle member reached that way was reported as depends-on-invalid.
  */
 function cycleMembers(nodes: string[], deps: Map<string, string[]>): Set<string> {
   const set = new Set(nodes)
   const onCycle = new Set<string>()
-  // colour: 0 = unseen, 1 = on the current DFS path, 2 = done
-  const colour = new Map<string, number>()
-  for (const n of nodes) colour.set(n, 0)
+  const index = new Map<string, number>() // visit order
+  const low = new Map<string, number>() // lowest visit order reachable inside the open component
+  const open: string[] = [] // Tarjan's component stack
+  const isOpen = new Set<string>()
+  let next = 0
 
   for (const root of nodes) {
-    if (colour.get(root) !== 0) continue
-    // explicit stack of { node, iterator index into its deps }
-    const stack: { id: string; i: number }[] = [{ id: root, i: 0 }]
-    colour.set(root, 1)
-    while (stack.length > 0) {
-      const frame = stack[stack.length - 1]
-      const edges = (deps.get(frame.id) ?? []).filter((d) => set.has(d))
-      if (frame.i < edges.length) {
-        const w = edges[frame.i++]
-        const c = colour.get(w) ?? 2
-        if (c === 1) {
-          // back-edge → every node from `w` up the stack is on the cycle
-          let mark = false
-          for (const f of stack) {
-            if (f.id === w) mark = true
-            if (mark) onCycle.add(f.id)
-          }
-        } else if (c === 0) {
-          colour.set(w, 1)
-          stack.push({ id: w, i: 0 })
-        }
-      } else {
-        colour.set(frame.id, 2)
-        stack.pop()
+    if (index.has(root)) continue
+    // explicit call stack of { node, its in-set deps, iterator index }
+    const work: { id: string; edges: string[]; i: number }[] = []
+    const visit = (id: string) => {
+      index.set(id, next)
+      low.set(id, next)
+      next++
+      open.push(id)
+      isOpen.add(id)
+      work.push({ id, edges: (deps.get(id) ?? []).filter((d) => set.has(d)), i: 0 })
+    }
+    visit(root)
+    while (work.length > 0) {
+      const frame = work[work.length - 1]
+      if (frame.i < frame.edges.length) {
+        const w = frame.edges[frame.i++]
+        if (!index.has(w)) visit(w)
+        else if (isOpen.has(w)) low.set(frame.id, Math.min(low.get(frame.id)!, index.get(w)!))
+        continue
+      }
+      work.pop()
+      if (work.length > 0) {
+        const parent = work[work.length - 1].id
+        low.set(parent, Math.min(low.get(parent)!, low.get(frame.id)!))
+      }
+      if (low.get(frame.id) === index.get(frame.id)) {
+        // `frame.id` roots a component: everything above it on `open`
+        const members: string[] = []
+        let w: string
+        do {
+          w = open.pop()!
+          isOpen.delete(w)
+          members.push(w)
+        } while (w !== frame.id)
+        if (members.length > 1) for (const m of members) onCycle.add(m)
       }
     }
   }
