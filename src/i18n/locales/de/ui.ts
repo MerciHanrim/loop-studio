@@ -472,6 +472,7 @@ const ui = {
     'Das Dokument hat sich seit Ihrer Bestätigung geändert — prüfen Sie die Änderung und wenden Sie erneut an.',
   'review.err.targetMovedList':
     'Das Dokument hat sich während Ihrer Auswahl geändert — die Liste unten ist aktualisiert. Prüfen Sie sie und wenden Sie erneut an.',
+  'review.class.alreadyHeld': 'Ihr geöffneter Stand enthält den Inhalt dieses Vorschlags bereits, deshalb würde das Anwenden nichts ändern.',
   'review.err.noEffect': 'Diese Auswahl ändert nichts — es gibt nichts anzuwenden.',
   'review.err.generic': 'Anwenden nicht möglich ({reason}).',
   'review.fail.wrongProject': 'Dieser Vorschlag gehört zu einem anderen Projekt.',

@@ -436,6 +436,7 @@ const ui = {
   'review.confirm.unknown': 'This proposal was made from an earlier revision, and their relationship can\'t be determined from the files. Applying the whole proposal replaces your graph with its version — your changes since then are lost. Undo reverts it.',
   'review.err.targetMoved': 'The document changed since you confirmed — review the change and apply again.',
   'review.err.targetMovedList': 'The document changed while you were choosing — the list below is updated. Review and apply again.',
+  'review.class.alreadyHeld': 'Your open revision already holds this proposal\'s content, so applying it would change nothing.',
   'review.err.noEffect': 'Those choices don\'t change anything — nothing to apply.',
   'review.err.needsTables': 'Some Parameters you chose need the imported tables {names}, which you have not taken. Take the imported tables as well, or leave those Parameters.',
   'review.err.generic': 'Could not apply ({reason}).',

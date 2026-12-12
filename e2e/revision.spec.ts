@@ -16,6 +16,18 @@ import { openFileSubmenu, pickTemplate } from './support/workbenchMenus'
 
 const textOf = async (dl: Download): Promise<string> => readFileSync((await dl.path())!, 'utf8')
 
+/** #872 — a proposal file with its first node renamed and its digest kept honest
+ *  (dev source module, as `editedProposal` below): a proposal that changes
+ *  something. One identical to its base changes nothing, so its Apply is refused. */
+const renamedProposal = (page: Page, text: string): Promise<string> =>
+  page.evaluate(async (t) => {
+    const M = await import('/src/model/revision.ts')
+    const f = JSON.parse(t)
+    f.nodes[0].data.label = `${f.nodes[0].data.label ?? ''} (proposed)`
+    f.project.contentDigest = M.digestOfCanonical(M.canonicalContent({ nodes: f.nodes, edges: f.edges }))
+    return JSON.stringify(f)
+  }, text)
+
 // docs/workbench.md §WB2.2 — the export formats are the rows of File ▸
 // Export; `openFileMenu` opens File and that submenu, a no-op once they are
 // open.
@@ -320,7 +332,7 @@ test.describe('loop-revision/1 — Slice 1C', () => {
     await exportVia(page, /Project revision/)
     const r0 = (await snap(page)).open!.revisionId
     const prop = await exportVia(page, /Make a proposal/)
-    const proposalText = await textOf(prop!)
+    const proposalText = await renamedProposal(page, await textOf(prop!))
     const proposalId = JSON.parse(proposalText).project.revisionId
 
     const before = await snap(page)
@@ -348,7 +360,7 @@ test.describe('loop-revision/1 — Slice 1C', () => {
 
   test('#832: the Apply revision exported unchanged carries its provenance; the session keeps it through a reload, and opening the file brings it', async ({ page }) => {
     await exportVia(page, /Project revision/)
-    const proposalText = await textOf((await exportVia(page, /Make a proposal/))!)
+    const proposalText = await renamedProposal(page, await textOf((await exportVia(page, /Make a proposal/))!))
     await setFile(page, 'p.json', proposalText)
     await page.locator('.review__actions button', { hasText: 'Apply proposal' }).click()
     await expect(page.locator('.review')).toBeHidden()
@@ -456,7 +468,7 @@ test.describe('loop-revision/1 — Slice 1C', () => {
   }) => {
     await exportVia(page, /Project revision/)
     const prop = await exportVia(page, /Make a proposal/)
-    const proposalText = await textOf(prop!)
+    const proposalText = await renamedProposal(page, await textOf(prop!))
 
     await setFile(page, 'p.json', proposalText)
     await expect(page.locator('.review')).toContainText('exactly the base') // exact at open time
@@ -1443,7 +1455,8 @@ test.describe('#827 — the canvas state stays out of a revision file and out of
   test('a proposal written before the fix is reviewed and applied, and nothing is selected after the Apply', async ({ page }) => {
     await setFile(page, 'revision.json', REVISION)
     await expectOpenedWithNothingSelected(page)
-    await setFile(page, 'proposal.json', PROPOSAL)
+    // renamed (#872): the file as written is its base, so its Apply would change nothing
+    await setFile(page, 'proposal.json', await renamedProposal(page, PROPOSAL))
     await expect(page.locator('.review')).toBeVisible()
     await expect(page.locator('.review')).toContainText('exactly the base')
     expect((await canvas(page)).selected).toEqual(NOTHING_SELECTED)

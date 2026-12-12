@@ -19,6 +19,11 @@ export type ReviewTarget = {
   modelVersion: ModelSemanticsVersion
   content: CanonicalContent | null
   error: unknown
+  /** #872 — the open document's own saved frames and data-import records: a
+   *  whole-proposal Apply keeps them when the proposal carries none, so the
+   *  "already holds this content" check needs them as they are */
+  frames: readonly SavedFrame[]
+  dataImports: readonly ImportSourceTable[]
 }
 
 /** the open document's revision content, as `revisionIO` / `projectStore` read it from the stores */
@@ -36,9 +41,10 @@ export type TargetDoc = {
 
 export function reviewTargetOf(open: OpenProject | null, doc: TargetDoc): ReviewTarget {
   const { modelVersion, ...rest } = doc
+  const own = { frames: doc.frames, dataImports: doc.dataImports }
   try {
-    return { open, modelVersion, content: canonicalContent(rest, { modelVersion }), error: null }
+    return { open, modelVersion, content: canonicalContent(rest, { modelVersion }), error: null, ...own }
   } catch (e) {
-    return { open, modelVersion, content: null, error: e }
+    return { open, modelVersion, content: null, error: e, ...own }
   }
 }

@@ -431,6 +431,7 @@ const ui = {
   'review.confirm.unknown': 'Đề xuất này được tạo từ một bản cũ hơn, và không thể xác định quan hệ giữa hai bên từ các tệp. Áp dụng toàn bộ đề xuất sẽ thay đồ thị của bạn bằng phiên bản của nó — các thay đổi từ đó tới nay sẽ mất. Hoàn tác sẽ đảo ngược lại.',
   'review.err.targetMoved': 'Tài liệu đã thay đổi kể từ lúc xác nhận — hãy xem lại thay đổi rồi áp dụng lần nữa.',
   'review.err.targetMovedList': 'Tài liệu đã thay đổi trong lúc đang chọn — danh sách bên dưới đã được cập nhật. Hãy xem lại rồi áp dụng lần nữa.',
+  'review.class.alreadyHeld': 'Bản đang mở đã chứa nội dung của đề xuất này, nên áp dụng sẽ không thay đổi gì.',
   'review.err.noEffect': 'Những lựa chọn đó không thay đổi gì — không có gì để áp dụng.',
   'review.err.generic': 'Không áp dụng được ({reason}).',
   'review.fail.wrongProject': 'Đề xuất này dành cho một dự án khác.',

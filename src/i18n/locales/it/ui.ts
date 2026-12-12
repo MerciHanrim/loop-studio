@@ -445,6 +445,7 @@ const ui = {
   'review.confirm.unknown': 'Questa proposta è stata creata da una revisione precedente e la loro relazione non è ricostruibile dai file. Applicarla per intero sostituisce il tuo grafo con la sua versione — le modifiche fatte da allora vanno perse. Annulla riporta indietro.',
   'review.err.targetMoved': 'Il documento è cambiato dopo la tua conferma — esamina la modifica e applica di nuovo.',
   'review.err.targetMovedList': 'Il documento è cambiato mentre sceglievi — l’elenco qui sotto è aggiornato. Esaminalo e applica di nuovo.',
+  'review.class.alreadyHeld': 'La revisione che hai aperta contiene già il contenuto di questa proposta, quindi applicarla non cambierebbe nulla.',
   'review.err.noEffect': 'Quelle scelte non cambiano nulla — non c’è niente da applicare.',
   'review.err.generic': 'Impossibile applicare ({reason}).',
   'review.fail.wrongProject': 'Questa proposta riguarda un altro progetto.',

@@ -431,6 +431,7 @@ const ui = {
   'review.confirm.unknown': '이 제안은 이전 리비전에서 만들어졌고, 두 파일의 관계를 판단할 수 없습니다. 제안 전체를 적용하면 그래프가 제안의 버전으로 대체되어 그 이후의 변경이 사라집니다. 실행 취소로 되돌릴 수 있습니다.',
   'review.err.targetMoved': '확인한 이후 문서가 바뀌었습니다 — 변경을 검토하고 다시 적용하세요.',
   'review.err.targetMovedList': '선택하는 동안 문서가 바뀌었습니다 — 아래 목록이 갱신되었습니다. 검토 후 다시 적용하세요.',
+  'review.class.alreadyHeld': '열려 있는 리비전에 이 제안의 내용이 이미 들어 있어, 적용해도 아무것도 바뀌지 않습니다.',
   'review.err.noEffect': '그 선택은 아무것도 바꾸지 않습니다 — 적용할 것이 없습니다.',
   'review.err.generic': '적용할 수 없음 ({reason}).',
   'review.fail.wrongProject': '이 제안은 다른 프로젝트의 것입니다.',

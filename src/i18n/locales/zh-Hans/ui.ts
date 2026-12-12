@@ -422,6 +422,7 @@ const ui = {
   'review.confirm.unknown': '这份提案基于更早的修订，而且无法从文件判断两者的关系。应用整份提案会用它的版本替换你的图——此后你的改动会丢失。撤销可以还原。',
   'review.err.targetMoved': '你确认之后文档发生了变化——请复核这些变化并重新应用。',
   'review.err.targetMovedList': '你在选择时文档发生了变化——下面的列表已更新。请复核后重新应用。',
+  'review.class.alreadyHeld': '你打开的修订已经包含这份提案的内容，应用它不会带来任何改变。',
   'review.err.noEffect': '这些选择不会带来任何改变——没有可应用的内容。',
   'review.err.generic': '无法应用（{reason}）。',
   'review.fail.wrongProject': '这份提案属于另一个项目。',

@@ -419,6 +419,7 @@ const ui = {
   'review.confirm.unknown': 'Esta propuesta se creó a partir de un estado anterior y su relación no se puede determinar con los archivos. Aplicar la propuesta completa reemplaza su grafo por el de ella: sus cambios desde entonces se pierden. Deshacer lo revierte.',
   'review.err.targetMoved': 'El documento cambió desde que usted confirmó: revise el cambio y aplique de nuevo.',
   'review.err.targetMovedList': 'El documento cambió mientras usted elegía: la lista de abajo está actualizada. Revise y aplique de nuevo.',
+  'review.class.alreadyHeld': 'Su estado abierto ya contiene el contenido de esta propuesta, así que aplicarla no cambiaría nada.',
   'review.err.noEffect': 'Esas opciones no cambian nada: no hay nada que aplicar.',
   'review.err.generic': 'No se pudo aplicar ({reason}).',
   'review.fail.wrongProject': 'Esta propuesta es de otro proyecto.',

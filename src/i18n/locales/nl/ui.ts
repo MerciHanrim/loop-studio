@@ -425,6 +425,7 @@ const ui = {
   'review.confirm.unknown': 'Dit voorstel is gemaakt vanaf een eerdere revisie, en uit de bestanden is niet af te leiden hoe de twee zich tot elkaar verhouden. Het hele voorstel toepassen vervangt je diagram door die versie — je wijzigingen sindsdien gaan verloren. Ongedaan maken draait het terug.',
   'review.err.targetMoved': 'Het document is gewijzigd sinds je bevestigde — controleer de wijziging en pas hem opnieuw toe.',
   'review.err.targetMovedList': 'Het document is gewijzigd terwijl je aan het kiezen was — de lijst hieronder is bijgewerkt. Controleer en pas opnieuw toe.',
+  'review.class.alreadyHeld': 'De revisie die je open hebt, bevat de inhoud van dit voorstel al, dus toepassen zou niets veranderen.',
   'review.err.noEffect': 'Die keuzes veranderen niets — er is niets toe te passen.',
   'review.err.generic': 'Toepassen is niet gelukt ({reason}).',
   'review.fail.wrongProject': 'Dit voorstel hoort bij een ander project.',

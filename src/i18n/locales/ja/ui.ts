@@ -438,6 +438,7 @@ const ui = {
   'review.err.targetMoved': '確認後にドキュメントが変わりました — 変更を確認して、もう一度適用してください。',
   'review.err.targetMovedList':
     '選択中にドキュメントが変わりました — 下のリストを更新しました。確認して、もう一度適用してください。',
+  'review.class.alreadyHeld': '開いているリビジョンには、この提案の内容がすでに含まれています。適用しても何も変わりません。',
   'review.err.noEffect': 'その選択では何も変わりません — 適用するものがありません。',
   'review.err.generic': '適用できませんでした（{reason}）。',
   'review.fail.wrongProject': 'この提案は別のプロジェクト向けです。',

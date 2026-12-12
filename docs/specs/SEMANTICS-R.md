@@ -634,6 +634,22 @@ the mirror of a node `remove`'s incident lines (`dependents` / `blockedBy`).
 
 ### R7A.4 Confirmation
 
+- **Nothing to apply (#872)** — before any class is looked at: when the content a
+  whole-proposal apply would leave equals the open document's, the apply is
+  refused as `no-effective-change`. No confirmation is shown, and no revision,
+  undo entry or `simulationRev` bump is made. This is the rule a per-hunk apply
+  already has.
+  - The comparison is the canonical digest of the content the apply would leave
+    against the live one. It covers what a whole apply changes: nodes, edges,
+    the step length, kinds, timetables and phases (with the §R15-2 mark), and
+    the proposal's saved frames and data-import records, or the document's own
+    when the proposal carries none. No revision id, applied-proposal record or
+    other header field takes part, so it holds however the content got there
+    (an earlier apply, a chosen apply, the same edit by hand), and on an
+    `exact` target too (a proposal identical to its base).
+  - It is judged at the click, from the content as it is then. The Review dialog
+    judges it from the content it shows: it says so in place of the class line
+    and turns "Apply proposal" off, and it follows edits made while it is open.
 - **exact** → **whole-proposal apply** lands with **no** confirmation.
 - **every other case** — any non-`exact` classification, for a **whole-proposal
   apply** → an **explicit confirmation** naming both revisions and stating the

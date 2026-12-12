@@ -457,6 +457,54 @@ function classifyAgainst(
   return nConf >= 1 ? 'divergent' : 'unknown'
 }
 
+type ProposedDoc = { nodes: LoopNode[]; edges: LoopEdge[]; modelVersion?: ModelSemanticsVersion; frames?: readonly SavedFrame[]; dataImports?: readonly ImportSourceTable[]; kinds?: readonly ResourceKindDecl[]; time?: DocTime; timetables?: readonly Timetable[]; phases?: readonly DocPhase[] }
+
+/**
+ * #872 (SEMANTICS-R.md §R7A.4) — the content a whole-proposal Apply leaves, built
+ * once, the way the Apply itself builds it: the proposal's nodes, edges, kinds,
+ * step length, timetables and phases (the phases marked when the timing moved
+ * without them, §R15-2), and its saved frames and data-import records, or the
+ * document's own when the proposal carries none. The same fields as the live
+ * document (`liveDocument`), and nothing else: no revision id, no applied-proposal
+ * record, no other header field.
+ */
+function wholeApplyResult(
+  proposed: ProposedDoc,
+  target: { content: CanonicalContent; frames: readonly SavedFrame[]; dataImports: readonly ImportSourceTable[] },
+) {
+  const proposedCanon = canonicalContent(proposed, { modelVersion: proposed.modelVersion })
+  const phases = proposed.phases ?? []
+  return {
+    nodes: proposed.nodes,
+    edges: proposed.edges,
+    frames: proposed.frames ?? target.frames,
+    dataImports: proposed.dataImports ?? target.dataImports,
+    kinds: proposed.kinds ?? [],
+    time: proposed.time,
+    timetables: proposed.timetables ?? [],
+    phases: phaseTimingSplit(target.content, proposedCanon, { mode: 'whole' }) !== null ? markUnchecked(phases) : phases,
+  }
+}
+
+/** #872 — the whole Apply would leave the document exactly as it is: its result's
+ *  canonical digest equals the target's */
+function wholeApplyChangesNothing(proposed: ProposedDoc, target: { content: CanonicalContent; frames: readonly SavedFrame[]; dataImports: readonly ImportSourceTable[]; modelVersion: ModelSemanticsVersion }): boolean {
+  const result = canonicalContent(wholeApplyResult(proposed, target), { modelVersion: target.modelVersion })
+  return digestOfCanonical(result) === digestOfCanonical(target.content)
+}
+
+/**
+ * #872 — for the Review dialog: the open document already holds what the whole
+ * Apply would leave, so applying it would change nothing. Judged against the
+ * target the dialog subscribed to, so it follows edits made while it is open;
+ * Apply judges again from the stores at the click. `false` when the document
+ * cannot be projected (the dialog shows that refusal instead).
+ */
+export function proposalAlreadyHeld(target: ReviewTarget, proposed: ProposedDoc): boolean {
+  if (target.content === null) return false
+  return wholeApplyChangesNothing(proposed, { ...target, content: target.content })
+}
+
 /** §M2-1 — the Apply / classify version gate: a proposal may only be judged
  *  against, or applied onto, a document of the SAME model-semantics version.
  *  An absent `modelVersion` reads as v1 (a plain `loop-studio/graph` file). */
@@ -914,6 +962,14 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         resultEdges = built.edges
         partial = true
       } else {
+        // #872 — the whole Apply's result, built once (`wholeApplyResult`); the
+        // same value is the no-op check below and what is loaded
+        const live = { content: liveContent(), frames: useFrameStore.getState().snapshot(), dataImports: useDataImportStore.getState().snapshot(), modelVersion: g.modelVersion }
+        const whole = wholeApplyResult(proposed, live)
+        // an effective no-op mints no revision / undo entry / simulationRev bump,
+        // as for a chosen Apply: checked against the content as it is NOW, before
+        // the confirmation, whatever the class (an `exact` target included)
+        if (wholeApplyChangesNothing(proposed, live)) return { ok: false, reason: 'no-effective-change' }
         // §R7 whole-proposal: re-classify, gate the confirmation
         if (classification !== 'exact') {
           if (opts.expectTargetDigest != null && opts.expectTargetDigest !== targetDigest) {
@@ -923,18 +979,18 @@ export const useProjectStore = create<ProjectState>((set, get) => {
             return { ok: false, reason: 'needs-confirmation', classification, targetDigest }
           }
         }
-        resultNodes = proposed.nodes
-        resultEdges = proposed.edges
-        resultFrames = proposed.frames // adopt the proposal's saved frames atomically
+        resultNodes = whole.nodes
+        resultEdges = whole.edges
+        resultFrames = proposed.frames // adopt the proposal's saved frames atomically (none ⇒ `loadDoc` keeps the document's, as `whole.frames` says)
         resultDataImports = proposed.dataImports // same, for the data-import records
-        resultKinds = proposed.kinds ?? [] // loop-model/3 — and the kinds table
-        resultTime = proposed.time // loop-model/4 — and the step length (none ⇒ cleared)
-        resultTimetables = proposed.timetables ?? [] // loop-model/5 — and the timetables
-        resultPhases = proposed.phases ?? [] // loop-revision/13 — and the phases (none ⇒ cleared)
-        // SEMANTICS-R15.md §R15-2 — the proposer moved the timing and left the
-        // phases: they come with the mark. A proposal whose own phases carry it
-        // brings it as content; one without it, taken whole, leaves none (§R15-3).
-        if (phaseTimingSplit(liveContent(), proposedCanon, { mode: 'whole' }) !== null) resultPhases = markUnchecked(resultPhases)
+        resultKinds = whole.kinds // loop-model/3 — and the kinds table
+        resultTime = whole.time // loop-model/4 — and the step length (none ⇒ cleared)
+        resultTimetables = whole.timetables // loop-model/5 — and the timetables
+        // loop-revision/13 — and the phases (none ⇒ cleared). SEMANTICS-R15.md
+        // §R15-2 — the proposer moved the timing and left the phases: they come
+        // with the mark. A proposal whose own phases carry it brings it as
+        // content; one without it, taken whole, leaves none (§R15-3).
+        resultPhases = whole.phases
         adoptTime = true
       }
 
