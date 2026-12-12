@@ -38,6 +38,27 @@ export const PROJECT_ID_RE = /^proj_[0-9A-HJKMNP-TV-Z]{26}$/
 export const REVISION_ID_RE = /^rev_[0-9A-HJKMNP-TV-Z]{26}$/
 
 export const LINEAGE_MAX = 64
+
+/**
+ * #873 (SEMANTICS-R.md §R1) — every lineage this build composes anew (a Project
+ * revision on the dirty path, a proposal, an Apply): the new parent first, then
+ * the older list in its own order with any id already listed dropped (the first
+ * kept), and only then the `LINEAGE_MAX` cut, so a repeat never pushes a real
+ * ancestor out. A lineage that is only read (a file's, the autosaved header's)
+ * or written again unchanged keeps what it holds (§R2).
+ */
+export function extendLineage(parent: string, older: readonly string[]): string[] {
+  const out = [parent]
+  const seen = new Set(out)
+  for (const id of older) {
+    if (out.length >= LINEAGE_MAX) break
+    if (seen.has(id)) continue
+    seen.add(id)
+    out.push(id)
+  }
+  return out
+}
+
 export const AUTHOR_NAME_KEY = 'loop-studio:author'
 export const AUTHOR_NAME_MAX_BYTES = 80
 export const AUTHOR_NOTE_MAX_BYTES = 1000
@@ -2964,7 +2985,7 @@ export function planRevisionExport(input: {
   if (input.dirty) {
     revisionId = mkId('rev') // may throw SecureRandomUnavailableError — the caller aborts
     parentId = input.project.revisionId
-    lineage = [input.project.revisionId, ...input.project.lineage].slice(0, LINEAGE_MAX)
+    lineage = extendLineage(input.project.revisionId, input.project.lineage) // #873
     meta = { ...input.meta, createdAt: input.now }
   }
   // #832 — §R1 "present IFF this revision was produced by Apply": an unchanged
@@ -3086,7 +3107,9 @@ export function planProposalExport(input: {
     role: 'proposal',
     contentDigest: proposedDigest, // the file's own (proposed) content
     base,
-    lineage: [base.revisionId, ...input.project.lineage].slice(0, LINEAGE_MAX),
+    // #873 — re-exporting an opened proposal: its lineage already starts with
+    // the pinned base, which goes in front once, not twice
+    lineage: extendLineage(base.revisionId, input.project.lineage),
     meta: { ...input.meta, createdAt: input.now },
     semantics: REVISION_SEMANTICS, // SEMANTICS-R10.md §R10-6
   }
