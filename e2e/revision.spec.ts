@@ -692,9 +692,10 @@ test.describe('loop-revision/1 — Slice 2 per-hunk apply', () => {
     // accept the edge, NOT node c
     await page.locator('.review__hunk', { hasText: 'Add edge' }).locator('input[type=checkbox]').check()
     await page.locator('.review__hunk', { hasText: 'Add node' }).locator('input[type=checkbox]').uncheck()
-    await page.locator('.review__actions button', { hasText: /^Apply \d+ selected/ }).click()
 
-    await expect(page.locator('.review__warn')).toContainText(/edge/i)
+    // #871: the reason shows on the edge's row before Apply, and Apply selected stays off
+    await expect(page.locator('.review__hunk', { hasText: 'Add edge' }).locator('[data-needs-node]')).toContainText('needs node')
+    await expect(page.locator('.review__actions button', { hasText: /^Apply \d+ selected/ })).toBeDisabled()
     await expect(page.locator('.review')).toBeVisible() // still open, nothing applied
     expect(
       await page.evaluate(() =>

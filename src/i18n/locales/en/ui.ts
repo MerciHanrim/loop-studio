@@ -462,6 +462,8 @@ const ui = {
   'review.hunk.dataImportsChanges': 'Changes: {names}',
   'review.hunk.dataImportsRemoves': 'Removes from this document: {names}',
   'review.hunk.needsTable': 'needs the imported table {name}',
+  'review.hunk.needsNode': 'needs node {nodes}, which you have not taken. Take that node as well, or leave this edge.',
+  'review.hunk.missingNode': 'ends on node {nodes}, which your document deleted and the proposal does not bring back, so this edge cannot be taken',
   'review.diff.phases': 'phases',
   'review.hunk.phasesTitle': 'Run phases',
   'review.hunk.phasesTake': 'Take the proposal’s phases (yours: {yours}, the proposal’s: {theirs})',

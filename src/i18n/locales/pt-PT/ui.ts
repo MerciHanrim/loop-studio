@@ -469,6 +469,8 @@ const ui = {
   'review.hunk.dataImportsChanges': 'Altera: {names}',
   'review.hunk.dataImportsRemoves': 'Remove deste documento: {names}',
   'review.hunk.needsTable': 'precisa da tabela importada {name}',
+  'review.hunk.needsNode': 'precisa do nó {nodes}, que não foi usado. Use também esse nó, ou deixe esta ligação de fora.',
+  'review.hunk.missingNode': 'liga ao nó {nodes}, que o seu documento eliminou e que a proposta não repõe, pelo que esta ligação não pode ser usada',
   'review.diff.phases': 'fases',
   'review.hunk.phasesTitle': 'Fases da execução',
   'review.hunk.phasesTake': 'Usar as fases da proposta (as suas: {yours}, a proposta: {theirs})',

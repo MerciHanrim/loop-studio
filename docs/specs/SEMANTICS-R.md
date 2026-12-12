@@ -614,6 +614,24 @@ The proposal file contains `base.content`; the target's content is
 Conflicts are surfaced per hunk (and per field); the user picks **take
 proposal** or **keep mine** for each, or skips. **Nothing is auto-resolved.**
 
+**A line's ends (#871).** An edge `add`, or an edge `change` that moves an end
+(`source` / `target`) or puts back a line the target deleted, can end on a node
+the target does not hold. Either end is checked.
+
+- If a node hunk of the same proposal can bring that node back (its `add`, or a
+  `change` of a node the target deleted, whose "take proposal" puts it back
+  whole), the line **needs** that node (`needsNodes`). It is taken only with that
+  node's hunk. The defaults tick the line only when they tick the node. A
+  selection that takes the line without the node names the node on the line's
+  row and holds Apply off. The rule is recomputed on every choice.
+- If nothing brings it back, the line is a **structural conflict**
+  (`missingNodes`, counted in `nConf`). An `add`'s box, or a moved end's
+  "take proposal", is off, and the row names the node.
+
+`buildSelectiveApply` refuses either selection by the same rule
+(`linesWithoutNodes`), so no caller builds a line to a missing node. This is
+the mirror of a node `remove`'s incident lines (`dependents` / `blockedBy`).
+
 ### R7A.4 Confirmation
 
 - **exact** → **whole-proposal apply** lands with **no** confirmation.

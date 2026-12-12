@@ -506,6 +506,8 @@ const ui = {
   'review.hunk.dataImportsChanges': 'Меняет: {names}',
   'review.hunk.dataImportsRemoves': 'Убирает из этого документа: {names}',
   'review.hunk.needsTable': 'нужна импортированная таблица {name}',
+  'review.hunk.needsNode': 'нужен узел {nodes}, который не выбран. Возьмите и этот узел или оставьте эту связь.',
+  'review.hunk.missingNode': 'ведёт к узлу {nodes}, который удалён в вашем документе и не возвращается предложением, поэтому эту связь нельзя взять',
   'review.diff.phases': 'этапы',
   'review.hunk.phasesTitle': 'Этапы выполнения',
   'review.hunk.phasesTake': 'Взять этапы из предложения (ваших: {yours}, в предложении: {theirs})',

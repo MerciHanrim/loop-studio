@@ -466,6 +466,8 @@ const ui = {
   'review.hunk.dataImportsChanges': '変更: {names}',
   'review.hunk.dataImportsRemoves': 'このドキュメントから削除: {names}',
   'review.hunk.needsTable': '読み込んだテーブル {name} が必要',
+  'review.hunk.needsNode': 'ノード（{nodes}）が必要ですが、そのノードは選ばれていません。そのノードも一緒に採用するか、この接続を外してください。',
+  'review.hunk.missingNode': 'つながるノード（{nodes}）はあなたのドキュメントで削除されていて、提案でも戻らないため、この接続は採用できません',
   'review.diff.phases': '区間',
   'review.hunk.phasesTitle': '実行の区間',
   'review.hunk.phasesTake': '提案の区間を採用（自分 {yours} 件、提案 {theirs} 件）',

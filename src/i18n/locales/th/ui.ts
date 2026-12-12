@@ -504,6 +504,8 @@ const ui = {
   'review.hunk.dataImportsChanges': 'เปลี่ยน: {names}',
   'review.hunk.dataImportsRemoves': 'นำออกจากเอกสารนี้: {names}',
   'review.hunk.needsTable': 'ต้องใช้ตารางที่นำเข้าไว้ {name}',
+  'review.hunk.needsNode': 'ต้องใช้โหนด {nodes} ซึ่งยังไม่ได้เลือก ให้เลือกโหนดนั้นด้วย หรือไม่ต้องเลือกเส้นเชื่อมนี้',
+  'review.hunk.missingNode': 'เชื่อมกับโหนด {nodes} ซึ่งเอกสารของคุณลบไปแล้ว และข้อเสนอไม่ได้นำกลับมา จึงเลือกเส้นเชื่อมนี้ไม่ได้',
   'review.diff.phases': 'ช่วง',
   'review.hunk.phasesTitle': 'ช่วงของการรัน',
   'review.hunk.phasesTake': 'ใช้ช่วงของข้อเสนอ (ของคุณ {yours} ช่วง ข้อเสนอ {theirs} ช่วง)',
