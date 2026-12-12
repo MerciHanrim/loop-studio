@@ -314,6 +314,7 @@ const ui = {
   'import.error.badStateMode': 'Liên kết {edge} dùng chế độ {mode}, chế độ mà Loop Studio không hỗ trợ, nên sơ đồ này chưa được mở.',
   'import.error.badEdgeFlow': 'Liên kết {edge} có lượng chảy mà Loop Studio không đọc được, nên sơ đồ này chưa được mở.',
   'import.error.badNode': 'Một nút trong tệp này không có mã định danh, không có vị trí hoặc không có dữ liệu.',
+  'import.error.badEdge': 'Một liên kết trong tệp này không có mã định danh hoặc thiếu một trong hai đầu.',
   'import.structuralWarning': 'Đồ thị này có vấn đề về cấu trúc và các liên kết đó bị bỏ qua:\n{detail}',
   'import.modelLayerUnreadable': 'Không đọc được phần nội dung tầng mô hình của tệp này ({detail}); dữ liệu dự án của nó đã bị bỏ qua.',
   'mobile.more.import': 'Nhập tệp',

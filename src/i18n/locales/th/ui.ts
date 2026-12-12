@@ -340,6 +340,7 @@ const ui = {
   'import.error.badStateMode': 'เส้นเชื่อม {edge} ใช้โหมด {mode} ซึ่ง Loop Studio ไม่รองรับ จึงไม่ได้เปิดไดอะแกรมนี้',
   'import.error.badEdgeFlow': 'เส้นเชื่อม {edge} มีค่าการไหลที่ Loop Studio อ่านไม่ได้ จึงไม่ได้เปิดไดอะแกรมนี้',
   'import.error.badNode': 'โหนดในไฟล์นี้ไม่มีรหัส ไม่มีตำแหน่ง หรือไม่มีข้อมูล',
+  'import.error.badEdge': 'เส้นเชื่อมในไฟล์นี้ไม่มีรหัส หรือไม่มีปลายด้านใดด้านหนึ่ง',
   'import.structuralWarning': 'กราฟนี้มีปัญหาเชิงโครงสร้าง และเส้นเชื่อมเหล่านี้ถูกข้ามไป:\n{detail}',
   'import.modelLayerUnreadable':
     'เนื้อหาชั้นแบบจำลองของไฟล์นี้อ่านไม่ได้ ({detail}) ข้อมูลโปรเจกต์จึงถูกข้ามไป',

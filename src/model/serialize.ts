@@ -992,7 +992,7 @@ export function serialize(content: SerializeDoc, opts: SerializeOptions = {}): s
 /** why `deserialize` rejected a file — a CODE the UI maps to a localized
  *  message (`import.error.*`). `message` keeps the historical English text
  *  for logs / tests. */
-export type GraphFileErrorCode = 'invalid-json' | 'unexpected' | 'not-loop-studio' | 'missing-nodes-edges' | 'bad-node' | 'bad-timetable' | 'bad-run-rule' | 'bad-state-mode' | 'bad-number' | 'bad-edge-value'
+export type GraphFileErrorCode = 'invalid-json' | 'unexpected' | 'not-loop-studio' | 'missing-nodes-edges' | 'bad-node' | 'bad-edge' | 'bad-timetable' | 'bad-run-rule' | 'bad-state-mode' | 'bad-number' | 'bad-edge-value'
 
 /** the state modes a document may carry (#645: the retired `node` is refused) */
 export const STATE_MODES: readonly StateMode[] = ['trigger', 'activator', 'label']
@@ -1008,6 +1008,15 @@ function isDrawableNodeEntry(n: unknown): boolean {
   if (typeof o.id !== 'string' || o.id === '') return false
   const p = o.position as { x?: unknown; y?: unknown } | undefined
   return !!p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y)
+}
+/** #876 — a connection entry the reader can keep: a plain object (not `null`, not an array) whose `id`,
+ *  `source` and `target` are non-empty strings. Nothing is made up for a missing one and no entry is
+ *  dropped: anything else refuses the document. Whether an end names a node in the file is not read here.
+ *  The other fields (`type`, the handles, `data`) are read as before, by normalizing and the checks after it. */
+function isEdgeEntry(e: unknown): boolean {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return false
+  const o = e as { id?: unknown; source?: unknown; target?: unknown }
+  return [o.id, o.source, o.target].every((v) => typeof v === 'string' && v !== '')
 }
 /** #645 — a normalized node the store can read: its `data` is present and not `null` (see `deserialize`) */
 const hasNodeData = (n: LoopNode): boolean => (n as { data?: unknown }).data != null
@@ -1167,6 +1176,11 @@ export function deserialize(text: string): {
   }
   if (!obj.nodes.every(isDrawableNodeEntry)) {
     throw new GraphFileError('bad-node', 'A node in this file has no id, no position or no data.')
+  }
+  // #876 (reviewer's decision, 2026-12-13) — checked on the raw entries, before anything else reads them
+  // (`badEdgeValue`, `normalizeGraph`): one entry that is not a connection refuses the document whole
+  if (!obj.edges.every(isEdgeEntry)) {
+    throw new GraphFileError('bad-edge', 'A connection in this file has no id or is missing one of its ends.')
   }
   const rrc =
     obj.recommendedRunConfig && typeof obj.recommendedRunConfig === 'object' && !Array.isArray(obj.recommendedRunConfig)
