@@ -121,13 +121,14 @@ describe('#875 Register cycle classification (§M3.4)', () => {
     }
   })
 
-  it('every graph of up to 4 Registers, in every declaration order, matches the reachability rule', () => {
+  it('every graph of up to 3 Registers (self-references included) and of 4 Registers without self-references, in every declaration order, matches the reachability rule', () => {
     let runs = 0
     for (const n of [1, 2, 3, 4]) {
       const ids = ['a', 'b', 'c', 'd'].slice(0, n)
       const pairs: [string, string][] = []
-      // self-references included up to 3 Registers; at 4 they are left out to
-      // keep the run short (they take a separate rule, covered above)
+      // self-references included up to 3 Registers; the 4-Register set leaves
+      // them out to keep the run short (self-references are also covered by
+      // the separate cases above)
       for (const x of ids) for (const y of ids) if (n < 4 || x !== y) pairs.push([x, y])
       for (let mask = 0; mask < 1 << pairs.length; mask++) {
         const g: G = Object.fromEntries(ids.map((id) => [id, [] as string[]]))
