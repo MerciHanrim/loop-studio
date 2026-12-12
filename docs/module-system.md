@@ -197,6 +197,14 @@ that is exactly what this boundary prevents.
 (A boundary *edge* being dropped is fine — an edge carries no expression to
 mis-resolve; a dangling `@ref` inside a kept node's `data` is not.)
 
+A **selected** node's run rule (SEMANTICS-M6.md) refers by id too: its `tank`
+(a Pool) and its `rated` 100 % line. A tank outside the selection, or a 100 %
+line that is not fully inside it (both its ends selected), refuses the Extract
+the same way and is listed with the other references (`dpump → e_dpump_city`).
+Insert refuses a module that holds such a rule (§MS3.6), so a structure saved
+without them could never be inserted (#870). Nothing is added to the selection
+for the person.
+
 ---
 
 ## MS3. Insert module

@@ -182,6 +182,22 @@ function ratedRate(e: LoopEdge, decl: ResourceKindDecl | undefined, time: DocTim
 const namesAmountUnit = (unit: string, decl: ResourceKindDecl | undefined, time: DocTime | undefined): boolean =>
   decl !== undefined && (resolveFieldUnit(unit, decl, time, 'stock').kind !== 'base' || decl.baseUnit === unit)
 
+/** #870 — a tank rule's level and band as the run reads them (`planRuns`), in the tank's
+ *  base unit: written in `rule.unit`, else in the tank's own unit, through the tank's kind.
+ *  `null` where the rule has no tank, level or band, the tank is not a Pool, or the rule's
+ *  own unit is one the run refuses (§M6-3 `bad-tank-unit`): no value is in effect there.
+ *  An insert compares these between a node's own document and the merged one. */
+export function ruleScale(rule: RunRule, nodes: readonly LoopNode[], kinds: readonly ResourceKindDecl[] | undefined, time: DocTime | undefined): { level: number; band: number } | null {
+  if (rule.tank === undefined || rule.level === undefined || rule.band === undefined) return null
+  const tank = nodes.find((x) => x.id === rule.tank)
+  if (!tank || tank.data.kind !== 'pool') return null
+  const tankData = tank.data as { resourceType?: unknown; unit?: unknown }
+  const decl = (kinds ?? []).find((d) => d.name === poolKindName(tankData))
+  if (rule.unit !== undefined && !namesAmountUnit(rule.unit, decl, time)) return null
+  const fu = resolveFieldUnit(rule.unit ?? tankData.unit, decl, time, 'stock')
+  return { level: engineValue(rule.level, fu, time), band: engineValue(rule.band, fu, time) }
+}
+
 /** every reason a run cannot use its rules (§M6-3), first per stage. The run bars
  *  refuse before Play with these, and `step` refuses with them for a caller that
  *  steps anyway. Reads the authored graph. */

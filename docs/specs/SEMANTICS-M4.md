@@ -48,6 +48,8 @@ A step change moves the amount per step of every field authored per time unit, a
 
   Otherwise the module's units that the document does not name join the document's kind, and a side with no step length takes the other's. As a backstop, every field's engine value after the insert, the document's and the module's alike, must equal the one it had in its own document; if any differs, the insert is refused. A selection saved from a document with a step length carries that step length, so the comparison can be made.
 
+  The backstop includes a tank run rule's `level` and `band` (SEMANTICS-M6.md), compared as the run reads them: in the rule's `unit`, else in the tank's unit, through the tank's kind. A tank whose unit name its kind does not declare reads that name as the base unit; a module that declares the name would make the rule ask for another run, and is refused, naming `label.run.level` / `label.run.band` (#870). The values are compared, not the text, so the same amount written in another unit is not refused. A rule whose own `unit` the run refuses (`bad-tank-unit`) has no value in effect and is not compared. A timetable's unit is not compared (#870 left it out: a document whose timetable unit its kind does not declare is refused at run; not checked in the UI).
+
 ## M4-5. C1 exact, and what a surface prints (R≈)
 
 - **Balance (D4).** The C1 test of §M3-3 is exact: every computable rate is its authored decimal times its unit's ratio to the base unit per step, as a rational, and `Σ in = Σ out` must hold exactly — no epsilon, no double. This supersedes the `1e-9` tolerance of §M3-3 for every version: `0.1 + 0.2 = 0.3` balances, `100 = 50 + 55` breaks by exactly 5. A resolved `@param` takes part at its value, in the base unit.
