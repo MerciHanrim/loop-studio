@@ -4387,7 +4387,13 @@ the whole app, not just Slice 1's two surfaces.
 >   every `src/components/**` file for a user-facing English string not wrapped
 >   in `t()` (a static JSX text node, or an `aria-label` / `title` /
 >   `placeholder` literal), with a small allowlist for format tokens shown
->   verbatim by design. Mop-up it forced: `DistributionPanel`,
+>   verbatim by design. (#867: it now reads the TSX syntax tree of every `.tsx`
+>   under `src/`, tests excepted. That covers JSX text over several lines, a
+>   string literal child `{'…'}`, and the three attributes written as `{'…'}`,
+>   `{"…"}` or a template with no substitution. Text inside an `aria-hidden`
+>   element is checked too, since it is still on screen. A literal inside a
+>   conditional or `||` / `??`, and a template with a substitution, are not read
+>   yet.) Mop-up it forced: `DistributionPanel`,
 >   `TerminationSparkline`, `BandChart`, `MobileOpenFileHint`, the shared
 >   `dialog.close` (mobile sheet + timeline sheet `✕`), the `LoopEdge`
 >   state / playback edge-label cues (`clamp` / `blocked` + their `title`
