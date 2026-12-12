@@ -62,6 +62,7 @@ import { anyUnchecked, canonicalPhase, clearUnchecked, type DocPhase } from '../
 import { parseActivatorExpr } from '../engine'
 import {
   acceptStoredWorkText,
+  appliedRunSettings,
   autosaveText,
   deserialize,
   DI_LABEL_MAX,
@@ -162,9 +163,10 @@ export type FileOpenOptions = {
  *  call here, so a field a file carries cannot reach one and miss the other. */
 export function fileOpenOptions(parsed: ReturnType<typeof deserialize>, opts: FileOpenOptions = {}): LoadDocOptions {
   return {
-    // #334 — another document: empty history, the file's own lock
+    // #334 — another document: empty history, the file's own lock (#874 — from
+    // the settings the open applies: `runSettings`, else `recommendedRunConfig`)
     mode: 'document-boundary',
-    canvasLocked: parsed.recommendedRunConfig?.canvasLocked === true,
+    canvasLocked: appliedRunSettings(parsed)?.canvasLocked === true,
     recordLabels: opts.recordLabels === true,
     modelVersion: opts.modelVersion ?? parsed.modelVersion,
     frames: parsed.frames,
@@ -1911,7 +1913,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     loadJSON: (text) => {
       const parsed = deserialize(text)
       get().loadDoc({ nodes: parsed.nodes, edges: parsed.edges }, fileOpenOptions(parsed))
-      return parsed.recommendedRunConfig
+      return appliedRunSettings(parsed) // #874 — the settings a file open applies
     },
 
     requestFit: () => set({ fitRev: get().fitRev + 1, fitRequested: true }),

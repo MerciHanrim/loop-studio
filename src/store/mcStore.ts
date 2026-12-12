@@ -5,7 +5,7 @@ import {
   type MonteCarloResult,
   type RunConfig,
 } from '../engine'
-import type { RecommendedRunConfig } from '../model/serialize'
+import { composeRunSettings, type RecommendedRunConfig } from '../model/serialize'
 import { canonicalTimetable } from '../model/timetable'
 import { semanticDigest, sha256Js, utf8Bytes } from '../model/workspace'
 import { ENGINE_REVISION } from '../engine/revision'
@@ -337,8 +337,10 @@ export const useMcStore = create<McStore>((set, get) => ({
  * PLUS the current Timeline series selection — `'all'` or an explicit sorted
  * list is written, `'auto'` (the automatic default) writes no field. Used by
  * Graph JSON export, the Share encoder, and Workspace export so a round-trip
- * preserves the chosen display. Project revisions carry no run config at all
- * (unchanged) and so carry no `timelineSeries`.
+ * preserves the chosen display. Project revisions and proposals carry no
+ * `recommendedRunConfig` (it would enter their digest); they carry the same
+ * settings as reference information in `runSettings` (#874, see
+ * {@link runSettingsForExport}).
  */
 export function recommendedRunConfigForExport(): RecommendedRunConfig {
   const ts = useSimStore.getState().timelineSeries
@@ -349,6 +351,25 @@ export function recommendedRunConfigForExport(): RecommendedRunConfig {
     ...(Array.isArray(ts) ? { timelineSeries: [...ts].sort() } : {}),
     ...(locked ? { canvasLocked: true } : {}),
   }
+}
+
+/**
+ * #874 (SEMANTICS-R.md §R1 "Run settings") — the `runSettings` a Project
+ * revision or a proposal writes: the session's Monte Carlo seed, runs, steps and
+ * tracked Pools, its Timeline series when not automatic and the canvas lock when
+ * on. An explicit field list, not the config spread, so nothing else rides along.
+ */
+export function runSettingsForExport(): RecommendedRunConfig {
+  const c = useMcStore.getState().config
+  const ts = useSimStore.getState().timelineSeries
+  return composeRunSettings({
+    baseSeed: c.baseSeed,
+    runs: c.runs,
+    steps: c.steps,
+    tracked: c.tracked,
+    ...(ts === 'all' || Array.isArray(ts) ? { timelineSeries: ts } : {}),
+    canvasLocked: useUiStore.getState().canvasLocked,
+  })
 }
 
 /**

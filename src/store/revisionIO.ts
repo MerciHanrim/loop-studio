@@ -16,7 +16,7 @@ import {
   type ProposalBase,
   type ThreeWayPlan,
 } from '../model/revision'
-import { deserialize, type DocPhase, type DocTime, type ImportSourceTable, type ModelSemanticsVersion, type ResourceKindDecl, type SavedFrame, type Timetable } from '../model/serialize'
+import { appliedRunSettings, deserialize, type DocPhase, type DocTime, type ImportSourceTable, type ModelSemanticsVersion, type ResourceKindDecl, type SavedFrame, type Timetable } from '../model/serialize'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { t } from '../i18n'
 // #628 — loaded for their sidecars: `liveDocument()` reads the saved frames and
@@ -24,6 +24,7 @@ import { t } from '../i18n'
 import './dataImportStore'
 import './frameStore'
 import { liveDocument, useGraphStore } from './graphStore'
+import { useMcStore } from './mcStore'
 import { classifyProposalOn, proposalAlreadyHeld, useProjectStore, type ApplyResult } from './projectStore'
 import { reviewTargetOf, type ReviewTarget } from './reviewTarget'
 import { importFile, type ImportOutcome, type Viewport } from './workspaceIO'
@@ -337,7 +338,16 @@ export function applyPendingProposal(
 /** §R10.5 — "Open as a document": adopt the proposed content, no apply, no new
  *  revision, base pinned for re-export. */
 export function openPendingProposalAsDocument(p: PendingProposal): void {
-  useProjectStore.getState().openProposalAsDocument(p.project, p.base, proposedGraph(p))
+  // #874 (SEMANTICS-R.md §R1 "Run settings") — another document: the
+  // proposal's run settings apply here, and only here (never in the Review or
+  // an Apply), by the SAME rule as a file open (`appliedRunSettings`): its
+  // `runSettings` when a plain object, else its `recommendedRunConfig`. The
+  // lock is set inside the one swap; the Monte Carlo config and the Timeline
+  // series right after it. With neither, the Monte Carlo config stays as it
+  // was, and the series and the lock go to their defaults, as a file open does.
+  const applied = appliedRunSettings(deserialize(p.proposedText))
+  useProjectStore.getState().openProposalAsDocument(p.project, p.base, proposedGraph(p), { canvasLocked: applied?.canvasLocked === true })
+  useMcStore.getState().applyRecommended(applied)
 }
 
 export type { Viewport }

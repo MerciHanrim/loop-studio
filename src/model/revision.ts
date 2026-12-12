@@ -2964,6 +2964,9 @@ export function planRevisionExport(input: {
   project: { projectId: string; revisionId: string; parentId: string | null; lineage: string[]; appliedProposal?: AppliedProposal }
   dirty: boolean
   meta: ProjectMeta
+  /** #874 — the session's reference run settings (`composeRunSettings`),
+   *  written as the file's `runSettings`, outside every digest */
+  runSettings?: RecommendedRunConfig
   /** wall-clock for a newly-minted revision's `meta.createdAt`; the old
    *  `createdAt` is kept verbatim on the not-dirty path */
   now: string
@@ -3006,7 +3009,7 @@ export function planRevisionExport(input: {
     meta,
     semantics: REVISION_SEMANTICS, // SEMANTICS-R10.md §R10-6
   }
-  const file = buildFile(input.doc, project, input.modelVersion)
+  const file = buildFile(input.doc, project, input.modelVersion, input.runSettings)
   const text = JSON.stringify(file, null, 2)
   const bytes = utf8ByteLength(text)
   if (bytes > cap) {
@@ -3070,6 +3073,9 @@ export function planProposalExport(input: {
    */
   pinnedBase?: { revisionId: string; content: CanonicalContent }
   meta: ProjectMeta
+  /** #874 — the session's reference run settings, written as `runSettings`,
+   *  outside every digest (never in `base.content`) */
+  runSettings?: RecommendedRunConfig
   now: string
   mint?: (p: 'rev') => string
   maxBytes?: number
@@ -3113,7 +3119,7 @@ export function planProposalExport(input: {
     meta: { ...input.meta, createdAt: input.now },
     semantics: REVISION_SEMANTICS, // SEMANTICS-R10.md §R10-6
   }
-  const file = buildFile(input.doc, project, input.modelVersion)
+  const file = buildFile(input.doc, project, input.modelVersion, input.runSettings)
   const text = JSON.stringify(file, null, 2)
   const bytes = utf8ByteLength(text)
   if (bytes > cap) {
@@ -3131,6 +3137,7 @@ function buildFile(
   doc: Omit<GraphDocInput, 'schema' | 'version'>,
   project: ProjectPayload,
   modelVersion: CanonModelVersion | undefined,
+  runSettings?: RecommendedRunConfig,
 ): Record<string, unknown> {
   const file: Record<string, unknown> = {
     schema: schemaForModelVersion(modelVersion),
@@ -3161,6 +3168,9 @@ function buildFile(
   // §R13-2 — `phases` after `timetables`, only when non-empty, in its read form.
   if (Array.isArray(doc.phases) && doc.phases.length > 0) file.phases = doc.phases.map(canonicalPhase)
   if (doc.workspace && typeof doc.workspace === 'object') file.workspace = doc.workspace
+  // #874 (§R1 "Run settings") — reference information, just before `project`.
+  // Added to the file object only: no digest above reads it.
+  if (runSettings && typeof runSettings === 'object') file.runSettings = runSettings
   file.project = project
   return file
 }

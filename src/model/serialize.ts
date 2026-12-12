@@ -1099,6 +1099,11 @@ export function deserialize(text: string): {
   /** issue #344 — the file's `layoutVersion` (0 when absent or unreadable) */
   layoutVersion: number
   recommendedRunConfig?: RecommendedRunConfig
+  /** #874 (SEMANTICS-R.md §R1 "Run settings") — a Project revision's or a
+   *  proposal's reference run settings, as the file holds them, when the key is
+   *  a plain object (absent for any other form). Outside every digest; each
+   *  field is validated when it is applied. See {@link appliedRunSettings}. */
+  runSettings?: RecommendedRunConfig
   /** LGR Slice 5 — the saved manual frames, already run through `readSavedFrames`
    *  (bad entries dropped, ids resolved, labels capped). `[]` when the file has
    *  none. The store re-derives the `n` ordinal from array order. */
@@ -1166,6 +1171,13 @@ export function deserialize(text: string): {
   const rrc =
     obj.recommendedRunConfig && typeof obj.recommendedRunConfig === 'object' && !Array.isArray(obj.recommendedRunConfig)
       ? (obj.recommendedRunConfig as RecommendedRunConfig)
+      : undefined
+  // #874 — read as given, never merged with `recommendedRunConfig`. Not a
+  // `GraphDoc` field: only Project revision / proposal files carry it.
+  const rawRunSettings = (obj as Record<string, unknown>).runSettings
+  const runSettings =
+    rawRunSettings && typeof rawRunSettings === 'object' && !Array.isArray(rawRunSettings)
+      ? (rawRunSettings as RecommendedRunConfig)
       : undefined
   const workspace =
     obj.workspace && typeof obj.workspace === 'object' && !Array.isArray(obj.workspace)
@@ -1255,8 +1267,47 @@ export function deserialize(text: string): {
     phases: readPhases(obj.phases), // docs/run-phases.md — [] when absent / all-bad
     hasRawDataImportSignal,
     ...(rrc ? { recommendedRunConfig: rrc } : {}),
+    ...(runSettings ? { runSettings } : {}),
     ...(workspace ? { workspace } : {}),
     ...(project ? { project } : {}),
+  }
+}
+
+/**
+ * #874 (SEMANTICS-R.md §R1 "Run settings") — the run settings a file open
+ * applies: the file's `runSettings` when it is a plain object (even `{}`), and
+ * only then; otherwise its `recommendedRunConfig`, as before. The two are never
+ * merged, and `recommendedRunConfig` is never read as `runSettings`.
+ */
+export function appliedRunSettings(parsed: {
+  runSettings?: RecommendedRunConfig
+  recommendedRunConfig?: RecommendedRunConfig
+}): RecommendedRunConfig | undefined {
+  return parsed.runSettings ?? parsed.recommendedRunConfig
+}
+
+/**
+ * #874 — the `runSettings` a Project revision or a proposal writes, from the
+ * session's values, by an explicit field list in a fixed order (`baseSeed`,
+ * `runs`, `steps`, `tracked`, then `timelineSeries` when it is not automatic,
+ * then `canvasLocked` only when locked), so the bytes are fixed for a given state.
+ */
+export function composeRunSettings(s: {
+  baseSeed: number
+  runs: number
+  steps: number
+  tracked: readonly string[]
+  timelineSeries?: 'all' | readonly string[]
+  canvasLocked?: boolean
+}): RecommendedRunConfig {
+  return {
+    baseSeed: s.baseSeed,
+    runs: s.runs,
+    steps: s.steps,
+    tracked: [...s.tracked],
+    ...(s.timelineSeries === 'all' ? { timelineSeries: 'all' as const } : {}),
+    ...(Array.isArray(s.timelineSeries) ? { timelineSeries: [...s.timelineSeries].sort() } : {}),
+    ...(s.canvasLocked === true ? { canvasLocked: true } : {}),
   }
 }
 
