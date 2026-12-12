@@ -21,7 +21,7 @@ import { connectVerdict } from '../model/connectKind'
 import { useFitAll } from './useFitAll'
 import { useUiStore } from '../store/uiStore'
 import { useIsMobile } from '../ui/media'
-import { blocksCanvasKey } from '../ui/keyboardTarget'
+import { blocksCanvasKey, isCanvasFocus } from '../ui/keyboardTarget'
 import { createKeyGesture } from '../ui/keyGestureLifetime'
 import { createNodeDragEnd } from '../ui/nodeDragEnd'
 import { dragSnap, keyMoveGuides } from '../model/layout/dragSnap'
@@ -1063,6 +1063,14 @@ export function Canvas() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Backspace' && e.key !== 'Delete') return
       if (e.defaultPrevented || blocksCanvasKey(e.target)) return
+      // #866 (Lumi, 2026-12-12, D1–D4) — a canvas key, under the #422 rule of
+      // `f` / `[` / `]`: only while the canvas has the keyboard (focus on the
+      // canvas or inside it: a node, a frame, the pane after a click). With
+      // the focus on a toolbar or menu button, the status bar, a left-panel
+      // row, an Add button that just made a node, or no control at all, the
+      // key deleted the selection; now it does nothing there (the Inspector's
+      // Delete button and Ctrl+Z still work).
+      if (!isCanvasFocus(e.target)) return
       const g = useGraphStore.getState()
       // #854 — the key removes only what is drawn: a node or connection the
       // Filter hides is left alone (a hidden node picked by name is removed

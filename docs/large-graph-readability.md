@@ -440,6 +440,18 @@ empty pane gives it; it is not a Tab stop) or inside it, such as a node. With
 focus in the left panel, the timeline, the status bar, a field or any other
 control, or on no control at all (as right after the app opens), they do
 nothing to the canvas; a modal dialog and a modifier combo also stop them.
+Delete and Backspace follow the same rule (#866, Lumi 2026-12-12): they
+delete the selection (§LGR6.6) only with the focus on the canvas or inside
+it: a node, a frame, the canvas after a click on the empty pane, or React
+Flow's selection rectangle after a Region box. Before, they deleted it with
+the focus on a toolbar or menu button, the status bar, a row of the left
+panel's list, the Add button that had just made the node, or no control at
+all. There the keys now change neither the document nor the undo history;
+the Inspector's Delete button and Ctrl+Z are unchanged. React Flow's own
+delete key stays off (`deleteKeyCode={null}`). A Shift+click on a node
+leaves the focus where it was (Shift is React Flow's box key, and its press
+is prevented), so after one made from outside the canvas the keys do
+nothing until the canvas has the keyboard.
 
 ---
 
