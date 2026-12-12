@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { canonicalContent, digestOfCanonical } from '../model/revision'
 import { STORAGE_KEY } from '../model/serialize'
 import type { LoopNode } from '../model/types'
 import { t } from '../i18n'
@@ -108,7 +109,15 @@ describe('Review and Apply onto an open document that cannot be projected', () =
 
   it('a valid document reviews and applies as before (exact, one new revision)', async () => {
     promote()
-    const p = await pendingProposal()
+    // #872: a proposal that changes something (one identical to its base is refused
+    // as changing nothing): its Pool renamed, the digest kept honest
+    const pp = useProjectStore.getState().planProposal({ now: '2026-10-30T01:00:00Z', mint })
+    if (!('text' in pp) || !pp.ok) throw new Error('proposal plan')
+    const f = JSON.parse(pp.text) as { nodes: { data: { label: string } }[]; edges: unknown[]; project: { contentDigest: string } }
+    f.nodes[0].data.label = 'Proposed'
+    f.project.contentDigest = digestOfCanonical(canonicalContent({ nodes: f.nodes as never, edges: f.edges as never }))
+    const p = await routeImport(JSON.stringify(f))
+    if (p.kind !== 'proposal') throw new Error(`routed as ${p.kind}`)
     expect(classifyPendingProposal(p)).toEqual({ ok: true, classification: 'exact' })
     expect(reviewModel(p).gate).toBe('ok')
     const r0 = useProjectStore.getState().open!.revisionId

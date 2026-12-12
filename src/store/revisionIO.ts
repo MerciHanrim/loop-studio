@@ -24,8 +24,8 @@ import { t } from '../i18n'
 import './dataImportStore'
 import './frameStore'
 import { liveDocument, useGraphStore } from './graphStore'
-import { classifyProposalOn, useProjectStore, type ApplyResult } from './projectStore'
-import type { ReviewTarget } from './reviewTarget'
+import { classifyProposalOn, proposalAlreadyHeld, useProjectStore, type ApplyResult } from './projectStore'
+import { reviewTargetOf, type ReviewTarget } from './reviewTarget'
 import { importFile, type ImportOutcome, type Viewport } from './workspaceIO'
 
 // SEMANTICS-R.md §R10 — one file input, routed. Import ≠ Apply: a proposal for
@@ -245,6 +245,18 @@ export function proposedGraph(
 export function classifyPendingProposal(p: PendingProposal, target?: ReviewTarget) {
   const input = { project: p.project, base: p.base, proposed: proposedGraph(p) }
   return target ? classifyProposalOn(target, input) : useProjectStore.getState().classifyProposal(input)
+}
+
+/** #872 — for the Review UI: the open document already holds what the whole
+ *  Apply would leave (`proposalAlreadyHeld`). Against the target the dialog
+ *  subscribed to; without one, the stores are read. Pure read. */
+export function pendingAlreadyHeld(p: PendingProposal, target?: ReviewTarget): boolean {
+  const live = () => {
+    const d = liveDocument()
+    // none and an empty list read the same in revision content
+    return reviewTargetOf(useProjectStore.getState().open, { ...d, frames: d.frames ?? [], dataImports: d.dataImports ?? [] })
+  }
+  return proposalAlreadyHeld(target ?? live(), proposedGraph(p))
 }
 
 /** §R7A.3 — the per-hunk three-way plan (`base` vs the LIVE target vs the

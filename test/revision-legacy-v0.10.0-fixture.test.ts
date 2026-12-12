@@ -195,7 +195,15 @@ describe('LP0 / LP1 — legacy v2 proposals onto the recovered LR0', () => {
     expect(r.legacyV2Recovered).toBe(true)
     // the v1-projected base is read verbatim, NOT lifted ⇒ not `exact`
     expect(classifyPendingProposal(r)).toEqual({ ok: true, classification: 'unknown' })
-    // so a whole Apply needs the confirmation gate first
+    // #872: unmodified, it holds exactly what is open — a whole Apply changes nothing,
+    // so it is refused before the gate, confirmed or not, and nothing moves
+    const r0 = useProjectStore.getState().open?.revisionId
+    expect(applyPendingProposal(r)).toEqual({ ok: false, reason: 'no-effective-change' })
+    expect(applyPendingProposal(r, { confirmed: true })).toEqual({ ok: false, reason: 'no-effective-change' })
+    expect(useProjectStore.getState().open?.revisionId).toBe(r0)
+    expect(useProjectStore.getState().open?.appliedProposal).toBeUndefined()
+    // once the open document differs, a whole Apply needs the confirmation gate first
+    useGraphStore.getState().updateNodeData('cafe_retail_demand_kg', { label: 'Mine' })
     const gated = applyPendingProposal(r)
     expect(gated.ok).toBe(false)
     if (!gated.ok) expect(gated.reason).toBe('needs-confirmation')

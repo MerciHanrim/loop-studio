@@ -456,6 +456,7 @@ const ui = {
     'Onayladığınızdan beri belge değişti — değişikliği inceleyip yeniden uygulayın.',
   'review.err.targetMovedList':
     'Siz seçim yaparken belge değişti — aşağıdaki liste güncellendi. İnceleyip yeniden uygulayın.',
+  'review.class.alreadyHeld': 'Açık sürümünüz bu önerinin içeriğini zaten içeriyor, bu yüzden uygulamak hiçbir şeyi değiştirmez.',
   'review.err.noEffect': 'Bu seçimler hiçbir şeyi değiştirmiyor — uygulanacak bir şey yok.',
   'review.err.generic': 'Uygulanamadı ({reason}).',
   'review.fail.wrongProject': 'Bu öneri başka bir proje için.',

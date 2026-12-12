@@ -720,6 +720,11 @@ function ReviewDialog({ pending }: { pending: PendingProposal }) {
       return
     }
     setArmed(null)
+    if (res.reason === 'no-effective-change') {
+      // #872 — the store judged the content as it is at the click
+      setErr(t('review.class.alreadyHeld'))
+      return
+    }
     setErr(
       res.reason in FAIL_KEY
         ? t(FAIL_KEY[res.reason as keyof typeof FAIL_KEY])
@@ -846,7 +851,12 @@ function ReviewDialog({ pending }: { pending: PendingProposal }) {
       <DiffSummary m={model} />
 
       {model.gate === 'ok' ? (
-        model.classification ? (
+        model.alreadyHeld ? (
+          // #872 — in place of the class line: nothing would change
+          <p className="review__class review__class--held" role="status" data-testid="review-already-held">
+            {t('review.class.alreadyHeld')}
+          </p>
+        ) : model.classification ? (
           <p className={`review__class review__class--${model.classification}`}>
             {t(CLASS_KEY[model.classification])}
           </p>
@@ -911,7 +921,7 @@ function ReviewDialog({ pending }: { pending: PendingProposal }) {
 
       <div className="review__actions">
         {canApply && mode === 'whole' ? (
-          <button type="button" className="btn btn--primary" onClick={doApply} disabled={editLocked}>
+          <button type="button" className="btn btn--primary" onClick={doApply} disabled={editLocked || !!model.alreadyHeld}>
             {armed ? t('review.action.applyAnyway') : t('review.action.applyProposal')}
           </button>
         ) : null}

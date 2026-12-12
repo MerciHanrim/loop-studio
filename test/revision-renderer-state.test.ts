@@ -135,7 +135,14 @@ describe('a proposal file of before the fix, onto the revision it was made from'
     expect(live().edges).toBe(before.edges)
     expect(useProjectStore.getState().open?.revisionId).toBe(before.revisionId)
 
-    const applied = applyPendingProposal(r)
+    // #872: the proposal is its base, so on that base a whole Apply changes nothing and is refused
+    expect(applyPendingProposal(r)).toEqual({ ok: false, reason: 'no-effective-change' })
+    expect(live().nodes).toBe(before.nodes)
+    expect(useProjectStore.getState().open?.revisionId).toBe(before.revisionId)
+
+    // once the open document differs, the Apply lands the proposed document, whole
+    useGraphStore.getState().updateNodeData(live().nodes[0].id, { label: 'Mine' })
+    const applied = applyPendingProposal(r, { confirmed: true })
     expect(applied.ok).toBe(true)
     const open = useProjectStore.getState().open
     expect(open?.revisionId).not.toBe(before.revisionId)

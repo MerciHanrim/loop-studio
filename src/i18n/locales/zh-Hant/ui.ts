@@ -442,6 +442,7 @@ const ui = {
     '這份提案依據的是更早的修訂，而且無法從檔案判斷兩者的關係。套用整份提案會用它的版本取代你的圖——在那之後你的變更會遺失。復原可以還原。',
   'review.err.targetMoved': '你確認之後文件有了變動——請覆核這些變動再套用一次。',
   'review.err.targetMovedList': '你在選擇時文件有了變動——下面的清單已更新。請覆核後再套用一次。',
+  'review.class.alreadyHeld': '你開啟的修訂已經包含這份提案的內容，套用它不會造成任何改變。',
   'review.err.noEffect': '這些選擇不會造成任何改變——沒有可套用的內容。',
   'review.err.generic': '無法套用（{reason}）。',
   'review.fail.wrongProject': '這份提案是給另一個專案的。',

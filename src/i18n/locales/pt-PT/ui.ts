@@ -442,6 +442,7 @@ const ui = {
   'review.confirm.unknown': 'Esta proposta foi feita a partir de uma revisão anterior, e a relação entre as duas não pode ser determinada pelos ficheiros. Aplicar a proposta inteira substitui seu grafo pela versão dela — suas alterações desde então são perdidas. Desfazer reverte isso.',
   'review.err.targetMoved': 'O documento mudou depois da confirmação — revise a alteração e aplique de novo.',
   'review.err.targetMovedList': 'O documento mudou durante a escolha — a lista abaixo está atualizada. Revise e aplique de novo.',
+  'review.class.alreadyHeld': 'A revisão aberta já contém o conteúdo desta proposta, pelo que aplicá-la não alteraria nada.',
   'review.err.noEffect': 'Essas escolhas não alteram nada — não há o que aplicar.',
   'review.err.generic': 'Não foi possível aplicar ({reason}).',
   'review.fail.wrongProject': 'Esta proposta é de outro projeto.',

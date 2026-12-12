@@ -465,6 +465,7 @@ const ui = {
     'Le document a changé depuis votre confirmation — relisez la modification et appliquez de nouveau.',
   'review.err.targetMovedList':
     'Le document a changé pendant votre choix — la liste ci-dessous est à jour. Relisez et appliquez de nouveau.',
+  'review.class.alreadyHeld': 'La révision que vous avez ouverte contient déjà le contenu de cette proposition, donc l’appliquer ne changerait rien.',
   'review.err.noEffect': 'Ces choix ne changent rien — il n’y a rien à appliquer.',
   'review.err.generic': 'Application impossible ({reason}).',
   'review.fail.wrongProject': 'Cette proposition concerne un autre projet.',

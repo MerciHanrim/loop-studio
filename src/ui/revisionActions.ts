@@ -10,6 +10,7 @@ import { isolateAuto } from '../i18n/bidiIsolate'
 import { type InvalidTargetNode, useProjectStore, type PlanProposalResult, type PlanRevisionResult } from '../store/projectStore'
 import {
   classifyPendingProposal,
+  pendingAlreadyHeld,
   proposedGraph,
   type PendingProposal,
 } from '../store/revisionIO'
@@ -105,6 +106,9 @@ export type ReviewModel = {
   gate: ReviewGate
   /** present only when `gate === 'ok'` */
   classification?: 'exact' | 'divergent' | 'unknown'
+  /** #872 — `true` only when `gate === 'ok'` and the open document already holds
+   *  what the whole Apply would leave: applying it would change nothing */
+  alreadyHeld?: boolean
   /** present only when `gate === 'invalid-target'` and one node is the cause */
   invalidNode?: InvalidTargetNode
   diff: RevisionDiff
@@ -133,6 +137,7 @@ export function reviewModel(p: PendingProposal, target?: ReviewTarget): ReviewMo
     sameProject: p.sameProject,
     gate: c.ok ? 'ok' : c.reason,
     classification: c.ok ? c.classification : undefined,
+    ...(c.ok && pendingAlreadyHeld(p, target) ? { alreadyHeld: true } : {}),
     ...(!c.ok && c.reason === 'invalid-target' && c.node ? { invalidNode: c.node } : {}),
     diff,
   }
