@@ -176,7 +176,7 @@ test.describe('the Distribution panel says when the result used other settings (
   test('a Workspace written before the fix with a seed above 2^32 - 1: the result keeps it, the note shows, Export keeps it', async ({ page }, info) => {
     // written by main b606368e (the #863 study, scratch/i863 R2): result and settings both say 5000000000.
     // The reader wraps the settings to 705032704 as before (D2); the result is kept as it ran.
-    // The fixture's `engineRevision` follows ENGINE_REVISION (26 since #868): a result saved by an older
+    // The fixture's `engineRevision` follows ENGINE_REVISION (27 since #887): a result saved by an older
     // engine is shown stale and Export turns off, which is not what this test is about.
     await load(page)
     await openFile(page, 'e2e/mc-seed-above-uint32-workspace.json', 705032704)

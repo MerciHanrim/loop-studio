@@ -52,6 +52,8 @@ export function MonteCarloDialog() {
   const status = useMcStore((s) => s.status)
   const progress = useMcStore((s) => s.progress)
   const completedRuns = useMcStore((s) => s.completedRuns)
+  // #887 — why the last run failed (the engine's own text, as the run bar lists a step's diagnostics)
+  const failedDetail = useMcStore((s) => (s.status === 'error' ? s.errorDetail : null))
   const lastThroughput = useMcStore((s) => s.lastThroughput)
 
   const nodes = useGraphStore((s) => s.nodes)
@@ -334,6 +336,15 @@ export function MonteCarloDialog() {
                 : timetableRefusals.length > 0
                   ? timetableRefusalText(timetableRefusals[0], timetables, t)
                   : runRefusalText(runRefusals[0], useGraphStore.getState().nodes, t)}
+          </p>
+        ) : null}
+
+        {/* #887 — a failed run says why once, here, under the run bar's own "Run failed" word: a run the
+            engine refused part-way is not kept as a result, and the previous result (if any) stays */}
+        {failedDetail != null && !running ? (
+          <p className="mcdlg__note mcdlg__failed" role="status" data-testid="mc-failed">
+            <span className="mcdlg__failed-title">{t('playbar.mc.failed')}</span>
+            {failedDetail ? <span className="mcdlg__failed-detail" dir="auto">{failedDetail}</span> : null}
           </p>
         ) : null}
 

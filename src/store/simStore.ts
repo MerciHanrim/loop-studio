@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { initSim, step } from '../engine'
+import { initSim, step, stepRefused } from '../engine'
 import type { FlowEvent, SimState, SimValues, StateEvent, StepResult, TriggerQueueEntry } from '../engine'
 import { NO_SMALL_MOVES, smallMovesOf, type SmallMoves } from './smallMoves'
 import { type ConverterGroup, refusedGroups } from '../engine/converterGroups'
@@ -102,8 +102,9 @@ export type PreparedTransition = PreparedResult & { transitionId: number }
 
 /** `failed` (#869): the engine threw; nothing was committed and `stepError` says why */
 export type CommitResult = 'committed' | 'stale' | 'already-settled' | 'failed'
-/** #869 — the engine refused the step whole (an amount would pass the largest double) */
-const refusedWhole = (notices: readonly StepNotice[]): boolean => notices.some((x) => x.kind === 'rangeExceeded')
+/** #869 / #887 — the engine refused the step, whatever the reason: not consumed and the run not ended.
+ *  The same test a Monte Carlo run fails on (`stepRefused`) */
+const refusedWhole = (p: Pick<PreparedResult, 'fromStep' | 'toState'>): boolean => stepRefused(p.fromStep, p.toState)
 
 type SimStore = {
   status: SimStatus
@@ -520,8 +521,8 @@ export const useSimStore = create<SimStore>((set, get) => {
     // §PBO5 — the steady-state verdict for the step about to commit. Computed as
     // a CANDIDATE here; `steadyWindow` is only replaced on the `'committed'`
     // path below, so a step that never commits never enters the window.
-    // #869 — a step the engine refused whole moved nothing: it is not a sample of a steady run
-    const nextWindow = refusedWhole(p.derived.notices) ? steadyWindow : [
+    // #869 / #887 — a step the engine refused moved nothing: it is not a sample of a steady run
+    const nextWindow = refusedWhole(p) ? steadyWindow : [
       ...steadyWindow,
       {
         step: p.toState.step,
@@ -529,7 +530,7 @@ export const useSimStore = create<SimStore>((set, get) => {
         flow: flowTotals(p.derived.events), // raw Σ FlowEvent.amount per edge
       } satisfies SteadySample,
     ].slice(-STEADY_N)
-    const nextSteadyState = refusedWhole(p.derived.notices) ? false : isSteady(nextWindow)
+    const nextSteadyState = refusedWhole(p) ? false : isSteady(nextWindow)
 
     // #537 — the run's first stop of a core process: a pause when auto-play is running
     let pause: AutoPause | null = null
@@ -582,9 +583,9 @@ export const useSimStore = create<SimStore>((set, get) => {
         p.toState.step === p.fromStep
           ? s.series
           : [...s.series, { step: p.toState.step, values: p.toState.values, ...(p.derived.timetableLines.length > 0 ? { timetableLines: p.derived.timetableLines } : {}), ...(p.derived.runs.length > 0 ? { runs: p.derived.runs } : {}) }].slice(-MAX_SERIES),
-      // #869 — a step the engine refused whole (an amount past the largest double) stops Play:
-      // the next beat would only be refused again
-      status: p.toState.ended ? 'ended' : pause || refusedWhole(p.derived.notices) ? 'paused' : s.status === 'idle' ? 'paused' : s.status,
+      // #869 / #887 — a step the engine refused stops Play, whatever the reason: the next beat
+      // would only be refused again. Step stays, with the diagnostics shown
+      status: p.toState.ended ? 'ended' : pause || refusedWhole(p) ? 'paused' : s.status === 'idle' ? 'paused' : s.status,
       autoPause: pause ?? s.autoPause,
       commitEpoch: s.commitEpoch + 1,
       lastSettledTransitionId: p.transitionId,

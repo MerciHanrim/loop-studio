@@ -1,4 +1,4 @@
-export { initSim, step, ROUTER_KINDS } from './step'
+export { initSim, step, stepRefused, ROUTER_KINDS } from './step'
 export { ENGINE_REVISION } from './revision'
 export {
   ACT_HINT,

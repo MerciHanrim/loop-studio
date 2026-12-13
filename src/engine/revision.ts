@@ -166,4 +166,12 @@
 //                       what a Pool holds is read exactly down to the smallest double (on a
 //                       grid of 2^-160, a Drain left the bits of an amount under about 2^-107,
 //                       and an amount under 2^-160 moved on no line). No bundled example changes
-export const ENGINE_REVISION = 26
+//   27                  issue #887 — a Monte Carlo run that reaches a step the engine refuses
+//                       (the step not consumed, the run not ended: a run-rule fraction or a
+//                       table amount that is not finite, or any other refusal) fails, naming the
+//                       run, the step and the engine's reason. On revision 26 only an amount past
+//                       the largest double failed it; any other refusal was carried forward to the
+//                       last step and stored as a finished, flat run with no notice, so a result
+//                       saved by revision 26 or earlier is shown stale. A run that completes is
+//                       unchanged, and no bundled example changes
+export const ENGINE_REVISION = 27

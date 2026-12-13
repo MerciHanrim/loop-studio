@@ -287,6 +287,17 @@ export function step(
   }
 }
 
+/** #887 — whether the engine refused the step that took a state at step `prevStep` to `next`: the step was
+ *  not consumed and the run did not end. Every refusal returns the state it was given, step count and all,
+ *  with `ended: false`: a split that meets again, a kinds finding, a flow the engine cannot read, a run-rule
+ *  or timetable finding, a table amount or a run-rule fraction that is not finite, and an amount past the
+ *  largest double (#869). A step that is worked out advances the count; an End, a `stop` table and an
+ *  already-ended state return `ended: true`. Play pauses on it and a Monte Carlo run fails on it: carried
+ *  forward, the unchanged values would read as a finished run (SEMANTICS-B2.md §MC3.1). */
+export function stepRefused(prevStep: number, next: Pick<SimState, 'step' | 'ended'>): boolean {
+  return !next.ended && next.step === prevStep
+}
+
 function stepExact(
   nodes: LoopNode[],
   edges: LoopEdge[],
