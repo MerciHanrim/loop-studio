@@ -39,13 +39,6 @@ export const ACT_WHY: Record<ActivatorReason, string> = {
   'not-a-comparison': 'is not a comparison (expected e.g. ">= 5")',
   'non-finite': 'uses a non-finite value',
 }
-/** short hint for the inline editor */
-export const ACT_HINT: Record<ActivatorReason, string> = {
-  empty: 'enter a comparison, e.g. >= 5',
-  'op-only': 'add a number, e.g. >= 5',
-  'not-a-comparison': 'use >= <= > < == != then a number',
-  'non-finite': 'the number must be finite',
-}
 
 /** the operator prefix, split from its (possibly empty) remainder — used only
  *  to attempt the `param-term` extension once the literal grammar (`ACT_RE`)
@@ -146,11 +139,6 @@ export const LABEL_WHY: Record<LabelReason, string> = {
   empty: 'is empty',
   'not-an-assignment': 'is not a +N / -N / =N / +S / -S / =S assignment',
   'non-finite': 'uses a non-finite value',
-}
-export const LABEL_HINT: Record<LabelReason, string> = {
-  empty: 'enter a modifier, e.g. +1 or =S',
-  'not-an-assignment': 'use + - or = then a number or S',
-  'non-finite': 'the number must be finite',
 }
 
 export function parseLabelExpr(raw: string): LabelParse {

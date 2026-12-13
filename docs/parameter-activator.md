@@ -455,8 +455,8 @@ New strings, following the existing `inspector.edge.flowParam.*` /
 - `inspector.activator.readOnlyPreview` — the locked/mobile sentence (PA7.5).
 
 No changes to any EXISTING key — `inspector.field.condition`,
-`inspector.activator.describe`, and every `ACT_HINT`/`ACT_WHY` string for the
-literal path are untouched (PA1).
+`inspector.activator.describe`, the `ACT_WHY` strings and the hint keys
+(`ACT_HINT_KEY`) for the literal path are untouched (PA1).
 
 ## PA10. Acceptance (for the implementation PR)
 

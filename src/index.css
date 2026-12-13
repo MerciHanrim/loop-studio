@@ -1401,21 +1401,6 @@ body {
   border-radius: var(--radius);
   box-shadow: var(--shadow-overlay);
 }
-/* Opt-in only — a genuinely long TOP-LEVEL menu (Templates, File ▾ with
-   Export's items and the structure rows flattened in) scrolls internally rather than
-   escaping the viewport at narrow heights (721×720, 820×720). NOT applied
-   to `.menu__pop` itself: Lumi's review (2026-09-15) found that a blanket
-   `overflow-y: auto` on every `.menu__pop` — including Settings' own,
-   short, 2-row popover — clips a NESTED popover (Language's own listbox)
-   to the shallow parent box instead of letting it render outside it, since
-   `overflow` on an ancestor constrains its absolutely-positioned
-   descendants too. Settings stays plain `.menu__pop` (implicit
-   `overflow: visible`); Language's own `.lang-menu__pop` already computes
-   its own independent max-height/scroll (below) and needs no help here. */
-.menu__pop--scrollable {
-  max-height: min(70vh, 480px);
-  overflow-y: auto;
-}
 /* Templates carries a sentence of description per row, which the 2-line clamp
    cut in half at 260px. The copy was compressed to one sentence first; 300px
    is then the smallest width at which nothing is still cut, and English is
@@ -2053,10 +2038,11 @@ a.sheet__row {
 .react-flow__controls-button svg {
   fill: currentColor;
 }
-/* #338 — a rail button the edit lock disables ("Group frame", "Clear all
-   frames") stays in place, so the rail keeps its height. Like the #334 chips:
-   a colour, not `opacity`, so forced colours keep the tell (`GrayText`), and no
-   hover fill. Keyboard focus never lands on it (`disabled` leaves Tab). */
+/* #338 — a disabled button of the phone's canvas rail (React Flow's zoom
+   buttons at the zoom limit; the desktop has no rail since the workbench)
+   stays in place, so the rail keeps its height. Like the #334 chips: a colour,
+   not `opacity`, so forced colours keep the tell (`GrayText`), and no hover
+   fill. Keyboard focus never lands on it (`disabled` leaves Tab). */
 .react-flow__controls-button:disabled,
 .react-flow__controls-button:disabled:hover {
   color: var(--ink-disabled);

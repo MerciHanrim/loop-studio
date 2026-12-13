@@ -25,9 +25,9 @@ import { BASE_LOCALE, LOCALES } from './registry'
 // names and kinds, which catches a `{n}` that became `{count}`; a quoting
 // mistake is not an argument mistake, so it is not visible to it.
 
-// §L2.0 (2026-10) — Korean is the one translated language. The sixteen
-// archived ones, and the French plural-category checks that went with them,
-// are in `archive/i18n/tests/icuEscaping.multilocale.test.ts`.
+// Every translated catalog below is checked. The French plural-category checks
+// from the earlier multi-locale tests stay in
+// `archive/i18n/tests/icuEscaping.multilocale.test.ts`.
 const CATALOGS = {
   ko, ja, de, 'zh-Hans': zhHans, 'zh-Hant': zhHant,
   fr, it: itCat, nl, 'es-419': es419, 'es-ES': esES, 'pt-BR': ptBR, 'pt-PT': ptPT, ru, tr, th, vi, ar,

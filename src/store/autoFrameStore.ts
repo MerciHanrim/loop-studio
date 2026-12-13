@@ -129,9 +129,10 @@ export const useAutoFrameStore = create<AutoFrameStore>((set) => ({
 /** at least one auto frame exists (drives the "Clear suggested frames" control). */
 export const hasAutoFrames = (s: AutoFrameStore): boolean => s.autoFrames.length > 0
 
-/** true when the graph structure or a node position changed since the last
- *  `suggest` — the control shows a "recompute available" state (§AF4.3). Never
- *  recomputes on its own. */
+/** TEST HOOK — true when the graph structure or a node position changed since
+ *  the last `suggest` (§AF4.3), read from the store's graph. Never recomputes on
+ *  its own. The app calls `autoFramesStaleFor` (below) with the graph it
+ *  renders; this store-reading form is kept for the store's tests. */
 export function autoFramesStale(lastSignature: string | null): boolean {
   if (lastSignature === null) return false
   const { nodes, edges } = graphInputs()
