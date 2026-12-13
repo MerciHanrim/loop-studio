@@ -65,6 +65,15 @@ export function neighbourStep(e: { key: string; ctrlKey: boolean; altKey: boolea
   return e.key === ']' ? 1 : -1
 }
 
+/** #612 item 5 / #885 (Lumi, 2026-12-13) — an arrow with Alt, Ctrl or ⌘ held is not a canvas move or resize:
+ *  Alt+Left is the browser's Back, and the others belong to the system or the browser. The node, the bend
+ *  point and the frame (container and resize handle) all ask this before they open a key gesture, so a
+ *  modified arrow opens nothing, records no undo entry and keeps its default. Shift is not a system key
+ *  here: it picks the four-step move. Until #885 only the node asked, and a bend or a frame moved. */
+export function arrowMoveBlockedByModifier(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean }): boolean {
+  return e.altKey || e.ctrlKey || e.metaKey
+}
+
 /** true when a destructive canvas key must be ignored for this event */
 export function blocksCanvasKey(target: EventTarget | null, doc: Document = document): boolean {
   return isTypingTarget(target) || isModalOpen(doc)
