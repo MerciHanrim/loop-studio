@@ -9,6 +9,7 @@ import { useIsMobile } from '../../ui/media'
 import { FRAME_MIN_SCREEN_PX, frameIsCreatable, normaliseRect } from './frameGeom'
 import { applyMoveDelta, captureMoveOrigin, moveTargets, type MoveOrigin, type Pt } from './frameMoveGesture'
 import { createKeyGesture, type KeyGesture as KeyGestureLifetime } from '../../ui/keyGestureLifetime'
+import { arrowMoveBlockedByModifier } from '../../ui/keyboardTarget'
 import { FramePropsPopover } from './FramePropsPopover'
 import { CanvasTextLayer } from '../canvasText/CanvasTextLayer'
 import { isolateAuto } from '../../i18n/bidiIsolate'
@@ -455,6 +456,9 @@ export function FrameLayer() {
     (kind: 'move' | 'resize', rf: { id: string; rect: FrameRect; auto: boolean; label: string }, name: string, e: React.KeyboardEvent) => {
       const dir = ARROWS[e.key]
       if (!dir) return false
+      // #885 — an arrow with Alt, Ctrl or ⌘ is not a move or a resize: checked before any gesture opens or
+      // a held one is superseded, and left unhandled (no default prevented, not stopped), as on a node
+      if (arrowMoveBlockedByModifier(e)) return false
       e.preventDefault()
       e.stopPropagation()
       let g = keyRef.current

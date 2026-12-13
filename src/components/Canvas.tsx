@@ -21,7 +21,7 @@ import { connectVerdict } from '../model/connectKind'
 import { useFitAll } from './useFitAll'
 import { useUiStore } from '../store/uiStore'
 import { useIsMobile } from '../ui/media'
-import { blocksCanvasKey, isCanvasFocus, isTextEntryTarget } from '../ui/keyboardTarget'
+import { arrowMoveBlockedByModifier, blocksCanvasKey, isCanvasFocus, isTextEntryTarget } from '../ui/keyboardTarget'
 import { createKeyGesture } from '../ui/keyGestureLifetime'
 import { createNodeDragEnd } from '../ui/nodeDragEnd'
 import { dragSnap, keyMoveGuides } from '../model/layout/dragSnap'
@@ -1203,8 +1203,9 @@ export function Canvas() {
       // Back, and the others are the system's or the browser's. The guard read only Shift, so the
       // node moved and the key's default was prevented (MEASURED). Its default is left alone; the
       // event is stopped here only so that React Flow's own node step, which reads no modifier
-      // either, does not move the node in its place.
-      if (e.altKey || e.ctrlKey || e.metaKey) {
+      // either, does not move the node in its place. The bend point and the frame ask the same
+      // predicate (#885).
+      if (arrowMoveBlockedByModifier(e)) {
         e.stopPropagation()
         return
       }

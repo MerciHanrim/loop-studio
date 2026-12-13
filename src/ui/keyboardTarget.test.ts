@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blocksCanvasKey, isCanvasFocus, isModalOpen, isTextEntryTarget, isTypingTarget } from './keyboardTarget'
+import { arrowMoveBlockedByModifier, blocksCanvasKey, isCanvasFocus, isModalOpen, isTextEntryTarget, isTypingTarget } from './keyboardTarget'
 
 // §LGR6.6 — the two guards every destructive canvas key passes. The dialog one
 // is the fix for audit finding F3: React Flow's own delete handler listens on
@@ -102,5 +102,23 @@ describe('blocksCanvasKey', () => {
 
   it('lets a canvas key through when nothing is in the way', () => {
     expect(blocksCanvasKey(el('DIV'), doc())).toBe(false)
+  })
+})
+
+// #885 — one rule for the node, the bend point and the frame: Alt, Ctrl or ⌘ keep an arrow from moving
+describe('arrowMoveBlockedByModifier', () => {
+  const k = (m: Partial<{ altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }>) => ({ altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...m })
+
+  it('blocks Alt, Ctrl and ⌘, alone or together', () => {
+    expect(arrowMoveBlockedByModifier(k({ altKey: true }))).toBe(true)
+    expect(arrowMoveBlockedByModifier(k({ ctrlKey: true }))).toBe(true)
+    expect(arrowMoveBlockedByModifier(k({ metaKey: true }))).toBe(true)
+    expect(arrowMoveBlockedByModifier(k({ ctrlKey: true, altKey: true }))).toBe(true)
+    expect(arrowMoveBlockedByModifier(k({ shiftKey: true, altKey: true }))).toBe(true)
+  })
+
+  it('lets a plain arrow and Shift+arrow move', () => {
+    expect(arrowMoveBlockedByModifier(k({}))).toBe(false)
+    expect(arrowMoveBlockedByModifier(k({ shiftKey: true }))).toBe(false)
   })
 })

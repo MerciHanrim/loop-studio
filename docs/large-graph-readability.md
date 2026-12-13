@@ -682,6 +682,15 @@ frame-only move (Ctrl / ⌘ + drag) stays a pointer contract. On the selected fr
 bottom-right corner, now a real button), `Left`/`Right` change the width and
 `Up`/`Down` the height by the same steps, with the same anchor, minimum and
 "a resize never moves the contents" rules the pointer path has. No mode key.
+An arrow with **Alt, Ctrl or ⌘** held is neither a move nor a resize, on the
+frame and on its handle, as on a node (#885, 2026-12-13): nothing changes,
+nothing is recorded, and the key keeps its default. The check comes before a
+gesture opens, so such a press during a held arrow neither opens nor ends
+anything; the held gesture still ends when its arrow comes up. Until #885 the
+frame and the handle read only Shift, so every combination moved or resized
+and prevented the default. The node, the bend point (`docs/edge-routing.md`
+§ER16.2) and the frame share one check, `arrowMoveBlockedByModifier`
+(`src/ui/keyboardTarget.ts`).
 
 **One gesture, one entry.** Both keyboard gestures run through the *same*
 transaction as the pointer (§SF11.1 "Move"), not the 600 ms coalescing: the

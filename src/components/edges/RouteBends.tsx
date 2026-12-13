@@ -6,6 +6,7 @@ import { useGraphStore, type GestureSnapshot } from '../../store/graphStore'
 import { useRouteEditStore } from '../../store/routeEditStore'
 import { beginLiveLayout, bendRejection, endLiveLayout } from '../../store/routeMap'
 import { createKeyGesture, type GestureEndReason, type KeyGesture } from '../../ui/keyGestureLifetime'
+import { arrowMoveBlockedByModifier } from '../../ui/keyboardTarget'
 
 // issue #344 step 3 (docs/diagram-layout.md §DL4, docs/edge-routing.md §ER16) —
 // the bend points of the selected Manual orthogonal connection, as handles.
@@ -189,6 +190,9 @@ export function RouteBends({ edgeId, waypoints }: { edgeId: string; waypoints: P
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
             const dir = ARROWS[e.key]
+            // #885 — an arrow with Alt, Ctrl or ⌘ is not a move: checked before any gesture opens or a
+            // held one is superseded, and left unhandled (no default prevented, not stopped), as on a node
+            if (dir && arrowMoveBlockedByModifier(e)) return
             if (dir) {
               e.preventDefault()
               e.stopPropagation()

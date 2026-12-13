@@ -554,7 +554,9 @@ right-click: the canvas has no context menu (§ER8.1).
   route becomes a Manual route.
 - **Move a bend point** — drag its handle, or focus the handle and use the
   arrow keys (Shift for a bigger step) (§ER16.2). The route then goes through
-  the bend points in order (§ER16.3).
+  the bend points in order (§ER16.3). An arrow with Alt, Ctrl or ⌘ held does
+  not move it, as on a node and a frame: nothing is recorded and the key keeps
+  its default, such as Alt+Left for the browser's Back (#885).
 - **Remove a bend point** — focus its handle and press Delete or Backspace; the
   last one removed makes the route automatic again (§ER16.2).
 - **Back to the automatic route** — **Reset to automatic** in the Inspector,
