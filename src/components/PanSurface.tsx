@@ -96,6 +96,9 @@ export function PanSurface({
     let startY = 0
     let startVp: Viewport = { x: 0, y: 0, zoom: 1 }
     let moved = false
+    // #886 — whether the pan pointer may still end as a tap: only a primary press (the left mouse button, a
+    // touch, a pen tip) that no other button joined. A middle press pans but never selects.
+    let tapAllowed = false
 
     // 'pinch' state — the two pointer ids driving it, and the PREVIOUS
     // midpoint / distance (updated every move) so zoom + pan are computed
@@ -340,6 +343,7 @@ export function PanSurface({
         startY = e.clientY
         startVp = getViewport()
         moved = false
+        tapAllowed = e.button === 0
       } else if (pointers.size === 2) {
         // a 2nd finger — abandon any single-pointer pan and start pinch;
         // ignore a 3rd+ (kept in `pointers` so it un-wedges cleanly on lift,
@@ -358,6 +362,9 @@ export function PanSurface({
         return
       }
       if (mode !== 'pan' || e.pointerId !== panId) return
+      // #886 — another button joined the press (a mouse chord, a pen's barrel button): a mouse sends no
+      // second pointerdown for it, only a move whose `buttons` gains a bit. The pan goes on; the tap is off.
+      if (e.buttons & ~1) tapAllowed = false
       const dx = e.clientX - startX
       const dy = e.clientY - startY
       if (!moved && Math.hypot(dx, dy) < PAN_SLOP) return
@@ -400,6 +407,7 @@ export function PanSurface({
       panId = null
       mode = 'idle'
       if (moved) return // a completed drag — no selection change
+      if (!tapAllowed) return // #886 — a middle press, or a chord: never a tap
       // a tap — node beats edge beats empty canvas (§DGP-C1)
       const nid = nodeAt(e.clientX, e.clientY)
       const eid = nid ? null : edgeAt(e.clientX, e.clientY)
@@ -422,6 +430,13 @@ export function PanSurface({
     // them (§DGP-C2); window-level up / cancel catches releases outside the
     // box for pointers that ARE still legitimately ours.
     const onDownGuard = (e: PointerEvent) => {
+      // #886 (Lumi, 2026-12-13) — the buttons, decided FIRST, before any capture, tracking or ghost clean-up,
+      // as the Select tool decides them (React Flow pans on the left and middle buttons only): 0 (the left
+      // mouse button, every touch, a pen tip) pans and may tap; 1 (middle) pans and never taps (above); 2
+      // (right, a pen's barrel button) and higher (a pen's eraser, the back / forward buttons) are not this
+      // surface's at all, so the browser keeps the right button's context menu. `button`, not `isPrimary`:
+      // a pinch's second finger is not primary but is button 0, and must still reach the pinch.
+      if (e.button > 1) return
       if (e.isPrimary && pointers.size > 0) {
         resetAll()
       }

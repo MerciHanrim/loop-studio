@@ -206,6 +206,15 @@ Edit gestures are sacred, so the pan-from-node behaviour is **opt-in**:
   - **On:** the cursor is `grab` / `grabbing`; a left-drag anywhere — over nodes,
     edges, and frames included — pans; node drag-to-move and edge-from-handle are
     **suppressed**; a short click still selects (read-only inspect).
+  - **Buttons (#886, 2026-12-13).** The overlay reads the buttons as the Select
+    tool (React Flow) does. Only a primary press (the left button, a touch, a
+    pen tip) is a click that selects or clears, and not when another button
+    joined it. The middle button pans and never selects. The right button and
+    any button above it are not the overlay's: no pan, no click, no pointer
+    capture, and the browser keeps its context menu. This is checked by
+    `button`, not `isPrimary`, so a pinch's second finger (button 0) still
+    pinches. Before #886 a right or middle click selected or cleared like a
+    left one, and a right drag panned.
   - **Off:** the editor is **byte-for-byte as it is today** — node move, connect,
     frame drawing, delete, marquee all unchanged.
 - **`Space + drag`** — a held-key temporary pan (works regardless of Pan mode).
