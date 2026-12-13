@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
+import { expectRevisionOpen, replaceDocument } from './support/replaceQuestion'
 
 // #872 (review R2-6) — opening a proposal whose content the open document already
 // holds: the Review dialog says so in place of the class line and "Apply proposal"
@@ -63,9 +64,7 @@ async function setup(page: Page, c: Case) {
     if (c !== 'U' && c !== 'T') G().addNodeAt('pool', { x: 480, y: 0 })
     return { rev: plan.text as string, prop: X.project.getState().planProposal({}).text as string, s, p }
   }, c)
-  await setFile(page, 'r0.json', made.rev)
-  const confirm = page.locator('.mcdlg--confirm')
-  if (await confirm.isVisible({ timeout: 1000 }).catch(() => false)) await confirm.getByRole('button').last().click()
+  await replaceDocument(page, { kind: 'file', text: made.rev }, () => setFile(page, 'r0.json', made.rev), () => expectRevisionOpen(page, made.rev))
 
   if (c === 'R' || c === 'V') {
     await setFile(page, 'proposal.json', made.prop)

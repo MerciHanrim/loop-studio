@@ -33,5 +33,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["e2e/**/*.ts", "playwright.config.ts", "playwright.dist.config.ts", "playwright.pwa.config.ts"]
+  // #888 — `.tsx` too: a harness page reached only from its `.html` (no spec imports it) is checked as well;
+  // and the app's build-time globals, for a product module a spec imports that reads one (`__APP_VERSION__`)
+  "include": ["e2e/**/*.ts", "e2e/**/*.tsx", "src/vite-env.d.ts", "playwright.config.ts", "playwright.dist.config.ts", "playwright.pwa.config.ts"]
 }

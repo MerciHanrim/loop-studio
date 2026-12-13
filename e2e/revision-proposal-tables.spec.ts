@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
+import { expectRevisionOpen, replaceDocument } from './support/replaceQuestion'
 
 // #855 — a proposal that imports a table, reviewed with "Choose changes" in the real Review
 // dialog. The tables are one line (SEMANTICS-R8.md §R8-6: taking it replaces the document's whole
@@ -80,9 +81,7 @@ async function makeProposal(page: Page): Promise<string> {
     if (!r.ok) throw new Error('planProposal')
     return r.text as string
   })
-  await setFile(page, 'r0.json', revText)
-  const confirm = page.locator('.mcdlg--confirm')
-  if (await confirm.isVisible({ timeout: 1000 }).catch(() => false)) await confirm.getByRole('button').last().click()
+  await replaceDocument(page, { kind: 'file', text: revText }, () => setFile(page, 'r0.json', revText), () => expectRevisionOpen(page, revText))
   await expect.poll(() => state(page)).toEqual({ params: 0, tables: [] })
   return text
 }
