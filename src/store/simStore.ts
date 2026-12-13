@@ -16,6 +16,7 @@ import {
   bootTimelineSeries,
   seedAutosaveTimelineSeries,
   setAutosaveTimelineSeries,
+  setNewDocumentTimelineSeriesSink,
   useGraphStore,
 } from './graphStore'
 import { computeStagger } from './playbackRank'
@@ -972,6 +973,13 @@ export const useSimStore = create<SimStore>((set, get) => {
       seedAutosaveTimelineSeries(next) // no flush — the load's own debounced save carries it
     },
   }
+})
+
+// #878 — a new, empty document (File ▸ New, Delete work data, a temporary session started empty)
+// shows the automatic series choice. Only the state: `newGraph` has already reset the autosave copy
+// and its own save writes it (no extra write here, `docs/timeline-series-contract.md` §3.2).
+setNewDocumentTimelineSeriesSink(() => {
+  if (useSimStore.getState().timelineSeries !== 'auto') useSimStore.setState({ timelineSeries: 'auto' })
 })
 
 // Any simulation-relevant graph change stops the timer and returns to step 0,

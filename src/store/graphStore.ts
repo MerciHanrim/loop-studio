@@ -596,6 +596,16 @@ export function seedAutosaveTimelineSeries(ts: TimelineSeries): void {
   autosaveTimelineSeries = Array.isArray(ts) ? [...ts] : ts
 }
 
+/** #878 (reviewer's decision, 2026-12-13) — `simStore` registers how a NEW, empty document puts its
+ *  shown Timeline choice back to automatic (this store cannot import `simStore`: it imports this one).
+ *  `newGraph` calls it after resetting its own copy, with no write of its own: `newGraph`'s autosave
+ *  carries `auto` (no field), the §3.2 rule the load paths follow. Setting `auto` twice is the same as
+ *  once. Unregistered (a bare store in a unit test) ⇒ only this store's copy is reset. */
+let newDocumentTimelineSeriesSink: (() => void) | null = null
+export function setNewDocumentTimelineSeriesSink(fn: (() => void) | null): void {
+  newDocumentTimelineSeriesSink = fn
+}
+
 /** The raw project header from the last autosave record — read once by
  *  `projectStore` on boot, from the record the stores share (#637). */
 export function bootProjectHeader(): unknown {
@@ -1871,6 +1881,11 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       })
       frameSidecar?.set([]) // §SF6 — an empty canvas has no saved frames
       dataImportSidecar?.set([]) // loop-revision/8 — an empty canvas has no import records
+      // #878 — and no Timeline series choice: both copies back to automatic BEFORE the writes
+      // below (the boundary sink's immediate write and `persist`), so no write carries the old
+      // document's `["a"]` / `"all"`. Until #878 New kept it in the app, the record and the export.
+      autosaveTimelineSeries = 'auto'
+      newDocumentTimelineSeriesSink?.()
       // #392 A — AFTER the new document and its sidecars are in the store:
       // `projectStore.clear` writes the autosave at once, and that write must
       // already be the new document without a header — one complete record,
