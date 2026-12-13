@@ -7,6 +7,7 @@ a release yet is under **Unreleased** ([`docs/release-notes.md`](docs/release-no
 
 ## Unreleased
 
+- **With the Pan tool, a right or middle click no longer changes the selection.** A right or middle click selected the node under it, or cleared the selection on empty canvas, as a left click does, and a right drag panned. Now only a left click (or a tap) selects, the middle button only pans, and the right button is left to the browser's menu, as with the Select tool.
 - **Alt, Ctrl or ⌘ with an arrow key no longer moves a bend point or a frame.** On a focused bend point, frame or frame resize handle, those combinations moved or resized it like a plain arrow, each with an undo entry, and held back the key's own use (such as Alt+Left for the browser's Back). They now do nothing there, as on a node; the plain arrow and Shift+arrow still move and resize.
 - **A touch pan on the canvas closes an open menu.** With a menu or popover open, a one-finger pan on the canvas moved the canvas and left the menu open, while a tap or a mouse pan closed it; a touch or pen pan that starts outside the menu now closes it too, and the canvas still moves. Checked with emulated touch; a check on a real tablet is still open.
 - **Step is disabled once a run has ended.** After the run reached its end, Step in the run bar, in the phone run bar and in Run ▸ Step stayed enabled and a press did nothing; it is now disabled until Reset or Replay starts over. When the run ends on a Step press, the keyboard moves to Replay instead of dropping to the page.
