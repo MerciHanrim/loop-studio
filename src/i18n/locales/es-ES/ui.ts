@@ -463,6 +463,7 @@ const ui = {
   'review.hunk.dataImportsRemoves': 'Quita de este documento: {names}',
   'review.hunk.needsTable': 'necesita la tabla importada {name}',
   'review.hunk.needsNode': 'necesita el nodo {nodes}, que no ha tomado. Tome también ese nodo, o deje esta conexión.',
+  'review.hunk.kindSplit': '{fields} cambian juntos el tipo de esta conexión. Tómelos todos, o consérvelos todos.',
   'review.hunk.missingNode': 'conecta con el nodo {nodes}, que su documento ha eliminado y que la propuesta no recupera, así que no se puede tomar esta conexión',
   'review.diff.phases': 'fases',
   'review.hunk.phasesTitle': 'Fases de la ejecución',

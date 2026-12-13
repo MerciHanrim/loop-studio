@@ -506,6 +506,7 @@ const ui = {
   'review.hunk.dataImportsRemoves': 'Wird aus diesem Dokument entfernt: {names}',
   'review.hunk.needsTable': 'braucht die importierte Tabelle {name}',
   'review.hunk.needsNode': 'braucht den Knoten {nodes}, den Sie nicht übernommen haben. Übernehmen Sie diesen Knoten ebenfalls, oder lassen Sie diese Verbindung weg.',
+  'review.hunk.kindSplit': '{fields} ändern gemeinsam die Art dieser Verbindung. Übernehmen Sie alle, oder behalten Sie alle.',
   'review.hunk.missingNode': 'führt zum Knoten {nodes}, den Ihr Dokument gelöscht hat und den der Vorschlag nicht zurückbringt; diese Verbindung kann daher nicht übernommen werden',
   'review.diff.phases': 'Phasen',
   'review.hunk.phasesTitle': 'Laufphasen',

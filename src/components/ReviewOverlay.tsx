@@ -3,7 +3,7 @@ import { useReactFlow } from '@xyflow/react'
 import type { UnitLine } from '../model/applyDiagnostics'
 import { kindsDiff, type KindsDiffRow } from '../model/kindsDiff'
 import { anyUnchecked } from '../model/phases'
-import { dataImportsDependents, digestOfCanonical, linesWithoutNodes, tablesSplitBy, type DataImportsHunk, type FramesHunk, type HunkSelection, type PhasesHunk, type ProposalHunk, type ThreeWayPlan } from '../model/revision'
+import { dataImportsDependents, digestOfCanonical, edgeKindFields, edgeKindSplits, linesWithoutNodes, tablesSplitBy, type DataImportsHunk, type FramesHunk, type HunkSelection, type PhasesHunk, type ProposalHunk, type ThreeWayPlan } from '../model/revision'
 import type { TimeUnit } from '../model/units'
 import { useDataImportStore } from '../store/dataImportStore'
 import { snapshotFrames, useFrameStore } from '../store/frameStore'
@@ -154,6 +154,16 @@ function defaultSelection(plan: ThreeWayPlan, graph: Pick<HunkSelection, 'kinds'
   for (const { edge } of linesWithoutNodes(plan, seeded)) {
     delete accept[edge]
     delete fieldChoices[edge]
+  }
+  // #857 — nor a connection's kind change taken apart (a conflict on one of its
+  // fields, the clean ones ticked): keep every field of the kind change, so the
+  // defaults are never a selection the Apply refuses. Independent fields stay ticked.
+  for (const { edge } of edgeKindSplits(plan, seeded)) {
+    const h = byId.get(edge)
+    const fc = fieldChoices[edge]
+    if (!h || !fc) continue
+    for (const f of edgeKindFields(h)) delete fc[f]
+    if (!Object.keys(fc).length) delete fieldChoices[edge]
   }
   // #558 / SEMANTICS-R13.md §R13-6 — the kinds table, the step length, the
   // timetables and the phases: a CLEAN one is pre-accepted, and the phases only
@@ -387,6 +397,8 @@ function HunkList({
   const tableLabel = (id: string) => plan.dataImports?.proposed?.find((x) => x.sourceTableId === id)?.label ?? id
   // #871 — the nodes each taken line still lacks, recomputed on every choice
   const lacking = new Map(linesWithoutNodes(plan, sel).map((l) => [l.edge, l.nodes]))
+  // #857 — the connections whose kind change the choices take apart, recomputed on every choice
+  const kindSplit = new Map(edgeKindSplits(plan, sel).map((s) => [s.edge, s.fields]))
   if (!actionable.length && !framesRow && !tablesRow && !phasesRow && !unitRows) return <p className="review__stamp">{t('review.hunks.none')}</p>
   return (
     <ul className="review__hunks">
@@ -399,6 +411,7 @@ function HunkList({
             onField={onField}
             needsTable={needs.has(h.id) ? tableLabel(needs.get(h.id)!) : null}
             lacksNodes={h.elementType === 'edge' ? (lacking.get(h.id) ?? null) : null}
+            kindSplit={h.elementType === 'edge' ? (kindSplit.get(h.id) ?? null) : null}
           />
         </li>
       ))}
@@ -430,6 +443,7 @@ function HunkRow({
   onField,
   needsTable,
   lacksNodes,
+  kindSplit,
 }: {
   h: ProposalHunk
   sel: HunkSelection
@@ -439,6 +453,8 @@ function HunkRow({
   needsTable: string | null
   /** #871 — an edge line the selection takes: the nodes its ends still lack */
   lacksNodes: string[] | null
+  /** #857 — a connection whose kind change the choices take apart: its fields that must go together */
+  kindSplit: string[] | null
 }) {
   const t = useT()
   // #871 — a line's ends: a node nothing brings back makes it untakeable; a node
@@ -460,6 +476,11 @@ function HunkRow({
       {lackedNeeds.length ? (
         <div className="review__hunk-dep review__hunk-dep--blocked" data-needs-node="">
           {t('review.hunk.needsNode', { nodes: isolateLtr(lackedNeeds.join(', ')) })}
+        </div>
+      ) : null}
+      {kindSplit?.length ? (
+        <div className="review__hunk-dep review__hunk-dep--blocked" data-kind-split="">
+          {t('review.hunk.kindSplit', { fields: isolateLtr(kindSplit.join(', ')) })}
         </div>
       ) : null}
     </>
@@ -678,7 +699,10 @@ function ReviewDialog({ pending }: { pending: PendingProposal }) {
   // #871 — lines taken without a node one of their ends needs: named on the line's
   // own row (HunkList), and the Apply stays off, by the rule `buildSelectiveApply` uses
   const linesLacking = useMemo(() => (plan && mode === 'hunks' ? linesWithoutNodes(plan, sel) : []), [plan, mode, sel])
-  const selectionRefused = diagLines.some((l) => l.kind === 'refuse') || tablesSplit !== null || linesLacking.length > 0
+  // #857 — a connection's kind change taken apart: named on its row, Apply off, the rule `buildSelectiveApply` uses
+  const kindSplits = useMemo(() => (plan && mode === 'hunks' ? edgeKindSplits(plan, sel) : []), [plan, mode, sel])
+  const selectionRefused =
+    diagLines.some((l) => l.kind === 'refuse') || tablesSplit !== null || linesLacking.length > 0 || kindSplits.length > 0
 
   // #423 — the desktop dialog keeps the shared dialog contract: focus moves in,
   // Tab stays inside, the page behind is inert, and Escape goes to the top

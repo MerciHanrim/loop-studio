@@ -2173,6 +2173,9 @@ export type SelectiveApplyResult =
       /** #871 — set when the refusal is a line taken without a node one of its
        *  ends needs (`linesWithoutNodes`): each line and those nodes */
       needsNodes?: { edge: string; nodes: string[] }[]
+      /** #857 — set when the refusal is a connection's kind change taken apart
+       *  (`edgeKindSplits`): each connection and the fields that do not match */
+      kindSplits?: { edge: string; fields: string[] }[]
     }
 
 /** #855 — the fields of a Parameter `change` hunk that tie it to its imported row */
@@ -2302,6 +2305,82 @@ export function linesWithoutNodes(plan: ThreeWayPlan, selection: HunkSelection):
   return out
 }
 
+/** #857 — the data keys only one connection kind carries (serialize.ts `normalizeEdge`):
+ *  a resource connection's flow, a state connection's condition */
+const EDGE_KIND_KEYS: Record<'resource' | 'state', ReadonlySet<string>> = {
+  resource: new Set(['flow', 'resourceType', 'unit']),
+  state: new Set(['mode', 'expr', 'delay', 'timing', 'when']),
+}
+/** #857 — the keys a connection of that kind always holds (`normalizeEdge` fills them in otherwise) */
+const EDGE_KIND_REQUIRED: Record<'resource' | 'state', readonly string[]> = { resource: ['flow'], state: ['mode', 'expr'] }
+const edgeKindOf = (kind: unknown): 'resource' | 'state' => (kind === 'state' ? 'state' : 'resource')
+const isStateHandleId = (h: unknown): boolean => typeof h === 'string' && h.startsWith('state')
+
+/** #857 — whether a selective Apply removes data key `key` when the proposal drops it
+ *  (`proposed: undefined`) on an element whose result is `edgeKind`: an optional projected
+ *  key, or (on a connection) a key of the other kind only. A key the result's kind holds is
+ *  never removed this way, so a malformed diff cannot strip a field the connection needs. */
+function dropsDataKey(key: string, edgeKind: 'resource' | 'state' | null): boolean {
+  if (OPTIONAL_PROJECTED_KEYS.has(key)) return true
+  if (edgeKind === null) return false
+  const other = edgeKind === 'state' ? 'resource' : 'state'
+  return EDGE_KIND_KEYS[other].has(key) && !EDGE_KIND_KEYS[edgeKind].has(key)
+}
+
+/** #857 — a connection `change` hunk's kind after `choices`: the proposal's when its
+ *  `data.kind` is taken, else the target's (`yours`) */
+function edgeKindAfter(h: ProposalHunk, choices: Record<string, 'proposed' | 'yours'>): 'resource' | 'state' {
+  const takesKind = choices['data.kind'] === 'proposed' && (h.fields ?? []).some((f) => f.field === 'data.kind')
+  const from = (takesKind ? h.proposed : h.yours) as CanonicalEdge | null | undefined
+  return edgeKindOf(from?.data?.kind)
+}
+
+/** #857 — the connection `change` hunks whose kind change `selection` takes in a way that
+ *  cannot make a connection: after the choices, a handle on the wrong side of the kind
+ *  (a state handle on a resource connection or the other way), a key of the other kind
+ *  left in place, or a key the kind needs left out. Each entry names the hunk's fields
+ *  that do not match the result's kind. A kind change taken whole or kept whole is sound,
+ *  whichever independent fields (`label`, `ports`, `accent`, `route`, …) are taken with it.
+ *  The kind's own fields are the handles, `data.kind` and the keys in `EDGE_KIND_KEYS`. Empty when the selection is sound. The Review dialog
+ *  (defaults, row notes, Apply) and `buildSelectiveApply` both use it. */
+export function edgeKindSplits(plan: ThreeWayPlan, selection: HunkSelection): { edge: string; fields: string[] }[] {
+  const out: { edge: string; fields: string[] }[] = []
+  for (const h of plan.hunks) {
+    if (h.elementType !== 'edge' || h.kind !== 'change' || h.yours === null) continue
+    const fields = h.fields ?? []
+    if (!fields.some((f) => f.field === 'data.kind')) continue
+    const choices = selection.fieldChoices[h.id] ?? {}
+    const kind = edgeKindAfter(h, choices)
+    const yours = h.yours as CanonicalEdge
+    const ends: Record<string, unknown> = { sourceHandle: yours.sourceHandle, targetHandle: yours.targetHandle }
+    const data: Record<string, unknown> = { ...yours.data }
+    for (const f of fields) {
+      if (choices[f.field] !== 'proposed') continue
+      if (f.field === 'sourceHandle' || f.field === 'targetHandle') ends[f.field] = f.proposed
+      else if (f.field.startsWith('data.')) {
+        const key = f.field.slice(5)
+        if (f.proposed !== undefined) data[key] = f.proposed
+        else if (dropsDataKey(key, kind)) delete data[key]
+      }
+    }
+    const wrong = new Set<string>()
+    for (const end of ['sourceHandle', 'targetHandle'] as const) if (isStateHandleId(ends[end]) !== (kind === 'state')) wrong.add(end)
+    const other = kind === 'state' ? 'resource' : 'state'
+    for (const key of EDGE_KIND_KEYS[other]) if (key in data && !EDGE_KIND_KEYS[kind].has(key)) wrong.add(`data.${key}`)
+    for (const key of EDGE_KIND_REQUIRED[kind]) if (!(key in data)) wrong.add(`data.${key}`)
+    if (wrong.size) out.push({ edge: h.id, fields: fields.map((f) => f.field).filter((f) => wrong.has(f) || f === 'data.kind') })
+  }
+  return out
+}
+
+/** #857 — the fields of a connection `change` hunk that belong to its kind: both
+ *  handles, `data.kind` and the keys of either kind. The dialog's defaults keep these
+ *  together (all "keep mine") when taking the clean ones alone would split the kind change. */
+export function edgeKindFields(h: ProposalHunk): string[] {
+  const kindKeys = new Set([...EDGE_KIND_KEYS.resource, ...EDGE_KIND_KEYS.state].map((k) => `data.${k}`))
+  return (h.fields ?? []).map((f) => f.field).filter((f) => f === 'sourceHandle' || f === 'targetHandle' || f === 'data.kind' || kindKeys.has(f))
+}
+
 /**
  * §R7.2 — `target content + accepted hunks`. Operates on the REAL editor graphs
  * (not canonical) so element identity / render fields survive. Rejected hunks
@@ -2369,25 +2448,38 @@ export function buildSelectiveApply(input: {
       needsNodes: lines,
     }
   }
+  // #857 — a connection's kind change is never taken apart into a connection of neither kind
+  const kindSplits = edgeKindSplits(plan, selection)
+  if (kindSplits.length) {
+    return {
+      ok: false,
+      reason: 'invalid-selection',
+      detail: kindSplits.map((s) => `Edge ${s.edge}: ${s.fields.join(', ')} would not match the connection's kind. Take the whole kind change, or keep it.`).join(' '),
+      kindSplits,
+    }
+  }
 
   const nodes = new Map<string, LoopNode>(target.nodes.map((n) => [n.id, cloneEl(n)]))
   const edges = new Map<string, LoopEdge>(target.edges.map((e) => [e.id, cloneEl(e)]))
   const pNodes = new Map<string, LoopNode>(proposedFull.nodes.map((n) => [n.id, n]))
   const pEdges = new Map<string, LoopEdge>(proposedFull.edges.map((e) => [e.id, e]))
 
-  const setField = (el: Record<string, unknown>, field: string, value: unknown) => {
+  const setField = (el: Record<string, unknown>, field: string, value: unknown, edgeKind: 'resource' | 'state' | null) => {
     // A hunk field whose `proposed` value is `undefined` is the proposal DROPPING
     // an OPTIONAL projected key (`route` / `waypoints` back to Bézier, a cleared
     // `resourceType`, a removed Parameter tuning hint). Take that as "remove the
     // key" — but ONLY for keys the projection actually omits when absent, so a
     // malformed diff can never delete a required / defaulted field (§R3-6 /
     // R3-INV-9). A non-optional field with `proposed: undefined` is left as the
-    // target has it (never written as a literal `undefined`).
+    // target has it (never written as a literal `undefined`). #857 — on a
+    // connection, a key of the other kind only (`flow` on a connection that is a
+    // condition after the choices; `mode` / `expr` on one that is a flow) is
+    // removed too: the result's kind does not carry it (`dropsDataKey`).
     if (field.startsWith('data.')) {
       const key = field.slice(5)
       const data = { ...(el.data as Record<string, unknown>) }
       if (value === undefined) {
-        if (OPTIONAL_PROJECTED_KEYS.has(key)) delete data[key]
+        if (dropsDataKey(key, edgeKind)) delete data[key]
       } else {
         data[key] = cloneEl(value)
       }
@@ -2421,8 +2513,20 @@ export function buildSelectiveApply(input: {
         continue
       }
       const el = store.get(h.id) as unknown as Record<string, unknown>
+      const edgeKind = h.elementType === 'edge' ? edgeKindAfter(h, choices) : null
       for (const f of h.fields ?? []) {
-        if (choices[f.field] === 'proposed') setField(el, f.field, f.proposed)
+        if (choices[f.field] === 'proposed') setField(el, f.field, f.proposed, edgeKind)
+      }
+      // #857 — `ports` is stored in its canonical form for the connection's kind
+      // (SEMANTICS-R11.md §R11-1.1: a kind's default face is dropped). A face that
+      // is not the default for one kind can be the default for the other, so once
+      // the kind or the faces are taken, the faces are re-read against the result's kind.
+      if (edgeKind && (choices['data.kind'] === 'proposed' || choices['data.ports'] === 'proposed')) {
+        const data = { ...(el.data as Record<string, unknown>) }
+        const ports = canonicalPorts(edgeKind, data.ports)
+        if (ports) data.ports = ports
+        else delete data.ports
+        el.data = data
       }
     }
   }

@@ -469,6 +469,7 @@ const ui = {
   'review.hunk.dataImportsRemoves': 'このドキュメントから削除: {names}',
   'review.hunk.needsTable': '読み込んだテーブル {name} が必要',
   'review.hunk.needsNode': 'ノード（{nodes}）が必要ですが、そのノードは選ばれていません。そのノードも一緒に採用するか、この接続を外してください。',
+  'review.hunk.kindSplit': '{fields} はこの接続の種類を一緒に変えます。すべて相手を採用するか、すべて自分を維持してください。',
   'review.hunk.missingNode': 'つながるノード（{nodes}）はあなたのドキュメントで削除されていて、提案でも戻らないため、この接続は採用できません',
   'review.diff.phases': '区間',
   'review.hunk.phasesTitle': '実行の区間',

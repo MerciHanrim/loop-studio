@@ -455,6 +455,7 @@ const ui = {
   'review.hunk.dataImportsRemoves': 'Haalt uit dit document: {names}',
   'review.hunk.needsTable': 'heeft de geïmporteerde tabel {name} nodig',
   'review.hunk.needsNode': 'heeft knooppunt {nodes} nodig, dat je niet hebt overgenomen. Neem dat knooppunt ook over, of laat deze verbinding weg.',
+  'review.hunk.kindSplit': '{fields} veranderen samen het soort van deze verbinding. Neem ze allemaal over, of houd ze allemaal.',
   'review.hunk.missingNode': 'verbindt met knooppunt {nodes}, dat jouw document heeft verwijderd en dat het voorstel niet terugbrengt, dus deze verbinding kan niet worden overgenomen',
   'review.diff.phases': 'fasen',
   'review.hunk.phasesTitle': 'Fasen van de uitvoering',

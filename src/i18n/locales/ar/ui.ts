@@ -492,6 +492,7 @@ const ui = {
   'review.hunk.dataImportsRemoves': 'يزيل من هذا المستند: {names}',
   'review.hunk.needsTable': 'يحتاج إلى الجدول المستورد {name}',
   'review.hunk.needsNode': 'يحتاج إلى العقدة {nodes}، ولم تأخذها. خذ تلك العقدة أيضًا، أو اترك هذا الاتصال.',
+  'review.hunk.kindSplit': 'تغيّر {fields} نوع هذا الاتصال معًا. خذها كلها، أو أبقِ عليها كلها.',
   'review.hunk.missingNode': 'يتصل بالعقدة {nodes}، التي حذفها مستندك ولا يعيدها الاقتراح، لذا لا يمكن أخذ هذا الاتصال',
   'review.diff.phases': 'المراحل',
   'review.hunk.phasesTitle': 'مراحل التشغيل',

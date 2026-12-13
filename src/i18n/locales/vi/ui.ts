@@ -461,6 +461,7 @@ const ui = {
   'review.hunk.dataImportsRemoves': 'Xóa khỏi tài liệu này: {names}',
   'review.hunk.needsTable': 'cần bảng đã nhập {name}',
   'review.hunk.needsNode': 'cần nút {nodes}, nhưng bạn chưa lấy nút đó. Hãy lấy cả nút đó, hoặc bỏ liên kết này.',
+  'review.hunk.kindSplit': '{fields} cùng đổi loại của liên kết này. Hãy lấy tất cả, hoặc giữ tất cả.',
   'review.hunk.missingNode': 'nối tới nút {nodes}, nút mà tài liệu của bạn đã xóa và đề xuất không đưa lại, nên không thể lấy liên kết này',
   'review.diff.phases': 'giai đoạn',
   'review.hunk.phasesTitle': 'Giai đoạn chạy',
