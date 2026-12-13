@@ -137,6 +137,31 @@ this check is what keeps `auto` from silently acquiring a field.
 
 Until the split exists, this clause is a **requirement, not a property**.
 
+### 3.3 A new, empty document starts automatic (#878)
+
+Every document load sets the choice from the incoming document: its stored value, or `auto`
+(field absent) when it has none. A **new, empty document** follows the "has none" rule: it
+starts at `auto`, with the field absent in the autosave record and in its Export, whatever
+the previous document showed. This covers every way the app makes one, all of which go
+through `graphStore.newGraph`: File ▸ New, "Delete work data" in a personal session, and a
+temporary session started without carrying the open document.
+
+- `newGraph` resets graphStore's autosave copy to `auto` and calls the sink `simStore`
+  registers (`setNewDocumentTimelineSeriesSink`), which sets the shown choice to `auto`.
+  Both happen before `newGraph`'s own writes (the project boundary's immediate write when a
+  Project was open, then the debounced save), so no write carries the old value.
+- The reset adds **no write of its own**, the §3.2 rule: `newGraph`'s existing save
+  carries the absent field. Resetting an already-automatic choice changes nothing.
+- A path that keeps the open document keeps its choice: a cancelled New, a cancelled
+  "Delete work data", a temporary session that carries the document, and "Delete work
+  data" in a temporary session with nothing stored in the browser.
+- Until #878, New kept the previous document's choice in the app, the autosave record,
+  a reload and the Export of the empty document; `'all'` went on lifting the 8-series cap
+  in the new document.
+
+Verified by `src/store/newDocumentTimelineSeries.test.ts` and
+`e2e/new-document-timeline-series.spec.ts`.
+
 ## 4. Drawn series
 
 - `auto`: at most **8** lines (`DEFAULT_SERIES_CAP = 8`)
