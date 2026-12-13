@@ -1,0 +1,1 @@
+{"type":"user-facing","changelog":"- **Step is disabled once a run has ended.** After the run reached its end, Step in the run bar, in the phone run bar and in Run ▸ Step stayed enabled and a press did nothing; it is now disabled until Reset or Replay starts over. When the run ends on a Step press, the keyboard moves to Replay instead of dropping to the page."}

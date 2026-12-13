@@ -9,6 +9,7 @@ import { useRunDiagnostics, useRunRefusal } from '../ui/runRefusal'
 import { Icon } from '../ui/icons'
 import { topOverlay } from '../ui/overlayStack'
 import { DraftNumberInput } from './DraftNumberInput'
+import { useStepFocusOnEnd } from './useStepFocusOnEnd'
 import { cancelFocusedDraft } from '../ui/draftField'
 import { useRunGuideTexts } from '../ui/runGuideText'
 import { phaseTexts, shownPhase } from '../ui/runPhase'
@@ -241,6 +242,9 @@ export function PlayBar({ collapsed, onToggleCollapse }: Props) {
   // the button goes when the phase does (the end, the steady state, a wider room): focus
   // that was on it is not left on nothing, it moves to Play beside it
   const primaryBtnRef = useRef<HTMLButtonElement>(null)
+  // #883 — Step is disabled once the run has ended; focus on it moves to Replay first
+  const stepBtnRef = useRef<HTMLButtonElement>(null)
+  useStepFocusOnEnd(stepBtnRef, primaryBtnRef)
   const phaseBtnFocused = useRef(false)
   useLayoutEffect(() => {
     const btn = phaseBtnRef.current
@@ -451,10 +455,11 @@ export function PlayBar({ collapsed, onToggleCollapse }: Props) {
           <Icon name="run-reset" />
         </button>
         <button
+          ref={stepBtnRef}
           type="button"
           className="pb-btn pb-btn--transport pstrip__step-btn"
           onClick={stepOnce}
-          disabled={running || cannotRun}
+          disabled={running || cannotRun || ended}
           title={t('playbar.step.title')}
           aria-label={t('playbar.step.title')}
         >

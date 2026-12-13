@@ -9,6 +9,7 @@ import { useRunDiagnostics, useRunRefusal } from '../../ui/runRefusal'
 import { Icon } from '../../ui/icons'
 import { phaseTexts, shownPhase } from '../../ui/runPhase'
 import { useRunGuideTexts } from '../../ui/runGuideText'
+import { useStepFocusOnEnd } from '../useStepFocusOnEnd'
 
 // docs/mobile.md §MV4 — the fixed bottom run bar. Reset / Step / Play·Pause /
 // Monte Carlo + the step counter + a Timeline-sheet toggle. No speed slider or
@@ -84,6 +85,10 @@ export function MobileRunBar() {
   const { pauseText, checkedText } = useRunGuideTexts()
   const barRef = useRef<HTMLDivElement>(null)
   useRunBarHeight(barRef, isMobile)
+  // #883 — Step is disabled once the run has ended; focus on it moves to Replay first
+  const stepBtnRef = useRef<HTMLButtonElement>(null)
+  const primaryBtnRef = useRef<HTMLButtonElement>(null)
+  useStepFocusOnEnd(stepBtnRef, primaryBtnRef)
   // docs/run-phases.md — the phase the author named for the current step: a line of its
   // own above the controls, with its steps. Not at the end (the end notice stands alone),
   // not before the first step and not in a document without phases: no line, no height
@@ -155,15 +160,17 @@ export function MobileRunBar() {
           <Icon name="reset" />
         </button>
         <button
+          ref={stepBtnRef}
           type="button"
           className="pb-btn pstrip__step-btn"
           onClick={stepOnce}
-          disabled={running || cannotRun}
+          disabled={running || cannotRun || ended}
           aria-label={t('playbar.step.title')}
         >
           <Icon name="step" />
         </button>
         <button
+          ref={primaryBtnRef}
           type="button"
           className={`pb-btn pb-btn--primary${running ? ' is-running' : ''}`}
           onClick={onPrimary}
