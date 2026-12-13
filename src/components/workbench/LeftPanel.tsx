@@ -73,6 +73,9 @@ export function LeftPanel() {
   // loop-model/3 and /4 — a graph with kinds shows the Kinds panel on Inputs
   const edges = useGraphStore((s) => s.edges)
   const kinds = useGraphStore((s) => s.kinds)
+  // #880 — a step length or a timetable gives the Inputs tab its panels too
+  const time = useGraphStore((s) => s.time)
+  const timetables = useGraphStore((s) => s.timetables)
   const selectedId = useGraphStore((s) => s.selectedNodeId)
   // a row brings its node into view only if it is not there already, by the
   // least move at the current zoom (Lumi, 2026-10-19)
@@ -260,7 +263,7 @@ export function LeftPanel() {
         </div>
       ) : (
         <div className="wb-left__body wb-left__body--inputs" role="tabpanel" id={panelId('inputs')} aria-labelledby={tabId('inputs')}>
-          {hasModelPanels(nodes, edges, kinds) ? (
+          {hasModelPanels(nodes, edges, { kinds, time, timetables }) ? (
             <ModelPanels />
           ) : (
             <p className="wb-list__none">{t('panels.empty.inputs')}</p>

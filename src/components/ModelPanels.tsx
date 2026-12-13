@@ -5,7 +5,7 @@ import type { RegisterOutcome } from '../model/model'
 import type { LoopNode } from '../model/types'
 import { useGraphStore } from '../store/graphStore'
 import { hasModelLayer } from '../model/modelVersion'
-import { anyRunRule, ruleOf, ruleTables, runFindings } from '../model/runRule'
+import { ruleOf, ruleTables, runFindings } from '../model/runRule'
 import { stagesNewlyStalled, stagesNewlyWarned } from '../model/runWarnings'
 import { timetableLines } from '../model/timetable'
 import { runRefusalText } from '../ui/runMessages'
@@ -16,7 +16,7 @@ import { outflowOptions, outflowReading, outflowShown } from '../model/viewUnits
 import { useViewUnitsStore } from '../store/viewUnitsStore'
 import type { BoundaryOutflow } from '../engine/boundaryOutflow'
 import { ConfirmDialog } from './ConfirmDialog'
-import { kindOf, namedKinds, unitOptionLabel, useReveal } from './modelPanelHelpers'
+import { hasKindsPanel, hasModelPanels, kindOf, namedKinds, unitOptionLabel, useReveal } from './modelPanelHelpers'
 import type { LoopEdge } from '../model/types'
 import { useRegisterOutcomes } from '../store/registers'
 import { useSimStore } from '../store/simStore'
@@ -723,7 +723,9 @@ function KindsSection({ nodes, edges, named }: { nodes: LoopNode[]; edges: LoopE
             </ul>
           )}
           {rows.length > 0 && <p className="mpanel__empty">{t('panels.kinds.unitsHint')}</p>}
-          {rows.length > 0 && <TimeSection nodes={nodes} edges={edges} />}
+          {/* #880 — the step row whenever the panel shows (`hasKindsPanel`): also with no kind
+              row, for a document holding a step length or a timetable */}
+          <TimeSection nodes={nodes} edges={edges} />
           {findings.length > 0 && (
             <>
               <h3 className="mpanel__sub">{t('panels.kinds.findings')}</h3>
@@ -787,19 +789,23 @@ function KindsSection({ nodes, edges, named }: { nodes: LoopNode[]; edges: LoopE
   )
 }
 
-/** The panels. Renders nothing when the graph has no `parameter`, no
- *  `register` node (§MS5.3) and names no kind (loop-model/3). Desktop only —
- *  mounted by `DesktopInspector`. */
+/** The panels. Renders nothing when the Inputs tab has none (`hasModelPanels`:
+ *  no `parameter` or `register` node (§MS5.3), no Kinds panel, no run rule).
+ *  Desktop only — mounted by `DesktopInspector`. */
 export function ModelPanels() {
   const nodes = useGraphStore((s) => s.nodes)
   const edges = useGraphStore((s) => s.edges)
   const modelVersion = useGraphStore((s) => s.modelVersion)
   const declaredKinds = useGraphStore((s) => s.kinds)
+  const time = useGraphStore((s) => s.time)
+  const timetables = useGraphStore((s) => s.timetables)
 
   const params = useMemo(() => nodes.filter((n) => kindOf(n) === 'parameter').sort(byId), [nodes])
   const registers = useMemo(() => nodes.filter((n) => kindOf(n) === 'register').sort(byId), [nodes])
   const named = useMemo(() => namedKinds(nodes, edges), [nodes, edges])
-  const hasKinds = named.length > 0 || declaredKinds.length > 0
+  // #880 — one rule with the Inputs tab's: a step length or a timetable shows the Kinds panel too
+  const doc = { kinds: declaredKinds, time, timetables }
+  const kindsPanel = hasKindsPanel(nodes, edges, doc)
   const paramFlowEdges = useMemo(() => {
     if (!hasModelLayer(modelVersion)) return []
     return edges
@@ -816,12 +822,12 @@ export function ModelPanels() {
       .sort(byId)
   }, [edges, modelVersion])
 
-  if (params.length === 0 && registers.length === 0 && !hasKinds && !anyRunRule(nodes)) return null
+  if (!hasModelPanels(nodes, edges, doc)) return null
 
   return (
     <div className="mpanels">
       {(params.length > 0 || registers.length > 0) && <InputsSection params={params} paramFlowEdges={paramFlowEdges} nodes={nodes} />}
-      {hasKinds && <KindsSection nodes={nodes} edges={edges} named={named} />}
+      {kindsPanel && <KindsSection nodes={nodes} edges={edges} named={named} />}
       <TimetablesSection nodes={nodes} edges={edges} />
       <RunRulesSection nodes={nodes} edges={edges} />
       {(params.length > 0 || registers.length > 0) && <SummarySection registers={registers} />}
