@@ -1606,6 +1606,22 @@ function setKnownWorkText(text: string | null, own: string | undefined): void {
   staleOnScreen = false
 }
 
+/** #879 — would a save of `doc` now carry something of this page's own? The rule `saveToStorage`
+ *  goes by: the text it would write differs from the text this page last read or wrote (or, not
+ *  established in this opening, from the record's text). Reads only; writes nothing. A document that
+ *  cannot be written out, or a record that cannot be read, counts as a change: asking is the safe
+ *  side. */
+export function wouldSaveOwnChange(doc: SerializeDoc, opts: { project?: unknown; timelineSeries?: TimelineSeries | readonly string[] } = {}): boolean {
+  try {
+    const text = autosaveText(doc, opts)
+    const own = baselineOpening === storageSession.opening() ? (ownWorkText ?? lastKnownWorkText) : undefined
+    if (own !== undefined) return text !== own
+    return text !== storagePort.getItem(STORAGE_KEY)
+  } catch {
+    return true
+  }
+}
+
 /** #818 — start-up, personal session, every store in place: the text the
  *  document just read from the record is written as. Called once by the app
  *  (`markAutosaveBaseline` in `graphStore`). */
