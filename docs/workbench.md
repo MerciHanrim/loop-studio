@@ -112,6 +112,15 @@ focus goes to the panel's first checkbox when it opens and back to View when
 it closes. Reset view closes View too. Observation view closes View and puts focus on the run
 row's toggle when it is shown, else back on View (§WB1b).
 
+An open menu or popover closes on a press outside it (`useOutsideDismiss`): a
+mouse press, a touch tap, and a one-finger touch or pen pan that starts outside
+it and moves past 8 px (the app's pan threshold) or is taken by the browser
+(#884). The second press of a double click or double tap does not close what
+the first one opened. A drag that starts inside the menu, such as scrolling it,
+keeps it open. Nothing in this rule stops the pan itself: the canvas still
+moves. The touch pan was checked with emulated touch only; a check on a real
+tablet is still open.
+
 There is no Values table and no Notation entry. A Notation entry is added
 only if the contextual help really explains the symbols and lines. The V / H
 shortcuts are on hold.
