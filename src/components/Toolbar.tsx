@@ -721,6 +721,7 @@ export function Toolbar() {
         surface={share.surface}
         anchorRef={shareAnchorElRef}
         returnFocusTo={() => returnFocusElRef.current}
+        panelReturnFocusTo={() => (inline('share') ? shareTriggerRef.current : moreTriggerRef.current)}
         onConfirm={share.confirm}
         onConfirmProtected={share.confirmProtected}
         onCancel={share.cancel}

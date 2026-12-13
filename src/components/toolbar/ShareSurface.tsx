@@ -16,6 +16,10 @@ type Props = {
    *  moment the flow opened. */
   anchorRef: RefObject<HTMLElement | null>
   returnFocusTo: () => HTMLElement | null | undefined
+  /** #881 (SH5) — where focus goes when the result panel is closed by the keyboard or its Close
+   *  button: the Share control that is real at that moment (Share's own button when inline, ⋯
+   *  when collapsed), resolved then, not when the flow opened */
+  panelReturnFocusTo: () => HTMLElement | null | undefined
   onConfirm: () => void
   /** issue #300 — the protected link; anything but `ok` is shown inside the dialog */
   onConfirmProtected: (password: string) => Promise<ProtectedShareLinkResult>
@@ -34,6 +38,7 @@ export function ShareSurface({
   surface,
   anchorRef,
   returnFocusTo,
+  panelReturnFocusTo,
   onConfirm,
   onConfirmProtected,
   onCancel,
@@ -47,26 +52,63 @@ export function ShareSurface({
   const panelOpen = surface?.phase === 'panel'
   const pos = useAnchoredPosition(anchorRef, panelRef, panelOpen)
 
+  // a click elsewhere closes the panel and leaves focus where that click put it (#881, SH5)
   useOutsideDismiss(panelOpen, panelRef, onClosePanel)
+
+  // #881 (SH4) — the latest close, read through a ref: `onClosePanel` is a new function on every
+  // render, and an effect that depended on it took its listener off and put it back during an
+  // Escape's own dispatch (when leaving the Observation view re-rendered), so the panel missed it
+  const closeRef = useRef(onClosePanel)
+  const returnRef = useRef(panelReturnFocusTo)
+  useEffect(() => {
+    closeRef.current = onClosePanel
+    returnRef.current = panelReturnFocusTo
+  })
+  /** #881 (SH5) — closed by the keyboard or its Close button, focus goes back to the Share control
+   *  that is real once the panel is gone (Share's own button, or ⋯ when the toolbar is collapsed);
+   *  a control that is gone or hidden by then takes nothing */
+  const closeAndReturn = () => {
+    closeRef.current()
+    requestAnimationFrame(() => {
+      const back = returnRef.current()
+      if (back?.isConnected && back.getClientRects().length > 0) back.focus()
+    })
+  }
+  const closeAndReturnRef = useRef(closeAndReturn)
+  useEffect(() => {
+    closeAndReturnRef.current = closeAndReturn
+  })
 
   useEffect(() => {
     if (!panelOpen) return
     // issue #413 (Lumi, 2026-10-30) — the panel is not an overlay-stack entry;
     // while a dialog or a sheet is open above it, the Escape is theirs: the
-    // panel neither closes nor touches the event, and answers the next one
+    // panel neither closes nor touches the event, and answers the next one.
+    // #881 (SH4) — otherwise the Escape is the panel's: taken in the capture phase and marked
+    // (`preventDefault`), so a layer below it (the Observation view) leaves it alone. One Escape,
+    // one layer; the next Escape reaches the view.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || topOverlay() != null) return
-      onClosePanel()
+      if (e.key !== 'Escape' || e.defaultPrevented || topOverlay() != null) return
+      e.preventDefault()
+      closeAndReturnRef.current()
     }
-    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
     return () => {
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
     }
-  }, [panelOpen, onClosePanel])
-
-  useEffect(() => {
-    if (panelOpen) urlRef.current?.select()
   }, [panelOpen])
+
+  // #881 (SH5) — focus goes into the URL field, selected, once the panel is shown (it stays hidden
+  // until its position is measured, and a hidden field takes no focus; `select()` alone moved none).
+  // Once per opening: a later move of the panel does not take focus back.
+  const shown = panelOpen && pos != null
+  useEffect(() => {
+    if (!shown) return
+    const url = urlRef.current
+    if (!url) return
+    url.focus({ preventScroll: true })
+    url.select()
+  }, [shown])
 
   const retryCopy = () => {
     void onRetryCopy().then((ok) => {
@@ -113,7 +155,7 @@ export function ShareSurface({
             <button type="button" className="btn btn--sm" onClick={retryCopy}>
               {surface.copied ? t('share.panel.copyAgain') : t('share.panel.copy')}
             </button>
-            <button type="button" className="btn btn--sm" onClick={onClosePanel}>
+            <button type="button" className="btn btn--sm" onClick={closeAndReturn}>
               {t('share.panel.close')}
             </button>
           </div>
