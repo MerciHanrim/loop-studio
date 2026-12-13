@@ -260,6 +260,13 @@ Workspace restore, Share restore, revision Apply):
 4. A plain in-app **edit** never bumps `loadRev`, so frames persist across
    editing exactly as in 4a; autosave (§SF5) is what writes them out.
 
+**The number and the selection (#877, reviewer's decision, 2026-12-13).**
+
+- An unnamed manual frame shows `Group N` / `그룹 N` where N is its 1-based place among the manual frames, always. Deleting a frame renumbers the ones after it at once; a new frame takes the next place. A load already numbered by position, so an undo, a redo and a reload now show the same names as the live session. Until #877 the session kept a deleted number unused (`Group 1, Group 3`) and the next undo, redo or reload renumbered it (`Group 1, Group 2`). A name the person gave a frame is its `label` and is never renumbered.
+- An undo or redo is **not** a load. It restores the entry's frames, numbered by position, and keeps the selected frame when a frame with that id is in the restored set; when the undo or redo takes that frame away, the selection is let go. The armed Frame tool is still turned off, as before. (`frameStore.restoreFrames`, reached through the history sidecar's `restore`; the load path above is unchanged.)
+- A document load (open a file, a Template, New, Import, a Workspace, a revision Apply, a data import or refresh, tidy to grid) still lets the selection go, even when the new set holds a frame with the same id.
+- No change to the saved form: `n` is still never stored or read (§SF4.2 item 5).
+
 **§SF2 addendum (#4A).** A bundled **Template MAY now ship `frames`** in its
 `examples/<id>.json`, read once through the same `readSavedFrames` §R5-1.1
 normalisation the Import path uses (no raw cast). They reach `frameStore` via an

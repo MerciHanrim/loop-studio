@@ -206,7 +206,7 @@ export type Frame = { id; n; label; rect; color?: FrameColor }   // absent ⇒ n
   cycling `neutral → slate → violet → neutral` leaves `rect` / `label` / `n`
   identical and bumps no undo counter;
 - `adoptFrame(rect, label, 'rose')` creates a manual frame with `color: 'rose'`,
-  the next `Group N` ordinal, and selects it;
+  the next `Group N` number (its place, #877), and selects it;
 - `adoptFrame(rect, label)` (no colour) creates a **neutral** manual frame;
 - `clearFrames()` and a `loadRev` bump drop coloured frames like any other.
 
