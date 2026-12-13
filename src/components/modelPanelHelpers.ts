@@ -4,8 +4,9 @@ import { isolateAuto } from '../i18n/bidiIsolate'
 import type { ResourceKindDecl } from '../model/kinds'
 import { normalizeResourceType } from '../model/model/resourceType'
 import { anyRunRule } from '../model/runRule'
+import type { Timetable } from '../model/timetable'
 import type { LoopEdge, LoopNode } from '../model/types'
-import { fieldUnitText, type FieldUnit } from '../model/units'
+import { fieldUnitText, type DocTime, type FieldUnit } from '../model/units'
 import { selectOnly, useGraphStore } from '../store/graphStore'
 
 // docs/workbench.md — what the workbench's left panel and the Inspector share with the model panels:
@@ -69,11 +70,24 @@ export function namedKinds(nodes: readonly LoopNode[], edges: readonly LoopEdge[
   return [...out].sort()
 }
 
-/** whether the Inputs tab has a panel to show: a Parameter or a Register, or
- *  a kind the graph names or the document declares (the Kinds panel, where
- *  the unit lists and the step length are authored — loop-model/3 and /4) */
-export function hasModelPanels(nodes: readonly LoopNode[], edges: readonly LoopEdge[], kinds: readonly ResourceKindDecl[]): boolean {
-  return nodes.some((n) => kindOf(n) === 'parameter' || kindOf(n) === 'register') || kinds.length > 0 || namedKinds(nodes, edges).length > 0 || anyRunRule(nodes)
+/** what the document holds beside its nodes and lines that decides the Inputs tab's panels */
+export type ModelPanelsDoc = { kinds: readonly ResourceKindDecl[]; time: DocTime | undefined; timetables: readonly Timetable[] }
+
+/** whether the Kinds panel shows, the panel where the unit lists and the step
+ *  length are authored (loop-model/3 and /4, §M4-3): a kind the graph names or
+ *  the document declares, or — #880 — a step length or a timetable, so that a
+ *  document holding either can always reach its step row (a table cannot run
+ *  without a step length, §M5-5), also once no kind is left */
+export function hasKindsPanel(nodes: readonly LoopNode[], edges: readonly LoopEdge[], doc: ModelPanelsDoc): boolean {
+  return doc.kinds.length > 0 || doc.time !== undefined || doc.timetables.length > 0 || namedKinds(nodes, edges).length > 0
+}
+
+/** whether the Inputs tab has a panel to show: a Parameter or a Register, the
+ *  Kinds panel (`hasKindsPanel`), or a run rule. The one rule for the tab and
+ *  for `ModelPanels` itself (#880: written twice, neither counted a step length
+ *  or a timetable) */
+export function hasModelPanels(nodes: readonly LoopNode[], edges: readonly LoopEdge[], doc: ModelPanelsDoc): boolean {
+  return nodes.some((n) => kindOf(n) === 'parameter' || kindOf(n) === 'register') || hasKindsPanel(nodes, edges, doc) || anyRunRule(nodes)
 }
 
 /** the option label of a field unit: the base unit's name (or "base unit"),
