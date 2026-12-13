@@ -1287,16 +1287,19 @@ test.describe('#420 — Review onto an open document that cannot be projected', 
 })
 
 // #625 item 5 — Review is computed against the document content it is judged
-// against, all of it. The change below is made THROUGH THE STORE: with the
+// against, all of it. The changes below are made THROUGH THE STORE: with the
 // desktop Review open the page behind is inert and its shortcuts stand down, so
-// a person cannot switch the language there; this pins the computation, not a
-// reachable defect. Before, the Review recomputed only on a few signals
-// (simulationRev, frames, phases, the open header), and a language switch on a
-// Template with neither frames nor phases (it relabels node labels only) left
-// the list and its digest as they were: "Apply N selected" then refused with
-// "the document changed" on every press.
-test.describe('#625 — Review follows the content it is judged against', () => {
-  test('a language switch made through the store on a frameless Template recomputes the list; Apply selected applies', async ({ page }) => {
+// a person cannot edit there; this pins the computation, not a reachable
+// defect. Before, the Review recomputed only on a few signals (simulationRev,
+// frames, phases, the open header), and a change to node labels only (a
+// language switch on a frameless Template did that) left the list and its
+// digest as they were: "Apply N selected" then refused with "the document
+// changed" on every press. #858: a language switch no longer changes an open
+// revision's document, so the trigger is a node rename, which moves none of
+// the old signals (`simulationRev` is checked unchanged). A frame added is a
+// control on its own: frames were one of the old signals.
+async function reviewWithOneUnchecked(page: Page) {
+  {
     await openApp(page)
     await resetAll(page)
     await page.evaluate(() => {
@@ -1341,16 +1344,37 @@ test.describe('#625 — Review follows the content it is judged against', () => 
     const first = page.locator('.review__hunk input[type=checkbox]').first()
     await first.uncheck()
     await expect(page.locator('.review__actions .btn--primary')).toHaveText('Apply 1 selected')
-    // the switch, through the store
-    await page.evaluate(() => (window as unknown as { __loop: any }).__loop.i18n.getState().setLocale('ko'))
-    await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('ko')
-    // the list is computed again from the relabelled document: its defaults come
-    // back (the hand-unchecked hunk is checked again, as on any recompute)
-    await expect(first).toBeChecked()
-    await page.locator('.review__actions .btn--primary').click()
-    await expect(page.locator('.review')).toBeHidden()
-    const ids = await page.evaluate(() => (window as unknown as { __loop: any }).__loop.graph.getState().nodes.map((n: { id: string }) => n.id))
-    expect(ids).toEqual(expect.arrayContaining(['p_new_a', 'p_new_b']))
+    return first
+  }
+}
+
+/** the list was computed again: its defaults came back (the hand-unchecked hunk
+ *  is checked again, as on any recompute), and Apply selected applies */
+async function recomputedAndApplies(page: Page, first: ReturnType<Page['locator']>) {
+  await expect(first).toBeChecked()
+  await page.locator('.review__actions .btn--primary').click()
+  await expect(page.locator('.review')).toBeHidden()
+  const ids = await page.evaluate(() => (window as unknown as { __loop: any }).__loop.graph.getState().nodes.map((n: { id: string }) => n.id))
+  expect(ids).toEqual(expect.arrayContaining(['p_new_a', 'p_new_b']))
+}
+
+test.describe('#625 — Review follows the content it is judged against', () => {
+  test('a node renamed through the store on a frameless Template (simulationRev unchanged) recomputes the list; Apply selected applies', async ({ page }) => {
+    const first = await reviewWithOneUnchecked(page)
+    const revs = await page.evaluate(() => {
+      const g = (window as unknown as { __loop: any }).__loop.graph.getState()
+      const before = g.simulationRev
+      g.updateNodeData(g.nodes[0].id, { label: 'Renamed while reviewing' })
+      return [before, (window as unknown as { __loop: any }).__loop.graph.getState().simulationRev]
+    })
+    expect(revs[1]).toBe(revs[0]) // a label: none of the signals the Review used to recompute on
+    await recomputedAndApplies(page, first)
+  })
+
+  test('control: a frame added through the store recomputes the list; Apply selected applies', async ({ page }) => {
+    const first = await reviewWithOneUnchecked(page)
+    await page.evaluate(() => (window as unknown as { __loop: any }).__loop.frame.getState().addFrame({ x: 0, y: 2000, w: 400, h: 300 }))
+    await recomputedAndApplies(page, first)
   })
 })
 
