@@ -2,7 +2,7 @@ import { classifyStoredText, documentHasContent, markStoredWorkEmptiedElsewhere,
 import { ResetUnfinishedError, sessionLock } from '../storage/sessionLock'
 import { UNSAVED_NOTE_KEY, storageSession, tabPort } from '../storage/storagePort'
 import { useAutosaveStore } from './autosaveStore'
-import { emptyRecordText, flushAutosave, liveDocument, persistNow, resumeAutosave, useGraphStore } from './graphStore'
+import { emptyRecordText, flushAutosave, hasParkedSave, liveDocument, persistNow, resumeAutosave, useGraphStore } from './graphStore'
 import { recommendedRunConfigForExport } from './mcStore'
 import { useSessionStore } from './sessionStore'
 
@@ -327,9 +327,11 @@ export function startUpdateReload(loss: UpdateLoss, exported: boolean): void {
 /**
  * The loss warning: a reload or a close would lose work, and the browser's own
  * "leave this page?" dialog is the only thing that can still stop it at that
- * point. Two cases: a temporary session with work (issue #297), and a personal
+ * point. Three cases: a temporary session with work (issue #297), a personal
  * browser whose autosave is being refused, so the record it holds is older
- * than the diagram on screen (issue #795: a full storage). `beforeunload` is
+ * than the diagram on screen (issue #795: a full storage), and a personal
+ * browser with a save parked while its writes are held for a reset or a
+ * deletion (issue #879). `beforeunload` is
  * not fired by every browser (iOS Safari does not), so this is a warning,
  * never a guarantee; the chip, the Storage area and the autosave notice offer
  * the export before it comes to this.
@@ -347,7 +349,11 @@ export function installLossWarning(target: Window = window): () => void {
     // the record is older than the document, and a document with no node or
     // connection (a lookup table, kinds or a step length on an empty canvas)
     // is lost the same way (Lumi's review of #795)
-    const losing = mode === 'temporary' ? sessionHasWork() : mode === 'personal' && personalAutosaveRefused()
+    // #879 — or a save that cannot be written now: this page's writes are held for another tab's
+    // reset or deletion (or its own, while it waits for the others), and leaving would lose it. Read
+    // at this moment (`hasParkedSave`); a page that follows a reset or deletion that was made has its
+    // port closed, holds nothing, and reloads without a question
+    const losing = mode === 'temporary' ? sessionHasWork() : mode === 'personal' && (personalAutosaveRefused() || hasParkedSave())
     if (!losing) return
     e.preventDefault()
     // the legacy spelling some browsers still require to show the dialog

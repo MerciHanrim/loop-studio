@@ -74,6 +74,7 @@ import {
   saveToStorage,
   serialize,
   STORAGE_KEY,
+  wouldSaveOwnChange,
 } from '../model/serialize'
 import { storagePort, storageSession } from '../storage/storagePort'
 import {
@@ -831,6 +832,20 @@ export function resumeAutosave(): void {
   waitingSave = null
   writeAutosaveNow(opts)
 }
+/** #879 (reviewer's decision, 2026-12-13) — is a save of this page waiting, unwritten, because its
+ *  writes are held for another tab's reset or deletion (or its own, while it waits for the others)?
+ *  Read at the moment it is asked: a debounced save still pending is tried first, and while writes
+ *  are held that parks it, so it counts. `false` once the hold is over (the save that waited has been
+ *  written, or the port was closed because the reset or deletion was made). A parked save with nothing
+ *  of this page's own in it (a selection, a re-render: the text this page last read or wrote) would
+ *  write nothing, so it does not count (`wouldSaveOwnChange`, the rule `saveToStorage` goes by). The
+ *  leave question asks on it (`installLossWarning`); nothing is written or kept while the hold lasts. */
+export function hasParkedSave(): boolean {
+  if (!storageSession.writesHeld()) return false
+  flushAutosave()
+  if (waitingSave === null) return false
+  return wouldSaveOwnChange(liveDocument(), autosaveOptions())
+}
 /** #818 part C — the record "Delete work data" leaves in the browser: an empty
  *  diagram with nothing beside it, written out as the autosave writes one. */
 export function emptyRecordText(): string {
@@ -964,8 +979,10 @@ function withLabelLayout(header: unknown, recordLabels: boolean): unknown {
  *  loses an edit made just before a close / reload / app switch (reproduced:
  *  an edit 150 ms before a reload was gone). A no-op when nothing is pending. */
 export function flushAutosave(): void {
-  if (saveTimer === undefined) return
-  writeAutosaveNow()
+  if (saveTimer !== undefined) writeAutosaveNow()
+  // #879 — and a save that waited for a hold now over but was not resumed yet is written too (a
+  // no-op when none waited, and while writes are still held: a held save is never written here)
+  resumeAutosave()
 }
 
 /** Issue #297 — write the live document NOW, pending or not: the first write
