@@ -219,6 +219,13 @@ export function RouteBends({ edgeId, waypoints }: { edgeId: string; waypoints: P
               const rest = waypoints.filter((_, k) => k !== i)
               store().setEdgeRouting(edgeId, { route: 'orthogonal', waypoints: rest })
               selectBend(rest.length ? { edgeId, index: Math.max(0, i - 1) } : null)
+              // #881 (CV6) — the last bend gone (its button with it), focus goes to the connection
+              // itself, which stays selected, so the next key is a canvas key again, not the page's
+              if (!rest.length) {
+                requestAnimationFrame(() => {
+                  document.querySelector<SVGGElement>(`.react-flow__edge[data-id="${CSS.escape(edgeId)}"]`)?.focus({ preventScroll: true })
+                })
+              }
             }
           }}
         />

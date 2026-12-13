@@ -132,9 +132,17 @@ export function focusInto(side: Side): void {
   })
 }
 
-/** Escape inside an overlay panel: it closes and the focus goes back to its toggle */
-export function onOverlayKey(e: { key: string; preventDefault: () => void; stopPropagation: () => void; defaultPrevented: boolean }, side: Side, close: (side: Side) => void): void {
+/** Escape inside an overlay panel: it closes and the focus goes back to its toggle.
+ *  #881 (PN2) — only an Escape from the panel's own DOM: a dialog or sheet the panel opened is
+ *  portaled out of it but still bubbles through it in React, and its Escape is that layer's (it
+ *  closes first; the next Escape, back in the panel, closes the panel) */
+export function onOverlayKey(
+  e: { key: string; preventDefault: () => void; stopPropagation: () => void; defaultPrevented: boolean; target: EventTarget | null; currentTarget: EventTarget | null },
+  side: Side,
+  close: (side: Side) => void,
+): void {
   if (e.key !== 'Escape' || e.defaultPrevented) return
+  if (!(e.currentTarget instanceof Node) || !(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return
   e.preventDefault()
   e.stopPropagation()
   close(side)

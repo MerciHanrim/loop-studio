@@ -1250,8 +1250,10 @@ can still cover its arrow, as it always could. A record keeps its recorded place
   (`RouteBends.tsx`, a button named "Bend point n of total"). A pointer drag
   moves it on the grid (Alt: free); the arrow keys move a focused handle one
   grid step, Shift four; Delete or Backspace removes it (the last one removed
-  makes the route automatic again); Escape cancels the drag or key gesture in
-  progress and puts the point back. A pointer drag whose pointer is lost (the
+  makes the route automatic again; focus then goes to the handle before it, or
+  the first one, and with none left to the connection itself, still selected,
+  #881); Escape cancels the drag or key gesture in progress and puts the point
+  back. A pointer drag whose pointer is lost (the
   window's focus, the page hidden, the capture taken away) is cancelled the same
   way: the point goes back and nothing is recorded, as for a frame (#410, #612).
 - **Refused**: a bend point dropped inside a node, inside a node's outside
