@@ -101,11 +101,10 @@ export async function menuRowState(page: Page, menu: 'edit' | 'insert' | 'run', 
 }
 
 /** the desktop canvas tools, always on screen: the tool row's tools and lock
- *  (docs/workbench.md §WB3) and the status bar's Focus and zoom (§WB8) — what
- *  the canvas rail held before 2026-10 */
+ *  (docs/workbench.md §WB3) and the status bar's Focus (§WB8) — what the
+ *  canvas rail held before 2026-10 */
 export const toolButton = (page: Page, tool: 'select' | 'pan' | 'region' | 'frame' | 'lock'): Locator => page.locator(`.wb-toolrow [data-tool="${tool}"]`)
 export const statusFocus = (page: Page): Locator => page.locator('.wb-status').getByRole('button', { name: 'Focus', exact: true })
-export const statusZoomIn = (page: Page): Locator => page.locator('.wb-status').getByRole('button', { name: 'Zoom in', exact: true })
 
 /** the left list's Inputs tab (docs/workbench.md §WB5) — the Inputs and
  *  Summary panels, moved there from the right column. By its id, so it holds

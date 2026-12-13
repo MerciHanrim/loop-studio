@@ -14,9 +14,7 @@ import { onOverlayKey, PANEL_ID, useWorkbenchPanels } from './workbench/panelLay
 // its editing parts inside a `<fieldset disabled>` — every input / select /
 // textarea / button there goes inert, values stay visible, no field can mutate
 // the graph (docs/mobile.md §MV3a). The Relations layer is outside it: its rows
-// only select (2026-10-22). The panels are NOT wrapped: read-through select and the Summary's
-// show-calculation toggle are not mutations and stay usable under the lock; only
-// the Parameter value input is disabled (it reads `canvasLocked` itself).
+// only select (2026-10-22).
 //
 // Nothing on mobile — the phone's read-only sheet (MobileInspectorSheet) mounts
 // its own Inspector. #644: a bare, CSS-hidden second Inspector rendered here on

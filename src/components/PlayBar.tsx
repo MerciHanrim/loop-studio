@@ -447,7 +447,6 @@ export function PlayBar({ collapsed, onToggleCollapse }: Props) {
     <div
       ref={stripRef}
       className="pstrip"
-      data-placeholder="P2 — chart-header strip"
       data-tour="playback"
     >
       <div className="pstrip__group">

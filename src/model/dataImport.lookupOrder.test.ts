@@ -133,6 +133,65 @@ describe('filter keeps every match in its original order', () => {
     ])
   })
 
+  it('#889 — the refresh plan lists each dropped key\'s dependents exactly as the per-key reference does, in that order', () => {
+    // `diffRefresh` builds the dependents of every key at once (#423); the per-key
+    // `findImportForeignKeyDependents` is the reference it must agree with. k1 has
+    // five dependents over two tables. In table A the last row a4 points at k1
+    // through the first foreign-key column only, after rows that point at it
+    // through the second, so a walk by columns (a2/f2, a4/f2, a2/f1, a1/f1) and a
+    // walk by rows (a2/f2, a2/f1, a1/f1, a4/f2) give different lists; the order is
+    // tables, then columns, then rows. k2 has one; k3 has none. k4 stays.
+    const items: ImportSourceTable = {
+      sourceTableId: 't_items',
+      label: 'Items',
+      columns: [col('c_key', 'key', 'item_key'), col('c_w', 'number', 'weight')],
+      rows: [row('k1', { number: { c_w: 1 } }), row('k2', { number: { c_w: 2 } }), row('k3', { number: { c_w: 3 } }), row('k4', { number: { c_w: 4 } })],
+    }
+    const a: ImportSourceTable = {
+      sourceTableId: 't_a',
+      label: 'A',
+      columns: [col('a_key', 'key', 'k'), col('a_f2', 'foreignKey', 'f2', 't_items'), col('a_f1', 'foreignKey', 'f1', 't_items')],
+      rows: [
+        row('a2', { foreignKey: { a_f1: 'k1', a_f2: 'k1' } }),
+        row('a1', { foreignKey: { a_f1: 'k1' } }),
+        row('a3', { foreignKey: { a_f2: 'k2' } }),
+        row('a4', { foreignKey: { a_f2: 'k1' } }),
+      ],
+    }
+    const b: ImportSourceTable = {
+      sourceTableId: 't_b',
+      label: 'B',
+      columns: [col('b_key', 'key', 'k'), col('b_f', 'foreignKey', 'f', 't_items')],
+      rows: [row('b1', { foreignKey: { b_f: 'k1' } }), row('b2', { foreignKey: { b_f: 'k4' } })],
+    }
+    const tables = [items, a, b]
+    const snap = validateRefreshSnapshot(tables, 't_items', [['item_key', 'weight'], ['k4', '4']], 1, 0, [])
+    if (!snap.ok) throw new Error('snapshot')
+    const diff = diffRefresh(tables, 't_items', [], snap.snapshot)
+    if (!diff.ok) throw new Error('diff')
+    const missing = diff.plan.rows.flatMap((r) => (r.kind === 'missing' ? [r] : []))
+    expect(missing.map((r) => r.sourceKey)).toEqual(['k1', 'k2', 'k3'])
+
+    const expected: Record<string, unknown[]> = {
+      k1: [
+        { dependentTableId: 't_a', dependentSourceKey: 'a2', sourceColumnId: 'a_f2' },
+        { dependentTableId: 't_a', dependentSourceKey: 'a4', sourceColumnId: 'a_f2' },
+        { dependentTableId: 't_a', dependentSourceKey: 'a2', sourceColumnId: 'a_f1' },
+        { dependentTableId: 't_a', dependentSourceKey: 'a1', sourceColumnId: 'a_f1' },
+        { dependentTableId: 't_b', dependentSourceKey: 'b1', sourceColumnId: 'b_f' },
+      ],
+      k2: [{ dependentTableId: 't_a', dependentSourceKey: 'a3', sourceColumnId: 'a_f2' }],
+      k3: [],
+    }
+    for (const r of missing) {
+      // the reference first, so a change to it shows here too
+      expect(findImportForeignKeyDependents(tables, 't_items', r.sourceKey)).toEqual(expected[r.sourceKey])
+      expect(r.dependents).toEqual(expected[r.sourceKey])
+    }
+    // not a comparison of two empty lists
+    expect(missing.reduce((n, r) => n + r.dependents.length, 0)).toBe(6)
+  })
+
   it('buildChangeProposalCsv: duplicate triples list every node in node order, groups in cell order; nodes without full provenance never match', () => {
     const items: ImportSourceTable = {
       sourceTableId: 't_items',
