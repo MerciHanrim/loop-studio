@@ -439,7 +439,13 @@ while the canvas has the keyboard — focus on the canvas itself (a click on the
 empty pane gives it; it is not a Tab stop) or inside it, such as a node. With
 focus in the left panel, the timeline, the status bar, a field or any other
 control, or on no control at all (as right after the app opens), they do
-nothing to the canvas; a modal dialog and a modifier combo also stop them.
+nothing to the canvas; a modal dialog also stops them. `f` is a bare key: any
+modifier combo stops it. `]` / `[` go by the typed character (#882, Lumi
+2026-12-13): a layout that types them with AltGr (Windows reports Ctrl + Alt,
+Linux the AltGraph state) or with Option on macOS (Alt) reaches the walk; Cmd,
+or Ctrl without Alt, is a combo and stops it (Cmd+[ is the browser's Back on
+macOS), and so does a key while an IME composes. Checked with simulated key
+events only; a check on a real AltGr layout is still open.
 Delete and Backspace follow the same rule (#866, Lumi 2026-12-12): they
 delete the selection (§LGR6.6) only with the focus on the canvas or inside
 it: a node, a frame, the canvas after a click on the empty pane, or React

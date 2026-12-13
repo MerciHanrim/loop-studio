@@ -52,6 +52,19 @@ export function isCanvasFocus(target: EventTarget | null): boolean {
   return !!t && typeof t.closest === 'function' && t.closest('.canvas') !== null
 }
 
+/** #882 (Lumi, 2026-12-13) — the neighbour walk's key: `]` steps forward, `[` back, 0 for anything else.
+ *  The typed character decides, not the modifiers that typed it: many layouts type `[` / `]` with AltGr
+ *  (Windows reports it as Ctrl + Alt, Linux as the AltGraph state) or with Option on macOS (Alt). Cmd, or
+ *  Ctrl without Alt, is a combination, not a character (Cmd+[ is the browser's Back on macOS), and a key
+ *  while an IME composes is the IME's. Until now any Ctrl, Alt or Cmd kept the key out, so AltGr and
+ *  Option layouts never reached the walk. */
+export function neighbourStep(e: { key: string; ctrlKey: boolean; altKey: boolean; metaKey: boolean; isComposing?: boolean; keyCode?: number }): 1 | -1 | 0 {
+  if (e.key !== ']' && e.key !== '[') return 0
+  if (e.isComposing || e.keyCode === 229) return 0
+  if (e.metaKey || (e.ctrlKey && !e.altKey)) return 0
+  return e.key === ']' ? 1 : -1
+}
+
 /** true when a destructive canvas key must be ignored for this event */
 export function blocksCanvasKey(target: EventTarget | null, doc: Document = document): boolean {
   return isTypingTarget(target) || isModalOpen(doc)
