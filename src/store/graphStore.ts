@@ -2288,10 +2288,20 @@ export const useGraphStore = create<GraphStore>((set, get) => {
 // `historyChanged` (nodes OR the frame sidecar in any past/future entry). A
 // history-only diff still commits the new `past` / `future`; autosave (which
 // stores the LIVE doc only) fires once, and only when something LIVE changed.
+//
+// #858 — not while a Project revision or proposal header is open (changed or
+// not): those strings are revision content, so a re-seed would mark the
+// revision changed with nothing to undo and turn an exact proposal into
+// `unknown`. The document and its history keep the text they hold; closing the
+// header re-seeds nothing, and the next switch after it re-seeds as above. The
+// language is still recorded first, so that next switch starts from it. The
+// header is restored at module load, before the boot-time switch to the stored
+// language, so that switch is held the same way.
 let lastLocaleForLabels = useI18n.getState().activeLocale
 useI18n.subscribe((s) => {
   if (s.activeLocale === lastLocaleForLabels) return
   lastLocaleForLabels = s.activeLocale
+  if (projectSidecar?.get() != null) return
   const loc = s.activeLocale
 
   const g = useGraphStore.getState()

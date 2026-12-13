@@ -454,10 +454,20 @@ changed; re-selecting the active locale and a same-locale boot write nothing.
 reaction also covers the **boot** pass — `initI18n`'s `setState` runs it once
 with the resolved locale (the graphStore module is evaluated before `initI18n`).
 
-**A note on an open project.** A language switch that changes labels moves the
-serialized bytes, so `projectStore`'s normal dirty tracking may flip an open
-project to "unsaved" — this is honest (an Export would now differ) and is not
-suppressed.
+**Not while a Project header is open (#858).** While a Project revision or
+proposal header is open (`projectStore`'s `open`, changed or not, a proposal
+opened as a document included), a language switch re-seeds nothing: not the
+live node labels, frame titles (§TLO12), table names (§TLO13) or phase names,
+and not the undo / redo entries. Those strings are revision content
+(SEMANTICS-R.md), so a re-seed would mark the revision changed with no edit and
+nothing to undo, refuse "Make a proposal" and turn an unchanged proposal from
+`exact` into `unknown`. The open document keeps the text it holds, as it keeps a
+label a person wrote; the interface itself still changes language. Closing the
+header re-seeds nothing; the next switch after it follows the rule above. The
+reaction records the new language before it checks, so that next switch starts
+from it. The header is restored at module load, before `initI18n`, so the boot
+pass is held the same way. Before #858 this section accepted the dirty flip as
+honest; it was not, since the person had changed nothing they could undo.
 
 **Drift contract.** A node id shared by two bundled templates (today
 `equilibrium` / `deadlock` share six) must resolve to the **same** official
