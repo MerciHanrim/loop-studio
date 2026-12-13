@@ -2225,7 +2225,7 @@ test.describe('LGR Slice 4a — transient group frames', () => {
     expect((await menuRowState(page, 'edit', 'Clear all frames')).enabled).toBe(false) // the button hides with no frames
   })
 
-  test('labels — rename, empty ⇒ default, duplicates ok, deleted number not reused; a graph swap clears frames + resets the counter', async ({ page }) => {
+  test('labels — rename, empty ⇒ default, duplicates ok, the number is the position; a graph swap clears frames + resets the counter', async ({ page }) => {
     await load(page)
     await frameToolBtn(page).click()
     await drawFrame(page, 'a', 'a', 40)
@@ -2251,13 +2251,15 @@ test.describe('LGR Slice 4a — transient group frames', () => {
     expect((await frameHead(page)).frames[0].label).toBe('')
     await expect(page.locator('.lgr-frame__label').first()).toHaveText('Group 1')
 
-    // delete #1, add another ⇒ the new one is "Group 3" (1 is not reused)
+    // delete #1, add another ⇒ #877 (reviewer's decision, 2026-12-13): the number is the position,
+    // so the frame left moves up to 1 and the new one is 2 (until #877: [2, 3], renumbered later by
+    // the next undo, redo or reload)
     await page.locator('.lgr-frame__edge-hit--top').first().click({ position: { x: 8, y: 6 } })
     await page.locator('.lgr-frame__del').click()
     await frameToolBtn(page).click()
     await drawFrame(page, 'c', 'c', 40)
     const ns = (await frameHead(page)).frames.map((f) => f.n)
-    expect(ns).toEqual([2, 3])
+    expect(ns).toEqual([1, 2])
 
     // a language switch does NOT re-translate an existing label
     await page.evaluate(() =>

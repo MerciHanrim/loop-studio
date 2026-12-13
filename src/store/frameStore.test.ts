@@ -25,15 +25,20 @@ describe('frameStore — creation / label / lifecycle', () => {
     expect(f).toMatchObject({ id, n: 1, label: '', rect: { x: 5, y: 6, w: 70, h: 80 } })
   })
 
-  it('the `Group N` ordinal increments and is NOT reused after a delete', () => {
+  // #877 (reviewer's decision, 2026-12-13): the `Group N` number is the frame's position. Until
+  // #877 a deleted number was not reused in the session ([2, 3] here) and an undo, a redo or a
+  // reload then renumbered by position anyway.
+  it('the `Group N` number is the position: a delete renumbers the frames after it at once', () => {
     const a = useFrameStore.getState().addFrame({ x: 0, y: 0, w: 50, h: 50 })
     const b = useFrameStore.getState().addFrame({ x: 0, y: 0, w: 50, h: 50 })
     expect(useFrameStore.getState().frames.map((f) => f.n)).toEqual([1, 2])
     useFrameStore.getState().removeFrame(a)
+    expect(useFrameStore.getState().frames.map((f) => [f.id, f.n])).toEqual([[b, 1]])
     const c = useFrameStore.getState().addFrame({ x: 0, y: 0, w: 50, h: 50 })
-    expect(useFrameStore.getState().frames.map((f) => f.n)).toEqual([2, 3])
-    void b
-    void c
+    expect(useFrameStore.getState().frames.map((f) => [f.id, f.n])).toEqual([
+      [b, 1],
+      [c, 2],
+    ])
   })
 
   it('duplicate labels are allowed; identity is the id', () => {

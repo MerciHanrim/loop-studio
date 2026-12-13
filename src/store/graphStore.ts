@@ -619,7 +619,12 @@ type Sidecar = { get: () => unknown; set: (h: unknown) => void }
 /** LGR Slice 5 + §TLO12 — the frame sidecar also exposes a label-only remap so
  *  a locale switch can retitle the live frames without a `loadFrames` (which
  *  would reset selection / tool / ordinal). */
-type FrameSidecar = Sidecar & { relabel: (titles: Readonly<Record<string, string>>) => void }
+type FrameSidecar = Sidecar & {
+  relabel: (titles: Readonly<Record<string, string>>) => void
+  /** #877 — the undo / redo restore: like `set`, but a selected frame that is still in the
+   *  restored set stays selected (an undo / redo is not a document load, §SF6) */
+  restore: (snap: unknown) => void
+}
 let projectSidecar: Sidecar | null = null
 let frameSidecar: FrameSidecar | null = null
 /** `loop-revision/8` (SEMANTICS-R8.md) — the saved data-import source records
@@ -722,7 +727,7 @@ const restoreSidecar = (sc: unknown): void => {
   // scheduled by this same undo/redo -- restoring project last ensures that
   // immediate flush sees the fully-restored frames/data-imports rather than
   // a stale pre-restore value that then never gets corrected.
-  frameSidecar?.set(b.f ?? null)
+  frameSidecar?.restore(b.f ?? null)
   dataImportSidecar?.set(b.d ?? null)
   projectSidecar?.set(b.p ?? null)
 }

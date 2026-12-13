@@ -34,8 +34,10 @@ export const FRAME_COLORS: readonly FrameColor[] = ['slate', 'sage', 'gold', 'vi
 
 export type Frame = {
   id: string
-  /** creation ordinal for this document, 1-based — drives the default label
-   *  `Group N` / `그룹 N`. NOT serialized; re-derived from array order on load. */
+  /** the frame's 1-based place among the manual frames — drives the default label
+   *  `Group N` / `그룹 N`. NOT serialized. #877 (reviewer's decision, 2026-12-13): it is the
+   *  position, always — kept equal to the array index + 1 by every change, so a delete renumbers
+   *  the frames after it at once and an undo, a redo or a reload shows the same names. */
   n: number
   label: string
   rect: FrameRect
@@ -86,6 +88,11 @@ type FrameStore = {
    *  `[]`). Re-derives `n` from array order (§SF6). NOT an undo entry — the
    *  caller (`graphStore.loadDoc` / undo·redo) owns the history boundary. */
   loadFrames: (saved: readonly SavedFrame[] | null) => void
+  /** #877 — an undo / redo restoring the frames of a history entry. Not a document load: the
+   *  frames and their numbers are set as `loadFrames` sets them, but the selected frame stays
+   *  selected when a frame with its id is in the restored set (and is let go when it is not).
+   *  The armed Frame tool is turned off, as before. NOT an undo entry. */
+  restoreFrames: (saved: readonly SavedFrame[] | null) => void
   /** docs/template-label-overlay.md §TLO12 — rewrite ONLY the `label` of the
    *  frames whose id is a key in `titles`, in place. NOT an undo entry, NO
    *  autosave schedule (the locale-switch subscription in `graphStore` owns the
@@ -107,6 +114,15 @@ const rectEq = (a: FrameRect, b: FrameRect) => a.x === b.x && a.y === b.y && a.w
  *  The entry's node/edge snapshot is the current graph; its sidecar carries the
  *  PRE-mutation frames (read back by an undo). */
 const beginUndo = () => useGraphStore.getState().commitHistory('')
+/** #877 — the shown number is the position: `n` = index + 1 */
+const numbered = (frames: readonly Frame[]): Frame[] => frames.map((f, i) => (f.n === i + 1 ? f : { ...f, n: i + 1 }))
+/** the saved form back into store frames, numbered by position (§SF6) */
+const fromSaved = (saved: readonly SavedFrame[] | null): Frame[] =>
+  (Array.isArray(saved) ? saved : []).map((f, i) => {
+    const base: Frame = { id: f.id, n: i + 1, label: f.label, rect: { ...f.rect } }
+    if (f.color) base.color = f.color as FrameColor
+    return base
+  })
 /** schedule the autosave write so a frame-only change is not lost (§SF5). */
 const afterChange = () => useGraphStore.getState().notifyFrameChange()
 
@@ -124,10 +140,10 @@ export const useFrameStore = create<FrameStore>((set, get) => ({
     if (isEditBlocked()) return '' // #334 — a saved frame is document content
     beginUndo()
     const id = newId()
-    const n = get().nextN
+    const n = get().frames.length + 1 // #877 — the position
     set((s) => ({
       frames: [...s.frames, { id, n, label: '', rect }],
-      nextN: s.nextN + 1,
+      nextN: n + 1,
       toolArmed: false,
       selectedId: id,
     }))
@@ -144,11 +160,11 @@ export const useFrameStore = create<FrameStore>((set, get) => ({
   adoptFrameSilently: (rect, label, color) => {
     if (isEditBlocked()) return '' // #334 — a saved frame is document content
     const id = newId()
-    const n = get().nextN
+    const n = get().frames.length + 1 // #877 — the position
     const r = { ...rect }
     set((s) => ({
       frames: [...s.frames, color ? { id, n, label, rect: r, color } : { id, n, label, rect: r }],
-      nextN: s.nextN + 1,
+      nextN: n + 1,
       selectedId: id,
     }))
     afterChange()
@@ -201,10 +217,11 @@ export const useFrameStore = create<FrameStore>((set, get) => ({
     if (isEditBlocked()) return // #334 — a saved frame is document content
     if (!get().frames.some((f) => f.id === id)) return
     beginUndo()
-    set((s) => ({
-      frames: s.frames.filter((f) => f.id !== id),
-      selectedId: s.selectedId === id ? null : s.selectedId,
-    }))
+    set((s) => {
+      // #877 — the frames after the removed one move up one place, and so does their number
+      const frames = numbered(s.frames.filter((f) => f.id !== id))
+      return { frames, nextN: frames.length + 1, selectedId: s.selectedId === id ? null : s.selectedId }
+    })
     afterChange()
   },
 
@@ -232,17 +249,16 @@ export const useFrameStore = create<FrameStore>((set, get) => ({
 
   // ── LGR Slice 5 — document load / undo sidecar (NO history of their own) ──
   loadFrames: (saved) => {
-    const list = Array.isArray(saved) ? saved : []
-    set({
-      frames: list.map((f, i) => {
-        const base: Frame = { id: f.id, n: i + 1, label: f.label, rect: { ...f.rect } }
-        if (f.color) base.color = f.color as FrameColor
-        return base
-      }),
-      nextN: list.length + 1,
-      selectedId: null,
-      toolArmed: false,
-    })
+    const frames = fromSaved(saved)
+    set({ frames, nextN: frames.length + 1, selectedId: null, toolArmed: false })
+  },
+
+  // #877 (reviewer's decision, 2026-12-13) — an undo / redo is not a document load: the
+  // selected frame stays selected when its id is in the restored set
+  restoreFrames: (saved) => {
+    const frames = fromSaved(saved)
+    const sel = get().selectedId
+    set({ frames, nextN: frames.length + 1, selectedId: sel !== null && frames.some((f) => f.id === sel) ? sel : null, toolArmed: false })
   },
 
   snapshot: () => snapshotFrames(get().frames),
@@ -267,6 +283,8 @@ export const hasFrames = (s: FrameStore): boolean => s.frames.length > 0
 setFrameHistorySidecar({
   get: () => useFrameStore.getState().snapshot(),
   set: (snap) => useFrameStore.getState().loadFrames(snap as SavedFrame[] | null),
+  // #877 — the undo / redo restore keeps a surviving frame's selection
+  restore: (snap) => useFrameStore.getState().restoreFrames(snap as SavedFrame[] | null),
   // §TLO12 — label-only retitle for a locale switch (no undo entry / autosave).
   relabel: (titles) => useFrameStore.getState().relabelTitles(titles),
 })
