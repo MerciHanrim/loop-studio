@@ -7090,6 +7090,16 @@ a.sheet__row {
   font-size: 10px;
   color: var(--ink-3);
 }
+/* #887 — a failed run's reason: the catalog's "Run failed", then the engine's own text on its own line */
+.mcdlg__failed-title {
+  display: block;
+  font-weight: 600;
+  color: var(--ink-1);
+}
+.mcdlg__failed-detail {
+  display: block;
+  overflow-wrap: anywhere;
+}
 .mcdlg__cost {
   border: 1px solid var(--line-1);
   border-radius: 7px;

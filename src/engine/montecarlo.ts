@@ -10,7 +10,7 @@ import { guardFormulaStart, toCsv } from '../model/csv'
 import { namesAUnit, NO_EXPORT_UNITS, unitsHeader, withUnit, type ExportUnits } from '../model/exportUnits'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { mix32 } from './rng'
-import { initSim, step } from './step'
+import { initSim, step, stepRefused } from './step'
 import type { ModelVersion } from './flow'
 import type { SimValues } from './types'
 import type { ResourceKindDecl } from '../model/kinds'
@@ -250,10 +250,14 @@ export function simulateRun(
   for (let t = 1; t <= config.steps; t++) {
     if (!ended) {
       const r = step(nodes, edges, st, seed, config.modelVersion ?? 1, { kinds: config.kinds, time: config.time, timetables: config.timetables })
-      // #869 — a step refused whole (an amount past the largest double) fails the run: carrying
-      // its values forward would make an incomplete run read as a finished one
-      const over = r.report.notices.find((x) => x.kind === 'rangeExceeded')
-      if (over) throw new Error(`run ${run + 1}, step ${t}: ${over.line ? `the amount from ${over.line.from} to ${over.line.to}` : over.label} would pass the largest number a run can hold`)
+      // #869 / #887 — a step the engine refuses fails the run, whatever the reason: carrying its
+      // values forward would make an incomplete run read as a finished one (SEMANTICS-B2.md §MC3.1)
+      if (stepRefused(st.step, r.state)) {
+        const over = r.report.notices.find((x) => x.kind === 'rangeExceeded')
+        if (over) throw new Error(`run ${run + 1}, step ${t}: ${over.line ? `the amount from ${over.line.from} to ${over.line.to}` : over.label} would pass the largest number a run can hold`)
+        const why = [...new Set(r.report.diagnostics)].join(' ')
+        throw new Error(`run ${run + 1}, step ${t}: ${why || 'the engine refused the step. Nothing moved.'}`)
+      }
       st = r.state
       if (st.ended) {
         ended = true

@@ -100,10 +100,12 @@ describe('loop-workspace/2 — reading the revision (§W2-2)', () => {
   })
 
   // #856 moved the revision to 24 (a flow the engine cannot read refuses the run), #895 to 25 (a flow that
-  // reads a negative Parameter refuses it too) and #868 to 26 (a room-held Source line moves the exact room;
-  // a Pool is read exactly down to the smallest double); a result saved by any earlier revision is attached stale
-  it.each([23, 24, 25])('#856 / #895 / #868: a result saved by revision %i is attached stale by revision 26 with one notice', async (saved) => {
-    expect(ENGINE_REVISION).toBe(26)
+  // reads a negative Parameter refuses it too), #868 to 26 (a room-held Source line moves the exact room;
+  // a Pool is read exactly down to the smallest double) and #887 to 27 (a Monte Carlo run that reaches a
+  // refused step fails: revision 26 could store it as a finished, flat run); a result saved by any earlier
+  // revision is attached stale
+  it.each([23, 24, 25, 26])('#856 / #895 / #868 / #887: a result saved by revision %i is attached stale by revision 27 with one notice', async (saved) => {
+    expect(ENGINE_REVISION).toBe(27)
     const poolId = buildGraph()
     const digest = await semanticDigest(graph())
     const out = await importFile(file(poolId, { result: fakeResult(poolId), resultGraphDigest: digest, engineRevision: saved }))

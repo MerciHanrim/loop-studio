@@ -579,6 +579,13 @@ in the run row's guide line and its status region until Reset. Monte Carlo is un
 The phone's run bar shows the same line, and the checked-range note, as a row of the bar
 with the same status regions (issue #614 item 1; `docs/mobile.md` §MV4).
 
+**PB5.6 — A refused step pauses Play** (#869, #887). A committed step the engine refused (the
+step count unchanged and the run not ended: `stepRefused`, the test a Monte Carlo run fails on,
+SEMANTICS-B2.md §MC3.1) sets the status to `paused` when Play was running, whatever the reason:
+the next beat would only be refused again. The step adds no `series` point and no sample of the
+steady window. The engine's diagnostics stay listed under the run bar, and Step stays available
+so the user can change the graph and try again. An End or a `stop` table ends the run instead.
+
 ## PB6. Speed
 
 **PB6.1 — speed scales wall-clock only.** The speed control maps `τ`'s `[0,1]` to

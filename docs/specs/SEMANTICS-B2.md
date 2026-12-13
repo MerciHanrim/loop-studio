@@ -149,6 +149,22 @@ Part 2:
 - `result.endedRuns.atOrBeforeStep[t]` = number of runs ended by step `t`
   (monotone non-decreasing), for UI shading.
 
+### MC3.1 A refused step fails the run
+
+A step the engine refuses comes back with its step count unchanged and `ended`
+false (`stepRefused` in `src/engine/step.ts`): a split that meets again, a kinds
+finding, a flow it cannot read, a run-rule or timetable finding, a table amount
+or a run-rule fraction that is not finite, or an amount past the largest double.
+Ending is not a refusal: an End and a `stop` table set `ended`.
+
+A run that reaches a refused step **fails**, and with it the whole Monte Carlo
+batch: the error names the run, the step and the engine's reason, and no result
+is stored. A previous result stays as it was. Its values are not carried
+forward, because a run carried past a refused step would read as a finished run
+whose Pools stopped moving. Play applies the same test and pauses at the step
+(`docs/simulation-playback.md` PB5.6). (Issue #887, engine revision 27; before,
+only an amount past the largest double failed a run, #869.)
+
 `t = 0` (initial state) is always included; all runs are identical there.
 
 ---
