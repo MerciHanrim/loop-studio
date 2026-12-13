@@ -103,7 +103,7 @@ export function RunMenu() {
   }
   const entries: MenuEntry[] = [
     { kind: 'item', key: 'play', label: ended ? t('playbar.replay') : running ? t('playbar.pause') : t('playbar.play'), onSelect: primary, disabled: cannotRun },
-    { kind: 'item', key: 'step', label: t('workbench.run.step'), hint: t('playbar.step.title'), onSelect: step, disabled: running || cannotRun },
+    { kind: 'item', key: 'step', label: t('workbench.run.step'), hint: t('playbar.step.title'), onSelect: step, disabled: running || cannotRun || ended }, // #883 — nothing follows the end
     { kind: 'item', key: 'reset', label: t('workbench.run.reset'), onSelect: reset },
     { kind: 'sep', key: 's1' },
     { kind: 'item', key: 'mc', label: t('workbench.run.mc'), onSelect: openMc },

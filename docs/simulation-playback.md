@@ -267,6 +267,13 @@ tokenless immediate path (§PB10).
 **PB3.1 — Step.** Pressing **Step** prepares step `t+1` (synchronous engine call,
 no commit) and plays its transition **once**. `settle` commits `S(t+1)`; control
 returns to idle. A second **Step** press before `settle` — PB3.3.
+Once the run has ended, nothing follows: **Step is disabled** in the run bar, in the
+phone run bar and in Run ▸ Step until Reset or Replay starts over (#883); the end
+itself is already shown (the readout, the live "Ended at step n", Play turned
+Replay), so no other text is added. When the run ends with focus on the run bar's
+Step, focus moves to the primary button (Replay) before Step is disabled, so it
+does not drop to the page; focus anywhere else is left alone, and a press in the
+Run menu keeps the menu's own close and focus rule.
 
 **PB3.2 — Play.** Play prepares `t+1`, choreographs it, and **only after that
 transition's `settle` has committed `S(t+1)`** does it prepare `t+2`. Exactly one
