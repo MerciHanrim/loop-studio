@@ -136,9 +136,11 @@ describe('filter keeps every match in its original order', () => {
   it('#889 — the refresh plan lists each dropped key\'s dependents exactly as the per-key reference does, in that order', () => {
     // `diffRefresh` builds the dependents of every key at once (#423); the per-key
     // `findImportForeignKeyDependents` is the reference it must agree with. k1 has
-    // four dependents over two tables, and table A lists its columns in the
-    // opposite order to its rows, so the order is tables, then columns, then rows;
-    // k2 has one; k3 has none. k4 stays.
+    // five dependents over two tables. In table A the last row a4 points at k1
+    // through the first foreign-key column only, after rows that point at it
+    // through the second, so a walk by columns (a2/f2, a4/f2, a2/f1, a1/f1) and a
+    // walk by rows (a2/f2, a2/f1, a1/f1, a4/f2) give different lists; the order is
+    // tables, then columns, then rows. k2 has one; k3 has none. k4 stays.
     const items: ImportSourceTable = {
       sourceTableId: 't_items',
       label: 'Items',
@@ -149,7 +151,12 @@ describe('filter keeps every match in its original order', () => {
       sourceTableId: 't_a',
       label: 'A',
       columns: [col('a_key', 'key', 'k'), col('a_f2', 'foreignKey', 'f2', 't_items'), col('a_f1', 'foreignKey', 'f1', 't_items')],
-      rows: [row('a2', { foreignKey: { a_f1: 'k1', a_f2: 'k1' } }), row('a1', { foreignKey: { a_f1: 'k1' } }), row('a3', { foreignKey: { a_f2: 'k2' } })],
+      rows: [
+        row('a2', { foreignKey: { a_f1: 'k1', a_f2: 'k1' } }),
+        row('a1', { foreignKey: { a_f1: 'k1' } }),
+        row('a3', { foreignKey: { a_f2: 'k2' } }),
+        row('a4', { foreignKey: { a_f2: 'k1' } }),
+      ],
     }
     const b: ImportSourceTable = {
       sourceTableId: 't_b',
@@ -168,6 +175,7 @@ describe('filter keeps every match in its original order', () => {
     const expected: Record<string, unknown[]> = {
       k1: [
         { dependentTableId: 't_a', dependentSourceKey: 'a2', sourceColumnId: 'a_f2' },
+        { dependentTableId: 't_a', dependentSourceKey: 'a4', sourceColumnId: 'a_f2' },
         { dependentTableId: 't_a', dependentSourceKey: 'a2', sourceColumnId: 'a_f1' },
         { dependentTableId: 't_a', dependentSourceKey: 'a1', sourceColumnId: 'a_f1' },
         { dependentTableId: 't_b', dependentSourceKey: 'b1', sourceColumnId: 'b_f' },
@@ -181,7 +189,7 @@ describe('filter keeps every match in its original order', () => {
       expect(r.dependents).toEqual(expected[r.sourceKey])
     }
     // not a comparison of two empty lists
-    expect(missing.reduce((n, r) => n + r.dependents.length, 0)).toBe(5)
+    expect(missing.reduce((n, r) => n + r.dependents.length, 0)).toBe(6)
   })
 
   it('buildChangeProposalCsv: duplicate triples list every node in node order, groups in cell order; nodes without full provenance never match', () => {
