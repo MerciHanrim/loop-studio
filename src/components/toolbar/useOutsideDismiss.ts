@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
+import { watchOutsidePointerGesture } from '../../ui/outsidePointerGesture'
 
 // Regression, 2026-09-16: every toolbar menu closed itself on a bubble-phase
 // `window` 'mousedown' listener. React Flow's own node-drag setup calls
@@ -133,7 +134,10 @@ export function useOutsideDismiss(
     document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('wheel', onWheel, true)
     window.addEventListener('resize', onResize)
+    // #884 — a touch or pen PAN outside sends no `mousedown`; its own rule, ui/outsidePointerGesture.ts
+    const stopGesture = watchOutsidePointerGesture(document, isInside, () => onDismissRef.current())
     return () => {
+      stopGesture()
       document.removeEventListener('mousedown', onMouseDown, true)
       document.removeEventListener('wheel', onWheel, true)
       window.removeEventListener('resize', onResize)

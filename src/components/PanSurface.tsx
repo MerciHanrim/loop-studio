@@ -6,6 +6,7 @@ import { graphReadEdges } from '../model/readEdges'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { nodeBox } from './nodes/nodeBox'
 import { currentHidden } from './filterSet'
+import { PAN_SLOP } from '../ui/panSlop'
 
 // docs/dense-graph-pan.md — a transparent pan-capture layer over the canvas.
 // Live on mobile (always — view / run only) and on desktop while Pan mode is
@@ -60,7 +61,6 @@ import { currentHidden } from './filterSet'
 // connected one — a bare `useReactFlow()` from a component rendered outside
 // `<ReactFlow>`'s subtree silently no-ops, the same issue `ModelPanels` hit).
 
-const PAN_SLOP = 8
 /** how close (screen px) a tap must land to an edge path to select it */
 const EDGE_TAP_TOL = 14
 /** below this pointer separation (px) a distance RATIO is too noisy to trust —
