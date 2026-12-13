@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { expect, importGraph, openApp, readRiskyFactory, resetAll, test } from './support/loop'
+import { expectDocumentNodes, replaceDocument } from './support/replaceQuestion'
 import { openViewMenu, pickTemplate } from './support/workbenchMenus'
+
+const COFFEE = readFileSync(new URL('../examples/coffee-roastery.json', import.meta.url), 'utf8')
 
 // The graph minimap was removed (v0.30.0). A browser that ran an earlier
 // version may still hold its choice under `loop-studio:minimap-collapsed`
@@ -24,10 +28,8 @@ for (const stored of ['0', '1'] as const) {
     // a document reads as usual
     await importGraph(page, readRiskyFactory())
     await expect(page.locator('.react-flow__node')).toHaveCount(18)
-    // and a Template opens
-    await pickTemplate(page, 'coffee-roastery')
-    const confirm = page.locator('.mcdlg--confirm .btn--primary')
-    if (await confirm.isVisible({ timeout: 1500 }).catch(() => false)) await confirm.click()
+    // and a Template opens (#888: the replace question decided before the click, the Template's nodes in place after)
+    await replaceDocument(page, { kind: 'template' }, () => pickTemplate(page, 'coffee-roastery'), () => expectDocumentNodes(page, COFFEE))
     await expect(page.locator('.react-flow__node').first()).toBeVisible()
 
     // no minimap, no restore button, no View row for it

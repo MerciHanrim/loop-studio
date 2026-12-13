@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
+import { expectRevisionOpen, replaceDocument } from './support/replaceQuestion'
 
 // #871 (review R2-5) — "Choose changes" and a line whose end is a node your document
 // deleted. A line nothing in the proposal can complete is never offered (its box, or its
@@ -67,9 +68,7 @@ async function review(page: Page, c: Case) {
     if (!p1.ok) throw new Error('p1')
     return { rev: plan.text as string, prop: p1.text as string, s, p, q, n, edge: G().edges[0].id as string }
   }, c)
-  await setFile(page, 'r0.json', made.rev)
-  const confirm = page.locator('.mcdlg--confirm')
-  if (await confirm.isVisible({ timeout: 1000 }).catch(() => false)) await confirm.getByRole('button').last().click()
+  await replaceDocument(page, { kind: 'file', text: made.rev }, () => setFile(page, 'r0.json', made.rev), () => expectRevisionOpen(page, made.rev))
   await page.evaluate((p) => (window as unknown as L).__loop.graph.getState().removeNode(p), made.p)
   const before = await doc(page)
   await setFile(page, 'proposal.json', made.prop)

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { expect, openApp, resetAll, test } from './support/loop'
-import { confirmReplace, fileOpenWillAsk } from './support/replaceQuestion'
+import { confirmReplace, expectDocumentNodes, expectNewDocument, fileOpenWillAsk, replaceDocument } from './support/replaceQuestion'
 import { openFileMenu, openTemplateRow, toolButton } from './support/workbenchMenus'
 
 // Issue #334 — every whole-document replacement is a document BOUNDARY, driven
@@ -32,22 +32,27 @@ const history = (page: Page) =>
     return { past: g.past.length, future: g.future.length, nodes: g.nodes.length }
   })
 
-/** the confirmation the app asks before replacing a diagram that is not the
- *  untouched sample — pressed when it appears */
-async function confirmIfAsked(page: Page): Promise<void> {
-  const confirm = page.locator('.mcdlg--confirm .mcdlg__foot button').nth(1)
-  if (await confirm.isVisible({ timeout: 1500 }).catch(() => false)) await confirm.click()
-  await expect(page.locator('.mcdlg--confirm')).toHaveCount(0)
-}
+// #888 — the replace question before New or a Template: whether it comes is decided before the click
+// (support/replaceQuestion.ts), and the new document must be in place either way
 async function fileNew(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'File', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'New', exact: true }).click()
-  await confirmIfAsked(page)
+  await replaceDocument(
+    page,
+    { kind: 'new' },
+    async () => {
+      await page.getByRole('button', { name: 'File', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'New', exact: true }).click()
+    },
+    () => expectNewDocument(page),
+  )
 }
-async function openTemplate(page: Page, name: string): Promise<void> {
+async function openTemplate(page: Page, name: string, doc: string): Promise<void> {
   // File ▸ Templates (docs/workbench.md §WB2); a game Template through its Games group (#545)
-  await (await openTemplateRow(page, name)).click()
-  await confirmIfAsked(page)
+  await replaceDocument(
+    page,
+    { kind: 'template' },
+    async () => (await openTemplateRow(page, name)).click(),
+    () => expectDocumentNodes(page, doc),
+  )
 }
 async function importFile(page: Page, text: string): Promise<void> {
   // #834 — a file over a diagram holding work is asked about first; known before the file is chosen
@@ -104,7 +109,7 @@ test.describe('#334 — a new document starts unlocked, with no history', () => 
   test('File → New from the locked gacha template: unlocked, empty, Undo and Redo disabled; a palette click edits; a reload keeps it unlocked', async ({ page }) => {
     await openApp(page)
     await resetAll(page)
-    await openTemplate(page, '3-zone gacha banner comparison')
+    await openTemplate(page, '3-zone gacha banner comparison', ZONES)
     await expect(lockBtn(page)).toHaveAttribute('aria-pressed', 'true')
 
     await fileNew(page)
@@ -120,7 +125,7 @@ test.describe('#334 — a new document starts unlocked, with no history', () => 
   test('a temporary session without the document, from a locked template: unlocked, no history', async ({ page }) => {
     await openApp(page)
     await resetAll(page)
-    await openTemplate(page, '3-zone gacha banner comparison')
+    await openTemplate(page, '3-zone gacha banner comparison', ZONES)
     await expect(lockBtn(page)).toHaveAttribute('aria-pressed', 'true')
     await storageAction(page, 'to-temporary')
     expect(await nodeCount(page)).toBe(0)
@@ -130,7 +135,7 @@ test.describe('#334 — a new document starts unlocked, with no history', () => 
   test('Delete work data, from a locked template: unlocked, no history', async ({ page }) => {
     await openApp(page)
     await resetAll(page)
-    await openTemplate(page, '3-zone gacha banner comparison')
+    await openTemplate(page, '3-zone gacha banner comparison', ZONES)
     await expect(lockBtn(page)).toHaveAttribute('aria-pressed', 'true')
     await storageAction(page, 'delete-work')
     expect(await nodeCount(page)).toBe(0)
@@ -141,7 +146,7 @@ test.describe('#334 — a new document starts unlocked, with no history', () => 
 test.describe('#334 — every other document starts with an empty history and its own lock', () => {
   test('a Template: Undo and Redo disabled, Ctrl+Z brings nothing back', async ({ page }) => {
     await editedSession(page)
-    await openTemplate(page, 'Coffee roastery')
+    await openTemplate(page, 'Coffee roastery', COFFEE)
     const opened = await history(page)
     expect(opened).toMatchObject({ past: 0, future: 0 })
     await expect(undoBtn(page)).toBeDisabled()
