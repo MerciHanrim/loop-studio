@@ -461,6 +461,7 @@ const ui = {
   'review.hunk.dataImportsRemoves': '이 문서에서 제거: {names}',
   'review.hunk.needsTable': '가져온 테이블 {name} 필요',
   'review.hunk.needsNode': '노드({nodes})가 필요하지만, 그 노드는 고르지 않았습니다. 그 노드도 함께 고르거나 이 엣지를 빼세요.',
+  'review.hunk.kindSplit': '이 엣지의 종류를 함께 바꾸는 항목: {fields}. 모두 상대 것을 쓰거나 모두 내 것을 유지하세요.',
   'review.hunk.missingNode': '연결된 노드({nodes})를 내 문서에서 삭제했고 제안도 되살리지 않아, 이 엣지는 고를 수 없습니다',
   'review.diff.phases': '구간',
   'review.hunk.phasesTitle': '실행 구간',

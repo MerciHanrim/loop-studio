@@ -507,6 +507,7 @@ const ui = {
   'review.hunk.dataImportsRemoves': 'นำออกจากเอกสารนี้: {names}',
   'review.hunk.needsTable': 'ต้องใช้ตารางที่นำเข้าไว้ {name}',
   'review.hunk.needsNode': 'ต้องใช้โหนด {nodes} ซึ่งยังไม่ได้เลือก ให้เลือกโหนดนั้นด้วย หรือไม่ต้องเลือกเส้นเชื่อมนี้',
+  'review.hunk.kindSplit': '{fields} เปลี่ยนชนิดของเส้นเชื่อมนี้ไปพร้อมกัน ให้ใช้ของฝั่งนั้นทั้งหมด หรือคงของฝั่งนี้ทั้งหมด',
   'review.hunk.missingNode': 'เชื่อมกับโหนด {nodes} ซึ่งเอกสารของคุณลบไปแล้ว และข้อเสนอไม่ได้นำกลับมา จึงเลือกเส้นเชื่อมนี้ไม่ได้',
   'review.diff.phases': 'ช่วง',
   'review.hunk.phasesTitle': 'ช่วงของการรัน',

@@ -474,6 +474,7 @@ const ui = {
   'review.hunk.dataImportsRemoves': '從這份文件移除：{names}',
   'review.hunk.needsTable': '需要已匯入的表格 {name}',
   'review.hunk.needsNode': '需要節點 {nodes}，但你沒有採用該節點。請一併採用該節點，或者不選這條連線。',
+  'review.hunk.kindSplit': '{fields} 會一起改變這條連線的類型。請全部採用對方的，或者全部保留我的。',
   'review.hunk.missingNode': '連接的節點 {nodes} 已在你的文件中刪除，提案也不會恢復它，因此無法採用這條連線',
   'review.diff.phases': '階段',
   'review.hunk.phasesTitle': '執行階段',

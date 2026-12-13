@@ -713,6 +713,34 @@ the target does not hold. Either end is checked.
 (`linesWithoutNodes`), so no caller builds a line to a missing node. This is
 the mirror of a node `remove`'s incident lines (`dependents` / `blockedBy`).
 
+**A connection's kind (#857).** An edge `change` can turn a flow into a condition
+or a condition into a flow. The kind's own fields are both handles, `data.kind`
+and the keys only one kind carries (a flow's `flow`, `resourceType`, `unit`; a
+condition's `mode`, `expr`, `delay`, `timing`, `when`). Every other field
+(`label`, `ports`, `accent`, `route`, …) stays independent.
+
+- Taking the kind change gives the proposal's connection. A taken field whose
+  proposed value is absent, and whose key only the other kind carries, is
+  removed. The rule is tied to the result's kind (the proposal's when
+  `data.kind` is taken, else the target's), so a malformed diff still cannot
+  delete a key the result's kind needs.
+- `ports` is stored in its canonical form for the result's kind (§R11-1.1) once
+  `data.kind` or `data.ports` is taken: a face that is not the default for one
+  kind can be the default for the other.
+- A choice whose fields cannot make a connection of either kind (a handle on the
+  wrong side of the kind, a key of the other kind left in place, or a key the
+  kind needs left out) names the kind's fields on the connection's row and holds
+  Apply off. The rule is recomputed on every choice. The defaults never make
+  such a choice: when a conflict leaves part of a kind change unticked, the
+  defaults keep all of that kind change, and the independent fields stay
+  ticked. A kind change taken whole or kept whole is sound, whichever
+  independent fields go with it.
+
+`buildSelectiveApply` refuses such a choice by the same rule (`edgeKindSplits`).
+A chosen Apply of a whole kind change gives the same canonical content as the
+whole Apply. On a new condition it can also write the projection's
+`delay: 0`, which the projection reads the same as no delay.
+
 ### R7A.4 Confirmation
 
 - **Nothing to apply (#872)** — before any class is looked at: when the content a

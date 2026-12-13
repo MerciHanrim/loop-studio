@@ -489,6 +489,7 @@ const ui = {
   'review.hunk.dataImportsRemoves': 'Bu belgeden kaldırır: {names}',
   'review.hunk.needsTable': 'içe aktarılmış tablo gerekir: {name}',
   'review.hunk.needsNode': 'almadığınız düğüme ihtiyaç duyuyor: {nodes}. O düğümü de alın ya da bu bağlantıyı bırakın.',
+  'review.hunk.kindSplit': 'bu bağlantının türünü birlikte değiştirir: {fields}. Hepsini alın ya da hepsini tutun.',
   'review.hunk.missingNode': 'belgenizin sildiği ve önerinin geri getirmediği düğüme bağlanıyor: {nodes}. Bu yüzden bu bağlantı alınamaz',
   'review.diff.phases': 'aşamalar',
   'review.hunk.phasesTitle': 'Çalışma aşamaları',

@@ -536,7 +536,7 @@ describe('per-hunk selective apply (§R7.2)', () => {
     expect(nodeInitial(sid)).toBe(20)
   })
 
-  it('a picked field combination that makes an invalid GraphDoc is blocked with reasons, zero change', async () => {
+  it('a picked field combination that makes an invalid GraphDoc is blocked, zero change', async () => {
     promote()
     // seed: pool 'p' —resource→ drain (so there is an edge to mutate)
     useGraphStore.getState().addNodeAt('drain', { x: 300, y: 0 })
@@ -559,7 +559,44 @@ describe('per-hunk selective apply (§R7.2)', () => {
       selection: { accept: {}, fieldChoices: { [eid]: { 'data.kind': 'proposed' } } },
     })
     expect(res).toMatchObject({ ok: false, reason: 'invalid-selection' })
-    expect('reasons' in res && res.reasons!.length).toBeGreaterThan(0)
+    // #857 — a kind change that cannot make a connection of either kind is now
+    // refused up front by the kind rule (`edgeKindSplits`), naming the connection,
+    // before the full-graph check below would see it
+    expect('kindSplits' in res && res.kindSplits).toEqual([{ edge: eid, fields: expect.arrayContaining(['data.kind']) }])
+    expect(graphSig()).toBe(sig)
+    expect(useGraphStore.getState().simulationRev).toBe(rev)
+  })
+
+  it('a picked field combination only the full-graph check refuses (a kept line onto a node made a Register) is blocked with reasons, zero change', async () => {
+    promote()
+    useGraphStore.getState().addNodeAt('drain', { x: 300, y: 0 })
+    const [n0, n1] = useGraphStore.getState().nodes
+    useGraphStore.getState().onConnect({ source: n0.id, target: n1.id, sourceHandle: 'out', targetHandle: 'in' }, 'flow')
+    const eid = useGraphStore.getState().edges[0].id
+    promote('b')
+
+    const p = await importProposal(
+      editedProposalFile((f) => {
+        // the proposal turns the drain into a Register (a model node: no ports) and drops
+        // the line to it. Taking the node change but keeping the line leaves a line onto a
+        // node that cannot be connected: no kind change and no missing node, so only the
+        // full-graph check (`graphStructureIssues`) can refuse it
+        const n = (f.nodes as Array<Record<string, unknown>>).find((x) => x.id === n1.id)!
+        n.type = 'register'
+        n.data = { kind: 'register', label: 'R', expr: '1' }
+        f.edges = (f.edges as Array<Record<string, unknown>>).filter((x) => x.id !== eid)
+      }),
+    )
+    const nodeHunk = threeWayForPending(p).hunks.find((h) => h.id === n1.id)!
+    expect(nodeHunk.kind).toBe('change')
+    const sig = graphSig()
+    const rev = useGraphStore.getState().simulationRev
+    const res = applyPendingProposal(p, {
+      selection: { accept: {}, fieldChoices: { [n1.id]: Object.fromEntries(nodeHunk.fields!.map((x) => [x.field, 'proposed' as const])) } },
+    })
+    expect(res).toMatchObject({ ok: false, reason: 'invalid-selection' })
+    expect('reasons' in res && res.reasons!.join(' ')).toMatch(/has no ports and cannot be connected/)
+    expect('kindSplits' in res).toBe(false)
     expect(graphSig()).toBe(sig)
     expect(useGraphStore.getState().simulationRev).toBe(rev)
   })

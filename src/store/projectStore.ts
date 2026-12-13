@@ -121,6 +121,9 @@ export type ApplyResult =
       /** `invalid-selection` (#871) — lines taken without a node one of their
        *  ends needs, and those nodes */
       needsNodes?: { edge: string; nodes: string[] }[]
+      /** `invalid-selection` (#857) — connections whose kind change is taken
+       *  apart, and the fields that do not match the result's kind */
+      kindSplits?: { edge: string; fields: string[] }[]
       /** `invalid-selection` from full-graph validation — the concrete reasons */
       reasons?: string[]
       /** `invalid-selection` (#558) — the values whose unit the result would
@@ -902,6 +905,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
             detail: built.detail,
             ...(built.needsTables ? { needsTables: built.needsTables } : {}),
             ...(built.needsNodes ? { needsNodes: built.needsNodes } : {}),
+            ...(built.kindSplits ? { kindSplits: built.kindSplits } : {}),
           }
         }
         // the picked field combination must yield a valid GraphDoc — normalize

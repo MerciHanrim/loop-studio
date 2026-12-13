@@ -452,6 +452,7 @@ const ui = {
   'review.hunk.dataImportsRemoves': '从此文档移除：{names}',
   'review.hunk.needsTable': '需要已导入的表 {name}',
   'review.hunk.needsNode': '需要节点 {nodes}，但你没有采用该节点。请同时采用该节点，或者不选这条连线。',
+  'review.hunk.kindSplit': '{fields} 会一起改变这条连线的类型。请全部采用对方的，或者全部保留我的。',
   'review.hunk.missingNode': '连接的节点 {nodes} 已在你的文档中删除，提案也不会恢复它，因此无法采用这条连线',
   'review.diff.phases': '阶段',
   'review.hunk.phasesTitle': '运行阶段',
