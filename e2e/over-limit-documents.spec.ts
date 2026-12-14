@@ -172,6 +172,31 @@ test.describe('#823 — a saved diagram with more imported tables than a documen
     await expectManageNamesIt(page)
   })
 
+  // #891 — the confirmation accepts the record text and writes nothing itself; the app writes it once it has
+  // started from it. Before, the first save did, and a diagram with no nodes had none until an edit (the save
+  // above came from the canvas measuring its nodes): a reload showed the recovery screen again.
+  test('a diagram with no nodes, confirmed: the saved diagram is replaced with no edit, holds the first 64 tables, and a reload opens it', async ({ page }) => {
+    const noNodes = JSON.stringify({ ...JSON.parse(OVER), nodes: [] })
+    await seedRecord(page, noNodes)
+    await page.goto('/')
+    await screen(page).getByRole('button', { name: 'Open without the last tables (1)…' }).click()
+    await confirmDialog(page).getByRole('button', { name: 'Open without them' }).click()
+    await appReady(page)
+    expect(await nodeIds(page)).toEqual([])
+    // no edit and no flush: the write the app makes at start-up
+    await expect.poll(() => storedTables(page)).toBe(64)
+    const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!) as { dataImports: { label: string }[]; nodes: unknown[] }, WORK_KEY)
+    expect(stored.dataImports.at(-1)!.label).toBe(tableName(64))
+    expect(stored.dataImports.map((t) => t.label)).not.toContain(T65)
+    expect(stored.nodes).toEqual([])
+    // nothing in Undo
+    expect(await page.evaluate(() => (window as unknown as { __loop: { graph: { getState: () => { canUndo: boolean } } } }).__loop.graph.getState().canUndo)).toBe(false)
+    await page.reload()
+    await appReady(page)
+    await expect(page.locator('[data-recovery]')).toHaveCount(0)
+    expect(await tableNames(page)).toHaveLength(64)
+  })
+
   test('the record changed after the screen read it: the confirmation opens nothing and the screen shows what is there now', async ({ page }) => {
     await seedRecord(page, OVER)
     await page.goto('/')

@@ -298,15 +298,20 @@ test.describe('#853, review of #890 — a document over both limits says the tab
     await appReady(page)
     expect(await page.evaluate(() => (window as unknown as Bridge).__loop.dataImport.getState().tables.length)).toBe(64)
     expect(await bigRows(page)).toHaveLength(MAX)
-    // the record is replaced by the next save, as after the confirmation of #823 (`acceptOverLimitRecord`); this
-    // document has no node, and opening it changes nothing that would save, so an edit makes the save here
-    // (observed in run 4/5 of this spec: with no edit, a flush writes nothing, since nothing is pending)
-    await page.evaluate(() => {
-      const g = (window as unknown as { __loop: { graph: { getState: () => { addNodeAt: (kind: string, at: { x: number; y: number }) => void } } } }).__loop.graph
-      g.getState().addNodeAt('gate', { x: 40, y: 40 })
-    })
-    await page.evaluate(() => (window as unknown as Bridge).__loop.autosave.flush())
+    // #891 — this document has no node. The record used to be replaced only by the next save, and nothing here
+    // made one until an edit (the test added a node for it). The app now writes the accepted record once it has
+    // started from it: no edit and no flush here.
     // what the confirmation said: the last table and the row past the limit are gone from the saved diagram
     await expect.poll(() => storedShape(page), { timeout: 60_000 }).toEqual({ tables: 64, bigRows: MAX, last: 'Small 61' })
+    const graph = await page.evaluate(() => {
+      const g = (window as unknown as { __loop: { graph: { getState: () => { nodes: unknown[]; canUndo: boolean } } } }).__loop.graph.getState()
+      return { nodes: g.nodes.length, canUndo: g.canUndo }
+    })
+    expect(graph).toEqual({ nodes: 0, canUndo: false }) // nothing in Undo
+    // and a reload opens it, with nothing to ask
+    await page.reload()
+    await appReady(page)
+    await expect(page.locator('[data-recovery]')).toHaveCount(0)
+    expect(await bigRows(page)).toHaveLength(MAX)
   })
 })
