@@ -4,7 +4,7 @@ import { initSim, step } from '../engine/step'
 import type { RunGroupReport, RunNotice } from '../engine/types'
 import { unwrapIsolates } from '../i18n/bidiIsolate'
 import en from '../i18n/locales/en'
-import type { RunFindingCode } from '../model/runRule'
+import { runNotices, type RunFindingCode } from '../model/runRule'
 import { GraphFileError } from '../model/serialize'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { importErrorMessage } from './importError'
@@ -72,7 +72,7 @@ describe('why a stage is off, and what a step length asks', () => {
 })
 
 describe('a notice says what held the stage, and for how long', () => {
-  const held = (state: 'short' | 'stopped', why: 'supply' | 'room' = 'supply'): RunNotice => ({ kind: 'runHeld', group: 'ro', label: 'RO', state, limit: { why, pool: 'Feed', poolId: 'feed', needed: 50, had: 30 } })
+  const held = (state: 'short' | 'stopped', why: 'supply' | 'room' = 'supply'): RunNotice => ({ kind: 'runHeld', group: 'ro', label: 'RO', state, limit: { why, pool: 'Feed', poolId: 'feed', needed: 50, had: 30 }, reason: null })
   const plain = (_pool: string, base: number) => String(base)
 
   it('short and stopped, supply and room', () => {
@@ -104,7 +104,45 @@ describe('a notice says what held the stage, and for how long', () => {
   })
 
   it('the engine’s floor has no Pool to name', () => {
-    expect(runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'stopped', limit: null }, 4, t as never, plain)).toBe('RO did not run: its target is too small to move anything. Steps in a row: 4.')
+    expect(runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'stopped', limit: null, reason: 'floor' }, 4, t as never, plain)).toBe('RO did not run: its target is too small to move anything. Steps in a row: 4.')
+  })
+
+  it('#901 — a line at rate 0 that held the group is said as such, not as the floor', () => {
+    expect(runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'stopped', limit: null, reason: 'zeroRate' }, 2, t as never, plain)).toBe('RO did not run: a connection it needs ran at a rate of 0 this step. Steps in a row: 2.')
+  })
+
+  it('#901 — a stop with no reason found says only that the stage did not run: not the floor, not a line at 0', () => {
+    const text = runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'stopped', limit: null, reason: null }, 3, t as never, plain)
+    expect(text).toBe('RO did not run this step. Steps in a row: 3.')
+    expect(text).not.toMatch(/too small|rate of 0/)
+  })
+
+  it('#901 — a `short` with no reason found says it ran below its target: not the floor, and not that it did not run', () => {
+    const text = runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'short', limit: null, reason: null }, 2, t as never, plain)
+    expect(text).toBe('RO ran below its target this step. Steps in a row: 2.')
+    expect(text).not.toMatch(/too small|rate of 0|did not run/)
+  })
+
+  it('#901 — a `short` report with no limit makes a notice with no reason, and its words are not the floor’s', () => {
+    // never observed from a step; built here as a report, the way the step would hand it over
+    const report: RunGroupReport = { members: ['ro'], rules: [{ stage: 'ro', wanted: 0.5, target: 0.5 }], target: 0.5, decidedBy: 'ro', capped: false, moved: 0.2, basis: 'feed', state: 'short', why: null, cause: null, pool: null, needed: null, had: null }
+    const nodes = [{ id: 'ro', type: 'converter', position: { x: 0, y: 0 }, data: { kind: 'converter', label: 'RO' } }] as unknown as LoopNode[]
+    const notices = runNotices([report], nodes)
+    expect(notices).toEqual([{ kind: 'runHeld', group: 'ro', label: 'RO', state: 'short', limit: null, reason: null }])
+    const text = runNoticeText(notices[0]!, 1, t as never, plain)
+    expect(text).toBe('RO ran below its target this step. Steps in a row: 1.')
+    expect(text).not.toMatch(/too small/)
+  })
+
+  it('#901 — each reason has its own words, and only its own', () => {
+    const say = (state: 'short' | 'stopped', reason: 'floor' | 'zeroRate' | null) => runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state, limit: null, reason }, 1, t as never, plain)
+    const words = (s: string) => [/too small/.test(s), /rate of 0/.test(s), /did not run this step/.test(s), /below its target this step/.test(s)]
+    expect([say('stopped', 'floor'), say('stopped', 'zeroRate'), say('stopped', null), say('short', null)].map(words)).toEqual([
+      [true, false, false, false],
+      [false, true, false, false],
+      [false, false, true, false],
+      [false, false, false, true],
+    ])
   })
 
   it('a rule above a full run', () => {

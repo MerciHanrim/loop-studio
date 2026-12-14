@@ -412,7 +412,9 @@ export function runNotices(reports: readonly RunGroupReport[], nodes: readonly L
     if (r.state === 'short' || r.state === 'stopped') {
       const why = r.cause ?? (r.why === 'supply' || r.why === 'room' ? r.why : null)
       const limit = why && r.pool !== null && r.needed !== null && r.had !== null ? { why, pool: label(r.pool), poolId: r.pool, needed: r.needed, had: r.had } : null
-      out.push({ kind: 'runHeld', group: r.members[0]!, label: label(stage), state: r.state, limit })
+      // #901 — what held it when no Pool did: the run row's words follow this, not the absence of a limit
+      const reason = limit === null && (r.why === 'floor' || r.why === 'zeroRate') ? r.why : null
+      out.push({ kind: 'runHeld', group: r.members[0]!, label: label(stage), state: r.state, limit, reason })
     }
     if (r.capped) out.push({ kind: 'runCapped', group: r.members[0]!, label: label(stage), wanted: r.rules.find((x) => x.stage === stage)!.wanted })
   }
@@ -455,7 +457,8 @@ export function runReports(
     // exact amount, and not off the events: a move at or under the display threshold (1e-9)
     // has no event but has moved all the same (SEMANTICS-E.md §E15), so a group whose lines
     // all moved under it read `stopped` though it ran (SEMANTICS-M6.md §M6-5)
-    const basis = groupLines(edges, members)
+    const lines = groupLines(edges, members)
+    const basis = lines
       .filter((e) => rateOf(e) > 0)
       .sort((a, b) => rateOf(b) - rateOf(a) || lowestId(a.id, b.id))[0]
     const moved = basis ? moves.filter((x) => x.edgeId === basis.id).reduce((a, x) => a + x.shown, 0) / rateOf(basis) : 0
@@ -472,8 +475,12 @@ export function runReports(
       state = 'off'
       why = decider.cut === 'lowest' ? 'lowest' : 'rule'
     } else if (moved === 0) {
+      // #901 — `floor` is the target at or under the engine's floor (§M6-4) and nothing else.
+      // With no limit, nothing moved (#952: read off every move) and a line of the group at
+      // rate 0 this step (a draw of 0, a Parameter at 0, a rate a Converter refuses), that
+      // line held the group: with every line above 0 and no Pool short, it would have moved.
       state = 'stopped'
-      why = !limit ? 'floor' : pullsAll ? 'pullAll' : limit.why
+      why = limit ? (pullsAll ? 'pullAll' : limit.why) : target <= EPSILON ? 'floor' : lines.some((e) => rateOf(e) === 0) ? 'zeroRate' : null
       cause = limit?.why ?? null
     } else if (moved >= target * RUN_REACHED) {
       state = 'met'

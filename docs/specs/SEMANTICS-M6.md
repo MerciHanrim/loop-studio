@@ -96,15 +96,17 @@ A group runs at the smallest target of its members. `pull all` means reaching th
 | State | When | `why` |
 |---|---|---|
 | `off` | an activator holds a member off, or the target is 0 | `activator`, `lowest`, `rule` |
-| `stopped` | `moved` is 0 | `pullAll` with a `cause`, or `supply`, `room`, or `floor` when no limit held it |
+| `stopped` | `moved` is 0 | `pullAll` with a `cause`, or `supply`, `room`; when no limit held it, `floor` if the target is at or below 10⁻⁹, else `zeroRate` if a line of the group ran at the engine rate 0, else none |
 | `met` | `moved ≥ target × (1 − 10⁻⁹)` | |
 | `short` | otherwise | `supply` or `room` |
 
 `met` is within a ratio of 10⁻⁹ of the target, so words on a screen must not say the target was filled exactly.
 
+`zeroRate` (#901): a range or dice line that drew 0, a Parameter at 0, or a rate the engine refuses on a Converter's connection, while nothing moved and no Pool was short. A line at 0 beside lines that moved is no reason, since the group then did not stop (`moved` counts every move, however small, #952). Until #901 every stop with no limit read `floor`, so a draw of 0 said the target was too small.
+
 `pool`, `needed` and `had` name the tightest limit in `stopped` and `short`: what the target needed from that Pool or of its room, and what was there at the group's turn. On a tie, supply before room.
 
-**Notices.** `short` and `stopped` raise `runHeld`, and a rule above a full run raises `runCapped`. `off` raises none, because nothing is wrong. The run bar shows one line per group with the steps in a row, not one per step. The count follows the group, named by its first member, so it carries on when the rule that decides changes. A notice gives its amounts in the unit the Pool is authored in, cut to six figures: a Pool in no unit reads in its kind's base unit, and with no kind as a bare number.
+**Notices.** `short` and `stopped` raise `runHeld`, and a rule above a full run raises `runCapped`. A `runHeld` with no limit carries its `reason`, `floor` or `zeroRate` (or none), and the run row's words follow it: each reason's sentence only for that reason, a `stopped` with none says only that the stage did not run this step, and a `short` with none, which moved something, says only that it ran below its target this step. A `short` with no limit was never observed from a step. `off` raises none, because nothing is wrong. The run bar shows one line per group with the steps in a row, not one per step. The count follows the group, named by its first member, so it carries on when the rule that decides changes. A notice gives its amounts in the unit the Pool is authored in, cut to six figures: a Pool in no unit reads in its kind's base unit, and with no kind as a bare number.
 
 **The run CSV** adds three columns per ruled group, by its first member: `<label> (target) [id]`, `(moved)` and `(state)`, in the plain and the shown file. A step with no report, such as step 0, leaves them empty. A document with no rule writes the same bytes.
 
