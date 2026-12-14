@@ -322,6 +322,7 @@ const ui = {
   'import.error.badTimetableWhole': 'タイムテーブル {table} を読み取れません。項目が欠けているか、正しくありません。',
   'import.error.badRunRule': '{node} の運転ルールを読み取れません。項目が欠けているか、正しくありません。',
   'import.error.badStateMode': '接続 {edge} のモード {mode} は Loop Studio でサポートされていないため、この図は開いていません。',
+  'import.error.badNodeLabel': 'ノード {node} のラベルを Loop Studio で読み取れないため、この図は開いていません。',
   'import.error.badEdgeFlow': '接続 {edge} のフローを Loop Studio で読み取れないため、この図は開いていません。',
   'import.error.badNode': 'このファイルのノードに id、位置、またはデータがありません。',
   'import.error.badEdge': 'このファイルの接続に id がないか、両端のどちらかがありません。',

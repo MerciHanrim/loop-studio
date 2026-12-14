@@ -1695,8 +1695,16 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       persist()
     },
 
-    updateNodeData: (id, patch) => {
+    updateNodeData: (id, rawPatch) => {
       if (editGuard()) return // #334 — refused while the edit lock is on
+      // #950 (reviewer's decision, 2026-12-15) — a `label` that is not a string is dropped and the rest of the
+      // patch applies; the reader refuses such a label in a file or a saved record, so the store never writes one.
+      // With nothing else in the patch nothing is recorded or saved (`fieldTag` below finds no change).
+      let patch = rawPatch
+      if ('label' in rawPatch && typeof (rawPatch as { label?: unknown }).label !== 'string') {
+        const { label: _dropped, ...rest } = rawPatch as Record<string, unknown>
+        patch = rest as typeof rawPatch
+      }
       const current = get().nodes.find((n) => n.id === id)?.data as Record<string, unknown> | undefined
       const changed = Object.keys(patch).filter((k) => !Object.is(current?.[k], (patch as Record<string, unknown>)[k]))
       // #420 — no field differs: nothing to record, reset or save

@@ -22,6 +22,8 @@ const KEY: Record<GraphFileErrorCode, MessageKey> = {
   'bad-number': 'content.problem.nonFiniteNodeInitial',
   // always thrown with its connection and field (`badEdgeValueMessage` below); this is the table's entry only
   'bad-edge-value': 'import.error.badEdgeFlow',
+  // always thrown with its node (`importErrorMessage` below); this is the table's entry only
+  'bad-label': 'import.error.badNodeLabel',
 }
 
 /** #839 / #849 — a connection's delay that is not a finite number (the sentence
@@ -55,6 +57,8 @@ export function importErrorMessage(err: unknown, t: (key: MessageKey, params?: R
   if (err instanceof GraphFileError && err.edge) return badStateModeMessage(err.edge, t)
   if (err instanceof GraphFileError && err.number) return badPoolNumberMessage(err.number, t)
   if (err instanceof GraphFileError && err.edgeValue) return badEdgeValueMessage(err.edgeValue, t)
+  // #950 — the node's id (its label is what could not be read), isolated: free text from the file
+  if (err instanceof GraphFileError && err.labelNode !== undefined) return t('import.error.badNodeLabel', { node: isolateAuto(err.labelNode) })
   if (err instanceof GraphFileError) return t(KEY[err.code])
   if (err instanceof Error && err.message) return err.message
   return t('import.readError')

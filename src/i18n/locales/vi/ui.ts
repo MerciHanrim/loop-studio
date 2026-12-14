@@ -327,6 +327,7 @@ const ui = {
   'import.error.badTimetableWhole': 'Bảng thời gian {table} bị từ chối: một trường bị thiếu hoặc không hợp lệ.',
   'import.error.badRunRule': 'Quy tắc vận hành trên {node} bị từ chối: một trường bị thiếu hoặc không hợp lệ.',
   'import.error.badStateMode': 'Liên kết {edge} dùng chế độ {mode}, chế độ mà Loop Studio không hỗ trợ, nên sơ đồ này chưa được mở.',
+  'import.error.badNodeLabel': 'Nút {node} có nhãn mà Loop Studio không đọc được, nên sơ đồ này chưa được mở.',
   'import.error.badEdgeFlow': 'Liên kết {edge} có lượng chảy mà Loop Studio không đọc được, nên sơ đồ này chưa được mở.',
   'import.error.badNode': 'Một nút trong tệp này không có mã định danh, không có vị trí hoặc không có dữ liệu.',
   'import.error.badEdge': 'Một liên kết trong tệp này không có mã định danh hoặc thiếu một trong hai đầu.',

@@ -321,6 +321,7 @@ const ui = {
   'import.error.badTimetableWhole': 'Tijdtabel {table} is geweigerd: een van de velden ontbreekt of is ongeldig.',
   'import.error.badRunRule': 'De loopregel op {node} is geweigerd: een van de velden ontbreekt of is ongeldig.',
   'import.error.badStateMode': 'De verbinding {edge} heeft modus {mode}, die Loop Studio niet ondersteunt. Dit diagram is daarom niet geopend.',
+  'import.error.badNodeLabel': 'Het knooppunt {node} heeft een label dat Loop Studio niet kan lezen. Dit diagram is daarom niet geopend.',
   'import.error.badEdgeFlow': 'De verbinding {edge} heeft een stroom die Loop Studio niet kan lezen. Dit diagram is daarom niet geopend.',
   'import.error.badNode': 'Een knoop in dit bestand heeft geen id, geen positie of geen gegevens.',
   'import.error.badEdge': 'Een verbinding in dit bestand heeft geen id of mist een van haar uiteinden.',

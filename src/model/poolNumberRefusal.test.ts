@@ -73,8 +73,10 @@ describe('deserialize — a Pool number that is not a finite number refuses the 
     expect(refusal(JSON.stringify(d)).number).toMatchObject({ id: 'tank', field: 'initial' })
   })
 
+  // #950 — a label that is not text (this case used `7`) now refuses the document for the label first
+  // (nodeLabelRefusal.test.ts), so a Pool with no label to show is one whose label is ''
   it('a Pool with no label is named by its id', () => {
-    expect(refusal(doc({ label: 7, initial: '3' })).number).toEqual({ id: 'tank', label: '', field: 'initial' })
+    expect(refusal(doc({ label: '', initial: '3' })).number).toEqual({ id: 'tank', label: '', field: 'initial' })
   })
 })
 
