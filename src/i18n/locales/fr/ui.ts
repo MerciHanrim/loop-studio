@@ -124,6 +124,7 @@ const ui = {
   'playbar.diag.runStoppedFloor': '{label} n’a pas tourné : son objectif est trop petit pour déplacer quoi que ce soit. Pas de suite : {steps}.',
   'playbar.diag.runStoppedZeroRate': '{label} n’a pas tourné : une connexion dont il a besoin a eu un débit de 0 à ce pas. Pas de suite : {steps}.',
   'playbar.diag.runStoppedNoReason': '{label} n’a pas tourné à ce pas. Pas de suite : {steps}.',
+  'playbar.diag.runShortNoReason': '{label} a tourné sous son objectif à ce pas. Pas de suite : {steps}.',
   'playbar.diag.runCapped': 'La règle de marche de {label} demande {percent} % d’une marche complète et s’arrête à 100 %.',
   'playbar.diag.multiSupplyHeld': '{label} a reçu {amount} à cette étape sans pouvoir les transmettre, et cette quantité est perdue.',
   'playbar.mc.title': 'Exécuter le schéma de nombreuses fois et voir la distribution',

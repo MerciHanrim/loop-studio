@@ -6,7 +6,7 @@
   "totals": {
     "rows": 192,
     "obligations": 107,
-    "callSites": 217
+    "callSites": 218
   },
   "rowsBySource": {
     "pr-b-census": 11,
@@ -1669,6 +1669,15 @@
         {
           "keys": [
             "playbar.diag.runStoppedNoReason"
+          ],
+          "args": [
+            "label"
+          ],
+          "kind": "auto"
+        },
+        {
+          "keys": [
+            "playbar.diag.runShortNoReason"
           ],
           "args": [
             "label"

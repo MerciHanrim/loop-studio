@@ -109,7 +109,8 @@ export function runNoticeText(x: RunNotice, steps: number, t: T, amount: PoolAmo
   // no reason for says only that the stage did not run
   if (x.limit === null && x.reason === 'zeroRate') return t('playbar.diag.runStoppedZeroRate', { label: isolateAuto(x.label), steps })
   if (x.limit === null && x.reason === null && x.state === 'stopped') return t('playbar.diag.runStoppedNoReason', { label: isolateAuto(x.label), steps })
-  // the floor; and a `short` with no Pool named, never observed (#901), keeps today's words until decided
+  // a `short` moved something, so it is not the stop's words: below its target, and nothing more is known
+  if (x.limit === null && x.reason === null) return t('playbar.diag.runShortNoReason', { label: isolateAuto(x.label), steps })
   if (x.limit === null) return t('playbar.diag.runStoppedFloor', { label: isolateAuto(x.label), steps })
   const { why, pool, poolId } = x.limit
   const had = amount(poolId, x.limit.had)

@@ -4,7 +4,7 @@ import { initSim, step } from '../engine/step'
 import type { RunGroupReport, RunNotice } from '../engine/types'
 import { unwrapIsolates } from '../i18n/bidiIsolate'
 import en from '../i18n/locales/en'
-import type { RunFindingCode } from '../model/runRule'
+import { runNotices, type RunFindingCode } from '../model/runRule'
 import { GraphFileError } from '../model/serialize'
 import type { LoopEdge, LoopNode } from '../model/types'
 import { importErrorMessage } from './importError'
@@ -117,12 +117,31 @@ describe('a notice says what held the stage, and for how long', () => {
     expect(text).not.toMatch(/too small|rate of 0/)
   })
 
+  it('#901 — a `short` with no reason found says it ran below its target: not the floor, and not that it did not run', () => {
+    const text = runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'short', limit: null, reason: null }, 2, t as never, plain)
+    expect(text).toBe('RO ran below its target this step. Steps in a row: 2.')
+    expect(text).not.toMatch(/too small|rate of 0|did not run/)
+  })
+
+  it('#901 — a `short` report with no limit makes a notice with no reason, and its words are not the floor’s', () => {
+    // never observed from a step; built here as a report, the way the step would hand it over
+    const report: RunGroupReport = { members: ['ro'], rules: [{ stage: 'ro', wanted: 0.5, target: 0.5 }], target: 0.5, decidedBy: 'ro', capped: false, moved: 0.2, basis: 'feed', state: 'short', why: null, cause: null, pool: null, needed: null, had: null }
+    const nodes = [{ id: 'ro', type: 'converter', position: { x: 0, y: 0 }, data: { kind: 'converter', label: 'RO' } }] as unknown as LoopNode[]
+    const notices = runNotices([report], nodes)
+    expect(notices).toEqual([{ kind: 'runHeld', group: 'ro', label: 'RO', state: 'short', limit: null, reason: null }])
+    const text = runNoticeText(notices[0]!, 1, t as never, plain)
+    expect(text).toBe('RO ran below its target this step. Steps in a row: 1.')
+    expect(text).not.toMatch(/too small/)
+  })
+
   it('#901 — each reason has its own words, and only its own', () => {
-    const say = (reason: 'floor' | 'zeroRate' | null) => runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'stopped', limit: null, reason }, 1, t as never, plain)
-    expect([say('floor'), say('zeroRate'), say(null)].map((s) => [/too small/.test(s), /rate of 0/.test(s)])).toEqual([
-      [true, false],
-      [false, true],
-      [false, false],
+    const say = (state: 'short' | 'stopped', reason: 'floor' | 'zeroRate' | null) => runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state, limit: null, reason }, 1, t as never, plain)
+    const words = (s: string) => [/too small/.test(s), /rate of 0/.test(s), /did not run this step/.test(s), /below its target this step/.test(s)]
+    expect([say('stopped', 'floor'), say('stopped', 'zeroRate'), say('stopped', null), say('short', null)].map(words)).toEqual([
+      [true, false, false, false],
+      [false, true, false, false],
+      [false, false, true, false],
+      [false, false, false, true],
     ])
   })
 

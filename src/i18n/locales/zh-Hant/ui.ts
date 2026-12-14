@@ -122,6 +122,7 @@ const ui = {
   'playbar.diag.runStoppedFloor': '{label} 未運轉：目標太小，無法移動。連續步數：{steps}。',
   'playbar.diag.runStoppedZeroRate': '{label} 未運轉：這一步中一條所需連線的速率為 0。連續步數：{steps}。',
   'playbar.diag.runStoppedNoReason': '{label} 這一步未運轉。連續步數：{steps}。',
+  'playbar.diag.runShortNoReason': '{label} 這一步低於目標運轉。連續步數：{steps}。',
   'playbar.diag.runCapped': '{label} 的運轉規則要求滿載的 {percent} %，並停在 100 %。',
   'playbar.diag.multiSupplyHeld': '{label} 在本步驟收到的 {amount} 未能傳遞出去，這部分已遺失。',
   'playbar.mc.title': '把圖執行很多次，看看結果的分布',

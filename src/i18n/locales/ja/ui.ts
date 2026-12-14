@@ -118,6 +118,7 @@ const ui = {
   'playbar.diag.runStoppedFloor': '{label} は動きませんでした: 目標が小さすぎて移動できません。連続ステップ: {steps}。',
   'playbar.diag.runStoppedZeroRate': '{label} は動きませんでした: 必要な接続のこのステップのレートが 0 でした。連続ステップ: {steps}。',
   'playbar.diag.runStoppedNoReason': '{label} はこのステップで動きませんでした。連続ステップ: {steps}。',
+  'playbar.diag.runShortNoReason': '{label} はこのステップで目標を下回りました。連続ステップ: {steps}。',
   'playbar.diag.runCapped': '{label} の運転ルールはフル運転の {percent} % を求めていますが、100 % で止まります。',
   'playbar.diag.multiSupplyHeld': '{label} は、このステップで受け取った {amount} を先に渡せず、その分は失われました。',
   'playbar.mc.title': '図を何度も実行して分布を確認します',
