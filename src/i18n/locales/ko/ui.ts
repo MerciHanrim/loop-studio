@@ -113,6 +113,7 @@ const ui = {
   'playbar.diag.runStoppedSupply': '{label}: 가동하지 못했어요. {pool} 보유량 {had}, 필요량 {needed}. 연속 단계 {steps}',
   'playbar.diag.runStoppedRoom': '{label}: 가동하지 못했어요. {pool} 여유 공간 {had}, 필요량 {needed}. 연속 단계 {steps}',
   'playbar.diag.runStoppedFloor': '{label}: 가동하지 못했어요. 목표가 너무 작아 옮길 수 없습니다. 연속 단계 {steps}',
+  'playbar.diag.runStoppedZeroRate': '{label}: 가동하지 못했어요. 필요한 연결 하나의 이번 단계 비율이 0이었습니다. 연속 단계 {steps}',
   'playbar.diag.runCapped': '{label}: 가동 규칙이 전체 가동의 {percent} %를 요청하지만 100 %에서 멈춥니다.',
   'playbar.diag.multiSupplyHeld': '{label}: 이번 스텝에 받은 양 가운데 {amount}만큼을 넘기지 못했고, 그만큼이 사라졌어요.',
   'playbar.mc.title': '다이어그램을 여러 번 실행해 분포를 확인합니다',

@@ -112,6 +112,7 @@ const ui = {
   'playbar.diag.runStoppedSupply': '{label} did not run: {pool} held {had} of the {needed} it needed. Steps in a row: {steps}.',
   'playbar.diag.runStoppedRoom': '{label} did not run: {pool} had room for {had} of {needed}. Steps in a row: {steps}.',
   'playbar.diag.runStoppedFloor': '{label} did not run: its target is too small to move anything. Steps in a row: {steps}.',
+  'playbar.diag.runStoppedZeroRate': '{label} did not run: a connection it needs ran at a rate of 0 this step. Steps in a row: {steps}.',
   'playbar.diag.runCapped': 'The run rule on {label} asks for {percent} % of a full run, and it stops at 100 %.',
   'playbar.diag.multiSupplyHeld': '{label} received {amount} this step that it could not pass on, and that amount was lost.',
   'playbar.mc.title': 'Run the diagram many times and see the distribution',

@@ -121,6 +121,7 @@ const ui = {
   'playbar.diag.runStoppedSupply': '{label} liep niet: {pool} had {had} van de benodigde {needed}. Stappen op rij: {steps}.',
   'playbar.diag.runStoppedRoom': '{label} liep niet: {pool} had ruimte voor {had} van {needed}. Stappen op rij: {steps}.',
   'playbar.diag.runStoppedFloor': '{label} liep niet: het doel is te klein om iets te verplaatsen. Stappen op rij: {steps}.',
+  'playbar.diag.runStoppedZeroRate': '{label} liep niet: een verbinding die het nodig heeft, had in deze stap een snelheid van 0. Stappen op rij: {steps}.',
   'playbar.diag.runCapped': 'De loopregel op {label} vraagt {percent} % van een volle loop en stopt bij 100 %.',
   'playbar.diag.multiSupplyHeld': '{label} ontving in deze stap {amount} die het niet kon doorgeven, en die hoeveelheid is verloren gegaan.',
   'playbar.mc.title': 'Voer het diagram vaak uit en bekijk de verdeling',

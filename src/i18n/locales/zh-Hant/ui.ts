@@ -120,6 +120,7 @@ const ui = {
   'playbar.diag.runStoppedSupply': '{label} 未運轉：{pool} 只有所需 {needed} 中的 {had}。連續步數：{steps}。',
   'playbar.diag.runStoppedRoom': '{label} 未運轉：{pool} 只有 {needed} 中 {had} 的空間。連續步數：{steps}。',
   'playbar.diag.runStoppedFloor': '{label} 未運轉：目標太小，無法移動。連續步數：{steps}。',
+  'playbar.diag.runStoppedZeroRate': '{label} 未運轉：這一步中一條所需連線的速率為 0。連續步數：{steps}。',
   'playbar.diag.runCapped': '{label} 的運轉規則要求滿載的 {percent} %，並停在 100 %。',
   'playbar.diag.multiSupplyHeld': '{label} 在本步驟收到的 {amount} 未能傳遞出去，這部分已遺失。',
   'playbar.mc.title': '把圖執行很多次，看看結果的分布',

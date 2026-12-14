@@ -138,3 +138,35 @@ test('#860 — a stage on Parameter lines that ran its target reads Run on every
   await expect(page.locator('.timeline__reading')).toContainText('RO')
   expect(plain(await page.locator('.timeline__reading').innerText())).toContain('Run 50 %')
 })
+
+test('#901 — a stage held by a line at rate 0 says so in the run row; a target at the floor still says it is too small', async ({ page }) => {
+  // the feed reads Parameter p = 0, so the stage moves nothing with no Pool short: the run row said
+  // "its target is too small to move anything", the words of a target at or under 10⁻⁹
+  const plain = (s: string) => s.replace(/[⁦-⁩]/g, '')
+  const doc = (level: string, feed: string) =>
+    JSON.stringify({
+      schema: 'loop-studio/graph/6', version: 1,
+      nodes: [
+        { ...pool('sig', 0), data: { ...pool('sig', 0).data, label: 'Signal' } },
+        pool('tank', 1000),
+        { id: 'p', type: 'parameter', position: { x: 0, y: 240 }, data: { kind: 'parameter', label: 'p', value: 0 } },
+        { id: 'ro', type: 'converter', position: { x: 240, y: 0 }, data: { kind: 'converter', label: 'RO', activation: 'automatic', mode: 'pullAny', run: { tank: 'sig', level, band: '1', side: 'fill' } } },
+        { ...pool('store', 0), position: { x: 480, y: 0 } },
+      ],
+      edges: [line('feed', 'tank', 'ro', feed), line('product', 'ro', 'store', '10')],
+    })
+  const row = page.getByText(/did not run: a connection it needs/).first()
+  await openApp(page)
+  await importGraph(page, doc('0.5', '@p'))
+  await advance(page)
+  await expect(row).toBeVisible()
+  expect(plain(await row.innerText())).toContain('RO did not run: a connection it needs ran at a rate of 0 this step. Steps in a row: 1.')
+  await expect(page.getByText(/too small to move anything/)).toHaveCount(0)
+  expect((await values(page))?.store).toBe(0)
+
+  // the control: lines above 0 and a target at the floor
+  await importGraph(page, doc('0.0000000001', '10'))
+  await advance(page)
+  await expect(page.getByText(/too small to move anything/).first()).toBeVisible()
+  await expect(page.getByText(/ran at a rate of 0/)).toHaveCount(0)
+})

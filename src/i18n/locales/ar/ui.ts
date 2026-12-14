@@ -139,6 +139,7 @@ const ui = {
   'playbar.diag.runStoppedSupply': 'لم يعمل {label}: احتوى {pool} على {had} من {needed} المطلوبة. خطوات متتالية: {steps}.',
   'playbar.diag.runStoppedRoom': 'لم يعمل {label}: كان في {pool} متسع لـ {had} من {needed}. خطوات متتالية: {steps}.',
   'playbar.diag.runStoppedFloor': 'لم يعمل {label}: هدفه أصغر من أن يتحرك. خطوات متتالية: {steps}.',
+  'playbar.diag.runStoppedZeroRate': 'لم يعمل {label}: كان معدل اتصال يحتاجه 0 في هذه الخطوة. خطوات متتالية: {steps}.',
   'playbar.diag.runCapped': 'تطلب قاعدة التشغيل في {label} نسبة {percent} % من التشغيل الكامل، وتتوقف عند 100 %.',
   'playbar.diag.multiSupplyHeld': 'تلقّى {label} في هذه الخطوة {amount} لم يستطع تمريرها، وضاعت تلك الكمية.',
   'playbar.mc.title': 'شغّل المخطط مرات كثيرة وشاهد التوزيع',

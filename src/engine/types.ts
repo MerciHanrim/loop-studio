@@ -87,7 +87,7 @@ export type RunGroupReport = {
   moved: number
   basis: string | null
   state: 'off' | 'stopped' | 'met' | 'short'
-  why: 'rule' | 'lowest' | 'activator' | 'floor' | 'pullAll' | 'supply' | 'room' | null
+  why: 'rule' | 'lowest' | 'activator' | 'floor' | 'zeroRate' | 'pullAll' | 'supply' | 'room' | null
   cause: 'supply' | 'room' | null
   pool: string | null
   needed: number | null
@@ -194,13 +194,14 @@ export type RangeExceededNotice = {
 }
 
 /** loop-model/6 (SEMANTICS-M6.md §M6-5) — a ruled group that did not reach its target
- *  (`limit` is null when the engine's floor held it, `pool` is the Pool's label and
- *  `poolId` its id, for its unit), or a rule that asked for more than a full run. `met`
+ *  (`pool` is the Pool's label and `poolId` its id, for its unit; `limit` is null when no
+ *  Pool held it, and `reason` then says what did, #901: the target at the engine's floor,
+ *  a line the group needs ran at 0, or neither), or a rule that asked for more than a full run. `met`
  *  and `off` raise none. `group` is the group's first member, ascending by id, so it does
  *  not change while the graph does not. `label` names the deciding stage, which can
  *  change from step to step. */
 export type RunNotice =
-  | { kind: 'runHeld'; group: string; label: string; state: 'short' | 'stopped'; limit: { why: 'supply' | 'room'; pool: string; poolId: string; needed: number; had: number } | null }
+  | { kind: 'runHeld'; group: string; label: string; state: 'short' | 'stopped'; limit: { why: 'supply' | 'room'; pool: string; poolId: string; needed: number; had: number } | null; reason: 'floor' | 'zeroRate' | null }
   | { kind: 'runCapped'; group: string; label: string; wanted: number }
 
 export type NodeLossNotice = {

@@ -137,6 +137,7 @@ const ui = {
   'playbar.diag.runStoppedSupply': '{label} non ha girato: {pool} aveva {had} dei {needed} necessari. Passi di fila: {steps}.',
   'playbar.diag.runStoppedRoom': '{label} non ha girato: {pool} aveva spazio per {had} su {needed}. Passi di fila: {steps}.',
   'playbar.diag.runStoppedFloor': '{label} non ha girato: l’obiettivo è troppo piccolo per spostare qualcosa. Passi di fila: {steps}.',
+  'playbar.diag.runStoppedZeroRate': '{label} non ha girato: una connessione di cui ha bisogno ha avuto un tasso di 0 in questo passo. Passi di fila: {steps}.',
   'playbar.diag.runCapped': 'La regola di marcia di {label} chiede {percent} % di una marcia piena e si ferma a 100 %.',
   'playbar.diag.multiSupplyHeld': '{label} ha ricevuto {amount} in questo passo senza poterli passare oltre, e quella quantità è andata persa.',
   'playbar.mc.title': 'Esegui il diagramma molte volte e osserva la distribuzione',

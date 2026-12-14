@@ -72,7 +72,7 @@ describe('why a stage is off, and what a step length asks', () => {
 })
 
 describe('a notice says what held the stage, and for how long', () => {
-  const held = (state: 'short' | 'stopped', why: 'supply' | 'room' = 'supply'): RunNotice => ({ kind: 'runHeld', group: 'ro', label: 'RO', state, limit: { why, pool: 'Feed', poolId: 'feed', needed: 50, had: 30 } })
+  const held = (state: 'short' | 'stopped', why: 'supply' | 'room' = 'supply'): RunNotice => ({ kind: 'runHeld', group: 'ro', label: 'RO', state, limit: { why, pool: 'Feed', poolId: 'feed', needed: 50, had: 30 }, reason: null })
   const plain = (_pool: string, base: number) => String(base)
 
   it('short and stopped, supply and room', () => {
@@ -104,7 +104,11 @@ describe('a notice says what held the stage, and for how long', () => {
   })
 
   it('the engine’s floor has no Pool to name', () => {
-    expect(runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'stopped', limit: null }, 4, t as never, plain)).toBe('RO did not run: its target is too small to move anything. Steps in a row: 4.')
+    expect(runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'stopped', limit: null, reason: 'floor' }, 4, t as never, plain)).toBe('RO did not run: its target is too small to move anything. Steps in a row: 4.')
+  })
+
+  it('#901 — a line at rate 0 that held the group is said as such, not as the floor', () => {
+    expect(runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'stopped', limit: null, reason: 'zeroRate' }, 2, t as never, plain)).toBe('RO did not run: a connection it needs ran at a rate of 0 this step. Steps in a row: 2.')
   })
 
   it('a rule above a full run', () => {

@@ -127,6 +127,7 @@ const ui = {
   'playbar.diag.runStoppedSupply': '{label} không chạy: {pool} có {had} trong {needed} cần thiết. Số bước liên tiếp: {steps}.',
   'playbar.diag.runStoppedRoom': '{label} không chạy: {pool} còn chỗ cho {had} trong {needed}. Số bước liên tiếp: {steps}.',
   'playbar.diag.runStoppedFloor': '{label} không chạy: mục tiêu quá nhỏ để chuyển được. Số bước liên tiếp: {steps}.',
+  'playbar.diag.runStoppedZeroRate': '{label} không chạy: một liên kết cần thiết có tốc độ 0 ở bước này. Số bước liên tiếp: {steps}.',
   'playbar.diag.runCapped': 'Quy tắc vận hành trên {label} yêu cầu {percent} % mức chạy đầy đủ và dừng ở 100 %.',
   'playbar.diag.multiSupplyHeld': '{label} đã nhận {amount} ở bước này nhưng không chuyển tiếp được, và lượng đó đã mất.',
   'playbar.mc.title': 'Chạy sơ đồ nhiều lần và xem phân phối kết quả',

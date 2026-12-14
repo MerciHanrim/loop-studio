@@ -141,6 +141,7 @@ const ui = {
   'playbar.diag.runStoppedSupply': '{label} ไม่ได้ทำงาน: {pool} มี {had} จาก {needed} ที่ต้องการ ขั้นติดต่อกัน: {steps}',
   'playbar.diag.runStoppedRoom': '{label} ไม่ได้ทำงาน: {pool} มีที่ว่าง {had} จาก {needed} ขั้นติดต่อกัน: {steps}',
   'playbar.diag.runStoppedFloor': '{label} ไม่ได้ทำงาน: เป้าหมายเล็กเกินกว่าจะเคลื่อนย้ายได้ ขั้นติดต่อกัน: {steps}',
+  'playbar.diag.runStoppedZeroRate': '{label} ไม่ได้ทำงาน: เส้นเชื่อมที่จำเป็นมีอัตราเป็น 0 ในขั้นนี้ ขั้นติดต่อกัน: {steps}',
   'playbar.diag.runCapped': 'กฎการทำงานบน {label} ขอ {percent} % ของการทำงานเต็มที่ และหยุดที่ 100 %',
   'playbar.diag.multiSupplyHeld': '{label} ได้รับ {amount} ในสเต็ปนี้แต่ส่งต่อไม่ได้ และปริมาณนั้นสูญหายไป',
   'playbar.mc.title': 'รันไดอะแกรมหลายครั้งเพื่อดูการกระจายของผลลัพธ์',
