@@ -40,7 +40,7 @@ import { useStageTagFold } from './nodes/stageTagHooks'
 import { EdgeMarkers } from './edges/EdgeMarkers'
 import { holdConnectTouch, isFurtherTouchDuringHold, releaseConnectTouch } from './edges/connectTouchHold'
 import { computeFocusSet, useFocusSet } from './focusSet'
-import { currentHidden, dropNewlyHiddenFromSelection, useHiddenSet } from './filterSet'
+import { currentHidden, dropNewlyHiddenFromSelection, showWhatIsAdded, useHiddenSet } from './filterSet'
 import { FilterPanel } from './FilterPanel'
 import { FrameLayer } from './frames/FrameLayer'
 import { SmartGuideLayer } from './SmartGuideLayer'
@@ -1279,7 +1279,8 @@ export function Canvas() {
       // inserted from the File menu.)
       const kind = e.dataTransfer.getData(DND_TYPE) as NodeKind
       if (!kind) return
-      addNodeAt(kind, at, { free: e.altKey }) // issue #344 §DL3 — on the grid; Alt = free
+      // issue #344 §DL3 — on the grid; Alt = free. #892 — and shown, whatever the Filter hid
+      showWhatIsAdded(() => addNodeAt(kind, at, { free: e.altKey }))
     },
     [addNodeAt, screenToFlowPosition],
   )

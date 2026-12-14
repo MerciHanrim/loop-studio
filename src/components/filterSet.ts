@@ -232,3 +232,67 @@ export function dropNewlyHiddenFromSelection(): () => void {
     }
   })
 }
+
+// #892 (Lumi, 2026-12-14) — a node added from the tool row (or dragged from it, or picked in the Insert
+// menu), or a structure inserted from the File menu, was made hidden when the Filter hid its kind: selected,
+// but drawn nowhere, and gone for good after the next click. What an add creates is shown now: the add takes
+// out of the Filter exactly the selections that would hide it, and every other selection stays. The panel
+// stays true to "ticked = hidden", so other elements of an unticked kind or type are drawn again too. The
+// Filter is never part of history: undoing the add leaves the Filter as the add left it.
+
+/** Pure. The selections in `f` that hide one of `nodes` or `edges` (what an add just created): a node's
+ *  kind; a pool's resource type (the untyped bucket for none); a connection's class, and a resource
+ *  connection's type. A connection to a node of `nodes` is shown once that node is. Each list is empty when
+ *  nothing in them is hidden. */
+export function selectionsHiding(
+  nodes: readonly LoopNode[],
+  edges: readonly LoopEdge[],
+  f: FilterSelections,
+): { nodeKinds: NodeKind[]; resourceTypes: string[]; edgeClasses: EdgeClass[] } {
+  const nodeKinds = new Set<NodeKind>()
+  const resourceTypes = new Set<string>()
+  const edgeClasses = new Set<EdgeClass>()
+  for (const n of nodes) {
+    if (f.hiddenNodeKinds.has(n.data.kind)) nodeKinds.add(n.data.kind)
+    if (n.data.kind === 'pool') {
+      const t = readResourceType((n.data as { resourceType?: unknown }).resourceType)
+      if (f.hiddenResourceTypes.has(t)) resourceTypes.add(t)
+    }
+  }
+  for (const e of edges) {
+    const c = edgeClassOf(e)
+    if (f.hiddenEdgeClasses.has(c)) edgeClasses.add(c)
+    if (isResourceEdge(e)) {
+      const t = readResourceType((e.data as { resourceType?: unknown } | undefined)?.resourceType)
+      if (f.hiddenResourceTypes.has(t)) resourceTypes.add(t)
+    }
+  }
+  return {
+    nodeKinds: NODE_KINDS.filter((k) => nodeKinds.has(k)),
+    resourceTypes: [...resourceTypes],
+    edgeClasses: EDGE_CLASSES.filter((c) => edgeClasses.has(c)),
+  }
+}
+
+/** #892 — run an add (`add`), then take out of the Filter the selections that hide what it actually
+ *  created: the nodes and connections in the graph afterwards that were not there before. An add that made
+ *  nothing (refused, cancelled, failed, locked) leaves the Filter as it was. Returns what `add` returned. */
+export function showWhatIsAdded<T>(add: () => T): T {
+  const before = useGraphStore.getState()
+  const hadNodes = new Set(before.nodes.map((n) => n.id))
+  const hadEdges = new Set(before.edges.map((e) => e.id))
+  const result = add()
+  const after = useGraphStore.getState()
+  const nodes = after.nodes.filter((n) => !hadNodes.has(n.id))
+  const edges = after.edges.filter((e) => !hadEdges.has(e.id))
+  if (nodes.length === 0 && edges.length === 0) return result
+  const f = useFilterStore.getState()
+  const hiding = selectionsHiding(nodes, edges, f)
+  if (hiding.nodeKinds.length + hiding.resourceTypes.length + hiding.edgeClasses.length === 0) return result
+  useFilterStore.setState({
+    hiddenNodeKinds: new Set([...f.hiddenNodeKinds].filter((k) => !hiding.nodeKinds.includes(k))),
+    hiddenResourceTypes: new Set([...f.hiddenResourceTypes].filter((t) => !hiding.resourceTypes.includes(t))),
+    hiddenEdgeClasses: new Set([...f.hiddenEdgeClasses].filter((c) => !hiding.edgeClasses.includes(c))),
+  })
+  return result
+}
