@@ -6,7 +6,7 @@
 // state alone still decides the next step (I6′).
 import { converterGroups } from '../engine/converterGroups'
 import { parseFlow, type ModelVersion } from '../engine/flow'
-import { EPSILON, type FlowEvent, type RunGroupReport, type RunLimit, type RunNotice, type StateEvent } from '../engine/types'
+import { EPSILON, type RunGroupReport, type RunLimit, type RunNotice, type StateEvent } from '../engine/types'
 import { resolveKinds, type ResourceKindDecl } from './kinds'
 import { cmp, div, fromInt, parseDecimal, toDouble, type Rational } from './rational'
 import { exactPlan, firstUncoveredStep, MAX_TIMETABLE_DECIMAL, timetableLines, timetableRateFactor, type Timetable } from './timetable'
@@ -434,7 +434,7 @@ export function runReports(
   rules: readonly RuleTarget[],
   nodes: readonly LoopNode[],
   edges: readonly LoopEdge[],
-  events: readonly FlowEvent[],
+  moves: readonly { edgeId: string; shown: number }[],
   stateEvents: readonly StateEvent[],
   limits: ReadonlyMap<string, RunLimit>,
   rateOf: (e: LoopEdge) => number,
@@ -451,14 +451,14 @@ export function runReports(
   for (const { members, rules: held } of groups.values()) {
     const target = Math.min(...held.map((r) => r.target))
     const decider = held.filter((r) => r.target === target).sort((a, b) => lowestId(a.stage, b.stage))[0]!
-    // `moved` is read off the events, and a move at or under the display threshold (1e-9)
-    // has none (SEMANTICS-E.md §E15): the largest line's move is the last of the group's to
-    // fall under it, so `moved` is 0 only when no line of the group has an event
-    // (SEMANTICS-M6.md §M6-5)
+    // #952 — `moved` is read off the step's record of moves, each the nearest double of its
+    // exact amount, and not off the events: a move at or under the display threshold (1e-9)
+    // has no event but has moved all the same (SEMANTICS-E.md §E15), so a group whose lines
+    // all moved under it read `stopped` though it ran (SEMANTICS-M6.md §M6-5)
     const basis = groupLines(edges, members)
       .filter((e) => rateOf(e) > 0)
       .sort((a, b) => rateOf(b) - rateOf(a) || lowestId(a.id, b.id))[0]
-    const moved = basis ? events.filter((x) => x.edgeId === basis.id).reduce((a, x) => a + x.amount, 0) / rateOf(basis) : 0
+    const moved = basis ? moves.filter((x) => x.edgeId === basis.id).reduce((a, x) => a + x.shown, 0) / rateOf(basis) : 0
     const limit = members.map((m) => limits.get(m)).find((l) => l !== undefined) ?? null
     const heldOff = stateEvents.some((x) => x.effect.kind === 'activator' && !x.effect.satisfied && members.includes(x.to))
     const pullsAll = members.some((m) => (nodes.find((n) => n.id === m)?.data as { mode?: string } | undefined)?.mode === 'pullAll')
