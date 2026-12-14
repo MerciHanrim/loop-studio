@@ -343,8 +343,21 @@ Delete / Backspace key removes only what is drawn, the `]` / `[` walk steps over
 hidden connections and the nodes past them, and the Pan tool's tap does not pick
 a hidden node or connection where it lies. A hidden node picked by name, in the
 Model list, stays selected: the Inspector says the Filter hides it, the key
-leaves it, and the Inspector's own Delete button removes it. Adding a node of a
-hidden kind is issue #892.
+leaves it, and the Inspector's own Delete button removes it.
+
+What an add creates is shown (issue #892). Adding a node from the tool row, the
+Insert menu, the phone's add sheet or a drag onto the canvas, or inserting a
+saved structure, takes out of the Filter exactly the selections that would hide
+what was actually added: its node kind, the resource type of a new Pool (the
+untyped bucket for a Pool with none), and for a new connection its edge type and
+resource type. Every other selection is kept. The panel still means "ticked =
+hidden", so other elements of an unticked kind are drawn again too. The
+selections are compared before and after the add, so an insert that is refused,
+fails its checks or is cancelled at the promotion question adds nothing and
+leaves the Filter as it was. The change to the Filter is not part of history:
+undoing the add removes the element and leaves the Filter as the add left it.
+No notice is shown, and the edit lock and every other display rule are
+unchanged.
 
 ### LGR3.3 Composition
 
