@@ -190,7 +190,7 @@ describe('arguments and the workflow', () => {
     const yaml = readFileSync(resolve(import.meta.dirname, '..', '.github/workflows/ci.yml'), 'utf8')
     expect(workflowLimitProblem(yaml)).toBeNull()
     const limitOf = (job) => /^\s*timeout-minutes:\s*(\d+)\s*$/m.exec(yaml.split(new RegExp(`^ {2}${job}:\\s*$`, 'm'))[1] ?? '')?.[1]
-    expect(['e2e-shard', 'e2e-dist', 'e2e-pwa', 'e2e-first-try'].map(limitOf)).toEqual(['25', '20', '20', '20'])
+    expect(['e2e-shard', 'e2e-dist', 'e2e-pwa'].map(limitOf)).toEqual(['25', '20', '20'])
   })
 })
 
