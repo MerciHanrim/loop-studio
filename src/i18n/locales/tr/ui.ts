@@ -958,6 +958,7 @@ const ui = {
   'rel.gate.edgeRuntime': 'Olasılığı model çalışırken belirlenir ({gate} düğümüne bakın).',
   'rel.gate.edgeInert': '{gate} düğümünün ağırlıklarının toplamı 0, bu yüzden bu yoldan hiçbir şey gitmez.',
   'rel.gate.refused': 'Bu Dağıtıcıdan çıkan bir çizgi yazıldığı gibi çalıştırılamıyor, bu yüzden çalıştırma reddedilir ve olasılıklar gösterilmez.',
+  'rel.gate.runRefused': 'Çalıştırma reddedilir, bu yüzden bu adımda sonuç seçilmez.',
   'rel.gate.refusedRow': 'Çalıştırılamıyor',
   'rel.gate.edgeRefused': '{gate} düğümünden çıkan bir çizgi yazıldığı gibi çalıştırılamıyor, bu yüzden çalıştırma reddedilir ve olasılıklar gösterilmez.',
   'connect.label': 'Bağla',

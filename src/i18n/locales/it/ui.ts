@@ -919,6 +919,7 @@ const ui = {
   'rel.gate.edgeRuntime': 'La sua probabilità si decide mentre il modello è in esecuzione (vedi {gate}).',
   'rel.gate.edgeInert': 'La somma dei pesi di {gate} è 0, quindi da qui non passa nulla.',
   'rel.gate.refused': 'Una linea che esce da questo Ripartitore non può essere eseguita come è scritta, quindi l’esecuzione viene rifiutata e le probabilità non sono mostrate.',
+  'rel.gate.runRefused': 'L’esecuzione viene rifiutata, quindi in questo passo non viene scelto alcun risultato.',
   'rel.gate.refusedRow': 'Impossibile eseguire',
   'rel.gate.edgeRefused': 'Una linea che esce da {gate} non può essere eseguita come è scritta, quindi l’esecuzione viene rifiutata e le sue probabilità non sono mostrate.',
   'connect.label': 'Collega',

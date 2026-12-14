@@ -900,6 +900,7 @@ const ui = {
   'rel.gate.edgeRuntime': 'De kans wordt bepaald terwijl het model loopt (zie {gate}).',
   'rel.gate.edgeInert': 'De gewichten van {gate} tellen op tot 0, dus er gaat niets deze kant op.',
   'rel.gate.refused': 'Een lijn uit deze Verdeler kan niet worden uitgevoerd zoals hij geschreven is, dus de run wordt geweigerd en de kansen worden niet getoond.',
+  'rel.gate.runRefused': 'De run wordt geweigerd, dus in deze stap wordt geen resultaat gekozen.',
   'rel.gate.refusedRow': 'Kan niet uitvoeren',
   'rel.gate.edgeRefused': 'Een lijn uit {gate} kan niet worden uitgevoerd zoals hij geschreven is, dus de run wordt geweigerd en de kansen worden niet getoond.',
   'connect.label': 'Verbinden',

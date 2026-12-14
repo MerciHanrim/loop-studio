@@ -979,6 +979,7 @@ const ui = {
   'rel.gate.edgeRuntime': 'Ihre Chance wird erst während des Laufs bestimmt (siehe {gate}).',
   'rel.gate.edgeInert': 'Die Gewichte von {gate} ergeben zusammen 0, daher geht nichts diesen Weg.',
   'rel.gate.refused': 'Eine Linie aus diesem Verteiler kann nicht so laufen, wie sie geschrieben ist. Der Lauf wird daher verweigert, und die Chancen werden nicht angezeigt.',
+  'rel.gate.runRefused': 'Der Lauf wird verweigert, daher wird in diesem Schritt kein Ergebnis gewählt.',
   'rel.gate.refusedRow': 'Kann nicht laufen',
   'rel.gate.edgeRefused': 'Eine Linie aus {gate} kann nicht so laufen, wie sie geschrieben ist. Der Lauf wird daher verweigert, und die Chancen werden nicht angezeigt.',
   'connect.label': 'Verbinden',
