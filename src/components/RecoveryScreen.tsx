@@ -26,6 +26,11 @@ import { OverLimitLists } from './OverLimitLists'
 // Storage that cannot be read at all gets Try again and the temporary session
 // only: there is nothing to download or discard.
 //
+// #898 (Lumi, 2026-12-14) — a saved diagram that reads, but that this tab's last
+// start stopped on a render error before the app was drawn (`did-not-open`, from
+// the boot module): the same choices as an unreadable one, so the error does not
+// come back at every start. Try again opens it again.
+//
 // issue #823 (Lumi, 2026-12-08) — a saved diagram that READS, but holds more
 // imported tables than a document keeps, comes here too (`over-limit`). Opened
 // as it was, the tables past the limit were left out and the next save removed
@@ -80,10 +85,15 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
   const bothOver = overLimit !== null && overLimit.tables.length > 0 && overLimit.rows.length > 0
   // #420 review — what the screen shows; `readable` / `gone` only after another
   // tab changed the record while the screen was open
+  // #898 — a record that reads, which this tab's last start could not draw (a render error before the app was
+  // drawn): the same choices; Try again opens it again
+  const didNotOpen = unreadable?.reason === 'did-not-open'
   const state = unreadable
     ? overLimit
       ? 'over-limit'
-      : 'unreadable'
+      : didNotOpen
+        ? 'did-not-open'
+        : 'unreadable'
     : read.kind === 'read-failed'
       ? 'storage-error'
       : read.kind === 'ok'
@@ -97,6 +107,11 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
   }, [state])
 
   const tryAgain = () => {
+    if (didNotOpen) {
+      // #898 — the person chose to open it again; should it fail again, the error screen comes again
+      onDone('start')
+      return
+    }
     const r = reread()
     if (r.kind === 'ok' || r.kind === 'none') {
       onDone('start')
@@ -181,6 +196,7 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
 
   const TITLE = {
     unreadable: 'recovery.title',
+    'did-not-open': 'recovery.didNotOpen.title',
     'over-limit': 'recovery.overLimit.title',
     'storage-error': 'recovery.storageError.title',
     readable: 'recovery.changedTitle',
@@ -188,6 +204,7 @@ export function RecoveryScreen({ initial, reread, discardIfUnchanged, openWithou
   } as const
   const LEAD = {
     unreadable: 'recovery.body',
+    'did-not-open': 'recovery.didNotOpen.body',
     'storage-error': 'recovery.storageError.body',
     readable: 'recovery.nowReadable',
     gone: 'recovery.nowGone',

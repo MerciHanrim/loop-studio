@@ -6,7 +6,7 @@
   "totals": {
     "rows": 192,
     "obligations": 107,
-    "callSites": 215
+    "callSites": 218
   },
   "rowsBySource": {
     "pr-b-census": 11,
@@ -1651,6 +1651,33 @@
         {
           "keys": [
             "playbar.diag.runCapped"
+          ],
+          "args": [
+            "label"
+          ],
+          "kind": "auto"
+        },
+        {
+          "keys": [
+            "playbar.diag.runStoppedZeroRate"
+          ],
+          "args": [
+            "label"
+          ],
+          "kind": "auto"
+        },
+        {
+          "keys": [
+            "playbar.diag.runStoppedNoReason"
+          ],
+          "args": [
+            "label"
+          ],
+          "kind": "auto"
+        },
+        {
+          "keys": [
+            "playbar.diag.runShortNoReason"
           ],
           "args": [
             "label"

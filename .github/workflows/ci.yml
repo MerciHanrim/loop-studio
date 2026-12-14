@@ -191,9 +191,14 @@ jobs:
   # Ten since #625 item 1 (2026-11-29): on weights refreshed from six runs, eight
   # shards predicted 19 min 35 s on the slowest samples, over the 18-minute
   # budget, and one shard job had hit the 20-minute limit (#727); ten predict
-  # 15 min 51 s. A runner slower than any in the samples can still take longer.
+  # 15 min 51 s. Eleven since 2026-12-14: on the same weights, the tests of
+  # #898's error screen put one of ten shards at 18 min 00 s, at the budget;
+  # eleven predict 16 min 26 s at most (16 min 28 s with those tests). The
+  # weights are not refreshed here: the only newer runs wrote the #789 network
+  # log, a cost the budget leaves out. A runner slower than any in the samples
+  # can still take longer.
   e2e-shard:
-    name: e2e (shard ${{ matrix.shard }}/10)
+    name: e2e (shard ${{ matrix.shard }}/11)
     needs: e2e-decision
     if: ${{ !cancelled() && needs.e2e-decision.outputs.run_e2e != 'false' }}
     # Windows so the committed visual baselines (`*-win32.png`) match; public
@@ -209,7 +214,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -229,7 +234,7 @@ jobs:
       # every URL of the job and is never uploaded: no upload step below may name it
       # (scripts/net-log-connects.test.mjs reads this file to check that)
       - name: E2E (dev server + portable file://)
-        run: node scripts/e2e-shards.mjs run ${{ matrix.shard }}/10
+        run: node scripts/e2e-shards.mjs run ${{ matrix.shard }}/11
         env:
           E2E_DEV_SERVER_RECORD: ${{ runner.temp }}/e2e-dev-server-record.jsonl
           E2E_NET_LOG_DIR: ${{ runner.temp }}/e2e-net-log

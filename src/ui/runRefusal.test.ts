@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isRefused, refusalLine, refusalTarget, type RunRefusals } from './runRefusal'
+import { gateShowsRunRefused, isRefused, refusalLine, refusalTarget, type RunRefusals } from './runRefusal'
 
 // #627 — the run bars' one refusal line and what Show selects, for every refusal kind and in their order: a group
 // that splits and rejoins first, then a line's flow (#856), then a kind finding, then a table line, then a rule. (The
@@ -14,6 +14,27 @@ const kindOnNode = { cls: 'broken', converterId: 'conv', kind: 'water', inRate: 
 const kindOnEdge = { cls: 'conflict', conflict: { kind: 'poolEnds', edgeId: 'edge7' }, refuses: true } as never
 const table = { code: 'no-step', edgeId: 'e', tableId: 'intake' } as never
 const rule = { code: 'group-shape', stage: 'ro' } as never
+
+describe('#904 — a Gate whose chances are shown says the run picks nothing while it is refused', () => {
+  const each = { refusals: [group], flowRefusals: [flow], kindRefusals: [kindOnNode], timetableRefusals: [table], runRefusals: [rule] } as const
+
+  it('each of the five lists alone gives the line, by the run bars’ own decision, under fixed, runtime and inert chances', () => {
+    for (const [list, item] of Object.entries(each)) {
+      const r = { ...NONE, [list]: [item] } as RunRefusals
+      expect(isRefused(r), list).toBe(true)
+      for (const status of ['fixed', 'runtime', 'inert'] as const) expect(gateShowsRunRefused(status, r), `${list} ${status}`).toBe(true)
+    }
+  })
+
+  it('the controls: nothing refused gives no line; a refused line out of the Gate keeps its own words alone; a Gate with no line out shows no chances', () => {
+    for (const status of ['fixed', 'runtime', 'inert', 'refused', 'none'] as const) expect(gateShowsRunRefused(status, NONE), status).toBe(false)
+    for (const [list, item] of Object.entries(each)) {
+      const r = { ...NONE, [list]: [item] } as RunRefusals
+      expect(gateShowsRunRefused('refused', r), list).toBe(false)
+      expect(gateShowsRunRefused('none', r), list).toBe(false)
+    }
+  })
+})
 
 describe('the run refusal line and Show (#627)', () => {
   it('nothing refuses: no line, no target', () => {

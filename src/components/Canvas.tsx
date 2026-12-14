@@ -21,6 +21,7 @@ import { connectVerdict } from '../model/connectKind'
 import { useFitAll } from './useFitAll'
 import { useUiStore } from '../store/uiStore'
 import { useIsMobile } from '../ui/media'
+import { noteAppOpened } from '../ui/appOpened'
 import { arrowMoveBlockedByModifier, blocksCanvasKey, isCanvasFocus, isTextEntryTarget } from '../ui/keyboardTarget'
 import { createKeyGesture } from '../ui/keyGestureLifetime'
 import { createNodeDragEnd } from '../ui/nodeDragEnd'
@@ -218,6 +219,13 @@ export function Canvas() {
   const fitRev = useGraphStore((s) => s.fitRev)
   const loadRev = useGraphStore((s) => s.loadRev)
   const nodesInitialized = useNodesInitialized()
+  // #898 — the app counts as opened for the root error boundary once React Flow has drawn and measured every node,
+  // or the document has none (`appOpened`). The document's own count, not React Flow's lookup: that one is still
+  // empty in the first commit, before the nodes are handed to it.
+  const documentHasNoNode = useGraphStore((s) => s.nodes.length === 0)
+  useEffect(() => {
+    if (nodesInitialized || documentHasNoNode) noteAppOpened()
+  }, [nodesInitialized, documentHasNoNode])
   const paneW = useStore((s) => s.width)
   const paneH = useStore((s) => s.height)
   const t = useT()

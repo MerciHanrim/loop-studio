@@ -11,6 +11,7 @@ import { useSimStore } from '../../store/simStore'
 import { useUiStore } from '../../store/uiStore'
 import { useT, type MessageKey } from '../../i18n'
 import { isolateAuto } from '../../i18n/bidiIsolate'
+import { gateShowsRunRefused, useRunRefusals } from '../../ui/runRefusal'
 
 // The workbench (2026-10, step 5) — the right panel's FIRST layer: what the
 // selection IS in the model, said before anything is edited (share notes
@@ -187,6 +188,8 @@ export function NodeRelations({ node }: { node: LoopNode }) {
   const units = useGateUnits()
   const chances = useMemo(() => gateChances(nodes, edges, id, modelVersion, refused, units), [nodes, edges, id, modelVersion, refused, units])
   const branchOf = new Map((chances?.branches ?? []).map((b) => [b.edgeId, b]))
+  // #904 — a run refused anywhere picks nothing this step: one line under the chances, which stay
+  const runRefusals = useRunRefusals()
 
   if (sections.length === 0) return <p className="wb-rel__none">{t('rel.none')}</p>
   return (
@@ -194,6 +197,7 @@ export function NodeRelations({ node }: { node: LoopNode }) {
       {sections.map((s) => {
         const withChance = s.key === 'rel.out.flow' && chances != null && chances.status !== 'none'
         const note = withChance ? chanceNote(t, chances) : null
+        const runRefusedNote = withChance && gateShowsRunRefused(chances.status, runRefusals)
         return (
           <section key={s.key} className="wb-rel__sec" aria-label={t(s.key)}>
             <h3 className="wb-rel__head">
@@ -249,6 +253,11 @@ export function NodeRelations({ node }: { node: LoopNode }) {
               )
             })}
             {note ? <p className="wb-rel__sum">{note}</p> : null}
+            {runRefusedNote ? (
+              <p className="wb-rel__sum" data-gate-run-refused="">
+                {t('rel.gate.runRefused')}
+              </p>
+            ) : null}
           </section>
         )
       })}

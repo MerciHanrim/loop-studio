@@ -596,13 +596,13 @@ describe('#860 — the report reads each line at the rate the step ran it at (§
     expect(r.report.runs![0]).toMatchObject({ moved: 0.2, state: 'short', why: 'supply', pool: 'tank' })
   })
 
-  it('a percent or `all` on the lines moves nothing and still reads stopped, beside the engine’s own words', () => {
-    // the engine refuses both on a Converter's connection (#396, #471 item 5); the reason the
-    // run row gives for it is a separate issue, so this pins today's reading
+  it('a percent or `all` on the lines moves nothing and reads stopped, held by a line at rate 0, beside the engine’s own words', () => {
+    // the engine refuses both on a Converter's connection (#396, #471 item 5); the reason is
+    // the refused line's rate of 0 (#901), not the floor
     for (const flow of ['50%', 'all']) {
       const r = go(pair(flow, flow))
       expect(r.report.events, flow).toEqual([])
-      expect(r.report.runs![0]).toMatchObject({ moved: 0, basis: null, state: 'stopped' })
+      expect(r.report.runs![0]).toMatchObject({ moved: 0, basis: null, state: 'stopped', why: 'zeroRate' })
       expect(r.report.diagnostics).toHaveLength(2)
     }
   })
@@ -633,5 +633,142 @@ describe('#860 — the report reads each line at the rate the step ran it at (§
       expect(moves(r2)).toEqual({ feed: full.feed! / 2, product: full.product! / 2 })
       expect(r2.report.runs![0]).toMatchObject({ state: 'met', moved: 0.5 })
     }
+  })
+})
+
+describe('#952 — `moved` reads the record of moves, not the events (§M6-5)', () => {
+  // a move at or under the display threshold (1e-9) has no event but has moved (SEMANTICS-E.md
+  // §E15); the report read the events, so a group whose basis line moved only under it read
+  // stopped, with `floor` and a runHeld notice, though it ran
+  const TINY = '0.000000000001'
+  type L = [id: string, source: string, target: string, flow: string]
+  const ro = (lines: L[], o: { tank?: number; wanted?: string } = {}): G => ({
+    nodes: [pool('sig', 0), pool('tank', o.tank ?? 1e6), pool('panel', 1e6), stage('ro', 'pullAny', asks(o.wanted ?? '0.5')), pool('store', 0)],
+    edges: lines.map(([id, s, t, flow]) => line(id, s, t, flow)),
+  })
+  const tiny = (o: { tank?: number; wanted?: string } = {}) => ro([['feed', 'tank', 'ro', TINY], ['product', 'ro', 'store', TINY]], o)
+  const moved = (r: StepResult) => r.report.moves!.filter((m) => m.num !== '0').map((m) => m.edgeId).sort()
+
+  it('a group whose lines all move under the threshold reads met, with no notice', () => {
+    const r = go(tiny())
+    expect(r.report.events).toEqual([])
+    expect(moved(r)).toEqual(['feed', 'product'])
+    expect(r.state.values.store).toBeCloseTo(5e-13, 25)
+    const run = r.report.runs![0]!
+    expect(run).toMatchObject({ basis: 'feed', state: 'met', why: null, pool: null })
+    expect(run.moved).toBeCloseTo(0.5, 12)
+    expect(r.report.notices).toEqual([])
+  })
+
+  it('an input at rate 0 beside lines under the threshold: the group moved, so it reads met', () => {
+    const r = go(ro([['feed', 'tank', 'ro', '0'], ['power', 'panel', 'ro', TINY], ['product', 'ro', 'store', TINY]]))
+    expect(r.report.events).toEqual([])
+    expect(moved(r)).toEqual(['power', 'product'])
+    const run = r.report.runs![0]!
+    expect(run).toMatchObject({ basis: 'power', state: 'met', why: null })
+    expect(run.moved).toBeCloseTo(0.5, 12)
+  })
+
+  it('under the threshold and short of the target: short, naming the Pool', () => {
+    // the tank holds a fifth of what the target needs from it: a tenth of a full run
+    const r = go(tiny({ tank: 1e-13 }))
+    expect(r.report.events).toEqual([])
+    const run = r.report.runs![0]!
+    expect(run).toMatchObject({ basis: 'feed', state: 'short', why: 'supply', pool: 'tank' })
+    expect(run.moved).toBeCloseTo(0.1, 12)
+  })
+
+  it('a line above the threshold beside one under it is read as before', () => {
+    const r = go(ro([['feed', 'tank', 'ro', '10'], ['product', 'ro', 'store', TINY]]))
+    expect(r.report.events.map((e) => e.edgeId)).toEqual(['feed'])
+    expect(r.report.runs![0]).toMatchObject({ basis: 'feed', moved: 0.5, state: 'met' })
+  })
+
+  it('a group that moved nothing still reads stopped: an empty tank, and a target at the floor', () => {
+    const empty = go(tiny({ tank: 0 }))
+    expect(moved(empty)).toEqual([])
+    expect(empty.report.runs![0]).toMatchObject({ moved: 0, state: 'stopped', why: 'supply', pool: 'tank' })
+    const floor = go(tiny({ wanted: '0.0000000005' }))
+    expect(moved(floor)).toEqual([])
+    expect(floor.report.runs![0]).toMatchObject({ moved: 0, state: 'stopped', why: 'floor' })
+  })
+})
+
+describe('#901 — a group a line at rate 0 held says so; `floor` is the target at the floor (§M6-5)', () => {
+  // the report gave `floor` to every group that moved nothing with no Pool short, so a range
+  // line that drew 0, or a rate a Converter refuses, read "its target is too small"
+  type L = [id: string, dir: 'in' | 'out', flow: string]
+  const ro = (lines: L[], wanted = '0.5'): G => ({
+    nodes: [pool('sig', 0), pool('tank', 1e6), stage('ro', 'pullAny', asks(wanted)), pool('store', 0)],
+    edges: lines.map(([id, dir, flow]) => (dir === 'in' ? line(id, 'tank', 'ro', flow) : line(id, 'ro', 'store', flow))),
+  })
+  const source = (id: string): LoopNode =>
+    ({ id, type: 'source', position: { x: 0, y: 0 }, data: { kind: 'source', label: id, activation: 'automatic', mode: 'pushAny' } }) as unknown as LoopNode
+  /** the lines of `lines` that drew 0 on `seed`, read with no Converter: a draw is a function of
+   *  (seed, step, line id, flow), so the same lines from a Source into a Pool move what they drew */
+  const drewZero = (lines: L[], seed: number): string[] => {
+    const nodes = lines.flatMap(([id]) => [source(`${id}-from`), pool(`${id}-to`, 0)])
+    const r = step(nodes, lines.map(([id, , flow]) => line(id, `${id}-from`, `${id}-to`, flow)), initSim(nodes), seed, MV)
+    const drew = new Set(r.report.events.map((e) => e.edgeId))
+    return lines.map(([id]) => id).filter((id) => !drew.has(id))
+  }
+  const at = (g: G, seed: number) => step(g.nodes, g.edges, initSim(g.nodes), seed, MV)
+
+  it('one input and one output on `0-2`: a draw of 0 on either stops the stage and is its reason; every other seed meets', () => {
+    const lines: L[] = [['feed', 'in', '0-2'], ['product', 'out', '0-2']]
+    const seen = { feed: 0, product: 0, both: 0, none: 0 }
+    for (let seed = 1; seed <= 40; seed++) {
+      const zero = drewZero(lines, seed)
+      const r = at(ro(lines), seed)
+      const run = r.report.runs![0]!
+      if (zero.length === 0) {
+        seen.none++
+        expect(run, `seed ${seed}`).toMatchObject({ state: 'met', why: null })
+      } else {
+        if (zero.length === 2) seen.both++
+        else seen[zero[0] as 'feed' | 'product']++
+        expect(run, `seed ${seed}, drew 0: ${zero}`).toMatchObject({ moved: 0, state: 'stopped', why: 'zeroRate', pool: null })
+        expect(r.report.notices).toEqual([{ kind: 'runHeld', group: 'ro', label: 'ro', state: 'stopped', limit: null, reason: 'zeroRate' }])
+      }
+    }
+    // each way a draw of 0 can fall is among the seeds, so the test is not of one of them only
+    expect(Object.values(seen).every((n) => n > 0), JSON.stringify(seen)).toBe(true)
+  })
+
+  it('two inputs on `0-2`: a draw of 0 on one is not the reason, the stage meets; it stops, held by them, only when both drew 0', () => {
+    const lines: L[] = [['feed', 'in', '0-2'], ['power', 'in', '0-2'], ['product', 'out', '45'], ['brine', 'out', '55']]
+    const seen = { one: 0, both: 0 }
+    for (let seed = 1; seed <= 40; seed++) {
+      const zero = drewZero(lines.slice(0, 2), seed)
+      const run = at(ro(lines), seed).report.runs![0]!
+      if (zero.length === 2) {
+        seen.both++
+        expect(run, `seed ${seed}`).toMatchObject({ moved: 0, state: 'stopped', why: 'zeroRate' })
+      } else {
+        if (zero.length === 1) seen.one++
+        expect(run, `seed ${seed}, drew 0: ${zero}`).toMatchObject({ state: 'met', why: null })
+      }
+    }
+    expect(seen.one > 0 && seen.both > 0, JSON.stringify(seen)).toBe(true)
+  })
+
+  it('a Parameter at 0 on a line holds the group the same way', () => {
+    const g = ro([['feed', 'in', '@p'], ['product', 'out', '10']])
+    const p = { id: 'p', type: 'parameter', position: { x: 0, y: 0 }, data: { kind: 'parameter', label: 'p', value: 0 } } as unknown as LoopNode
+    expect(report({ ...g, nodes: [...g.nodes, p] })).toMatchObject({ moved: 0, state: 'stopped', why: 'zeroRate' })
+  })
+
+  it('a target at or under the floor reads floor, with or without a line at 0, and a Pool short still names it', () => {
+    expect(report(ro([['feed', 'in', '10'], ['product', 'out', '10']], '0.0000000001'))).toMatchObject({ state: 'stopped', why: 'floor' })
+    expect(report(ro([['feed', 'in', '0'], ['product', 'out', '10']], '0.0000000001'))).toMatchObject({ state: 'stopped', why: 'floor' })
+    const r = go(plant('pullAny', asks('0.5'), { feed: 0 }))
+    expect(r.report.runs![0]).toMatchObject({ state: 'stopped', why: 'supply', pool: 'tank' })
+    expect(r.report.notices[0]).toMatchObject({ kind: 'runHeld', reason: null, limit: { why: 'supply', poolId: 'tank' } })
+  })
+
+  it('a group that moved, however little, is not held by a line at 0 beside it (#952)', () => {
+    const r = go(ro([['feed', 'in', '0'], ['power', 'in', '0.000000000001'], ['product', 'out', '0.000000000001']]))
+    expect(r.report.runs![0]).toMatchObject({ state: 'met', why: null })
+    expect(r.report.notices).toEqual([])
   })
 })
