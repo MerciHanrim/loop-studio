@@ -992,7 +992,7 @@ export function serialize(content: SerializeDoc, opts: SerializeOptions = {}): s
 /** why `deserialize` rejected a file — a CODE the UI maps to a localized
  *  message (`import.error.*`). `message` keeps the historical English text
  *  for logs / tests. */
-export type GraphFileErrorCode = 'invalid-json' | 'unexpected' | 'not-loop-studio' | 'missing-nodes-edges' | 'bad-node' | 'bad-edge' | 'bad-timetable' | 'bad-run-rule' | 'bad-state-mode' | 'bad-number' | 'bad-edge-value'
+export type GraphFileErrorCode = 'invalid-json' | 'unexpected' | 'not-loop-studio' | 'missing-nodes-edges' | 'bad-node' | 'bad-edge' | 'bad-timetable' | 'bad-run-rule' | 'bad-state-mode' | 'bad-number' | 'bad-edge-value' | 'bad-label'
 
 /** the state modes a document may carry (#645: the retired `node` is refused) */
 export const STATE_MODES: readonly StateMode[] = ['trigger', 'activator', 'label']
@@ -1041,7 +1041,9 @@ export class GraphFileError extends Error {
   number?: BadPoolNumber
   /** `bad-edge-value` — the connection and the field, for the message */
   edgeValue?: BadEdgeValue
-  constructor(code: GraphFileErrorCode, message: string, table?: { id: string | null; row: number | null }, stage?: string, edge?: { id: string; mode: string }, number?: BadPoolNumber, edgeValue?: BadEdgeValue) {
+  /** `bad-label` — the id of the node whose label is not text, for the message */
+  labelNode?: string
+  constructor(code: GraphFileErrorCode, message: string, table?: { id: string | null; row: number | null }, stage?: string, edge?: { id: string; mode: string }, number?: BadPoolNumber, edgeValue?: BadEdgeValue, labelNode?: string) {
     super(message)
     this.name = 'GraphFileError'
     this.stage = stage
@@ -1050,6 +1052,7 @@ export class GraphFileError extends Error {
     if (edge) this.edge = edge
     if (number) this.number = number
     if (edgeValue) this.edgeValue = edgeValue
+    if (labelNode !== undefined) this.labelNode = labelNode
   }
 }
 
@@ -1079,6 +1082,19 @@ function badEdgeValue(edges: readonly unknown[]): BadEdgeValue | null {
     const stateEdge = d.kind === 'state' || isStateHandle(e.sourceHandle) || isStateHandle(e.targetHandle)
     if (d.kind === 'state' && d.delay != null && !(typeof d.delay === 'number' && Number.isFinite(d.delay))) return { id: String(e.id), field: 'delay' }
     if (!stateEdge && d.kind === 'resource' && d.flow != null && typeof d.flow !== 'string') return { id: String(e.id), field: 'flow' }
+  }
+  return null
+}
+
+/** #950 (reviewer's decision, 2026-12-15) — the id of the first node whose `data` holds a `label` that is not a
+ *  string (`null` included), read on the RAW entries before normalizing. A label that is missing or `''` reads as
+ *  before (normalizing fills a missing one with the kind's default). A `data` that is not a plain object is not
+ *  read here (see the #645 comment in `deserialize`). */
+function badNodeLabel(rawNodes: readonly unknown[]): string | null {
+  for (const n of rawNodes) {
+    const d = (n as { data?: unknown }).data
+    if (!d || typeof d !== 'object' || Array.isArray(d) || !Object.prototype.hasOwnProperty.call(d, 'label')) continue
+    if (typeof (d as { label?: unknown }).label !== 'string') return (n as { id: string }).id
   }
   return null
 }
@@ -1213,6 +1229,8 @@ export function deserialize(text: string): {
   // `measured` (or any other key beside them) never reaches the open document
   // #839 / #849 — read on the raw edges, before normalizing changes them; refused below, after the node checks
   const badEdge = badEdgeValue(obj.edges as unknown[])
+  // #950 — read on the raw nodes too; refused below, after the node checks
+  const badLabel = badNodeLabel(obj.nodes as unknown[])
   const graph = normalizeGraph({ nodes: (obj.nodes as LoopNode[]).map(toDocNode), edges: (obj.edges as LoopEdge[]).map(toDocEdge) })
   // #645 (reviewer's decision, 2026-12-02) — a node left with no `data` once it is normalized refuses the
   // document. Normalizing fills a flow kind's defaults from its `type`, so this is a node with `data` missing or
@@ -1222,6 +1240,14 @@ export function deserialize(text: string): {
   // array, a string) still opens as written: the canvas draws it and the Inspector says it cannot be read.
   if (!graph.nodes.every(hasNodeData)) {
     throw new GraphFileError('bad-node', 'A node in this file has no id, no position or no data.')
+  }
+  // #950 (reviewer's decision, 2026-12-15) — a node label that is not text (an object, a number, an array, a
+  // boolean, `null`) refuses the document whole, naming the node by its id. Such a file used to open: an object
+  // took the page off with a render error and a number or `null` was kept and saved as it was. No text is put in
+  // its place (`String({})` is "[object Object]"), as with a Pool's numbers (#829). The stored record reads
+  // through here too, so one that holds such a label goes to the recovery screen.
+  if (badLabel !== null) {
+    throw new GraphFileError('bad-label', `The node "${badLabel}" has a label that is not text.`, undefined, undefined, undefined, undefined, undefined, badLabel)
   }
   // #829 (reviewer's decision, 2026-12-09) — a Pool's starting amount that is
   // not a finite number (a number written as text, `null`, `1e999`), or a

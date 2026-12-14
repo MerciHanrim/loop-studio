@@ -329,6 +329,7 @@ const ui = {
   'import.error.badTimetableWhole': 'La tabla horaria {table} se rechazó: falta uno de sus campos o no es válido.',
   'import.error.badRunRule': 'La regla de marcha de {node} se rechazó: falta uno de sus campos o no es válido.',
   'import.error.badStateMode': 'La conexión {edge} tiene el modo {mode}, que Loop Studio no admite, así que este diagrama no se puede abrir.',
+  'import.error.badNodeLabel': 'El nodo {node} tiene una etiqueta que Loop Studio no puede leer, así que este diagrama no se puede abrir.',
   'import.error.badEdgeFlow': 'La conexión {edge} tiene un flujo que Loop Studio no puede leer, así que este diagrama no se puede abrir.',
   'import.error.badNode': 'Un nodo de este archivo no tiene id, no tiene posición o no tiene datos.',
   'import.error.badEdge': 'Una conexión de este archivo no tiene id o le falta uno de sus extremos.',

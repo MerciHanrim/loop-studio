@@ -345,6 +345,7 @@ const ui = {
   'import.error.badTimetableWhole': 'Die Zeittabelle {table} wurde abgelehnt: Ein Feld fehlt oder ist ungültig.',
   'import.error.badRunRule': 'Die Laufregel auf {node} wurde abgelehnt: Ein Feld fehlt oder ist ungültig.',
   'import.error.badStateMode': 'Die Verbindung {edge} hat den Modus {mode}, den Loop Studio nicht unterstützt. Dieses Diagramm wurde deshalb nicht geöffnet.',
+  'import.error.badNodeLabel': 'Der Knoten {node} hat einen Namen, den Loop Studio nicht lesen kann. Dieses Diagramm wurde deshalb nicht geöffnet.',
   'import.error.badEdgeFlow': 'Die Verbindung {edge} hat einen Fluss, den Loop Studio nicht lesen kann. Dieses Diagramm wurde deshalb nicht geöffnet.',
   'import.error.badNode': 'Ein Knoten in dieser Datei hat keine ID, keine Position oder keine Daten.',
   'import.error.badEdge': 'Eine Verbindung in dieser Datei hat keine ID, oder ihr fehlt eines ihrer Enden.',

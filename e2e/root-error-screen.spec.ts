@@ -1,9 +1,11 @@
 // #898 (Lumi, 2026-12-14: D1–D6) — a render error shows the error screen, not an empty page, and the work record
 // keeps what was saved before it: no debounced save, no pagehide flush and no later change writes it again, Play and
 // a Monte Carlo batch stop, and an error while the app is first drawn sends the next start of the tab to the
-// recovery screen. The error is caused two ways: a store value no component can draw (an object as a node's name,
-// the Inspector's own action — the case that used to write `{}` over the record), and the development-only probe
-// (`src/dev/crashProbe.tsx`) with a sound document.
+// recovery screen. The error is caused by the development-only probe (`src/dev/crashProbe.tsx`) with a sound
+// document. Until #950 two cases used a store value no component can draw, an object as a node's name (the
+// Inspector's own action, the case that used to write `{}` over the record); #950 refuses that value where it comes
+// in (the reader and `updateNodeData`, e2e/node-label-text.spec.ts), so those two cases now use the probe too and
+// keep their checks.
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, openApp, test, waitForAppReady } from './support/loop'
@@ -65,16 +67,17 @@ test.describe('#898 — a render error after the app is drawn', () => {
     await expect(screen(page)).toHaveCount(0)
   })
 
-  test('an object as a node name: the error screen, not an empty page; the record keeps the last save, through the debounce, a later change and pagehide', async ({ page, errors }) => {
+  test('a render error: the error screen, not an empty page; the record keeps the last save, through the waiting save, a later change and pagehide', async ({ page, errors }) => {
     await seedRecord(page, DOC)
     await openApp(page)
     const saved = await savedRename(page, 'Edited')
 
-    await act(page, `__loop.graph.getState().updateNodeData('tank', { label: {} })`)
+    // a change and the error in one task: the change's save is still waiting on the debounce when the page fails
+    await act(page, `__loop.graph.getState().updateNodeData('tank', { label: 'Pending' }); __loop.crash.arm('render')`)
     await expect(screen(page)).toBeVisible()
     await expect(screen(page).locator('h1')).toHaveText('Loop Studio stopped because of an error')
     await expect(page.locator('#root')).not.toBeEmpty()
-    expectOnlyTheRenderError(errors, /Objects are not valid as a React child/)
+    expectOnlyTheRenderError(errors, /test-crash: a render threw/)
 
     await page.waitForTimeout(1200) // three times the debounce
     expect(await record(page)).toBe(saved)
@@ -192,40 +195,39 @@ test.describe('#898 — a render error while the app is first drawn', () => {
     await savedRename(page, 'Opened again')
   })
 
-  // Not the probe: a stored record whose first draw fails. Today the reader lets an object through as a node's name
-  // (#950, kept apart from #898), so such a record opens and its first draw throws: on desktop in the left panel, in
-  // the app's first commit; on a phone, with no left panel, in the canvas node, which React Flow draws in a later
-  // commit (the reason "opened" waits for the canvas, `src/ui/appOpened.ts`). When #950 makes the reader refuse
-  // it, this record goes to the unreadable recovery screen instead, and this test needs another stored value that
-  // the reader accepts and the first draw cannot show.
+  // A sound stored record whose first draw fails, twice: at the start, and again at Try again. Until #950 this used a
+  // record with an object as a node's name; #950 makes the reader refuse that record (it goes to the unreadable
+  // recovery screen, e2e/node-label-text.spec.ts), so the failure is the probe's. The probe reads `?test-crash=render`
+  // on its first draw, and the recovery screen does not draw the app: loaded with that address, the recovery
+  // screen's Try again starts the app in place and its first draw throws.
   test('a stored record whose first draw fails: the recovery screen; Download gives the record as stored; Try again shows the error screen again, not an empty page; the record is never written', async ({ page, errors }) => {
-    const bad = JSON.stringify({ ...JSON.parse(DOC), nodes: JSON.parse(DOC).nodes.map((n: { id: string; data: object }) => (n.id === 'tank' ? { ...n, data: { ...n.data, label: {} } } : n)) })
-    await seedRecord(page, bad)
-    await page.goto('/')
+    await seedRecord(page, DOC)
+    await page.goto('/?test-crash=render')
     await expect(screen(page)).toBeVisible()
-    expectOnlyTheRenderError(errors, /Objects are not valid as a React child/)
-    expect(await record(page)).toBe(bad)
+    expectOnlyTheRenderError(errors, /test-crash: a render threw/)
+    expect(await record(page)).toBe(DOC)
     expect(await page.evaluate((k) => sessionStorage.getItem(k), DID_NOT_OPEN)).toBe('1')
 
-    await page.goto('/')
+    // the next start, with the probe asked for again: the recovery screen (the probe is not drawn on it)
+    await page.goto('/?test-crash=render')
     const recovery = page.locator('main.recovery').filter({ hasNot: page.locator('[data-crash]') })
     await expect(recovery.locator('h1')).toHaveText('The saved diagram could not be shown')
     const download = page.waitForEvent('download')
     await recovery.getByRole('button', { name: 'Download the saved diagram' }).click()
-    expect(await readFile((await (await download).path())!, 'utf8')).toBe(bad)
-    expect(await record(page)).toBe(bad)
+    expect(await readFile((await (await download).path())!)).toEqual(Buffer.from(DOC, 'utf8'))
+    expect(await record(page)).toBe(DOC)
 
     await recovery.getByRole('button', { name: 'Try again' }).click()
     await expect(screen(page)).toBeVisible()
     await expect(page.locator('#root')).not.toBeEmpty()
-    expectOnlyTheRenderError(errors, /Objects are not valid as a React child/)
+    expectOnlyTheRenderError(errors, /test-crash: a render threw/)
     await page.waitForTimeout(1200) // three times the debounce
-    expect(await record(page)).toBe(bad)
+    expect(await record(page)).toBe(DOC)
 
     // the next start: the recovery screen again, with the record as stored
     await page.goto('/')
     await expect(recovery.locator('h1')).toHaveText('The saved diagram could not be shown')
-    expect(await record(page)).toBe(bad)
+    expect(await record(page)).toBe(DOC)
   })
 
   test('the note cannot be written: the next start draws the diagram as usual; the page never reloads by itself', async ({ page, errors }) => {

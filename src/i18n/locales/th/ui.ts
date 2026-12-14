@@ -353,6 +353,7 @@ const ui = {
   'import.error.badTimetableWhole': 'ตารางเวลา {table} ถูกปฏิเสธ: มีช่องข้อมูลหายไปหรือไม่ถูกต้อง',
   'import.error.badRunRule': 'กฎการทำงานบน {node} ถูกปฏิเสธ: มีช่องข้อมูลหายไปหรือไม่ถูกต้อง',
   'import.error.badStateMode': 'เส้นเชื่อม {edge} ใช้โหมด {mode} ซึ่ง Loop Studio ไม่รองรับ จึงไม่ได้เปิดไดอะแกรมนี้',
+  'import.error.badNodeLabel': 'โหนด {node} มีป้ายกำกับที่ Loop Studio อ่านไม่ได้ จึงไม่ได้เปิดไดอะแกรมนี้',
   'import.error.badEdgeFlow': 'เส้นเชื่อม {edge} มีค่าการไหลที่ Loop Studio อ่านไม่ได้ จึงไม่ได้เปิดไดอะแกรมนี้',
   'import.error.badNode': 'โหนดในไฟล์นี้ไม่มีรหัส ไม่มีตำแหน่ง หรือไม่มีข้อมูล',
   'import.error.badEdge': 'เส้นเชื่อมในไฟล์นี้ไม่มีรหัส หรือไม่มีปลายด้านใดด้านหนึ่ง',

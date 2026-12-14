@@ -351,6 +351,7 @@ const ui = {
   'import.error.badTimetableWhole': 'Таблица времени {table} отклонена: одно из её полей отсутствует или неверно.',
   'import.error.badRunRule': 'Правило работы на {node} отклонено: одно из его полей отсутствует или неверно.',
   'import.error.badStateMode': 'Связь {edge} использует режим {mode}, который Loop Studio не поддерживает, поэтому эта диаграмма не открыта.',
+  'import.error.badNodeLabel': 'У узла {node} метка, которую Loop Studio не может прочитать, поэтому эта диаграмма не открыта.',
   'import.error.badEdgeFlow': 'Связь {edge} содержит поток, который Loop Studio не может прочитать, поэтому эта диаграмма не открыта.',
   'import.error.badNode': 'У узла в этом файле нет id, нет позиции или нет данных.',
   'import.error.badEdge': 'У связи в этом файле нет id или нет одного из её концов.',
