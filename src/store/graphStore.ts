@@ -813,6 +813,7 @@ export function liveDocument(): LiveDocument {
 function writeAutosaveNow(opts: { after?: AfterDataChange } = {}): void {
   clearTimeout(saveTimer)
   saveTimer = undefined
+  if (autosaveStopped) return // #898 — see `stopAutosaveAfterError`
   // #818 part C — another tab is about to reset or delete (or this one is, and
   // waits for the others): nothing is written now. The save is not kept as a
   // text either: when the wait is over and nothing happened, `resumeAutosave`
@@ -825,6 +826,21 @@ function writeAutosaveNow(opts: { after?: AfterDataChange } = {}): void {
 }
 /** #818 part C — a save that came while this page's writes were held back */
 let waitingSave: { after?: AfterDataChange } | null = null
+/** #898 — set once the page stopped on a render error (`stopAutosaveAfterError`) */
+let autosaveStopped = false
+/** #898 (Lumi, 2026-12-14: D2) — the root error screen took the page. A render error may come from a value in the
+ *  stores that cannot be drawn, and nothing in the error says whether the document is still sound, so the save
+ *  that the last change started is dropped, a save that waited for a hold is dropped, and no save is made from
+ *  this page again: not by a later change, not on `pagehide` or when the tab is hidden (`flushAutosave`), not when
+ *  a hold ends (`resumeAutosave`). The record stays the last one successfully written. The changes made since that
+ *  save — one still waiting on the debounce, and every change while saves were held or refused — are only in the
+ *  open page; the error screen's "Save a copy" writes them to a file. */
+export function stopAutosaveAfterError(): void {
+  autosaveStopped = true
+  clearTimeout(saveTimer)
+  saveTimer = undefined
+  waitingSave = null
+}
 /** #818 part C — the wait is over and nothing happened: the save that waited
  *  is made now. A no-op when none waited, and while writes are still held. */
 export function resumeAutosave(): void {
@@ -1269,6 +1285,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
 
   const persist = () => {
     clearTimeout(saveTimer)
+    if (autosaveStopped) return // #898 — the page stopped on an error: nothing is saved from it again
     saveTimer = setTimeout(writeAutosaveNow, 400)
   }
   /** any full-document swap starts with "no project"; a project-aware caller

@@ -1467,7 +1467,9 @@ export function loadFromStorage():
 export type StoredRecordRead =
   | { kind: 'none' }
   | { kind: 'ok'; doc: ReturnType<typeof deserialize> }
-  | { kind: 'unreadable'; text: string; reason: GraphFileErrorCode | 'too-many-tables' | 'too-many-rows'; newer: boolean; overLimit?: OverLimitRead }
+  // #898 — `did-not-open` is never a reader's answer: the boot module shows a record that reads as one, after this
+  // tab's last start stopped on a render error before the app was drawn (`src/main.tsx`)
+  | { kind: 'unreadable'; text: string; reason: GraphFileErrorCode | 'too-many-tables' | 'too-many-rows' | 'did-not-open'; newer: boolean; overLimit?: OverLimitRead }
   | { kind: 'read-failed' }
 
 /** issue #823 — a record that reads, but holds more imported tables than a read
