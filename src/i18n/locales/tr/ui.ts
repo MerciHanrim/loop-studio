@@ -120,6 +120,7 @@ const ui = {
   'playbar.diag.runStoppedRoom': '{label} çalışmadı: {pool} içinde {needed} miktarın {had} kadarına yer vardı. Art arda adım: {steps}.',
   'playbar.diag.runStoppedFloor': '{label} çalışmadı: hedef, taşınamayacak kadar küçük. Art arda adım: {steps}.',
   'playbar.diag.runStoppedZeroRate': '{label} çalışmadı: ihtiyaç duyduğu bir bağlantının bu adımdaki hızı 0 oldu. Art arda adım: {steps}.',
+  'playbar.diag.runStoppedNoReason': '{label} bu adımda çalışmadı. Art arda adım: {steps}.',
   'playbar.diag.runCapped': '{label} üzerindeki çalışma kuralı tam çalışmanın yüzde {percent} değerini istiyor ve yüzde 100 ile sınırlanıyor.',
   'playbar.diag.multiSupplyHeld': '{label} bu adımda aldığı {amount} miktarı ileriye aktaramadı ve bu miktar kayboldu.',
   'playbar.mc.title': 'Diyagramı defalarca çalıştırıp dağılımı görün',

@@ -111,6 +111,21 @@ describe('a notice says what held the stage, and for how long', () => {
     expect(runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'stopped', limit: null, reason: 'zeroRate' }, 2, t as never, plain)).toBe('RO did not run: a connection it needs ran at a rate of 0 this step. Steps in a row: 2.')
   })
 
+  it('#901 — a stop with no reason found says only that the stage did not run: not the floor, not a line at 0', () => {
+    const text = runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'stopped', limit: null, reason: null }, 3, t as never, plain)
+    expect(text).toBe('RO did not run this step. Steps in a row: 3.')
+    expect(text).not.toMatch(/too small|rate of 0/)
+  })
+
+  it('#901 — each reason has its own words, and only its own', () => {
+    const say = (reason: 'floor' | 'zeroRate' | null) => runNoticeText({ kind: 'runHeld', group: 'ro', label: 'RO', state: 'stopped', limit: null, reason }, 1, t as never, plain)
+    expect([say('floor'), say('zeroRate'), say(null)].map((s) => [/too small/.test(s), /rate of 0/.test(s)])).toEqual([
+      [true, false],
+      [false, true],
+      [false, false],
+    ])
+  })
+
   it('a rule above a full run', () => {
     expect(runNoticeText({ kind: 'runCapped', group: 'ro', label: 'RO', wanted: 1.3 }, 1, t as never, plain)).toBe('The run rule on RO asks for 130 % of a full run, and it stops at 100 %.')
   })

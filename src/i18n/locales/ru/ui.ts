@@ -138,6 +138,7 @@ const ui = {
   'playbar.diag.runStoppedRoom': '{label} не работал: в {pool} было место для {had} из {needed}. Шагов подряд: {steps}.',
   'playbar.diag.runStoppedFloor': '{label} не работал: цель слишком мала, чтобы что-то переместить. Шагов подряд: {steps}.',
   'playbar.diag.runStoppedZeroRate': '{label} не работал: у нужной ему связи на этом шаге был поток 0. Шагов подряд: {steps}.',
+  'playbar.diag.runStoppedNoReason': '{label} не работал на этом шаге. Шагов подряд: {steps}.',
   'playbar.diag.runCapped': 'Правило работы на {label} требует {percent} % полной работы и останавливается на 100 %.',
   'playbar.diag.multiSupplyHeld': '{label} получил на этом шаге {amount}, которые не смог передать дальше, и это количество потеряно.',
   'playbar.mc.title': 'Выполнить диаграмму много раз и посмотреть распределение',

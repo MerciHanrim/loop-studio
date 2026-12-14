@@ -136,6 +136,7 @@ const ui = {
   'playbar.diag.runStoppedRoom': '{label} não funcionou: {pool} tinha espaço para {had} de {needed}. Passos seguidos: {steps}.',
   'playbar.diag.runStoppedFloor': '{label} não funcionou: o objetivo é pequeno demais para mover algo. Passos seguidos: {steps}.',
   'playbar.diag.runStoppedZeroRate': '{label} não funcionou: uma ligação de que precisa teve taxa 0 neste passo. Passos seguidos: {steps}.',
+  'playbar.diag.runStoppedNoReason': '{label} não funcionou neste passo. Passos seguidos: {steps}.',
   'playbar.diag.runCapped': 'A regra de marcha de {label} pede {percent} % de uma marcha completa e para em 100 %.',
   'playbar.diag.multiSupplyHeld': '{label} recebeu {amount} neste passo que não conseguiu passar adiante, e essa quantidade perdeu-se.',
   'playbar.mc.title': 'Executar o diagrama muitas vezes e ver a distribuição',

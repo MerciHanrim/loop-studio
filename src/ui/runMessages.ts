@@ -104,8 +104,12 @@ export const fullPercent = (fraction: number): string => plainDecimal(shown(frac
 /** a run rule's notice in the user's language. `met` and `off` raise none. */
 export function runNoticeText(x: RunNotice, steps: number, t: T, amount: PoolAmount): string {
   if (x.kind === 'runCapped') return t('playbar.diag.runCapped', { label: isolateAuto(x.label), percent: shown(x.wanted * 100) })
-  // #901 — with no Pool named, the words follow the reason the report gave, not the absence of a limit
+  // #901 — with no Pool named, the words follow the reason the report gave, not the absence of a
+  // limit: the floor and a line at rate 0 each only when the report found it, and a stop it found
+  // no reason for says only that the stage did not run
   if (x.limit === null && x.reason === 'zeroRate') return t('playbar.diag.runStoppedZeroRate', { label: isolateAuto(x.label), steps })
+  if (x.limit === null && x.reason === null && x.state === 'stopped') return t('playbar.diag.runStoppedNoReason', { label: isolateAuto(x.label), steps })
+  // the floor; and a `short` with no Pool named, never observed (#901), keeps today's words until decided
   if (x.limit === null) return t('playbar.diag.runStoppedFloor', { label: isolateAuto(x.label), steps })
   const { why, pool, poolId } = x.limit
   const had = amount(poolId, x.limit.had)
