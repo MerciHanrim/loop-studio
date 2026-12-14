@@ -178,26 +178,32 @@ test.describe('Ctrl+Z / Ctrl+Y held while a gesture is open (#862)', () => {
     expect((await state(page)).label, 'the earlier Redo still gives the rename back').toBe('Renamed')
   })
 
-  test('a node deleted mid-drag (React Flow sends no drag stop): the release still ends the drag, and Undo is free again', async ({ page }) => {
+  // (#905, 2026-12-14) this case deleted P mid-drag and checked that the release still ended the drag. Since #905 a
+  // removal waits while a gesture is open, so the Delete leaves P; the release still ends the drag, Undo is free,
+  // and one Ctrl+Z takes back the drag alone (e2e/delete-during-gesture.spec.ts has the delete itself)
+  test('Delete mid-drag of a two-node selection (the study\'s D1): nothing removed; the release ends the drag, and Undo is free again', async ({ page }) => {
     await load(page)
     // the study's case D1: S and P selected, P dragged, Delete mid-drag, the pointer moves on, then the release
     await page.locator('.react-flow__node[data-id="S"]').click()
     await page.keyboard.down('Shift')
     await page.locator('.react-flow__node[data-id="P"]').click()
     await page.keyboard.up('Shift')
+    const before = await state(page)
     const c = await center(page, '.react-flow__node[data-id="P"]')
     await page.mouse.move(c.x, c.y)
     await page.mouse.down()
     await page.mouse.move(c.x + 48, c.y + 32, { steps: 6 })
     await expect(undoButton(page)).toBeDisabled()
     await page.keyboard.press('Delete')
-    await expect(page.locator('.react-flow__node[data-id="P"]')).toHaveCount(0)
+    await expect(page.locator('.react-flow__node[data-id="P"]')).toHaveCount(1)
+    await expect(page.locator('.react-flow__node[data-id="S"]')).toHaveCount(1)
     await page.mouse.move(c.x + 128, c.y + 64, { steps: 6 })
     await page.mouse.up()
     await expect(undoButton(page), 'the drag is over: Undo is free').toBeEnabled()
+    expect((await state(page)).past).toBe(before.past + 1)
     await page.keyboard.press('Control+z')
-    // where P comes back is #905's; here only that it does
-    await expect(page.locator('.react-flow__node[data-id="P"]')).toHaveCount(1)
+    await expect.poll(async () => (await state(page)).p).toEqual(before.p)
+    expect((await state(page)).label, 'one Ctrl+Z takes back the drag alone').toBe('Renamed')
   })
 
   test('a node drag whose window loses focus, the release never seen, is cancelled: P back, nothing recorded, Undo free at once', async ({ page }) => {

@@ -1080,6 +1080,11 @@ export function Canvas() {
       // Delete button and Ctrl+Z still work).
       if (!isCanvasFocus(e.target)) return
       const g = useGraphStore.getState()
+      // #905 (Lumi, 2026-12-14, D1–D4) — nothing is deleted while a gesture is open (a node drag, an arrow-key
+      // move, a bend or frame gesture: the #862 state that holds Undo and Redo). The store refuses the removal
+      // too; returning here keeps a frame selected during its own gesture as it was. After the drop, the key-up
+      // or an Escape that cancels, the key deletes again.
+      if (g.gestureOpen) return
       // #854 — the key removes only what is drawn: a node or connection the
       // Filter hides is left alone (a hidden node picked by name is removed
       // with the Inspector's own Delete button, which names it). With only
