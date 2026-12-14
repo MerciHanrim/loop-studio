@@ -7,7 +7,9 @@
 // reference, but it yields to the event loop) when Workers are unavailable or
 // cannot be constructed (e.g. module workers blocked on `file://`), so the UI
 // stays responsive. A worker that errors *during* a run fails the whole call —
-// never a silent partial.
+// never a silent partial. #935 — when runs are refused, the call fails with the
+// lowest-numbered refused run, the one the synchronous reference names, whatever
+// order the workers answer in (SEMANTICS-B2.md §MC3.1).
 
 import type { LoopEdge, LoopNode } from '../model/types'
 import {
@@ -117,6 +119,19 @@ export async function runMonteCarloParallel(
     let doneRuns = 0
     let lastProgressAt = 0
     let settled = false
+    // #935 — the lowest-numbered refused run reported so far (0-based) and its message. Once there is one, no
+    // job that starts at or after it is handed out, and the call fails when every job that starts before it
+    // has come back: a lower refusal replaces it, a result leaves it standing.
+    let refused: { run: number; message: string } | null = null
+    const jobBack = new Array<boolean>(jobs.length).fill(false)
+    const onJob = new Map<Worker, number>()
+    const failIfSettledBelow = (): boolean => {
+      if (!refused) return false
+      for (let k = 0; k < jobs.length && jobs[k].startRun < refused.run; k++) if (!jobBack[k]) return false
+      const { message } = refused
+      done(() => reject(new Error(`Monte-Carlo worker: ${message}`)))
+      return true
+    }
 
     const cleanup = () => {
       for (const w of pool) {
@@ -139,6 +154,10 @@ export async function runMonteCarloParallel(
 
     const assign = (w: Worker) => {
       if (settled || nextJob >= jobs.length) return
+      // jobs go out in run order, so once a refused run is known every job still to hand out starts after it
+      // unless it starts before: only those are still needed to settle which run is named
+      if (refused && jobs[nextJob].startRun >= refused.run) return
+      onJob.set(w, nextJob)
       w.postMessage({ type: 'job', ...jobs[nextJob++] })
     }
 
@@ -151,7 +170,7 @@ export async function runMonteCarloParallel(
         if (settled) return
         const m = ev.data as
           | { type: 'ready' }
-          | { type: 'error'; message: string }
+          | { type: 'error'; message: string; run?: number }
           | {
               type: 'result'
               startRun: number
@@ -163,11 +182,25 @@ export async function runMonteCarloParallel(
           assign(w)
           return
         }
+        const job = onJob.get(w)
         if (m.type === 'error') {
-          done(() => reject(new Error(`Monte-Carlo worker: ${m.message}`)))
+          // an error with no run index (the worker's own failure, not a refused run) fails the call at once
+          if (typeof m.run !== 'number' || job === undefined) {
+            done(() => reject(new Error(`Monte-Carlo worker: ${m.message}`)))
+            return
+          }
+          jobBack[job] = true
+          onJob.delete(w)
+          if (!refused || m.run < refused.run) refused = { run: m.run, message: m.message }
+          if (!failIfSettledBelow()) assign(w)
           return
         }
         // m.type === 'result' — place strictly by run index (order-independent)
+        if (job !== undefined) {
+          jobBack[job] = true
+          onJob.delete(w)
+        }
+        if (failIfSettledBelow()) return
         const { startRun, endRun, values, endedAt: ea } = m
         const local = endRun - startRun
         for (let lr = 0; lr < local; lr++) {
@@ -179,7 +212,8 @@ export async function runMonteCarloParallel(
           }
         }
         doneRuns += local
-        if (doneRuns - lastProgressAt >= progressEvery || doneRuns === runs) {
+        // a run is refused already: the call is going to fail, so no more progress is reported
+        if (!refused && (doneRuns - lastProgressAt >= progressEvery || doneRuns === runs)) {
           lastProgressAt = doneRuns
           onProgress?.({
             provisional: true,

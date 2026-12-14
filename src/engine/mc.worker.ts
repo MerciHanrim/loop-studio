@@ -3,7 +3,7 @@
 // all quantile / mean / summary aggregation happens once on the main thread.
 
 import type { LoopEdge, LoopNode } from '../model/types'
-import { runRange, type RunConfig } from './montecarlo'
+import { refusedRunIndex, runRange, type RunConfig } from './montecarlo'
 
 type InitMsg = {
   type: 'init'
@@ -45,6 +45,8 @@ ctx.onmessage = (ev) => {
       [values.buffer, endedAt.buffer],
     )
   } catch (e) {
-    ctx.postMessage({ type: 'error', message: e instanceof Error ? e.message : String(e) })
+    // #935 — a refused run sends its index with the message (`run`, 0-based); any other error has none
+    const run = refusedRunIndex(e)
+    ctx.postMessage({ type: 'error', message: e instanceof Error ? e.message : String(e), ...(run === null ? {} : { run }) })
   }
 }

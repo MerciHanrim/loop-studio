@@ -165,6 +165,12 @@ whose Pools stopped moving. Play applies the same test and pauses at the step
 (`docs/simulation-playback.md` PB5.6). (Issue #887, engine revision 27; before,
 only an amount past the largest double failed a run, #869.)
 
+When more than one run is refused, the error names the **lowest-numbered**
+refused run, on every path: the synchronous and cooperative paths go through
+the runs in order and stop at the first, and the parallel driver waits for the
+jobs that start before the lowest refused run it has heard of (§MC7.1). Which
+worker answers first never decides it. (Issue #935.)
+
 `t = 0` (initial state) is always included; all runs are identical there.
 
 ---
@@ -288,6 +294,13 @@ sorts before summarising (§MC4); mean is sorted + Neumaier (§MC6).
     batch into its global storage at the batch's `[startRun, endRun)` position,
     then aggregates once all runs are in.
   - **The final result is byte-identical for any `workers` count or `batchSize`.**
+  - **So is a refused run's failure** (§MC3.1, #935). A worker sends a refused
+    run's index with its error (`{ type: 'error', message, run }`, `run`
+    0-based). The driver keeps the lowest index reported, hands out no job that
+    starts at or after it, and fails once every job that starts before it has
+    come back; a lower refusal replaces it. An error without a run index (the
+    worker's own failure) and a worker crash fail the call at once, and a
+    cancel still ends it at once while it waits.
   - Portable single-file build: Worker inlining via `vite-plugin-singlefile` is
     an implementation checkpoint (same class of check as `TextEncoder` in
     Part 1). If it does not hold, the parallel driver is a **follow-up commit**;

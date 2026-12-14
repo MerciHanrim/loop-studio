@@ -227,6 +227,14 @@ export function abortError(completedRuns: number): Error {
 
 export { resolveTracked }
 
+/** #935 — a refused run's error, carrying the run's index (0-based) as `run`, so the parallel path can
+ *  name the lowest-numbered refused run without reading the message (SEMANTICS-B2.md §MC3.1) */
+export type RefusedRunError = Error & { run: number }
+export const refusedRunError = (run: number, message: string): RefusedRunError => Object.assign(new Error(message), { run })
+/** the run index a refused run's error carries, or `null` for any other error */
+export const refusedRunIndex = (e: unknown): number | null =>
+  e instanceof Error && typeof (e as Partial<RefusedRunError>).run === 'number' && Number.isInteger((e as RefusedRunError).run) ? (e as RefusedRunError).run : null
+
 /**
  * #630 — run `run`, the one per-run loop every path uses: the run's seed
  * (§MC2), a fresh `initSim` (I9-S), step 0, then `step()` until the run ends,
@@ -254,9 +262,9 @@ export function simulateRun(
       // values forward would make an incomplete run read as a finished one (SEMANTICS-B2.md §MC3.1)
       if (stepRefused(st.step, r.state)) {
         const over = r.report.notices.find((x) => x.kind === 'rangeExceeded')
-        if (over) throw new Error(`run ${run + 1}, step ${t}: ${over.line ? `the amount from ${over.line.from} to ${over.line.to}` : over.label} would pass the largest number a run can hold`)
+        if (over) throw refusedRunError(run, `run ${run + 1}, step ${t}: ${over.line ? `the amount from ${over.line.from} to ${over.line.to}` : over.label} would pass the largest number a run can hold`)
         const why = [...new Set(r.report.diagnostics)].join(' ')
-        throw new Error(`run ${run + 1}, step ${t}: ${why || 'the engine refused the step. Nothing moved.'}`)
+        throw refusedRunError(run, `run ${run + 1}, step ${t}: ${why || 'the engine refused the step. Nothing moved.'}`)
       }
       st = r.state
       if (st.ended) {

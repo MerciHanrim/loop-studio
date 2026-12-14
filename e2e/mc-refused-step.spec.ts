@@ -124,6 +124,55 @@ test('Play pauses at the refused step with the diagnostic shown, and Step stays 
   expect(await sim(page)).toMatchObject({ status: 'paused', step: 1 })
 })
 
+// #935 — every run of this batch is refused at step 2. On the parallel path each run is its own job here, and the
+// batch used to fail with whichever worker's error arrived first. The page's Worker is wrapped so that the error
+// reply of the job starting at run 1 reaches the driver 300 ms late; the failure still names run 1, the run the
+// synchronous reference names (SEMANTICS-B2.md §MC3.1). The core count is pinned so the driver uses 4 workers,
+// and the jobs handed out are counted, so the parallel path is the one taken.
+test('the failure names run 1 even when run 1’s worker answers last', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => 5 })
+    const w = window as unknown as { __mcJobs: number[]; __mcHeld: number }
+    w.__mcJobs = []
+    w.__mcHeld = 0
+    const Native = window.Worker
+    class Holding extends Native {
+      job: number | null = null
+      postMessage(msg: unknown, ...rest: unknown[]) {
+        const m = msg as { type?: string; startRun?: number }
+        if (m?.type === 'job') {
+          this.job = m.startRun ?? null
+          w.__mcJobs.push(this.job ?? -1)
+        }
+        return (super.postMessage as (...a: unknown[]) => void)(msg, ...rest)
+      }
+      set onmessage(fn: ((ev: MessageEvent) => void) | null) {
+        super.onmessage = fn && ((ev: MessageEvent) => {
+          if ((ev.data as { type?: string })?.type === 'error' && this.job === 0) {
+            w.__mcHeld++
+            setTimeout(() => fn.call(this, ev), 300)
+          } else fn.call(this, ev)
+        })
+      }
+      get onmessage() {
+        return super.onmessage
+      }
+    }
+    window.Worker = Holding as unknown as typeof Worker
+  })
+  await load(page, BAD_BAND)
+  await runMc(page, 5)
+  const m = await mc(page)
+  expect(m).toMatchObject({ status: 'error', message: 'failed', result: null })
+  expect(m.errorDetail).toMatch(REASON)
+  const { jobs, held } = await page.evaluate(() => {
+    const w = window as unknown as { __mcJobs: number[]; __mcHeld: number }
+    return { jobs: w.__mcJobs, held: w.__mcHeld }
+  })
+  expect(jobs.length, 'the parallel path handed out jobs to more than one worker').toBeGreaterThan(1)
+  expect(held, 'run 1’s error reply was the one held back').toBe(1)
+})
+
 test('control: Play on the band-1 graph keeps running past step 2', async ({ page }) => {
   await load(page, '1')
   await strip(page).locator('.pb-btn--primary').click()
