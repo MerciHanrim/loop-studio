@@ -4,7 +4,7 @@ import App from './App.tsx'
 import { rowFitMeasureCount } from './components/nodes/rowFit'
 import { directionOf, initI18n, useI18n } from './i18n'
 import * as share from './model/share'
-import { flushAutosave, markAutosaveBaseline, useGraphStore } from './store/graphStore'
+import { flushAutosave, markAutosaveBaseline, saveAcceptedOverLimitRecord, useGraphStore } from './store/graphStore'
 import './store/editPolicy' // #334 — registers the edit-lock guard on the document stores
 import { useAutosaveStore } from './store/autosaveStore'
 import { useMcStore } from './store/mcStore'
@@ -56,6 +56,9 @@ export async function startApp(): Promise<void> {
   // its own. A save with exactly this text never replaces a record another tab
   // saved meanwhile.
   markAutosaveBaseline()
+  // #891 — opened from the over-limit record the person accepted on the
+  // recovery screen: written now, as that confirmation says
+  saveAcceptedOverLimitRecord()
   // issue #344 step 3 (§ER15.1) — the route map follows the document's label
   // rule; subscribed before the first render, so a document switch reaches it
   // before any edge renders

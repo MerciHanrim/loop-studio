@@ -71,6 +71,7 @@ import {
   type ModelSemanticsVersion,
   normalizeGraph,
   noteOwnWorkText,
+  openedAcceptedOverLimitRecord,
   saveToStorage,
   serialize,
   STORAGE_KEY,
@@ -1005,6 +1006,22 @@ export function markAutosaveBaseline(): void {
   } catch {
     /* a document that cannot be written out has no baseline: the record's own text counts */
   }
+}
+
+/** #891 — start-up, after the baseline: the app started from the over-limit
+ *  record the person accepted on the recovery screen ("Open without the last
+ *  tables" / "… the rows past the limit"), whose confirmation says the saved
+ *  diagram is then replaced. Write it once, now, through the save every edit
+ *  takes: writes held for another tab wait and resume as any save does, a
+ *  refused write is reported as any refusal is, and a record another tab wrote
+ *  since this page read it is left alone (the #818 check). Nothing when the app
+ *  started from anything else, and never in a temporary session. No history
+ *  entry and no change of the document. Before this, the record was replaced
+ *  only by the first save, and a document with no nodes had none until an edit
+ *  (a reload showed the recovery screen again). */
+export function saveAcceptedOverLimitRecord(): void {
+  if (storageSession.mode() !== 'personal' || !openedAcceptedOverLimitRecord()) return
+  writeAutosaveNow()
 }
 
 /** #818 — the person confirmed that THIS page's diagram replaces the record

@@ -1522,10 +1522,18 @@ export function overLimitOfText(text: string): OverLimitRead | null {
 let acceptedOverLimitText: string | null = null
 
 /** issue #823 — open THIS record text without the tables past the limit. The
- *  record itself is not written here; the first save after the app starts
- *  replaces it, as any save does. */
+ *  record itself is not written here; #891 — the app writes it once it has
+ *  started from it (`saveAcceptedOverLimitRecord` in `graphStore`), through the
+ *  save every edit takes. */
 export function acceptOverLimitRecord(text: string): void {
   acceptedOverLimitText = text
+}
+
+/** #891 — is the record this page last read exactly the over-limit text the
+ *  person accepted on the recovery screen? So right after the app starts from
+ *  it; not when another tab wrote another record before the app read it. */
+export function openedAcceptedOverLimitRecord(): boolean {
+  return acceptedOverLimitText !== null && knownWorkText() === acceptedOverLimitText
 }
 
 /** #420 — classify a work-record text (store-free; also used on the browser's

@@ -95,7 +95,8 @@ async function recoverIfUnreadable(): Promise<void> {
           openWithoutExtraIfUnchanged={(expected) => {
             // #823 — the confirmation was for the record as it was shown: read
             // again, and accept that text only. Nothing is written here; the
-            // app then starts with it, without the tables past the limit.
+            // app then starts with it, without the tables past the limit, and
+            // writes it once it has started (#891, `saveAcceptedOverLimitRecord`).
             const now = readStoredRecord()
             if (now.kind !== 'unreadable' || now.text !== expected || !now.overLimit) return now
             acceptOverLimitRecord(expected)
