@@ -258,6 +258,8 @@ export type ReadBack =
       result:
         | { kind: 'empty' }
         | { kind: 'value'; parts: ResultToken[]; total: string }
+        /** `badRefName` names the offending reference — for `M_REG_CYCLE`, the
+         *  edited Register itself (§RXA3.5 "cycle: Net worth → … → Net worth", #919) */
         | { kind: 'error'; code: string; badRefName?: string; badRefId?: string }
     }
 
@@ -353,6 +355,17 @@ export function readBackExpr(
     // still exists in the graph).
     const isSubCode = typeof detail === 'string' && /^[A-Z][A-Z0-9_]*$/.test(detail)
     const badId = typeof detail === 'string' && !isSubCode ? detail : undefined
+    // §RXA3.5 / #919 — a cycle outcome carries no `detail` (the engine's verdict
+    // is unchanged); its row names the edited Register at both ends, with the
+    // same display name (and §RXA4 disambiguation) as the meaning line
+    if (code === 'M_REG_CYCLE' && editingId != null) {
+      return {
+        ok: true,
+        canonical,
+        meaning,
+        result: { kind: 'error', code, badRefName: names.get(editingId) ?? editingId },
+      }
+    }
     return {
       ok: true,
       canonical,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { RegisterOutcome } from './model'
+import { type RegisterOutcome, evaluateRegisters } from './model'
 import {
   buildRefNames,
   readBackExpr,
@@ -159,6 +159,72 @@ describe('readBackExpr', () => {
     // report the OUTCOME's verdict, not recompute
     const rb = readBackExpr('@wallet + @savings', GRAPH, poolValue, OUTCOMES, { invalid: false, value: 999 }, 'net', KL)
     expect(rb.ok && rb.result.kind === 'value' && rb.result.total).toBe('= 999')
+  })
+})
+
+// #919 — §RXA3.5 "cycle: Net worth → … → Net worth": the cycle row names the
+// edited Register itself. The outcomes come from the engine, unchanged: a cycle
+// verdict has no `detail`, and the read-back still shows exactly its code.
+describe('readBackExpr — the cycle row names the edited Register (#919)', () => {
+  const engineOutcomes = (nodes: LoopNode[]) =>
+    evaluateRegisters({
+      registers: nodes
+        .filter((n) => (n.data as { kind: string }).kind === 'register')
+        .map((n) => ({ id: n.id, expr: (n.data as { expr: string }).expr })),
+      refKind: (id) => {
+        const k = (nodes.find((n) => n.id === id)?.data as { kind?: string } | undefined)?.kind
+        return k === 'register' || k === 'pool' || k === 'parameter' ? k : k ? 'other' : 'missing'
+      },
+      poolCount: () => 0,
+      paramValue: () => 0,
+    })
+  const errorOf = (nodes: LoopNode[], id: string) => {
+    const outcomes = engineOutcomes(nodes)
+    const outcome = outcomes.get(id)
+    const expr = (nodes.find((n) => n.id === id)!.data as { expr: string }).expr
+    const rb = readBackExpr(expr, nodes, () => 0, outcomes, outcome, id, KL)
+    if (!rb.ok || rb.result.kind !== 'error') throw new Error(`expected an error row for ${id}`)
+    return { outcome, result: rb.result }
+  }
+
+  // Delta → Beta → Alpha → Delta (and Beta ↔ Alpha); Selfie refers to itself;
+  // Down is only downstream of the cycle
+  const CYCLE: LoopNode[] = [
+    N('r_d', 'register', 'Delta', { expr: '@r_b' }),
+    N('r_b', 'register', 'Beta', { expr: '@r_a' }),
+    N('r_a', 'register', 'Alpha', { expr: '@r_b + @r_d' }),
+    N('r_s', 'register', 'Selfie', { expr: '@r_s + 1' }),
+    N('r_x', 'register', 'Down', { expr: '@r_a * 2' }),
+  ]
+
+  it('a Register on a longer cycle: its own name, the engine verdict unchanged', () => {
+    for (const [id, name] of [['r_d', 'Delta'], ['r_b', 'Beta'], ['r_a', 'Alpha']] as const) {
+      const { outcome, result } = errorOf(CYCLE, id)
+      expect(outcome).toEqual({ invalid: true, code: 'M_REG_CYCLE' }) // no detail from the engine
+      expect(result).toEqual({ kind: 'error', code: 'M_REG_CYCLE', badRefName: name })
+    }
+  })
+
+  it('a self-reference: the same row, its own name', () => {
+    const { outcome, result } = errorOf(CYCLE, 'r_s')
+    expect(outcome).toEqual({ invalid: true, code: 'M_REG_CYCLE' })
+    expect(result).toEqual({ kind: 'error', code: 'M_REG_CYCLE', badRefName: 'Selfie' })
+  })
+
+  it('downstream of a cycle is still the depends-on-invalid row, unchanged (no name in it)', () => {
+    const { outcome, result } = errorOf(CYCLE, 'r_x')
+    expect(outcome).toEqual({ invalid: true, code: 'M_REG_DEPENDS_ON_INVALID' })
+    expect(result).toEqual({ kind: 'error', code: 'M_REG_DEPENDS_ON_INVALID', badRefId: undefined, badRefName: undefined })
+  })
+
+  it('a shared label is disambiguated as on the meaning line (§RXA4)', () => {
+    const g = [...CYCLE, N('p_delta', 'pool', 'Delta')]
+    expect(errorOf(g, 'r_d').result.badRefName).toBe('Delta · Register')
+  })
+
+  it('an empty label falls back to the kind and an id tail (§RXA4)', () => {
+    const g = CYCLE.map((n) => (n.id === 'r_s' ? N('r_self', 'register', '', { expr: '@r_self + 1' }) : n))
+    expect(errorOf(g, 'r_self').result.badRefName).toBe('Register …self')
   })
 })
 
