@@ -1557,6 +1557,9 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       let changes = editGuard()
         ? all.filter((c) => c.type === 'select' || c.type === 'dimensions' || selectionOnlyReplace(c, get().nodes))
         : all
+      // #905 — a removal waits while a gesture is open (the #862 gesture state, as Undo and Redo): deleting the
+      // dragged node mid-drag left its drag without an end and recorded the mid-drag position
+      if (openGestures.size > 0) changes = changes.filter((c) => c.type !== 'remove')
       if (changes.length === 0 && all.length > 0) return
       const dragging = changes.some((c) => c.type === 'position' && c.dragging)
       const settled = changes.some((c) => c.type === 'position' && c.dragging === false)
@@ -1592,7 +1595,8 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     },
 
     onEdgesChange: (all) => {
-      const changes = editGuard() ? all.filter((c) => c.type === 'select' || selectionOnlyReplace(c, get().edges)) : all // #334 — see onNodesChange
+      let changes = editGuard() ? all.filter((c) => c.type === 'select' || selectionOnlyReplace(c, get().edges)) : all // #334 — see onNodesChange
+      if (openGestures.size > 0) changes = changes.filter((c) => c.type !== 'remove') // #905 — see onNodesChange
       if (changes.length === 0 && all.length > 0) return
       const removed = changes.some((c) => c.type === 'remove')
       if (removed) commit('remove')
@@ -1887,6 +1891,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
 
     removeNode: (id) => {
       if (editGuard()) return // #334 — refused while the edit lock is on
+      if (openGestures.size > 0) return // #905 — held while a gesture is open (the Inspector's Delete included)
       commit('')
       set({
         nodes: get().nodes.filter((n) => n.id !== id),
@@ -1899,6 +1904,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
 
     removeEdge: (id) => {
       if (editGuard()) return // #334 — refused while the edit lock is on
+      if (openGestures.size > 0) return // #905 — held while a gesture is open, as `removeNode`
       commit('')
       set({ edges: get().edges.filter((e) => e.id !== id), selectedEdgeId: null })
       bump()
