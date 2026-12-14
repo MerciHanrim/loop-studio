@@ -328,9 +328,14 @@ describe('mmo-progression example', () => {
     const mc = runMonteCarlo(nodes, edges, { ...MMO_PROGRESSION_MC, tracked: [...MMO_PROGRESSION_MC.tracked] })
     const cum = mc.endedRuns.atOrBeforeStep
 
-    // recomputes the full 200 × 150 sweep a second time — generous timeout so a
-    // loaded CI runner (this job also just ran `npm ci` + tsc + lint) doesn't
-    // trip the 5 s default.
+    // recomputes the full 200 × 150 sweep a second time and compares it whole.
+    // The limit is room for that correctness check to finish, not a speed
+    // target (#929): the sweep's own cost is steady (5.5–5.8 s alone locally),
+    // but CI runners differ in speed. Over 31 main CI attempts this file took
+    // 9.4–22.1 s and tracked the whole unit step (correlation 0.95); on the
+    // slower runners the test took about 19–21 s, and twice it ran past the
+    // 20 s limit it had then. 45 s is about twice the slowest seen. If the
+    // sweep itself ever gets much slower, a failure here still says so.
     it('is deterministic — the same config reproduces byte-identical output', () => {
       const again = runMonteCarlo(nodes, edges, {
         ...MMO_PROGRESSION_MC,
@@ -339,7 +344,7 @@ describe('mmo-progression example', () => {
       expect(again.series).toEqual(mc.series)
       expect(again.endedRuns).toEqual(mc.endedRuns)
       expect(again.final).toEqual(mc.final)
-    }, 20000)
+    }, 45000)
 
     it('tracks the explicit Pool list, none dropped', () => {
       expect(mc.droppedTracked).toEqual([])
