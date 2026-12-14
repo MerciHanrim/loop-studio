@@ -1,8 +1,11 @@
 // Issue #789 (diagnostic) — the e2e dev server with a record of its own state.
 //
-// The repo's vite.config.ts unchanged, plus a plugin that only OBSERVES: it answers nothing, delays nothing and
-// changes no response. playwright.config.ts starts the dev server with this file instead of `vite.config.ts` only
-// when E2E_DEV_SERVER_RECORD names a file (CI sets it); otherwise nothing here runs.
+// The e2e dev server config (vite.e2e.config.mjs: the repo's vite.config.ts on both loopback addresses) unchanged,
+// plus a plugin that only OBSERVES: it answers nothing, delays nothing and changes no response.
+// playwright.config.ts starts the dev server with this file instead of `vite.e2e.config.mjs` only when
+// E2E_DEV_SERVER_RECORD names a file (CI sets it); otherwise nothing here runs. Since #789's fix, `listening` is
+// Vite's own `127.0.0.1`; a connection the browser made to `[::1]` arrives through the forwarder, so it shows here
+// as an accepted connection from `127.0.0.1` like any other.
 //
 // Each line of that file is one JSON object with the wall-clock time `t` (epoch ms, the same clock as the JSON
 // report's attempt start times):
@@ -22,7 +25,7 @@
 // written; a file path only when it is a plain path inside the repo.
 import { createWriteStream } from 'node:fs'
 import { defineConfig, mergeConfig } from 'vite'
-import base from '../../vite.config.ts'
+import base from './vite.e2e.config.mjs'
 import { hasToken, pageKind, protocolKind, upgradeTarget, viteEvent, watchPath } from '../../scripts/dev-server-record-fields.mjs'
 
 const file = process.env.E2E_DEV_SERVER_RECORD

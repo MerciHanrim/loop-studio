@@ -99,10 +99,16 @@ export default defineConfig({
     },
   ],
   webServer: {
+    // issue #789 - the e2e dev server listens on both loopback addresses (Vite on
+    // 127.0.0.1, a forwarder on [::1], both up before the server reports itself
+    // listening): e2e/support/vite.e2e.config.mjs. A local server already running on
+    // the port is still reused as before.
     // issue #789 (diagnostic) - with E2E_DEV_SERVER_RECORD set (CI sets it), the same dev
     // server also records its own state to that file (e2e/support/vite.record.config.mjs);
     // stdout stays ignored, so the job log is unchanged
-    command: process.env.E2E_DEV_SERVER_RECORD ? 'npm run dev -- --config e2e/support/vite.record.config.mjs' : 'npm run dev',
+    command: process.env.E2E_DEV_SERVER_RECORD
+      ? 'npm run dev -- --config e2e/support/vite.record.config.mjs'
+      : 'npm run dev -- --config e2e/support/vite.e2e.config.mjs',
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
