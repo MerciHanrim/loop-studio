@@ -4275,7 +4275,7 @@ function stepExact(
   const reportEmitDiag = emitDiag
   emitDiag = false
   const ranAt = (e: LoopEdge): number => (!flowOf.has(e.id) || (isRandExpr(e) && !sampled.has(e.id)) ? 0 : rateOfCached(e))
-  const runs = runPlan ? runReports(runPlan.rules, nodes, edges, events, stateEvents, runLimit, ranAt) : null
+  const runs = runPlan ? runReports(runPlan.rules, nodes, edges, movesR, stateEvents, runLimit, ranAt) : null
   emitDiag = reportEmitDiag
   if (runs) notices.push(...runNotices(runs, nodes))
 

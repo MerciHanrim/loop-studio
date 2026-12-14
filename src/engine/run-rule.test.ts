@@ -635,3 +635,61 @@ describe('#860 — the report reads each line at the rate the step ran it at (§
     }
   })
 })
+
+describe('#952 — `moved` reads the record of moves, not the events (§M6-5)', () => {
+  // a move at or under the display threshold (1e-9) has no event but has moved (SEMANTICS-E.md
+  // §E15); the report read the events, so a group whose basis line moved only under it read
+  // stopped, with `floor` and a runHeld notice, though it ran
+  const TINY = '0.000000000001'
+  type L = [id: string, source: string, target: string, flow: string]
+  const ro = (lines: L[], o: { tank?: number; wanted?: string } = {}): G => ({
+    nodes: [pool('sig', 0), pool('tank', o.tank ?? 1e6), pool('panel', 1e6), stage('ro', 'pullAny', asks(o.wanted ?? '0.5')), pool('store', 0)],
+    edges: lines.map(([id, s, t, flow]) => line(id, s, t, flow)),
+  })
+  const tiny = (o: { tank?: number; wanted?: string } = {}) => ro([['feed', 'tank', 'ro', TINY], ['product', 'ro', 'store', TINY]], o)
+  const moved = (r: StepResult) => r.report.moves!.filter((m) => m.num !== '0').map((m) => m.edgeId).sort()
+
+  it('a group whose lines all move under the threshold reads met, with no notice', () => {
+    const r = go(tiny())
+    expect(r.report.events).toEqual([])
+    expect(moved(r)).toEqual(['feed', 'product'])
+    expect(r.state.values.store).toBeCloseTo(5e-13, 25)
+    const run = r.report.runs![0]!
+    expect(run).toMatchObject({ basis: 'feed', state: 'met', why: null, pool: null })
+    expect(run.moved).toBeCloseTo(0.5, 12)
+    expect(r.report.notices).toEqual([])
+  })
+
+  it('an input at rate 0 beside lines under the threshold: the group moved, so it reads met', () => {
+    const r = go(ro([['feed', 'tank', 'ro', '0'], ['power', 'panel', 'ro', TINY], ['product', 'ro', 'store', TINY]]))
+    expect(r.report.events).toEqual([])
+    expect(moved(r)).toEqual(['power', 'product'])
+    const run = r.report.runs![0]!
+    expect(run).toMatchObject({ basis: 'power', state: 'met', why: null })
+    expect(run.moved).toBeCloseTo(0.5, 12)
+  })
+
+  it('under the threshold and short of the target: short, naming the Pool', () => {
+    // the tank holds a fifth of what the target needs from it: a tenth of a full run
+    const r = go(tiny({ tank: 1e-13 }))
+    expect(r.report.events).toEqual([])
+    const run = r.report.runs![0]!
+    expect(run).toMatchObject({ basis: 'feed', state: 'short', why: 'supply', pool: 'tank' })
+    expect(run.moved).toBeCloseTo(0.1, 12)
+  })
+
+  it('a line above the threshold beside one under it is read as before', () => {
+    const r = go(ro([['feed', 'tank', 'ro', '10'], ['product', 'ro', 'store', TINY]]))
+    expect(r.report.events.map((e) => e.edgeId)).toEqual(['feed'])
+    expect(r.report.runs![0]).toMatchObject({ basis: 'feed', moved: 0.5, state: 'met' })
+  })
+
+  it('a group that moved nothing still reads stopped: an empty tank, and a target at the floor', () => {
+    const empty = go(tiny({ tank: 0 }))
+    expect(moved(empty)).toEqual([])
+    expect(empty.report.runs![0]).toMatchObject({ moved: 0, state: 'stopped', why: 'supply', pool: 'tank' })
+    const floor = go(tiny({ wanted: '0.0000000005' }))
+    expect(moved(floor)).toEqual([])
+    expect(floor.report.runs![0]).toMatchObject({ moved: 0, state: 'stopped', why: 'floor' })
+  })
+})
