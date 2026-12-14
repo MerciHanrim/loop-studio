@@ -1,6 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+import { AppErrorBoundary } from './components/AppErrorBoundary'
+import { CrashProbe } from './dev/crashProbe'
+import { crashProbe } from './dev/crashProbeArm'
 import { rowFitMeasureCount } from './components/nodes/rowFit'
 import { directionOf, initI18n, useI18n } from './i18n'
 import * as share from './model/share'
@@ -74,6 +77,8 @@ export async function startApp(): Promise<void> {
       // clears storage before navigating can first settle the debounce (the
       // pagehide flush would otherwise re-persist the graph after the clear)
       autosave: { store: useAutosaveStore, flush: flushAutosave },
+      // #898 — make a component under the root error boundary throw
+      crash: crashProbe,
       sim: useSimStore,
       mc: useMcStore,
       viewUnits: useViewUnitsStore,
@@ -154,9 +159,14 @@ export async function startApp(): Promise<void> {
   // refused when it was left, so the record just opened is older than what was
   // on screen; the first paint already carries the notice
   takeUnsavedNote()
+  // #898 — the root error boundary: a render error shows the error screen, not an empty page, and the page stops
+  // saving. The probe is the tests' way to cause one (DEV only, not in a production or portable build).
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <AppErrorBoundary>
+        <App />
+        {import.meta.env.DEV ? <CrashProbe /> : null}
+      </AppErrorBoundary>
     </StrictMode>,
   )
   // issue #297 — a temporary session with work warns before a reload or a close

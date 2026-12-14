@@ -163,12 +163,22 @@ export const RETIRED_STORAGE_KEYS = ['loop-studio/whats-new/announced/1', 'loop-
  *               a reload of the same tab, where a new `localStorage` key is
  *               refused (measured 2026-12-05 in Chromium 151, Chrome 158 and
  *               Edge 158).
+ *   loop-studio:did-not-open  #898 — the page stopped on a render error while the
+ *               app was being drawn for the first time, in a personal session:
+ *               the next start of THIS tab shows the recovery screen for the
+ *               saved diagram instead of drawing it again (taken when read).
+ *               Where it cannot be written, the next start draws the diagram
+ *               as usual, and an error there shows the error screen again.
  */
 export const TAB_STORAGE_KEYS = {
   'loop-studio:unsaved-at-unload': 'note',
+  'loop-studio:did-not-open': 'note',
 } as const
 export type TabStorageKey = keyof typeof TAB_STORAGE_KEYS
 export const UNSAVED_NOTE_KEY = 'loop-studio:unsaved-at-unload' satisfies TabStorageKey
+/** #898 — this tab's last start stopped on a render error before the app was drawn: its next start shows the
+ *  recovery screen for the saved diagram instead of drawing it again. Holds `1`, no text. */
+export const DID_NOT_OPEN_KEY = 'loop-studio:did-not-open' satisfies TabStorageKey
 
 /** the one key that may be read before the gate and written by a temporary session */
 export const STORAGE_MODE_KEY = 'loop-studio:storage-mode' satisfies StorageKey
