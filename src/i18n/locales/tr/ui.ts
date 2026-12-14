@@ -257,7 +257,7 @@ const ui = {
   'recovery.didNotOpen.title': 'Kayıtlı diyagram gösterilemedi',
   'recovery.didNotOpen.body': 'Bu sekme bu tarayıcıda kayıtlı diyagramı en son açtığında Loop Studio bir hata nedeniyle durdu. Kayıtlı diyagram değiştirilmedi ve onunla ne yapılacağını seçene kadar hiçbir şey kaydedilmeyecek. Yeniden dene onu tekrar açar.',
   'crash.title': 'Loop Studio bir hata nedeniyle durdu',
-  'crash.body': 'Sayfa devam edemiyor. Bu tarayıcıda kayıtlı diyagram hatadan önceki hâliyle kalıyor ve bu sayfadan artık hiçbir şey kaydedilmiyor. Son değişikliklerinize ihtiyacınız olabilirse önce belgenin bir kopyasını kaydedin, sonra yeniden yükleyin.',
+  'crash.body': 'Sayfa devam edemiyor. Bu tarayıcıda kayıtlı diyagram son başarılı kaydedişteki hâliyle kalıyor ve bu sayfadan artık hiçbir şey kaydedilmiyor. O kayıttan sonraki değişiklikler yalnızca bu sayfada: bunlara ihtiyacınız olabilirse önce belgenin bir kopyasını kaydedin, sonra yeniden yükleyin.',
   'crash.body.temporary': 'Sayfa devam edemiyor. Geçici oturum bu tarayıcıda hiçbir şey saklamaz, bu yüzden yeniden yükleme boş bir diyagramla başlar. Belgeye ihtiyacınız varsa önce bir kopyasını kaydedin.',
   'crash.saveCopy': 'Belgenin bir kopyasını kaydet',
   'crash.copyFailed': 'Belge bir dosyaya yazılamadı.',

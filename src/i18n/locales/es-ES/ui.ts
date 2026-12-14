@@ -257,7 +257,7 @@ const ui = {
   'recovery.didNotOpen.title': 'No se pudo mostrar el diagrama guardado',
   'recovery.didNotOpen.body': 'La última vez que esta pestaña abrió el diagrama guardado en este navegador, Loop Studio se detuvo por un error. El diagrama guardado no se cambió, y no se guardará nada hasta que elija qué hacer con él. Intentar de nuevo lo abre otra vez.',
   'crash.title': 'Loop Studio se detuvo por un error',
-  'crash.body': 'La página no puede continuar. El diagrama guardado en este navegador queda como estaba antes del error, y desde esta página ya no se guarda nada. Si puede necesitar sus últimos cambios, guarde primero una copia del documento y luego recargue.',
+  'crash.body': 'La página no puede continuar. El diagrama guardado en este navegador queda como estaba en su último guardado correcto, y desde esta página ya no se guarda nada. Los cambios posteriores a ese guardado solo están en esta página: si puede necesitarlos, guarde primero una copia del documento y luego recargue.',
   'crash.body.temporary': 'La página no puede continuar. Una sesión temporal no conserva nada en este navegador, así que al recargar se empieza con un diagrama vacío. Guarde primero una copia del documento si la necesita.',
   'crash.saveCopy': 'Guardar una copia del documento',
   'crash.copyFailed': 'No se pudo escribir el documento en un archivo.',

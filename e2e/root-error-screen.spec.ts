@@ -192,6 +192,42 @@ test.describe('#898 — a render error while the app is first drawn', () => {
     await savedRename(page, 'Opened again')
   })
 
+  // Not the probe: a stored record whose first draw fails. Today the reader lets an object through as a node's name
+  // (#950, kept apart from #898), so such a record opens and its first draw throws: on desktop in the left panel, in
+  // the app's first commit; on a phone, with no left panel, in the canvas node, which React Flow draws in a later
+  // commit (the reason "opened" waits for the canvas, `src/ui/appOpened.ts`). When #950 makes the reader refuse
+  // it, this record goes to the unreadable recovery screen instead, and this test needs another stored value that
+  // the reader accepts and the first draw cannot show.
+  test('a stored record whose first draw fails: the recovery screen; Download gives the record as stored; Try again shows the error screen again, not an empty page; the record is never written', async ({ page, errors }) => {
+    const bad = JSON.stringify({ ...JSON.parse(DOC), nodes: JSON.parse(DOC).nodes.map((n: { id: string; data: object }) => (n.id === 'tank' ? { ...n, data: { ...n.data, label: {} } } : n)) })
+    await seedRecord(page, bad)
+    await page.goto('/')
+    await expect(screen(page)).toBeVisible()
+    expectOnlyTheRenderError(errors, /Objects are not valid as a React child/)
+    expect(await record(page)).toBe(bad)
+    expect(await page.evaluate((k) => sessionStorage.getItem(k), DID_NOT_OPEN)).toBe('1')
+
+    await page.goto('/')
+    const recovery = page.locator('main.recovery').filter({ hasNot: page.locator('[data-crash]') })
+    await expect(recovery.locator('h1')).toHaveText('The saved diagram could not be shown')
+    const download = page.waitForEvent('download')
+    await recovery.getByRole('button', { name: 'Download the saved diagram' }).click()
+    expect(await readFile((await (await download).path())!, 'utf8')).toBe(bad)
+    expect(await record(page)).toBe(bad)
+
+    await recovery.getByRole('button', { name: 'Try again' }).click()
+    await expect(screen(page)).toBeVisible()
+    await expect(page.locator('#root')).not.toBeEmpty()
+    expectOnlyTheRenderError(errors, /Objects are not valid as a React child/)
+    await page.waitForTimeout(1200) // three times the debounce
+    expect(await record(page)).toBe(bad)
+
+    // the next start: the recovery screen again, with the record as stored
+    await page.goto('/')
+    await expect(recovery.locator('h1')).toHaveText('The saved diagram could not be shown')
+    expect(await record(page)).toBe(bad)
+  })
+
   test('the note cannot be written: the next start draws the diagram as usual; the page never reloads by itself', async ({ page, errors }) => {
     await page.addInitScript((key) => {
       const orig = Storage.prototype.setItem

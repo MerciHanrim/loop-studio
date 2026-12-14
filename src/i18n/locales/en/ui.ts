@@ -260,7 +260,7 @@ const ui = {
   'recovery.didNotOpen.body': 'The last time this tab opened the diagram saved in this browser, Loop Studio stopped with an error. The saved diagram has not been changed, and nothing will be saved until you choose what to do with it. Try again opens it again.',
   // #898 - the screen in place of the page after an error
   'crash.title': 'Loop Studio stopped because of an error',
-  'crash.body': 'The page could not go on. The diagram saved in this browser is kept as it was before the error, and nothing more is saved from this page. If you may need your last changes, save a copy of the document first, then reload.',
+  'crash.body': 'The page could not go on. The diagram saved in this browser stays as it was at its last successful save, and nothing more is saved from this page. Changes made after that save are only in this page: if you may need them, save a copy of the document first, then reload.',
   'crash.body.temporary': 'The page could not go on. A temporary session keeps nothing in this browser, so a reload starts with an empty diagram. Save a copy of the document first if you need it.',
   'crash.saveCopy': 'Save a copy of the document',
   'crash.copyFailed': 'The document could not be written out as a file.',

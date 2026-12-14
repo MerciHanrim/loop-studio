@@ -249,7 +249,7 @@ const ui = {
   'recovery.didNotOpen.title': 'Het opgeslagen diagram kon niet worden getoond',
   'recovery.didNotOpen.body': 'Toen dit tabblad het in deze browser opgeslagen diagram de laatste keer opende, stopte Loop Studio door een fout. Het opgeslagen diagram is niet gewijzigd, en er wordt niets opgeslagen tot je kiest wat ermee moet gebeuren. Opnieuw proberen opent het nog een keer.',
   'crash.title': 'Loop Studio is gestopt door een fout',
-  'crash.body': 'De pagina kan niet verder. Het in deze browser opgeslagen diagram blijft zoals het vóór de fout opgeslagen is, en vanaf deze pagina wordt niets meer opgeslagen. Als je je laatste wijzigingen nodig kunt hebben, sla dan eerst een kopie van het document op en herlaad daarna.',
+  'crash.body': 'De pagina kan niet verder. Het in deze browser opgeslagen diagram blijft zoals het bij de laatste geslaagde opslag is, en vanaf deze pagina wordt niets meer opgeslagen. Wijzigingen na die opslag staan alleen op deze pagina: als je ze nodig kunt hebben, sla dan eerst een kopie van het document op en herlaad daarna.',
   'crash.body.temporary': 'De pagina kan niet verder. Een tijdelijke sessie bewaart niets in deze browser, dus herladen begint met een leeg diagram. Sla eerst een kopie van het document op als je het nodig hebt.',
   'crash.saveCopy': 'Een kopie van het document opslaan',
   'crash.copyFailed': 'Het document kon niet als bestand worden weggeschreven.',

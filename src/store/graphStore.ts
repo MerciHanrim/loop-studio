@@ -832,8 +832,9 @@ let autosaveStopped = false
  *  stores that cannot be drawn, and nothing in the error says whether the document is still sound, so the save
  *  that the last change started is dropped, a save that waited for a hold is dropped, and no save is made from
  *  this page again: not by a later change, not on `pagehide` or when the tab is hidden (`flushAutosave`), not when
- *  a hold ends (`resumeAutosave`). The record stays the last one written before the error. The work kept since
- *  that write (at most the 400 ms of the debounce) is what the error screen's "Save a copy" writes to a file. */
+ *  a hold ends (`resumeAutosave`). The record stays the last one successfully written. The changes made since that
+ *  save — one still waiting on the debounce, and every change while saves were held or refused — are only in the
+ *  open page; the error screen's "Save a copy" writes them to a file. */
 export function stopAutosaveAfterError(): void {
   autosaveStopped = true
   clearTimeout(saveTimer)

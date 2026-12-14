@@ -255,7 +255,7 @@ const ui = {
   'recovery.didNotOpen.title': 'Không hiển thị được sơ đồ đã lưu',
   'recovery.didNotOpen.body': 'Lần gần nhất thẻ này mở sơ đồ đã lưu trong trình duyệt này, Loop Studio đã dừng vì gặp lỗi. Sơ đồ đã lưu chưa bị thay đổi, và sẽ không lưu gì cho đến khi bạn chọn cách xử lý sơ đồ đó. Thử lại sẽ mở lại sơ đồ.',
   'crash.title': 'Loop Studio đã dừng vì gặp lỗi',
-  'crash.body': 'Trang không thể tiếp tục. Sơ đồ đã lưu trong trình duyệt này vẫn giữ nguyên như trước khi xảy ra lỗi, và trang này sẽ không lưu gì thêm. Nếu bạn có thể cần các thay đổi gần nhất, hãy lưu một bản sao của tài liệu trước, rồi tải lại.',
+  'crash.body': 'Trang không thể tiếp tục. Sơ đồ đã lưu trong trình duyệt này vẫn giữ nguyên như lần lưu thành công gần nhất, và trang này sẽ không lưu gì thêm. Các thay đổi sau lần lưu đó chỉ có trong trang này: nếu bạn có thể cần chúng, hãy lưu một bản sao của tài liệu trước, rồi tải lại.',
   'crash.body.temporary': 'Trang không thể tiếp tục. Phiên tạm thời không giữ lại gì trong trình duyệt này, nên khi tải lại sẽ bắt đầu với một sơ đồ trống. Hãy lưu một bản sao của tài liệu trước nếu bạn cần.',
   'crash.saveCopy': 'Lưu một bản sao của tài liệu',
   'crash.copyFailed': 'Không ghi được tài liệu ra tệp.',

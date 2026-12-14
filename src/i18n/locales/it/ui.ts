@@ -265,7 +265,7 @@ const ui = {
   'recovery.didNotOpen.title': 'Non è stato possibile mostrare il diagramma salvato',
   'recovery.didNotOpen.body': 'L’ultima volta che questa scheda ha aperto il diagramma salvato in questo browser, Loop Studio si è fermato per un errore. Il diagramma salvato non è stato cambiato, e nulla verrà salvato finché non scegli cosa farne. Riprova lo apre di nuovo.',
   'crash.title': 'Loop Studio si è fermato per un errore',
-  'crash.body': 'La pagina non può continuare. Il diagramma salvato in questo browser resta com’era prima dell’errore, e da questa pagina non viene salvato più nulla. Se potresti aver bisogno delle ultime modifiche, salva prima una copia del documento, poi ricarica.',
+  'crash.body': 'La pagina non può continuare. Il diagramma salvato in questo browser resta com’era all’ultimo salvataggio riuscito, e da questa pagina non viene salvato più nulla. Le modifiche fatte dopo quel salvataggio sono solo in questa pagina: se potresti averne bisogno, salva prima una copia del documento, poi ricarica.',
   'crash.body.temporary': 'La pagina non può continuare. Una sessione temporanea non conserva nulla in questo browser, quindi ricaricando si riparte da un diagramma vuoto. Salva prima una copia del documento se ti serve.',
   'crash.saveCopy': 'Salva una copia del documento',
   'crash.copyFailed': 'Non è stato possibile scrivere il documento in un file.',

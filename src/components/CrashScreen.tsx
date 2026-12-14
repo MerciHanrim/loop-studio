@@ -6,13 +6,14 @@ import { storageSession } from '../storage/storagePort'
 import { downloadText } from '../ui/download'
 
 // #898 (Lumi, 2026-12-14: D3, D4) — what the root error boundary shows in place of the emptied page. By then the
-// page has stopped saving (`protectAfterRenderError`), so the diagram saved in this browser is the one written before
-// the error. Two choices:
-//   - Save a copy of the document: the document as the stores hold it now, written out as Export writes it. It may
-//     hold the change of the last moment that was never saved, or the value that caused the error: it is a file the
-//     person keeps, never written back to the browser. Where it cannot be written out, the screen says so and stays.
-//   - Reload: the page loads again and opens the saved diagram. After an error during the first draw, that start
-//     shows the recovery screen instead (`DID_NOT_OPEN_KEY`).
+// page has stopped saving (`protectAfterRenderError`), so the diagram saved in this browser is the last one
+// successfully saved. Two choices:
+//   - Save a copy of the document: the document as the stores hold it now, written out as Export writes it. It holds
+//     the changes made since the last successful save (one still waiting on the debounce, and every change while
+//     saves were held or refused), and may hold the value that caused the error: it is a file the person keeps,
+//     never written back to the browser. Where it cannot be written out, the screen says so and stays.
+//   - Reload: the page loads again and opens the saved diagram. After an error before the diagram opened (`appOpened`),
+//     that start shows the recovery screen instead (`DID_NOT_OPEN_KEY`).
 // The error's message and component stack are in a collapsed section with a Copy button. Nothing is sent, and
 // nothing of them is kept after the page closes.
 

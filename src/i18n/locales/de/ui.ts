@@ -270,7 +270,7 @@ const ui = {
   'recovery.didNotOpen.title': 'Das gespeicherte Diagramm ließ sich nicht anzeigen',
   'recovery.didNotOpen.body': 'Als dieser Tab das in diesem Browser gespeicherte Diagramm zuletzt geöffnet hat, wurde Loop Studio durch einen Fehler angehalten. Das gespeicherte Diagramm wurde nicht geändert, und nichts wird gespeichert, bis Sie entscheiden, was damit geschehen soll. „Erneut versuchen“ öffnet es noch einmal.',
   'crash.title': 'Loop Studio wurde durch einen Fehler angehalten',
-  'crash.body': 'Die Seite kann nicht weiterarbeiten. Das in diesem Browser gespeicherte Diagramm bleibt so, wie es vor dem Fehler war, und von dieser Seite wird nichts mehr gespeichert. Wenn Sie Ihre letzten Änderungen brauchen könnten, speichern Sie zuerst eine Kopie des Dokuments und laden Sie dann neu.',
+  'crash.body': 'Die Seite kann nicht weiterarbeiten. Das in diesem Browser gespeicherte Diagramm bleibt so, wie es beim letzten erfolgreichen Speichern war, und von dieser Seite wird nichts mehr gespeichert. Änderungen nach diesem Speichern gibt es nur auf dieser Seite: Wenn Sie sie brauchen könnten, speichern Sie zuerst eine Kopie des Dokuments und laden Sie dann neu.',
   'crash.body.temporary': 'Die Seite kann nicht weiterarbeiten. Eine temporäre Sitzung behält nichts in diesem Browser, daher beginnt ein Neuladen mit einem leeren Diagramm. Speichern Sie zuerst eine Kopie des Dokuments, wenn Sie es brauchen.',
   'crash.saveCopy': 'Eine Kopie des Dokuments speichern',
   'crash.copyFailed': 'Das Dokument ließ sich nicht als Datei schreiben.',

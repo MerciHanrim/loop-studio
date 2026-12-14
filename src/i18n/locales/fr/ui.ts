@@ -262,7 +262,7 @@ const ui = {
   'recovery.didNotOpen.title': 'Le schéma enregistré n’a pas pu être affiché',
   'recovery.didNotOpen.body': 'La dernière fois que cet onglet a ouvert le schéma enregistré dans ce navigateur, Loop Studio s’est arrêté à cause d’une erreur. Le schéma enregistré n’a pas été modifié, et rien ne sera enregistré tant que vous n’aurez pas choisi quoi en faire. Réessayer l’ouvre à nouveau.',
   'crash.title': 'Loop Studio s’est arrêté à cause d’une erreur',
-  'crash.body': 'La page ne peut pas continuer. Le schéma enregistré dans ce navigateur reste tel qu’il était avant l’erreur, et plus rien n’est enregistré depuis cette page. Si vous pourriez avoir besoin de vos dernières modifications, enregistrez d’abord une copie du document, puis rechargez.',
+  'crash.body': 'La page ne peut pas continuer. Le schéma enregistré dans ce navigateur reste tel qu’il était lors du dernier enregistrement réussi, et plus rien n’est enregistré depuis cette page. Les modifications faites après cet enregistrement ne sont que dans cette page : si vous pourriez en avoir besoin, enregistrez d’abord une copie du document, puis rechargez.',
   'crash.body.temporary': 'La page ne peut pas continuer. Une session temporaire ne garde rien dans ce navigateur, donc un rechargement repart d’un schéma vide. Enregistrez d’abord une copie du document si vous en avez besoin.',
   'crash.saveCopy': 'Enregistrer une copie du document',
   'crash.copyFailed': 'Le document n’a pas pu être écrit dans un fichier.',

@@ -1,5 +1,6 @@
-import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react'
+import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { protectAfterRenderError } from '../ui/afterRenderError'
+import { appOpened } from '../ui/appOpened'
 import { CrashScreen } from './CrashScreen'
 
 // #898 (Lumi, 2026-12-14: D1) — the one error boundary, at the root, around the whole app. A render error used to
@@ -12,35 +13,21 @@ import { CrashScreen } from './CrashScreen'
 
 type State = { error: Error | null; componentStack: string }
 
-/** a child after the app: its effect runs once the whole app has been drawn for the first time */
-function DrawnOnce({ onDrawn }: { onDrawn: () => void }) {
-  useEffect(onDrawn, [onDrawn])
-  return null
-}
-
 export class AppErrorBoundary extends Component<{ children: ReactNode }, State> {
   state: State = { error: null, componentStack: '' }
-  private drawn = false
-  private readonly markDrawn = () => {
-    this.drawn = true
-  }
 
   static getDerivedStateFromError(error: unknown): Partial<State> {
     return { error: error instanceof Error ? error : new Error(String(error)) }
   }
 
   componentDidCatch(_error: unknown, info: ErrorInfo): void {
-    protectAfterRenderError(!this.drawn)
+    // before the canvas has drawn the document's nodes, the saved diagram did not open (`appOpened`)
+    protectAfterRenderError(!appOpened())
     this.setState({ componentStack: info.componentStack ?? '' })
   }
 
   render(): ReactNode {
     if (this.state.error) return <CrashScreen error={this.state.error} componentStack={this.state.componentStack} />
-    return (
-      <>
-        {this.props.children}
-        <DrawnOnce onDrawn={this.markDrawn} />
-      </>
-    )
+    return this.props.children
   }
 }
