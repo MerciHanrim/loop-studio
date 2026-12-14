@@ -895,6 +895,7 @@ const ui = {
   'rel.gate.edgeRuntime': '它的概率在模型运行时才确定（见 {gate}）。',
   'rel.gate.edgeInert': '{gate} 的权重之和为 0，因此不会有任何内容走这条路径。',
   'rel.gate.refused': '从此分流门出发的某条连线无法按所写内容运行，因此运行被拒绝，不显示概率。',
+  'rel.gate.runRefused': '运行被拒绝，因此本步不选出结果。',
   'rel.gate.refusedRow': '无法运行',
   'rel.gate.edgeRefused': '从 {gate} 出发的某条连线无法按所写内容运行，因此运行被拒绝，不显示其概率。',
   'connect.label': '连接',

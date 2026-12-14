@@ -973,6 +973,7 @@ const ui = {
   'rel.gate.edgeRuntime': 'Sa probabilité est décidée pendant l’exécution du modèle (voir {gate}).',
   'rel.gate.edgeInert': 'Les poids de {gate} font 0 au total : rien ne passe donc par ici.',
   'rel.gate.refused': 'Une connexion qui sort de cet aiguillage ne peut pas s’exécuter telle qu’elle est écrite : l’exécution est donc refusée et les chances ne sont pas affichées.',
+  'rel.gate.runRefused': 'L’exécution est refusée : aucun résultat n’est donc choisi à ce pas.',
   'rel.gate.refusedRow': 'Exécution impossible',
   'rel.gate.edgeRefused': 'Une connexion qui sort de {gate} ne peut pas s’exécuter telle qu’elle est écrite : l’exécution est donc refusée et ses chances ne sont pas affichées.',
   'connect.label': 'Connecter',

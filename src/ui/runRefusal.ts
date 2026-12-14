@@ -9,6 +9,7 @@
 
 import { useMemo } from 'react'
 import type { ConverterGroup } from '../engine/converterGroups'
+import type { GateChances } from '../engine/gateChance'
 import { useT, type MessageKey } from '../i18n'
 import { isolateAuto } from '../i18n/bidiIsolate'
 import { kindFindingEdgeId, kindFindingNodeId, type KindFinding } from '../model/kinds'
@@ -33,6 +34,12 @@ export type RunRefusals = {
 
 export const isRefused = (r: RunRefusals): boolean =>
   r.refusals.length > 0 || r.flowRefusals.length > 0 || r.kindRefusals.length > 0 || r.timetableRefusals.length > 0 || r.runRefusals.length > 0
+
+/** #904 — whether a probabilistic Gate's chances carry the line "the run is refused, so no result is picked this
+ *  step": while any of the five lists refuses the run (`isRefused`, the run bars' own decision), under chances that
+ *  are shown. The weights and chances stay, since they are exact; a refused line out of the Gate itself (`refused`)
+ *  keeps its own words and takes no second line, and a Gate with no line out (`none`) shows no chances */
+export const gateShowsRunRefused = (status: GateChances['status'], r: RunRefusals): boolean => status !== 'refused' && status !== 'none' && isRefused(r)
 
 /** the refusal line: a split that rejoins first, else a line's flow, else the kind findings, else a table line,
  *  else a rule ('' when nothing refuses) */
@@ -63,17 +70,22 @@ export function refusalTarget(r: RunRefusals): { nodeId: string | null; edgeId: 
   return null
 }
 
-/** the run bars' refusal state: whether the run can start, the line, and Show */
-export function useRunRefusal(): { refused: boolean; cannotRun: boolean; refusedText: string; showRefused: () => void } {
-  const t = useT()
-  const initError = useSimStore((s) => s.initError)
+/** the five lists that refuse a run, from the store: the run bars and a Gate's chances (#904) read the same ones */
+export function useRunRefusals(): RunRefusals {
   const refusals = useSimStore((s) => s.refusals)
   const kindRefusals = useSimStore((s) => s.kindRefusals)
   const timetableRefusals = useSimStore((s) => s.timetableRefusals)
   const runRefusals = useSimStore((s) => s.runRefusals)
   const flowRefusals = useSimStore((s) => s.flowRefusals)
+  return { refusals, flowRefusals, kindRefusals, timetableRefusals, runRefusals }
+}
+
+/** the run bars' refusal state: whether the run can start, the line, and Show */
+export function useRunRefusal(): { refused: boolean; cannotRun: boolean; refusedText: string; showRefused: () => void } {
+  const t = useT()
+  const initError = useSimStore((s) => s.initError)
   const timetables = useGraphStore((s) => s.timetables)
-  const r = { refusals, flowRefusals, kindRefusals, timetableRefusals, runRefusals }
+  const r = useRunRefusals()
   const refused = isRefused(r)
   const g = useGraphStore.getState()
   return {

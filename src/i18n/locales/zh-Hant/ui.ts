@@ -921,6 +921,7 @@ const ui = {
   'rel.gate.edgeRuntime': '它的機率要在模型執行時才決定（見 {gate}）。',
   'rel.gate.edgeInert': '{gate} 的權重總和為 0，因此不會有任何東西走這條路。',
   'rel.gate.refused': '從此分流閘出發的某條連線無法照所寫內容執行，因此執行被拒絕，不顯示機率。',
+  'rel.gate.runRefused': '執行被拒絕，因此這一步不挑選結果。',
   'rel.gate.refusedRow': '無法執行',
   'rel.gate.edgeRefused': '從 {gate} 出發的某條連線無法照所寫內容執行，因此執行被拒絕，不顯示其機率。',
   'connect.label': '連接',

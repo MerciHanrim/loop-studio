@@ -439,7 +439,12 @@ read after the line's rate unit, as the run reads it (`24 CMD` on a 1-hour step
 weighs 1, and its row says "24 · 1"), and `all` or a percentage on a line into
 or out of a Converter weighs 0, as the engine's own rule gives it (the same
 function in both). A timetable line out of the Gate that refuses the run is
-treated like a flow that refuses it (#895): no chances are shown. Nothing is drawn and no
+treated like a flow that refuses it (#895): no chances are shown. A run refused by
+anything else, a line or a group away from the Gate included (any of the run bars' five
+refusal lists, `isRefused` in `src/ui/runRefusal.ts`), keeps the weights and chances, which
+are exact, and adds one line under them: "The run is refused, so no result is picked this
+step." (#904). A refused line out of the Gate keeps its own words and takes no second line,
+and a connection's chance sentence stays as it is. Nothing is drawn and no
 run state is read or changed. What a static reading cannot fix is said, not
 estimated: a random weight (`1-3`, `2D6`) or a line on a loop of Gates or
 Converters with no Pool between them makes every chance "At run time"; weights

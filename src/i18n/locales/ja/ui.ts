@@ -924,6 +924,7 @@ const ui = {
   'rel.gate.edgeRuntime': 'この確率はモデルの実行中に決まります（{gate} を参照）。',
   'rel.gate.edgeInert': '{gate} の重みの合計が 0 のため、この経路には何も流れません。',
   'rel.gate.refused': 'このゲートから出る線のうち、書かれたとおりに実行できないものがあるため、実行は拒否され、確率は表示されません。',
+  'rel.gate.runRefused': '実行は拒否されているため、このステップでは結果を選びません。',
   'rel.gate.refusedRow': '実行不可',
   'rel.gate.edgeRefused': '{gate} から出る線のうち、書かれたとおりに実行できないものがあるため、実行は拒否され、確率は表示されません。',
   'connect.label': '接続',

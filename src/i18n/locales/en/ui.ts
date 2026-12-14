@@ -898,6 +898,7 @@ const ui = {
   'rel.gate.edgeRuntime': 'Its chance is decided while the model runs (see {gate}).',
   'rel.gate.edgeInert': 'The weights of {gate} add up to 0, so nothing goes this way.',
   'rel.gate.refused': 'A line out of this Gate can’t run as written, so the run is refused and its chances are not shown.',
+  'rel.gate.runRefused': 'The run is refused, so no result is picked this step.',
   'rel.gate.refusedRow': 'Can’t run',
   'rel.gate.edgeRefused': 'A line out of {gate} can’t run as written, so the run is refused and its chances are not shown.',
   // the connection kind (direction B): chosen, never inferred from a port

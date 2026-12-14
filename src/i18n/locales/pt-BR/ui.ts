@@ -905,6 +905,7 @@ const ui = {
   'rel.gate.edgeRuntime': 'A chance dela é decidida enquanto o modelo é executado (veja {gate}).',
   'rel.gate.edgeInert': 'Os pesos de {gate} somam 0, então nada vai por aqui.',
   'rel.gate.refused': 'Uma linha que sai deste Distribuidor não pode ser executada como está escrita, então a execução é recusada e as chances não são mostradas.',
+  'rel.gate.runRefused': 'A execução é recusada; nenhum resultado é escolhido neste passo.',
   'rel.gate.refusedRow': 'Não é possível executar',
   'rel.gate.edgeRefused': 'Uma linha que sai de {gate} não pode ser executada como está escrita, então a execução é recusada e as chances não são mostradas.',
   'connect.label': 'Conectar',

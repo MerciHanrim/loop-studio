@@ -883,6 +883,7 @@ const ui = {
   'rel.gate.edgeRuntime': '확률은 실행 중에 결정됩니다({gate} 참고).',
   'rel.gate.edgeInert': '{gate}의 가중치 합계가 0이라 이 갈래로는 보내지 않습니다.',
   'rel.gate.refused': '이 게이트에서 나가는 연결 중 적힌 대로 실행할 수 없는 연결이 있어 실행이 거부되고, 확률을 표시하지 않습니다.',
+  'rel.gate.runRefused': '실행이 거부되어 이번 단계에서는 결과를 고르지 않습니다.',
   'rel.gate.refusedRow': '실행 불가',
   'rel.gate.edgeRefused': '게이트 {gate}에서 나가는 연결 중 적힌 대로 실행할 수 없는 연결이 있어 실행이 거부되고, 확률을 표시하지 않습니다.',
   // the connection kind (direction B): chosen, never inferred from a port

@@ -905,6 +905,7 @@ const ui = {
   'rel.gate.edgeRuntime': 'Xác suất của nó được quyết định trong lúc mô hình chạy (xem {gate}).',
   'rel.gate.edgeInert': 'Tổng các trọng số của {gate} bằng 0, nên không có gì đi theo đường này.',
   'rel.gate.refused': 'Một đường đi ra từ Bộ chia này không thể chạy như đã viết, nên lần chạy bị từ chối và không hiển thị xác suất.',
+  'rel.gate.runRefused': 'Lần chạy bị từ chối, nên ở bước này không chọn kết quả nào.',
   'rel.gate.refusedRow': 'Không thể chạy',
   'rel.gate.edgeRefused': 'Một đường đi ra từ {gate} không thể chạy như đã viết, nên lần chạy bị từ chối và không hiển thị xác suất.',
   'connect.label': 'Kết nối',
