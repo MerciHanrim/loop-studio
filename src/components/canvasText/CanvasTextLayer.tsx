@@ -107,8 +107,11 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
     let linesLeft = 0
     let partial: { el: SVGGeometryElement; key: string; out: number[]; s: number } | null = null
 
-    // the selected name's side was taken when its wait ended while the lines were
-    // still being read: it is shown there, and chosen again once they are whole
+    // #946 — a place taken when a name's wait ended before the lines were known (the routes not
+    // settled, or the lines still being read) is TENTATIVE: shown there, and chosen again, once, when
+    // the routes have settled and the lines are read whole. The zone names' keys (zone id | text),
+    // and whether the selected name's side is
+    const tentativeZones = new Set<string>()
     let tentative = false
 
     const dragging = () => useGraphStore.getState().nodes.some((n) => n.dragging)
@@ -288,6 +291,9 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
       // lines read so far (`frame` joins them first); the others still wait for theirs
       const linesKnownOf = (key: string) =>
         linesKnownFor({ waitedOut: waitedOut(holds, key, now), settled: settledNow, drag, readWhole: geom.linesRead, noLines: geom.edgeCount === 0 })
+      // #946 — the lines known without any wait having ended: a place taken while this is false (its
+      // wait over) is tentative. During a drag the routes are not waited for, only the read (§CTL4)
+      const wholeKnown = linesKnownFor({ waitedOut: false, settled: settledNow, drag, readWhole: geom.linesRead && linesLeft === 0, noLines: geom.edgeCount === 0 })
       const heldNow: string[] = []
       const seen = new Set<string>()
       // KEYBOARD focus on a zone: on its own chip (a solid ring on the name) or
@@ -307,17 +313,31 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
         const c = chip(key, 'zone', zn.text)
         const nat = sizeOf(c, 'zone', zn.text)
         const w = Math.min(nat.w, Math.max(40, rect.w)), h = nat.h
-        const kept = zoneSlots.get(zn.id + '|' + zn.text) ?? null
-        const p = placeZone(rect, w, h, kept, o, drag)
+        const slotKey = zn.id + '|' + zn.text
+        let kept = zoneSlots.get(slotKey) ?? null
+        // #946 — a tentative place is chosen again, once, against every line: not during a drag (no
+        // zone name moves for a drag, §CTL3), and the same place again keeps the name where it is
+        let rechosenLines = false
+        let p: ReturnType<typeof placeZone>
+        if (kept && tentativeZones.has(slotKey) && wholeKnown && !drag) {
+          tentativeZones.delete(slotKey)
+          const again = placeZone(rect, w, h, null, o, drag)
+          if (again.slot.row === kept.row && again.slot.frac === kept.frac) p = placeZone(rect, w, h, kept, o, drag)
+          else { p = again; kept = again.slot; zoneSlots.set(slotKey, again.slot); rechosenLines = true; log({ kind: 'zone', text: zn.text, reason: 'lines' }) }
+        } else p = placeZone(rect, w, h, kept, o, drag)
         // the name is the zone with its text: a renamed zone is a new name, with a wait of its own
         const holdKey = `zone|${zn.id}|${zn.text}`
         const linesKnown = linesKnownOf(holdKey)
         const provisional = p.slot !== kept && !linesKnown
         if (provisional) heldNow.push(holdKey)
         if (p.slot !== kept && linesKnown) {
-          zoneSlots.set(zn.id + '|' + zn.text, p.slot)
+          zoneSlots.set(slotKey, p.slot)
           if (p.rechosen) log({ kind: 'zone', text: zn.text, reason: p.rechosen })
+          // a new place taken because the wait ended, the lines not yet known (#946)
+          if (wholeKnown) tentativeZones.delete(slotKey)
+          else tentativeZones.add(slotKey)
         }
+        c.toggleAttribute('data-tentative', !provisional && tentativeZones.has(slotKey))
         // the zone's own chip shows nothing only while the layer's name is shown
         frameEl?.classList.toggle(LAYER_NAMED_CLASS, !provisional)
         Object.assign(c.style, { left: `${p.at.x}px`, top: `${p.at.y}px`, width: `${w}px`, maxWidth: `${w}px`, height: `${h}px`, visibility: provisional ? 'hidden' : '' })
@@ -329,7 +349,7 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
         c.dataset.row = String(p.slot.row)
         c.dataset.frac = p.slot.frac.toFixed(3)
         c.toggleAttribute('data-fallback', p.fallback)
-        markRechosen(c, provisional ? '' : p.rechosen)
+        markRechosen(c, provisional ? '' : rechosenLines ? 'lines' : p.rechosen)
         if (!provisional) o.placed.push(p.at)
         seen.add(key)
       }
@@ -348,10 +368,17 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
         const ring: Box = { x: own.x - ringOut, y: own.y - ringOut, w: own.w + 2 * ringOut, h: own.h + 2 * ringOut }
         const holdKey = `node|${id}`
         const linesKnown = linesKnownOf(holdKey)
-        // a side taken when the wait ended with the lines still being read was
-        // chosen against the ones read so far: now that every line is read (and a
-        // new side can be shown at once), it is chosen again, once, against them all
-        if (tentative && nodeSlot?.id === id && linesLeft === 0 && geom.linesRead && (settledNow || drag)) { nodeSlot = null; tentative = false }
+        // a side taken when the wait ended before the lines were known (#946: the routes not settled,
+        // or the lines still being read) was chosen against the lines read so far: now that they are
+        // known (and a new side can be shown at once), it is chosen again, once, against them all. During
+        // a drag the routes are not waited for, only the read (§CTL4). The same side keeps the name where it is
+        let rechosenLines = false
+        if (tentative && nodeSlot?.id === id && wholeKnown) {
+          tentative = false
+          const was = nodeSlot
+          const again = placeNode(id, toScreen(g.body), own, ring, s.w, s.h, null, o, drag)
+          if (!again.hidden && (again.slot.k !== was.k || again.slot.g !== was.g)) { nodeSlot = again.slot; rechosenLines = true; log({ kind: 'node', text: g.name, reason: 'lines' }) }
+        }
         const before = nodeSlot
         const p = placeNode(id, toScreen(g.body), own, ring, s.w, s.h, nodeSlot, o, drag)
         // a new side chosen before the lines are known: not kept, not shown (as for a zone name)
@@ -360,8 +387,8 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
         if ((linesKnown || p.hidden) && !provisional) {
           if (p.rechosen) log({ kind: 'node', text: g.name, reason: p.rechosen })
           nodeSlot = p.slot
-          // a NEW side kept while a read is still going (the 1.5 s wait ended first)
-          if (p.slot !== before) tentative = !p.hidden && linesLeft > 0
+          // a NEW side kept before the lines are known (the 1.5 s wait ended first, #946)
+          if (p.slot !== before) tentative = !p.hidden && !wholeKnown
         }
         const hidden = p.hidden || (provisional ? 'provisional' : '')
         // the measured size is locked, so a chip near the pane's edge never shrinks and wraps
@@ -375,7 +402,8 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
           c.dataset.shifted = `${Math.round(p.at.x - side.x)},${Math.round(p.at.y - side.y)}`
         } else delete c.dataset.shifted
         c.toggleAttribute('data-fallback', p.fallback)
-        markRechosen(c, hidden ? '' : p.rechosen)
+        markRechosen(c, hidden ? '' : rechosenLines ? 'lines' : p.rechosen)
+        c.toggleAttribute('data-tentative', !hidden && tentative)
         if (!hidden) o.placed.push(p.at)
         seen.add(key)
       } else if (selected.length !== 1) { nodeSlot = null; tentative = false }
