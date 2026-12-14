@@ -9,8 +9,10 @@ import { StorageGate } from './components/StorageGate'
 import { ResetUnfinishedScreen, STORAGE_WAIT_SHOW_MS, StorageWaitOverlay, StorageWaitScreen } from './components/StorageWait'
 import { initI18n } from './i18n'
 import { classifyFragment } from './model/share'
+import type { StoredRecordRead } from './model/serialize'
+import { takeDidNotOpenNote } from './storage/didNotOpenNote'
 import { ResetUnfinishedError, sessionLock } from './storage/sessionLock'
-import { storageSession, type StorageMode } from './storage/storagePort'
+import { storagePort, storageSession, WORK_KEY, type StorageMode } from './storage/storagePort'
 import { applyTheme } from './theme/theme'
 
 // Issue #297 — the boot module: the gate in front of everything stored.
@@ -61,7 +63,24 @@ if (__PWA_ENABLED__) {
  */
 async function recoverIfUnreadable(): Promise<void> {
   if (storageSession.mode() !== 'personal') return
-  const { acceptOverLimitRecord, readStoredRecord } = await import('./model/serialize')
+  const { acceptOverLimitRecord, readStoredRecord: readRecord } = await import('./model/serialize')
+  // #898 (Lumi, 2026-12-14: D3) — this tab's last start stopped on a render error before the app was drawn. A saved
+  // diagram that reads is then not drawn again by itself: the recovery screen shows it as one that did not open,
+  // for as long as the record is the same text. Another tab's save changes that, like any change on this screen.
+  const didNotOpen = takeDidNotOpenNote()
+  const textNow = (): string | null => {
+    try {
+      return storagePort.getItem(WORK_KEY)
+    } catch {
+      return null
+    }
+  }
+  const errorText = didNotOpen && readRecord().kind === 'ok' ? textNow() : null
+  const readStoredRecord = (): StoredRecordRead => {
+    const r = readRecord()
+    if (errorText === null || r.kind !== 'ok' || textNow() !== errorText) return r
+    return { kind: 'unreadable', text: errorText, reason: 'did-not-open', newer: false }
+  }
   const first = readStoredRecord()
   if (first.kind === 'ok' || first.kind === 'none') return
   storageSession.holdWork()

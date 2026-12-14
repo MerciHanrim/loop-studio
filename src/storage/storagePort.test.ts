@@ -8,6 +8,7 @@ import {
   StorageGateError,
   TAB_STORAGE_KEYS,
   UNSAVED_NOTE_KEY,
+  DID_NOT_OPEN_KEY,
   storagePort,
   storageSession,
   tabPort,
@@ -284,10 +285,12 @@ describe('tabPort — this tab’s notes, in sessionStorage', () => {
     storageSession.__resetForTests()
   })
 
-  it('registers one key, apart from the stored keys', () => {
-    expect(TAB_STORAGE_KEYS).toEqual({ 'loop-studio:unsaved-at-unload': 'note' })
+  it('registers two keys, apart from the stored keys', () => {
+    expect(TAB_STORAGE_KEYS).toEqual({ 'loop-studio:unsaved-at-unload': 'note', 'loop-studio:did-not-open': 'note' })
     expect(UNSAVED_NOTE_KEY).toBe('loop-studio:unsaved-at-unload')
+    expect(DID_NOT_OPEN_KEY).toBe('loop-studio:did-not-open')
     expect(Object.keys(STORAGE_KEYS)).not.toContain(UNSAVED_NOTE_KEY)
+    expect(Object.keys(STORAGE_KEYS)).not.toContain(DID_NOT_OPEN_KEY)
   })
 
   it('is shut before the gate: every call throws and touches no storage', () => {
