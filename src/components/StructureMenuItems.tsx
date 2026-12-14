@@ -7,6 +7,7 @@ import { useT } from '../i18n'
 import { downloadText } from '../ui/download'
 import type { ToolbarDialog } from './toolbar/dialogTypes'
 import { DescribedRow } from './toolbar/DescribedMenu'
+import { showWhatIsAdded } from './filterSet'
 
 // docs/module-system.md §MS6 (2026-10) — the reuse of a saved structure, in the
 // File menu: "Save selected structure…" writes the selected nodes and their
@@ -46,7 +47,9 @@ export function StructureMenuItems({
    *  naming the version the insert lifts the document to, and changes
    *  nothing. */
   const runInsert = (doc: GraphDocLike, confirmedPromotion: boolean) => {
-    const r = insertModule(doc, { at: centre(), confirmedPromotion })
+    // #892 — what the insert actually added is shown, whatever the Filter hid;
+    // a refused or failed insert adds nothing and leaves the Filter as it was
+    const r = showWhatIsAdded(() => insertModule(doc, { at: centre(), confirmedPromotion }))
     if (r.ok) {
       onLeave()
       return
