@@ -489,7 +489,9 @@ describe('the CI workflow: the raw network logs are not uploaded', () => {
   }
 
   it('the shard job sets the folder once, and the extract step reads that folder and writes beside it', () => {
-    expect(workflow.split(`E2E_NET_LOG_DIR: ${RAW}\n`).length - 1).toBe(1)
+    // by hand only (Lumi, 2026-12-15): the folder is named only when the run's `e2e_diagnostics` box is on
+    expect(workflow.split(`E2E_NET_LOG_DIR: \${{ inputs.e2e_diagnostics && format('{0}/e2e-net-log', runner.temp) || '' }}\n`).length - 1).toBe(1)
+    expect(workflow.split('E2E_NET_LOG_DIR:').length - 1).toBe(1)
     const extractSteps = steps.filter((s) => s.includes('scripts/e2e-net-log-extract.mjs'))
     expect(extractSteps).toHaveLength(1)
     expect(extractSteps[0]).toContain(`run: node scripts/e2e-net-log-extract.mjs "${RAW}" "${EXTRACT}"`)
@@ -528,5 +530,29 @@ describe('the CI workflow: the raw network logs are not uploaded', () => {
     // outside this diagnostic's own steps and the shard job's variable, nothing in the workflow names the raw folder
     const naming = steps.filter((s) => s.includes('e2e-net-log'))
     expect(naming.every((s) => s.includes('scripts/e2e-shards.mjs run') || s.includes('scripts/e2e-net-log-extract.mjs'))).toBe(true)
+  })
+
+  it('#789 diagnostics run only when a run by hand asks for them (Lumi, 2026-12-15)', () => {
+    // the input: a boolean, off by default
+    expect(workflow).toMatch(/\n {2}workflow_dispatch:\n {4}inputs:\n(?: {6}#[^\n]*\n)* {6}e2e_diagnostics:\n {8}description: [^\n]+\n {8}type: boolean\n {8}default: false\n/)
+    // both variables are empty unless it is on (playwright.config.ts reads an empty value as unset)
+    const shardRun = steps.filter((s) => s.includes('scripts/e2e-shards.mjs run'))
+    expect(shardRun).toHaveLength(1)
+    expect(shardRun[0]).toContain(
+      "E2E_DEV_SERVER_RECORD: ${{ inputs.e2e_diagnostics && format('{0}/e2e-dev-server-record.jsonl', runner.temp) || '' }}",
+    )
+    expect(workflow.split('E2E_DEV_SERVER_RECORD:').length - 1).toBe(1)
+    // the extract and the two diagnostic uploads run only when it is on; the timing report is uploaded always
+    const extract = steps.find((s) => s.includes('scripts/e2e-net-log-extract.mjs'))
+    expect(extract).toContain('if: ${{ !cancelled() && inputs.e2e_diagnostics }}')
+    for (const name of ['e2e-dev-server-record-shard-', 'e2e-net-connects-shard-']) {
+      const upload = uploads.filter((s) => s.includes(`name: ${name}`))
+      expect(upload).toHaveLength(1)
+      expect(upload[0]).toContain('if: ${{ always() && inputs.e2e_diagnostics }}')
+    }
+    const report = uploads.filter((s) => s.includes('name: e2e-report-shard-'))
+    expect(report).toHaveLength(1)
+    expect(report[0]).toContain('if: always()')
+    expect(report[0]).not.toContain('e2e_diagnostics')
   })
 })
