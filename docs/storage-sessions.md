@@ -153,7 +153,7 @@ A tab remembers two texts (`src/model/serialize.ts`): the record as it last read
 
 Right before every save (`saveToStorage`) the tab reads the record again:
 
-- **It is what the tab last read or wrote.** The text is written, unless the record already holds exactly that text: a selection, a measurement and the flush on the way out all end in a save call without a change of the document, and now write nothing.
+- **It is what the tab last read or wrote.** The text is written, unless the record already holds exactly that text: a selection, a measurement and the flush on the way out all end in a save call without a change of the document, and now write nothing. Since #974 a size measurement or a selection (of nodes or of lines) does not start a save at all; a batch that also carries a real change is saved as before. So opening the app, which measures every node, writes nothing: a record an older build wrote (or one written by hand) stays as it is until the first change, and a first visit writes no record until the first change (a reload or another tab shows the same starting diagram). The writes a start-up does on purpose are their own calls (#891 `saveAcceptedOverLimitRecord`, #297 `persistNow`).
 - **It is something else, and this build cannot read it.** Held, as above (#420).
 - **It is something else, or it is gone**: another tab saved, deleted or reset since. If the tab's text is still the text it remembers as its own, the tab has nothing of its own to save: nothing is written and nothing is said. Otherwise the save is refused, as `changed`, or as `removed` when the record is gone. The record stays byte for byte what the other tab left, and the tab keeps its document on screen.
 
