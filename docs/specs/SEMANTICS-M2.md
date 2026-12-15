@@ -1,5 +1,7 @@
 # Model language — Parameter-driven inputs, revision 2
 
+> Korean translation: [`SEMANTICS-M2_KO.md`](SEMANTICS-M2_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-model/2
 Status:  Frozen
