@@ -247,7 +247,7 @@ test.describe('label timing — preset radiogroup (docs/label-timing-authoring.m
     await selectEdge(page, 'm_afterpull')
     await page.evaluate(() => (window as unknown as Bridge).__loop.ui.getState().setCanvasLocked(true))
     await expect(radios(page)).toHaveCount(0)
-    await expect(page.locator('.inspector')).toContainText(/source fire|소스 실행/)
+    await expect(page.locator('.inspector')).toContainText(/source fire|출발 노드 실행/)
   })
 
   test('locked canvas + unsupported value: the long message renders exactly ONCE, not duplicated', async ({ page }) => {

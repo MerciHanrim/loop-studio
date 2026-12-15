@@ -131,10 +131,10 @@ test.describe('i18n — Slice 1 (Toolbar + Play bar)', () => {
         const g = (window as unknown as Bridge).__loop.graph.getState()
         return g.nodes[g.nodes.length - 1]?.data?.label
       })
-    expect(await lastLabel()).toBe('공급원') // node.default.source (ko), resolved at placement
+    expect(await lastLabel()).toBe('소스') // node.default.source (ko), resolved at placement; #938: the tool row's word
     // switching the UI language afterwards never renames a placed node
     await pickLocale(page, 'en')
-    expect(await lastLabel()).toBe('공급원')
+    expect(await lastLabel()).toBe('소스')
   })
 
   test('auto-names number per language and reuse a freed number (§L3.4a)', async ({ page }) => {
@@ -148,10 +148,10 @@ test.describe('i18n — Slice 1 (Toolbar + Play bar)', () => {
     for (let i = 0; i < 3; i++) await page.locator('.toolbar__palette .chip--pool').click()
     expect(await labels()).toEqual(['Pool', 'Pool 2', 'Pool 3'])
 
-    // switch to KO and add two → 저장소, 저장소 2 — independent of the EN Pools
+    // switch to KO and add two → 풀, 풀 2 — independent of the EN Pools
     await pickLocale(page, 'ko')
     for (let i = 0; i < 2; i++) await page.locator('.toolbar__palette .chip--pool').click()
-    expect(await labels()).toEqual(['Pool', 'Pool 2', 'Pool 3', '저장소', '저장소 2'])
+    expect(await labels()).toEqual(['Pool', 'Pool 2', 'Pool 3', '풀', '풀 2'])
 
     // delete "Pool 2", then add one more EN pool → the freed number is reused
     await pickLocale(page, 'en')
@@ -164,7 +164,7 @@ test.describe('i18n — Slice 1 (Toolbar + Play bar)', () => {
     expect(await labels()).toContain('Pool 2')
 
     // a language switch renamed nothing that already existed
-    expect(await labels()).toEqual(expect.arrayContaining(['Pool', 'Pool 3', '저장소', '저장소 2', 'Pool 2']))
+    expect(await labels()).toEqual(expect.arrayContaining(['Pool', 'Pool 3', '풀', '풀 2', 'Pool 2']))
     void g
   })
 

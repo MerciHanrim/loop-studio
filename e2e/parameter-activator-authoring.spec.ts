@@ -180,7 +180,7 @@ test.describe('parameter activator authoring (docs/parameter-activator.md §PA7)
   })
 
   for (const [code, expected] of [
-    ['ko', `소스가 >= 2인 동안 대상이 켜집니다 (= ${iso('Hard pity')} − 1, 현재 값 3)`],
+    ['ko', `출발 노드가 >= 2인 동안 대상이 켜집니다 (= ${iso('Hard pity')} − 1, 현재 값 3)`], // #938: a connection's start is 출발 노드
     ['ja', `ソースが >= 2 の間、ターゲットが有効になります（= ${iso('Hard pity')} − 1、現在の値 3）`],
     ['zh-Hans', `当源 >= 2 时，目标处于启用状态（= ${iso('Hard pity')} − 1，当前为 3）`],
     ['zh-Hant', `當來源 >= 2 時，目標處於啟用狀態（= ${iso('Hard pity')} − 1，目前為 3）`],

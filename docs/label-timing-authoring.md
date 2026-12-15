@@ -144,7 +144,7 @@ free combination of `timing` and `when`.
 | preset | writes | EN | KO | JA |
 |---|---|---|---|---|
 | **A — Always** (default) | *(no `timing`, no `when`)* | "Always — at the start of every step" | "항상 · 단계 시작 시" | "常に · ステップ開始時" |
-| **B — On source fire** | `timing: "afterPull", when: "source-fired"` | "When the source fires — after this step's results" | "소스 실행 시 · 단계 처리 후" | "ソース実行時 · ステップ処理後" |
+| **B — On source fire** | `timing: "afterPull", when: "source-fired"` | "When the source fires — after this step's results" | "출발 노드 실행 시 · 단계 처리 후" (#938; "소스 실행 시 · 단계 처리 후" before) | "ソース実行時 · ステップ処理後" |
 
 Field label (above the two options): EN "When it applies" / KO "적용 시점" /
 JA "適用タイミング" — never "Timing" alone, to avoid echoing the internal
@@ -442,7 +442,7 @@ ineligible.
    "describe the effect" hint:
 
    > EN: "'On source fire' can only use a fixed number (e.g. +1, =0) — not S."
-   > KO: "'소스 실행 시'는 고정된 숫자만 쓸 수 있어요(예: +1, =0) — S는 안 돼요."
+   > KO: "'출발 노드 실행 시'는 고정된 숫자만 쓸 수 있어요(예: +1, =0) — S는 안 돼요."
 
 Both paths end at the *same stored state* (`afterPull` + `when` +
 an `S`-form `expr`, i.e. `classified === 'afterPull'` while `eligible` is
