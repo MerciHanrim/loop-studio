@@ -1,5 +1,7 @@
 # Execution semantics
 
+> Korean translation: [`SEMANTICS_KO.md`](SEMANTICS_KO.md). This English document is authoritative.
+
 How Loop Studio runs a diagram. The reference point is Machinations' observable
 behaviour; where this document and Machinations disagree, that is a bug to fix
 here.
