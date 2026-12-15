@@ -168,4 +168,48 @@ test.describe('canvas text layer — a place taken before the lines were known i
     await expect(chip).not.toHaveAttribute('data-tentative', /.*/)
     expect(await chip.getAttribute('data-side')).toBe(side)
   })
+
+  // #961 — with no free side the name stands at the fallback side (0 at 8 px), which covers a node, the
+  // ring or a label, so each later draw rejects it and builds the same side again as a new object. That
+  // was taken for a new side: held back while the routes were not settled, a new 1.5 s wait each time, and
+  // the name never shown. The same side (direction and distance) is the kept side. (The test above is the
+  // control: a side that really differs is still chosen again.)
+  test('the selected name with no free side: shown at the fallback once its wait ends, and stays shown while the routes are held', async ({ page }) => {
+    await openHeld(page)
+    await page.locator('.wb-status').getByRole('button', { name: 'Fit the whole diagram', exact: true }).click()
+    const chip = page.locator('.canvas-text__chip[data-kind="node"]')
+    await page.evaluate(() => {
+      const g = (window as unknown as W).__loop.graph.getState()
+      g.setSelection('cmp1_hit_rate_free', null)
+      g.onNodesChange([{ id: 'cmp1_hit_rate_free', type: 'select', selected: true }])
+    })
+    await expect(chip).toHaveAttribute('data-hidden', 'provisional')
+    // every time the name goes from shown to hidden from here on. Each draw writes `data-hidden` again, so
+    // a write is not a change; and two draws in one frame are reported together, so each write's state is
+    // read from the records (the next one's old value, the attribute itself after the last)
+    await chip.evaluate((c) => {
+      const w = window as unknown as { __nodeChipHides?: number }
+      w.__nodeChipHides = 0
+      new MutationObserver((records) => {
+        records.forEach((r, i) => {
+          const after = i + 1 < records.length ? records[i + 1].oldValue : c.getAttribute('data-hidden')
+          if (r.oldValue === null && after !== null) w.__nodeChipHides!++
+        })
+      }).observe(c, { attributes: true, attributeFilter: ['data-hidden'], attributeOldValue: true })
+    })
+    await expect(chip).not.toHaveAttribute('data-hidden', /.+/)
+    expect(await chip.getAttribute('data-side')).toBe('0@8')
+    await expect(chip).toHaveAttribute('data-fallback', '')
+    expect(await paths(page), 'no line drawn while the routes are held').toBe(0)
+    // the path this is about is taken: the kept fallback side is rejected and built again
+    await expect(chip).toHaveAttribute('data-rechosen', '1')
+    // still shown 3 s on (two more waits' worth), never hidden again
+    await page.waitForTimeout(3000)
+    await expect(chip).not.toHaveAttribute('data-hidden', /.+/)
+    expect(await page.evaluate(() => (window as unknown as { __nodeChipHides: number }).__nodeChipHides), 'hidden again after it was shown').toBe(0)
+
+    await release(page)
+    await expect(chip).not.toHaveAttribute('data-hidden', /.+/)
+    await expect(chip).not.toHaveAttribute('data-tentative', /.*/)
+  })
 })

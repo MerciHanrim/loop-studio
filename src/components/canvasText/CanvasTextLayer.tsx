@@ -71,6 +71,11 @@ const logRead = (r: ReadRecord) => {
 const markRechosen = (c: HTMLElement, reason: string) => {
   if (reason) { c.dataset.rechosen = '1'; c.dataset.reason = reason } else { delete c.dataset.rechosen; delete c.dataset.reason }
 }
+/** #961 — the same side of the same node's name: its direction `k` and distance `g`. `placeNode` builds a
+ *  new object for a side it chooses again (with no free side, the fallback, at every draw), and that is
+ *  not a new side: compared as objects it was held back, with a new wait each time, for as long as the
+ *  routes were not settled */
+const sameNodeSide = (a: NodeSlot | null, b: NodeSlot | null) => a === b || (!!a && !!b && a.id === b.id && a.k === b.k && a.g === b.g)
 
 export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
   const store = useStoreApi()
@@ -382,13 +387,13 @@ export function CanvasTextLayer({ zones }: { zones: LayerZone[] }) {
         const before = nodeSlot
         const p = placeNode(id, toScreen(g.body), own, ring, s.w, s.h, nodeSlot, o, drag)
         // a new side chosen before the lines are known: not kept, not shown (as for a zone name)
-        const provisional = !p.hidden && p.slot !== nodeSlot && !linesKnown
+        const provisional = !p.hidden && !sameNodeSide(p.slot, nodeSlot) && !linesKnown
         if (provisional) heldNow.push(holdKey)
         if ((linesKnown || p.hidden) && !provisional) {
           if (p.rechosen) log({ kind: 'node', text: g.name, reason: p.rechosen })
           nodeSlot = p.slot
           // a NEW side kept before the lines are known (the 1.5 s wait ended first, #946)
-          if (p.slot !== before) tentative = !p.hidden && !wholeKnown
+          if (!sameNodeSide(p.slot, before)) tentative = !p.hidden && !wholeKnown
         }
         const hidden = p.hidden || (provisional ? 'provisional' : '')
         // the measured size is locked, so a chip near the pane's edge never shrinks and wraps
