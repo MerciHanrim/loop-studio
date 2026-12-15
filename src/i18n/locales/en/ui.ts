@@ -272,6 +272,10 @@ const ui = {
   'crash.copyDetails': 'Copy the details',
   'crash.detailsCopied': 'Copied.',
   'crash.detailsNotCopied': 'They could not be copied. Select the text above and copy it.',
+  // #898 step 2 - a panel stopped on an error: the line in its place, and the notice at the top of the page
+  'panelError.line': 'This part stopped because of an error.',
+  'panelError.notice': 'Part of the page stopped because of an error, so nothing more is saved in this browser from this page, including the changes you make from now on. The diagram saved here stays as it was at its last successful save. To keep your changes, save a copy of the document, then reload.',
+  'panelError.notice.temporary': 'Part of the page stopped because of an error. A temporary session keeps nothing in this browser, so a reload starts with an empty diagram. Save a copy of the document first if you need it.',
   'recovery.overLimit.title': 'The saved diagram holds more imported tables than can be opened',
   'recovery.overLimit.body': 'The diagram saved in this browser holds {total} imported tables, and this version opens at most {max} in one diagram. Nothing has been changed, and nothing will be saved until you choose what to do with it.',
   'recovery.overLimit.tables': 'Tables that would be left out: {count}',

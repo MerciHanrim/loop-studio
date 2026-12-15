@@ -9,6 +9,8 @@ import { MobileInspectorSheet } from './components/mobile/MobileInspectorSheet'
 import { MobileSelectionPanel } from './components/mobile/MobileSelectionPanel'
 import { MobileRunBar } from './components/mobile/MobileRunBar'
 import { MonteCarloDialog } from './components/MonteCarloDialog'
+import { PanelBoundary } from './components/PanelBoundary'
+import { PanelErrorNotice } from './components/PanelErrorNotice'
 import { PlaybackAnnouncer } from './components/PlaybackAnnouncer'
 import { ProtectedLinkDialog } from './components/ProtectedLinkDialog'
 import { PwaUpdateBar } from './components/PwaUpdateBar'
@@ -16,9 +18,10 @@ import { ReviewOverlay } from './components/ReviewOverlay'
 import { ShareLoader } from './components/ShareLoader'
 import { Shortcuts } from './components/Shortcuts'
 import { StorageWaitOverlay } from './components/StorageWait'
-import { TimelineChart } from './components/TimelineChart'
+import { AnalysisStopped, TimelineChart } from './components/TimelineChart'
 import { Toolbar } from './components/Toolbar'
-import { LeftPanel } from './components/workbench/LeftPanel'
+import { LeftPanel, LeftPanelStopped } from './components/workbench/LeftPanel'
+import { CrashProbe } from './dev/crashProbe'
 import { NoticeRail, TOP_STACK_ID } from './ui/noticeRail'
 import { topStackRef, topStackSlotRef } from './ui/topStack'
 import { StatusBar } from './components/workbench/StatusBar'
@@ -51,6 +54,7 @@ export default function App() {
             <LocaleLoadNotice />
             <AutosaveNotice />
             <EarlierUnsavedNotice />
+            <PanelErrorNotice />
           </div>
           <PwaUpdateBar />
           <div className="top-stack__slot" ref={topStackSlotRef} />
@@ -66,10 +70,18 @@ export default function App() {
             on the right, the status bar under everything (desktop; the phone
             keeps its own layout — LeftPanel and StatusBar render nothing there) */}
         <div className="app__body">
-          <LeftPanel />
+          {/* #898 step 2 — a panel that stops on an error is replaced by a line in its place
+              (PanelBoundary); the canvas has no boundary of its own: its errors go to the root */}
+          <PanelBoundary place="left" frame={(line) => <LeftPanelStopped>{line}</LeftPanelStopped>}>
+            <LeftPanel />
+            {import.meta.env.DEV ? <CrashProbe at="left" /> : null}
+          </PanelBoundary>
           <div className="canvas-col">
             <Canvas />
-            <TimelineChart />
+            <PanelBoundary place="chart" frame={(line) => <AnalysisStopped>{line}</AnalysisStopped>}>
+              <TimelineChart />
+              {import.meta.env.DEV ? <CrashProbe at="chart" /> : null}
+            </PanelBoundary>
           </div>
           <DesktopInspector />
         </div>

@@ -3,6 +3,8 @@ import { selectSelectedNodeCount, useGraphStore } from '../store/graphStore'
 import { useUiStore } from '../store/uiStore'
 import { useIsMobile } from '../ui/media'
 import { Inspector } from './Inspector'
+import { PanelBoundary } from './PanelBoundary'
+import { CrashProbe } from '../dev/crashProbe'
 import { onOverlayKey, PANEL_ID, useWorkbenchPanels } from './workbench/panelLayout'
 
 // The desktop right column: the selection's properties (the Inspector), in one
@@ -57,8 +59,12 @@ export function DesktopInspector() {
         </p>
       )}
       {/* under the lock the Inspector wraps its editing parts in
-          `<fieldset disabled>` itself, leaving the Relations layer usable */}
-      <Inspector editLocked={locked} />
+          `<fieldset disabled>` itself, leaving the Relations layer usable.
+          #898 step 2 — an error in it leaves a line in its place (PanelBoundary) */}
+      <PanelBoundary place="inspector">
+        <Inspector editLocked={locked} />
+        {import.meta.env.DEV ? <CrashProbe at="inspector" /> : null}
+      </PanelBoundary>
     </div>
   )
 }

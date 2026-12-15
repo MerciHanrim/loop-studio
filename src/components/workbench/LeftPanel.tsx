@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { NodeData, NodeKind } from '../../model/types'
 import { useReactFlow, useStore } from '@xyflow/react'
 import { useFrameStore, type Frame } from '../../store/frameStore'
@@ -63,6 +63,26 @@ function RowValue({ id, data }: { id: string; data: NodeData }) {
         {text}
       </span>
     </>
+  )
+}
+
+/** #898 step 2 — the left panel's place while it is stopped on an error (`PanelBoundary`): the same column, open or
+ *  folded as the panel was, with the error's line in it */
+export function LeftPanelStopped({ children }: { children: ReactNode }) {
+  const t = useT()
+  const isMobile = useIsMobile()
+  const { leftOpen, overlay, close } = useWorkbenchPanels()
+  if (isMobile) return null
+  return (
+    <aside
+      id={PANEL_ID.left}
+      className={`wb-left${overlay ? ' is-overlay' : ''}`}
+      aria-label={t('workbench.left.label')}
+      hidden={!leftOpen}
+      onKeyDown={overlay ? (e) => onOverlayKey(e, 'left', close) : undefined}
+    >
+      {children}
+    </aside>
   )
 }
 

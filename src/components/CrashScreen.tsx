@@ -1,9 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useT } from '../i18n'
-import { useGraphStore } from '../store/graphStore'
-import { recommendedRunConfigForExport } from '../store/mcStore'
 import { storageSession } from '../storage/storagePort'
-import { downloadText } from '../ui/download'
+import { saveDocumentCopy } from '../ui/saveDocumentCopy'
 
 // #898 (Lumi, 2026-12-14: D3, D4) — what the root error boundary shows in place of the emptied page. By then the
 // page has stopped saving (`protectAfterRenderError`), so the diagram saved in this browser is the last one
@@ -32,14 +30,7 @@ export function CrashScreen({ error, componentStack }: { error: Error; component
     headingRef.current?.focus({ focusVisible: false })
   }, [])
 
-  const saveCopy = () => {
-    try {
-      downloadText(useGraphStore.getState().exportJSON(recommendedRunConfigForExport()), 'loop-studio-graph.json')
-      setCopyFailed(false)
-    } catch {
-      setCopyFailed(true)
-    }
-  }
+  const saveCopy = () => setCopyFailed(!saveDocumentCopy())
 
   const copyDetails = () => {
     const done = (ok: boolean) => setDetailsCopy(ok ? 'copied' : 'failed')
