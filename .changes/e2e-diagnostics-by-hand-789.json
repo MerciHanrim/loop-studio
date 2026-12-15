@@ -1,0 +1,1 @@
+{"type":"internal","reason":"CI only (#789): the e2e dev server record and Chromium's network log, with its extract and their uploads, now run only in a run by hand with the new e2e_diagnostics box on; pull requests and main run without them. The dual loopback, the console-error check with its Vite info lines and the timing report upload stay."}
