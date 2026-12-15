@@ -1,5 +1,7 @@
 # Expression grammar & evaluation
 
+> Korean translation: [`SEMANTICS-X_KO.md`](SEMANTICS-X_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-expr/1
 Status:  Frozen
