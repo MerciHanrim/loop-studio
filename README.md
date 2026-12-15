@@ -140,6 +140,7 @@ separate from the UI. Deployed on Cloudflare Pages; CI on GitHub Actions.
 
 Behaviour is frozen in versioned spec documents; a behavioural change means a
 new spec id, never an edit to a frozen one.
+Reviewed Korean translations of the engine specs sit beside the original as `*_KO.md` (for example [`SEMANTICS_KO.md`](docs/specs/SEMANTICS_KO.md)); the English original is authoritative.
 
 - **Engine & simulation** — [`SEMANTICS.md`](docs/specs/SEMANTICS.md), [`SEMANTICS-B1.md`](docs/specs/SEMANTICS-B1.md) (seeded RNG), [`SEMANTICS-B2.md`](docs/specs/SEMANTICS-B2.md) (Monte Carlo), [`SEMANTICS-E.md`](docs/specs/SEMANTICS-E.md) (a step's moves are exact and recorded; what is moved and what is shown)
 - **State connections** — [`SEMANTICS-S4.md`](docs/specs/SEMANTICS-S4.md) (`trigger` / `activator` / `label`; the latest of a sequential S1→S4 series, each frozen on its own)
