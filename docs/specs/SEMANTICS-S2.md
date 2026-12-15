@@ -1,5 +1,7 @@
 # Execution semantics — State connections, revision 2
 
+> Korean translation: [`SEMANTICS-S2_KO.md`](SEMANTICS-S2_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-state/2
 Status:  Frozen
