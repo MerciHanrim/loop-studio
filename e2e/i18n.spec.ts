@@ -878,3 +878,108 @@ test.describe('i18n — the language menu on mobile (in the More sheet)', () => 
     expect(box.docScroll).toBeLessThanOrEqual(1)
   })
 })
+
+// #967 (Lumi, 2026-12-15: F2, then F1 for the language list) — on an Android tablet View ▸ Language closed the moment
+// it opened: focus went into the search field, the on-screen keyboard came up, the window resized and every menu
+// closed on the resize. Opened by touch, focus now goes to the list, and the keyboard comes up only when the person
+// taps the search field; a resize that keeps the width while focus is in that field (the keyboard) closes neither the
+// list nor the View menu that holds it. Touch emulated, not a device; the keyboard is stood in for by a shorter window.
+test.describe('#967 — the language list opened by touch', () => {
+  test.use({ hasTouch: true })
+
+  const focusIn = (page: Page) =>
+    page.evaluate(() => {
+      const a = document.activeElement
+      return a?.classList.contains('lang-menu__search') ? 'search' : a?.classList.contains('lang-menu__list') ? 'list' : 'other'
+    })
+  const viewBtn = (page: Page) => page.locator('.toolbar__actions .wb-viewmenu > .wb-mb')
+  const row = (page: Page) => page.locator('.wb-viewmenu__pop .lang-switch')
+  const list = (page: Page) => page.locator('.lang-menu__pop')
+  const viewPop = (page: Page) => page.locator('.wb-viewmenu__pop')
+
+  async function desktop(page: Page) {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openApp(page)
+    await viewBtn(page).tap()
+    await expect(row(page)).toBeVisible()
+  }
+
+  test('a tap opens the list with focus on it, not on the search field; it stays open and a tapped language applies', async ({ page }) => {
+    await desktop(page)
+    await row(page).tap()
+    await expect(list(page)).toBeVisible()
+    await expect.poll(() => focusIn(page)).toBe('list')
+    await page.waitForTimeout(500)
+    await expect(list(page)).toBeVisible()
+    await page.locator('.lang-menu__item[data-locale="de"]').tap()
+    await expect.poll(() => htmlLang(page)).toBe('de')
+    await expect(list(page)).toHaveCount(0)
+  })
+
+  test('the search field tapped, a shorter window (the keyboard) keeps the list and View open; a width change closes them', async ({ page }) => {
+    await desktop(page)
+    await row(page).tap()
+    await expect(list(page)).toBeVisible()
+    await page.locator('.lang-menu__search').tap()
+    await expect.poll(() => focusIn(page)).toBe('search')
+
+    await page.setViewportSize({ width: 1280, height: 460 })
+    await page.waitForTimeout(500)
+    await expect(list(page)).toBeVisible()
+    await expect(viewPop(page)).toBeVisible()
+    expect(await focusIn(page)).toBe('search')
+    const box = await list(page).boundingBox()
+    expect(box!.y + box!.height, 'the list inside the shorter window').toBeLessThanOrEqual(460)
+    await page.keyboard.type('deu')
+    await expect(page.locator('.lang-menu__item')).toHaveCount(1)
+
+    // the keyboard goes: still open
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.waitForTimeout(500)
+    await expect(list(page)).toBeVisible()
+
+    // a width change (a rotation, a window resized) closes them, as before
+    await page.setViewportSize({ width: 1100, height: 800 })
+    await expect(list(page)).toHaveCount(0)
+    await expect(viewPop(page)).toHaveCount(0)
+  })
+
+  test('controls: a mouse or keyboard open focuses the search field as before; a shorter window with focus on the list still closes it', async ({ page }) => {
+    await desktop(page)
+    await row(page).click()
+    await expect(list(page)).toBeVisible()
+    await expect.poll(() => focusIn(page)).toBe('search')
+    await page.keyboard.press('Escape')
+    await expect(list(page)).toHaveCount(0)
+
+    await row(page).focus()
+    await page.keyboard.press('Enter')
+    await expect(list(page)).toBeVisible()
+    await expect.poll(() => focusIn(page)).toBe('search')
+    await page.keyboard.press('Escape')
+    await expect(list(page)).toHaveCount(0)
+
+    // opened by touch, focus on the list (no text field): a height change closes as before
+    await row(page).tap()
+    await expect.poll(() => focusIn(page)).toBe('list')
+    await page.setViewportSize({ width: 1280, height: 460 })
+    await expect(list(page)).toHaveCount(0)
+    await expect(viewPop(page)).toHaveCount(0)
+  })
+
+  test('the phone: More ▸ language by touch focuses the list; the search field tapped, a shorter window keeps it open', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openApp(page)
+    await page.locator('.mob-more').tap()
+    await expect(page.locator('.sheet')).toBeVisible()
+    await page.locator('.sheet .lang-switch').first().tap()
+    await expect(list(page)).toBeVisible()
+    await expect.poll(() => focusIn(page)).toBe('list')
+    await page.locator('.lang-menu__search').tap()
+    await expect.poll(() => focusIn(page)).toBe('search')
+    await page.setViewportSize({ width: 390, height: 520 })
+    await page.waitForTimeout(500)
+    await expect(list(page)).toBeVisible()
+    await expect(page.locator('.sheet')).toBeVisible()
+  })
+})

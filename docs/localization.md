@@ -2883,6 +2883,19 @@ dev. It is the same control either way — `en-XA` is searchable but never
 counts. The threshold has not moved and nothing about the predicate changed
 to ship it; the count simply reached 6.
 
+**L5.4a — where focus goes when the list opens (#967, 2026-12-15).** Opened by a
+mouse or the keyboard, focus goes into the search box, so typing filters at
+once. Opened by a touch or a pen, focus goes to the list instead: on an Android
+tablet the search box's focus brought up the on-screen keyboard, the window
+resized, and every menu closed on that resize, so no language could be chosen.
+The keyboard now comes up only when the person taps the search box. While focus
+is in that box, a resize that keeps the window's width (the keyboard coming up
+or going) closes neither the list nor the View menu that holds it
+(`useOutsideDismiss`'s `keepOnTypingResize`); a width change, or a resize with
+focus elsewhere, closes them as before. Checked with touch emulated and a
+shorter window standing in for the keyboard; whether the tablet's keyboard
+resizes the window was not checked on the device.
+
 **L5.5 — the search folds diacritics, and only Latin ones.** With the box now
 shipped (§L5.4), the first language behind it is one most keyboards cannot
 type: `Français` needs a `ç`. `foldForSearch()` therefore normalises both
