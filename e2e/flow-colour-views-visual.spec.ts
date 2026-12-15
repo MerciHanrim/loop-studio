@@ -90,6 +90,11 @@ for (const t of TEMPLATES) for (const scheme of ['light', 'dark'] as const) {
     // Fit (useFitAll — the outside names counted; React Flow's raw fitView,
     // used here before 2026-10-23, knew only the node boxes)
     await page.locator('.wb-status').getByRole('button', { name: 'Fit the whole diagram', exact: true }).click()
+    // #946 — every zone's name shown on the canvas text layer, none held back and none tentative: a name
+    // shown because its 1.5 s wait ended before the lines were known is chosen again once they are (§CTL3)
+    const frames = await page.locator('.lgr-frame').count()
+    await expect(page.locator('.canvas-text__chip[data-kind="zone"]:not([data-hidden]):not([data-tentative])')).toHaveCount(frames)
+    await expect(page.locator('.canvas-text__chip[data-hidden="provisional"], .canvas-text__chip[data-tentative]')).toHaveCount(0)
     await settle(page)
     // what the shot checks is on screen: every node body and outside name
     // inside the canvas
