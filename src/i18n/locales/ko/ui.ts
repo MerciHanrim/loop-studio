@@ -819,6 +819,7 @@ const ui = {
   'workbench.edit.undo': '실행 취소',
   'workbench.edit.redo': '다시 실행',
   'workbench.edit.tidy': '격자에 맞춰 정리',
+  'workbench.edit.selectAll': '모두 선택',
   'workbench.view.focus': '포커스',
   'workbench.view.filter': '필터',
   'workbench.view.activity': '활동 표시',

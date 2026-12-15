@@ -910,6 +910,7 @@ const ui = {
   'workbench.edit.undo': 'Annuler',
   'workbench.edit.redo': 'Rétablir',
   'workbench.edit.tidy': 'Aligner sur la grille',
+  'workbench.edit.selectAll': 'Tout sélectionner',
   'workbench.view.focus': 'Focus',
   'workbench.view.filter': 'Filtres',
   'workbench.view.activity': 'Calque d’activité',

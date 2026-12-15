@@ -861,6 +861,7 @@ const ui = {
   'workbench.edit.undo': '元に戻す',
   'workbench.edit.redo': 'やり直す',
   'workbench.edit.tidy': 'グリッドに整列',
+  'workbench.edit.selectAll': 'すべて選択',
   'workbench.view.focus': 'フォーカス',
   'workbench.view.filter': 'フィルター',
   'workbench.view.activity': 'アクティビティ表示',

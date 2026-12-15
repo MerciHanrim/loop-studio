@@ -856,6 +856,7 @@ const ui = {
   'workbench.edit.undo': 'Annulla',
   'workbench.edit.redo': 'Ripeti',
   'workbench.edit.tidy': 'Allinea alla griglia',
+  'workbench.edit.selectAll': 'Seleziona tutto',
   'workbench.view.focus': 'Messa a fuoco',
   'workbench.view.filter': 'Filtri',
   'workbench.view.activity': 'Sovrapposizione attività',

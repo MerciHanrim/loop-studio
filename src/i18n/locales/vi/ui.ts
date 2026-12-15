@@ -842,6 +842,7 @@ const ui = {
   'workbench.edit.undo': 'Hoàn tác',
   'workbench.edit.redo': 'Làm lại',
   'workbench.edit.tidy': 'Căn theo lưới',
+  'workbench.edit.selectAll': 'Chọn tất cả',
   'workbench.view.focus': 'Tiêu điểm',
   'workbench.view.filter': 'Bộ lọc',
   'workbench.view.activity': 'Lớp phủ hoạt động',

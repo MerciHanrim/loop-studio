@@ -4,6 +4,7 @@ import { useUiStore } from '../store/uiStore'
 import { useIsMobile } from '../ui/media'
 import { isCanvasFocus, isModalOpen, isTextEntryTarget, isTypingTarget, neighbourStep } from '../ui/keyboardTarget'
 import { currentHidden, drawnEdges } from './filterSet'
+import { selectAllDrawn, selectAllKeyAction } from './selectAll'
 
 // docs/large-graph-readability.md §LGR4.3 - `]` / `[` step the selection through
 // the drawn-edge neighbours of the node the walk started from. The origin + its
@@ -89,6 +90,21 @@ export function Shortcuts() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [isMobile, canvasLocked])
+
+  // #937 (Lumi, 2026-12-15) — Ctrl/Cmd+A by where it lands (`selectAllKeyAction`): a text field keeps the
+  // browser's select-all of its own text; the canvas selects every drawn node and connection (the same as Edit ▸
+  // Select all), the edit lock included; anywhere else, and on the phone outside a field, the page's select-all is
+  // prevented and nothing is selected. Selecting text by hand, and copying it, is not touched.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const action = selectAllKeyAction(e, { phone: isMobile })
+      if (action === null || action === 'field') return
+      e.preventDefault()
+      if (action === 'model') selectAllDrawn()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isMobile])
 
   // docs/large-graph-readability.md §LGR4.3 / LGR-D5 - Focus-view keyboard:
   //   - bare `f`     : toggle the Focus view

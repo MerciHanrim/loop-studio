@@ -895,6 +895,7 @@ const ui = {
   'workbench.edit.undo': 'Geri al',
   'workbench.edit.redo': 'Yinele',
   'workbench.edit.tidy': 'Izgaraya hizala',
+  'workbench.edit.selectAll': 'Tümünü seç',
   'workbench.view.focus': 'Odak',
   'workbench.view.filter': 'Süzgeçler',
   'workbench.view.activity': 'Etkinlik katmanı',
