@@ -1,5 +1,7 @@
 # Execution semantics — Engine B, Part 2: Monte-Carlo (many runs)
 
+> Korean translation: [`SEMANTICS-B2_KO.md`](SEMANTICS-B2_KO.md). This English document is authoritative.
+
 **Status: FROZEN.** All decisions are settled (§MC0.1, §MC11, §MC12); the two
 mandatory amendments — `loop-mc-seed/1` gains a `mulberry32` mixing step, and the
 mean uses Neumaier compensated summation — are folded in. The §MC9 vectors are

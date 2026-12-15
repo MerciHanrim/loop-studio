@@ -1,5 +1,7 @@
 # Execution semantics — Engine B, Part 1: seeded randomness (single run)
 
+> Korean translation: [`SEMANTICS-B1_KO.md`](SEMANTICS-B1_KO.md). This English document is authoritative.
+
 **Status: DRAFT, conditionally approved.** The three design decisions are
 settled (§B0.1); the amendments below are folded in. On a final read the
 expected-value tables in §B7 become the frozen test vectors and implementation
