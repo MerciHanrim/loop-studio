@@ -1588,10 +1588,14 @@ export const useGraphStore = create<GraphStore>((set, get) => {
         if (dragTx) clearPristine()
         else commit('move')
       }
+      // #974 — a size measurement or a selection changes nothing the record holds (sizes and `selected` are not
+      // written), so it schedules no save: opening the app, which measures every node, writes nothing. A batch with
+      // any other change is saved as before, the measurement in it included.
+      const saved = changes.some((c) => !(c.type === 'select' || c.type === 'dimensions' || selectionOnlyReplace(c, get().nodes)))
       set({ nodes: applyNodeChanges(changes, get().nodes) })
       if (removed) bump()
       if (settled) lastTag = '' // end of a drag gesture
-      persist()
+      if (saved) persist()
     },
 
     onEdgesChange: (all) => {
@@ -1600,9 +1604,10 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       if (changes.length === 0 && all.length > 0) return
       const removed = changes.some((c) => c.type === 'remove')
       if (removed) commit('remove')
+      const saved = changes.some((c) => !(c.type === 'select' || selectionOnlyReplace(c, get().edges))) // #974 — see onNodesChange
       set({ edges: applyEdgeChanges(changes, get().edges) })
       if (removed) bump()
-      persist()
+      if (saved) persist()
     },
 
     onConnect: (conn, kind) => {

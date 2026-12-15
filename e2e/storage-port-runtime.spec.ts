@@ -213,11 +213,12 @@ test.describe('browser storage is reached through the port only, and only behind
     expect(await htmlState(page)).toEqual({ lang: 'en', theme: null })
 
     // 1. personal browser, remembered: the session gets its id (#818 part C),
-    //    the mode key is written, the stores read their keys, and the default
-    //    document is saved with no action
+    //    the mode key is written, the stores read their keys. The default
+    //    document is NOT saved with no action (#974: the first size
+    //    measurement starts no save); it is written at the first change (3.)
     await answerGate(page, 'personal', true)
     await appUp(page)
-    await seen(page, 'setItem', GRAPH)
+    await page.waitForTimeout(1200) // three times the save's debounce, after every node was measured
     await take(page, 'start-up')
     // the answer's own calls, up to the mode key: no mark is there, nor a reset's
     // mark in the work record's key (the record may be looked at now: the gate
@@ -235,7 +236,7 @@ test.describe('browser storage is reached through the port only, and only behind
     expect(inPhase('start-up', 'setItem', MODE)).toBe(1)
     expect(inPhase('start-up', 'setItem', SESSION)).toBe(1)
     expect(inPhase('start-up', 'getItem', GRAPH)).toBeGreaterThan(0)
-    expect(inPhase('start-up', 'setItem', GRAPH)).toBeGreaterThan(0)
+    expect(inPhase('start-up', 'setItem', GRAPH)).toBe(0) // #974 — see 1.
     // 2026-10 - the in-app release notes were removed: their two keys are
     // neither read nor written any more, at a first visit or later
     for (const key of [ANNOUNCED, OPENED]) {
