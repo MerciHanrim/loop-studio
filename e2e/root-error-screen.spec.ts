@@ -27,6 +27,22 @@ const screen = (page: Page) => page.locator('[data-crash]')
 const record = (page: Page) => page.evaluate((k) => localStorage.getItem(k), WORK_KEY)
 const labelIn = (text: string | null, id: string): unknown =>
   text === null ? null : (JSON.parse(text).nodes as { id: string; data: { label: unknown } }[]).find((n) => n.id === id)?.data.label
+/** #973 — what a record says about the model: node ids, kinds, names, positions and starting amounts; connection ids,
+ *  ends, kinds and flows. The defaults a save writes out and the layout of the text are left out. */
+const modelOf = (text: string | null): unknown => {
+  if (text === null) return null
+  const g = JSON.parse(text) as {
+    nodes: { id: string; type: string; position: unknown; data: { kind: string; label: unknown; initial?: unknown } }[]
+    edges: { id: string; source: string; target: string; sourceHandle?: string; targetHandle?: string; data: { kind: string; flow?: unknown } }[]
+  }
+  return {
+    nodes: g.nodes.map((n) => ({ id: n.id, type: n.type, kind: n.data.kind, label: n.data.label, position: n.position, initial: n.data.initial })),
+    edges: g.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle, targetHandle: e.targetHandle, kind: e.data.kind, flow: e.data.flow })),
+  }
+}
+/** #973 — the save a normal start began (DOC is not in the app's own form, so the first save after a start rewrites
+ *  it, 400 ms after the first change such as a size measurement) is written now, not at a moment the test races */
+const flushSave = (page: Page) => act(page, `__loop.autosave.flush()`)
 const act = (page: Page, code: string) => page.evaluate((c) => new Function('__loop', c)((window as unknown as { __loop: unknown }).__loop), code)
 
 /** put `text` into the work record once, before the first load of this tab */
@@ -126,6 +142,7 @@ test.describe('#898 — a render error after the app is drawn', () => {
   test('an effect that throws while Play runs: Play stops, the record keeps the last save', async ({ page, errors }) => {
     await seedRecord(page, DOC)
     await openApp(page)
+    await flushSave(page) // #973 — the baseline is the record after the start's own save, read before the error
     const saved = await record(page)
     await act(page, `__loop.sim.getState().play()`)
     await expect.poll(() => act(page, `return __loop.sim.getState().status`)).toBe('running')
@@ -142,6 +159,7 @@ test.describe('#898 — a render error after the app is drawn', () => {
   test('a Monte Carlo batch running at the error is cancelled; nothing is written', async ({ page, errors }) => {
     await seedRecord(page, DOC)
     await openApp(page)
+    await flushSave(page) // #973 — see the Play case
     const saved = await record(page)
     await act(page, `__loop.mc.getState().setConfig({ baseSeed: 1, runs: 20000, steps: 200, tracked: [] }); void __loop.mc.getState().run()`)
     await expect.poll(() => act(page, `const m = __loop.mc.getState(); return m.status + ' ' + m.message`)).toMatch(/^running/)
@@ -250,7 +268,10 @@ test.describe('#898 — a render error while the app is first drawn', () => {
 
     await openApp(page)
     await expect(page.locator('.react-flow__node[data-id="tank"]')).toContainText('Tank')
-    expect(await record(page)).toBe(DOC)
+    // #973 — a normal start, so the app may write the record again in its own form (defaults written out, indented):
+    // the model it holds is compared, after that save is written
+    await flushSave(page)
+    expect(modelOf(await record(page))).toEqual(modelOf(DOC))
   })
 })
 
