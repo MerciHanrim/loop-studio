@@ -43,6 +43,8 @@ import { useQuickStartStore } from './quickStartStore'
 import { isolateAuto } from '../../i18n/bidiIsolate'
 import { issueLocationText } from './issueText'
 import { DialogScrim } from '../DialogScrim'
+import { CrashProbe } from '../../dev/crashProbe'
+import { crashInRender } from '../../dev/crashProbeArm'
 import { DraftNumberInput } from '../DraftNumberInput'
 import { ArrowIcon, Icon } from '../../ui/icons'
 
@@ -633,6 +635,7 @@ export function DataImportWizard({
         )
       : null
 
+  if (import.meta.env.DEV) crashInRender('dialog-self')
   return (
     <DialogScrim onMouseDown={close}>
       <div
@@ -646,6 +649,7 @@ export function DataImportWizard({
         <div className="mcdlg__head">
           <span id={titleId}>{t('import.title')}</span>
         </div>
+        {import.meta.env.DEV ? <CrashProbe at="dialog" /> : null}
         <div className="mcdlg__body">
           {step === 'tables' && (
             <div className="import__tables">

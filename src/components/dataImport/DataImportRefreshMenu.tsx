@@ -14,6 +14,9 @@ import { NameList } from '../OverLimitLists'
 import { useDialogFocus } from '../useDialogFocus'
 import { DataImportRefreshWizard } from './DataImportRefreshWizard'
 import { DialogScrim } from '../DialogScrim'
+import { DialogBoundary } from '../DialogBoundary'
+import { CrashProbe } from '../../dev/crashProbe'
+import { crashInRender } from '../../dev/crashProbeArm'
 
 // docs/data-import.md §DI16 Phase 2 -- "Manage bindings…": lists every
 // already-bound table with a rename field and a Refresh trigger, plus the
@@ -129,8 +132,19 @@ export function DataImportRefreshMenu({
     // `role="dialog"`/`aria-modal` exists in the tree, and closing it
     // (`onClose` below) returns here, remounting the manage dialog and its
     // own focus trap fresh.
-    return <DataImportRefreshWizard sourceTableId={refreshingId} onClose={() => setRefreshingId(null)} />
+    // #898 step 3 — the wizard in its own error boundary: its recovery dialog's Close returns here, as the wizard's does
+    const refreshing = tables.find((tb) => tb.sourceTableId === refreshingId)
+    return (
+      <DialogBoundary
+        open
+        title={refreshing ? t('import.refresh.title', { table: isolateAuto(refreshing.label) }) : t('import.refresh.manageTitle')}
+        onClose={() => setRefreshingId(null)}
+      >
+        <DataImportRefreshWizard sourceTableId={refreshingId} onClose={() => setRefreshingId(null)} />
+      </DialogBoundary>
+    )
   }
+  if (import.meta.env.DEV) crashInRender('dialog-self')
 
   const exportCsv = () => {
     const r = buildChangeProposalCsv(tables, hostNodes)
@@ -148,6 +162,7 @@ export function DataImportRefreshMenu({
         <div className="mcdlg__head">
           <span id={titleId}>{t('import.refresh.manageTitle')}</span>
         </div>
+        {import.meta.env.DEV ? <CrashProbe at="dialog" /> : null}
         <div className="mcdlg__body">
           {tables.length === 0 ? (
             <p>{t('import.refresh.noBindings')}</p>

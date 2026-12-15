@@ -10,6 +10,9 @@ import { InlineHintNote } from './HintNote'
 import { DraftNumberInput } from './DraftNumberInput'
 import { DialogScrim } from './DialogScrim'
 import { Icon } from '../ui/icons'
+import { DialogBoundary } from './DialogBoundary'
+import { CrashProbe } from '../dev/crashProbe'
+import { crashInRender } from '../dev/crashProbeArm'
 
 // P2 — Monte-Carlo setup. Opens from the simulation strip (an execution mode,
 // not an authoring command). Shows an exact memory projection and a time RANGE
@@ -20,7 +23,32 @@ const fmtMs = (ms: number) => (ms < 950 ? `${Math.round(ms / 10) * 10}ms` : `${(
 const fmtBytes = (b: number) =>
   b < 1e6 ? `${Math.round(b / 1e3)} KB` : `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`
 
-export function MonteCarloDialog() {
+// Escape closes (does NOT cancel a run); Tab trapped; focus returns to the
+// strip's Monte Carlo button — or, where the row folds it (docs/workbench.md
+// §WB7), to the Run menu it is reached from, or ⋯ holding that menu: a
+// folded button cannot take focus, which then fell to <body> (2026-10-20)
+function mcReturnFocus(): HTMLElement | null {
+  const shown = (el: HTMLElement | null) => (el && el.getClientRects().length > 0 ? el : null)
+  return (
+    shown(document.querySelector<HTMLButtonElement>('.pstrip__mc button')) ??
+    shown(document.querySelector<HTMLButtonElement>('[data-menu="run"] > .wb-mb')) ??
+    shown(document.querySelector<HTMLButtonElement>('.toolbar__overflow-btn'))
+  )
+}
+
+/** #898 step 3 — the dialog inside its error boundary (`DialogBoundary`), which App mounts */
+export function MonteCarloDialogHost() {
+  const t = useT()
+  const open = useMcStore((s) => s.dialogOpen)
+  const closeDialog = useMcStore((s) => s.closeDialog)
+  return (
+    <DialogBoundary open={open} title={t('mc.title')} onClose={closeDialog} returnFocusTo={mcReturnFocus}>
+      <MonteCarloDialog />
+    </DialogBoundary>
+  )
+}
+
+function MonteCarloDialog() {
   const t = useT()
   const open = useMcStore((s) => s.dialogOpen)
   const closeDialog = useMcStore((s) => s.closeDialog)
@@ -108,20 +136,11 @@ export function MonteCarloDialog() {
     }
   }, [open, config, lastThroughput, initError])
 
-  // Escape closes (does NOT cancel a run); Tab trapped; focus returns to the
-  // strip's Monte Carlo button — or, where the row folds it (docs/workbench.md
-  // §WB7), to the Run menu it is reached from, or ⋯ holding that menu: a
-  // folded button cannot take focus, which then fell to <body> (2026-10-20)
-  useDialogFocus(open, dialogRef, close, () => {
-    const shown = (el: HTMLElement | null) => (el && el.getClientRects().length > 0 ? el : null)
-    return (
-      shown(document.querySelector<HTMLButtonElement>('.pstrip__mc button')) ??
-      shown(document.querySelector<HTMLButtonElement>('[data-menu="run"] > .wb-mb')) ??
-      shown(document.querySelector<HTMLButtonElement>('.toolbar__overflow-btn'))
-    )
-  })
+  // Escape closes (does NOT cancel a run); Tab trapped; focus returns as `mcReturnFocus` says
+  useDialogFocus(open, dialogRef, close, mcReturnFocus)
 
   if (!open) return null
+  if (import.meta.env.DEV) crashInRender('dialog-self')
 
   const running = status === 'running'
   const overLimit = estimate?.overLimit ?? false
@@ -166,6 +185,7 @@ export function MonteCarloDialog() {
             <Icon name="close" />
           </button>
         </div>
+        {import.meta.env.DEV ? <CrashProbe at="dialog" /> : null}
 
         {/* docs/contextual-inline-help.md §CIH3 #2 — first-open orientation
             for a dialog the guided tour deliberately skips (§GT10). */}

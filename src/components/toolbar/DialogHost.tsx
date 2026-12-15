@@ -11,6 +11,7 @@ import { RunRuleHelpDialog } from '../RunRuleHelpDialog'
 import { StepOrderDialog } from '../StepOrderDialog'
 import { TimetableHelpDialog } from '../TimetableHelpDialog'
 import { useT } from '../../i18n'
+import { DialogBoundary } from '../DialogBoundary'
 import { hasKindsTable, hasUnits } from '../../model/modelVersion'
 import { exportProjectRevision } from '../../ui/revisionActions'
 import type { ToolbarDialog } from './dialogTypes'
@@ -66,22 +67,29 @@ export function DialogHost({ activeDialog, onClose, returnFocusTo }: Props) {
         onClose={onClose}
         returnFocusTo={returnFocusTo}
       />
-      <DataImportWizard
-        open={activeDialog?.kind === 'dataImport-wizard'}
-        forceQuickStart={activeDialog?.kind === 'dataImport-wizard' && activeDialog.quickStart === true}
-        onClose={onClose}
-        returnFocusTo={returnFocusTo}
-      />
-      <TimetableImportDialog
-        open={activeDialog?.kind === 'timetable-import'}
-        onClose={onClose}
-        returnFocusTo={returnFocusTo}
-      />
-      <DataImportRefreshMenu
-        open={activeDialog?.kind === 'dataImport-manage'}
-        onClose={onClose}
-        returnFocusTo={returnFocusTo}
-      />
+      {/* #898 step 3 — the dialogs that read the open document, each in its error boundary (`DialogBoundary`) */}
+      <DialogBoundary open={activeDialog?.kind === 'dataImport-wizard'} title={t('import.title')} onClose={onClose} returnFocusTo={returnFocusTo}>
+        <DataImportWizard
+          open={activeDialog?.kind === 'dataImport-wizard'}
+          forceQuickStart={activeDialog?.kind === 'dataImport-wizard' && activeDialog.quickStart === true}
+          onClose={onClose}
+          returnFocusTo={returnFocusTo}
+        />
+      </DialogBoundary>
+      <DialogBoundary open={activeDialog?.kind === 'timetable-import'} title={t('timetable.import.title')} onClose={onClose} returnFocusTo={returnFocusTo}>
+        <TimetableImportDialog
+          open={activeDialog?.kind === 'timetable-import'}
+          onClose={onClose}
+          returnFocusTo={returnFocusTo}
+        />
+      </DialogBoundary>
+      <DialogBoundary open={activeDialog?.kind === 'dataImport-manage'} title={t('import.refresh.manageTitle')} onClose={onClose} returnFocusTo={returnFocusTo}>
+        <DataImportRefreshMenu
+          open={activeDialog?.kind === 'dataImport-manage'}
+          onClose={onClose}
+          returnFocusTo={returnFocusTo}
+        />
+      </DialogBoundary>
       <AboutDialog
         open={activeDialog?.kind === 'about'}
         onClose={onClose}
