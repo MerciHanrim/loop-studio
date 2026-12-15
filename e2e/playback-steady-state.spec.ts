@@ -230,12 +230,13 @@ test.describe('playback — steady-state (§PBO8-7)', () => {
     // narrowed until the row reaches its last fit step (the desktop strip
     // holds above the phone query, 720 px)
     const bar = page.locator('.pstrip')
-    // (#538: the last step is 4 since the observation view toggle folds at 3)
-    for (let w = 900; w >= 740 && (await bar.getAttribute('data-fit')) !== '4'; w -= 20) {
+    // (#957: the last step is 5 — 3 is the short wording with the observation
+    // view toggle kept, 4 the toggle folded with the whole wording)
+    for (let w = 900; w >= 740 && (await bar.getAttribute('data-fit')) !== '5'; w -= 20) {
       await page.setViewportSize({ width: w, height: 800 })
       await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
     }
-    await expect(bar).toHaveAttribute('data-fit', '4')
+    await expect(bar).toHaveAttribute('data-fit', '5')
     await expect(chip(page).locator('.pstrip__steady-short')).toBeVisible()
     await expect(chip(page).locator('.pstrip__steady-short')).toHaveText(short)
     await expect(chip(page).locator('.pstrip__steady-full')).toBeHidden()
@@ -356,18 +357,21 @@ test.describe('playback — steady-state (§PBO8-7)', () => {
     // §L2.0 (2026-10): the shipped languages
     // the chip holds the whole wording and, for the run bar's last fit step,
     // a short one; the tooltip and the status region a screen reader hears
-    // keep the whole one at every width. At 1280 the whole one shows, except
-    // in German (2026-11-14, Lumi: position first): its main button is as wide
-    // as "Erneut abspielen" and its step readout keeps the room of "Schritt
-    // 10000 · beendet", so that nothing moves when a run ends, and the row
-    // takes its last fit step, where the chip reads "Stabil"
+    // keep the whole one at every width. At 1280 (#957, 2026-12-15) the row
+    // takes the short wording where that keeps the observation view toggle
+    // (fit step 3: Korean, Japanese, Chinese). In English the short wording
+    // would be cut beside the toggle, so the toggle folds and the whole one
+    // shows (step 4). German (2026-11-14, Lumi: position first): its main
+    // button is as wide as "Erneut abspielen" and its step readout keeps the
+    // room of "Schritt 10000 · beendet", so that nothing moves when a run
+    // ends, and the row takes its last fit step, where the chip reads "Stabil"
     for (const [code, text, short, whole] of [
       ['en', 'Steady state — flows continue', 'Steady', true],
-      ['ko', '정상 상태 — 흐름은 계속됨', '정상 상태', true],
-      ['ja', '定常状態 — フローは継続', '定常', true],
+      ['ko', '정상 상태 — 흐름은 계속됨', '정상 상태', false],
+      ['ja', '定常状態 — フローは継続', '定常', false],
       ['de', 'Stabil — läuft weiter', 'Stabil', false],
-      ['zh-Hans', '稳态——流动仍在继续', '稳态', true],
-      ['zh-Hant', '穩態——流動仍在繼續', '穩態', true],
+      ['zh-Hans', '稳态——流动仍在继续', '稳态', false],
+      ['zh-Hant', '穩態——流動仍在繼續', '穩態', false],
     ] as const) {
       await setLocale(page, code)
       const shown = chip(page).locator(whole ? '.pstrip__steady-full' : '.pstrip__steady-short')
@@ -399,7 +403,8 @@ test.describe('playback — steady-state (§PBO8-7)', () => {
     await advanceToSteady(page)
     await call(page, 'play')
     await expect.poll(() => chipShown(page), { timeout: 4000 }).toBe(true)
-    await expect(page.locator('.pstrip')).toHaveAttribute('data-fit', '4')
+    // (#957: the last step is 5, the observation view toggle folded too)
+    await expect(page.locator('.pstrip')).toHaveAttribute('data-fit', '5')
     await expect(chip(page).locator('.pstrip__steady-short')).toBeVisible()
     await expect(chip(page).locator('.pstrip__steady-short')).toHaveText('Stabil')
     await expect(chip(page).locator('.pstrip__steady-full')).toBeHidden()
