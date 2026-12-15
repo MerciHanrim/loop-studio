@@ -2,6 +2,9 @@ import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import { watchOutsidePointerGesture } from '../../ui/outsidePointerGesture'
 
+// the input types an on-screen keyboard comes up for (`keepOnTypingResize`)
+const TEXT_INPUT_TYPES = new Set(['text', 'search', 'email', 'number', 'password', 'tel', 'url'])
+
 // Regression, 2026-09-16: every toolbar menu closed itself on a bubble-phase
 // `window` 'mousedown' listener. React Flow's own node-drag setup calls
 // `event.stopImmediatePropagation()` on a node's `pointerdown`/`mousedown`
@@ -90,11 +93,19 @@ import { watchOutsidePointerGesture } from '../../ui/outsidePointerGesture'
 //   1 → 0.717 while the popover was still on screen. Callers that must dismiss
 //   AND gate something should defer the state change by a TASK, not a
 //   microtask (see §FC10's popover).
+//
+//   `keepOnTypingResize` (#967, 2026-12-15, the language list and the View menu
+//   that holds it) — do not dismiss on a resize that leaves the window's width as
+//   it was while focus is in a text field inside the surface. That is an
+//   on-screen keyboard coming up or going for the field the person tapped: on an
+//   Android tablet it resized the window and closed the list the moment its
+//   search field took focus, so no language could be chosen. A width change (a
+//   rotation, a window resized) still dismisses.
 export function useOutsideDismiss(
   active: boolean,
   ref: RefObject<HTMLElement | null>,
   onDismiss: () => void,
-  opts: { alsoInside?: RefObject<HTMLElement | null>; keepOnWheel?: boolean } = {},
+  opts: { alsoInside?: RefObject<HTMLElement | null>; keepOnWheel?: boolean; keepOnTypingResize?: boolean } = {},
 ) {
   // A ref, not a dependency, so callers don't need to memoize `onDismiss` —
   // the effect below only re-subscribes when `active` actually changes. Kept
@@ -129,7 +140,19 @@ export function useOutsideDismiss(
       if (opts.keepOnWheel) return
       if (!isInside(e)) onDismissRef.current()
     }
-    const onResize = () => onDismissRef.current()
+    let width = window.innerWidth
+    const typingInside = () => {
+      const a = document.activeElement
+      const el = ref.current
+      if (!a || !el || !el.contains(a)) return false
+      return a instanceof HTMLTextAreaElement || (a instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(a.type)) || (a as HTMLElement).isContentEditable
+    }
+    const onResize = () => {
+      const sameWidth = window.innerWidth === width
+      width = window.innerWidth
+      if (opts.keepOnTypingResize && sameWidth && typingInside()) return
+      onDismissRef.current()
+    }
 
     document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('wheel', onWheel, true)
@@ -142,5 +165,5 @@ export function useOutsideDismiss(
       document.removeEventListener('wheel', onWheel, true)
       window.removeEventListener('resize', onResize)
     }
-  }, [active, ref, opts.alsoInside, opts.keepOnWheel])
+  }, [active, ref, opts.alsoInside, opts.keepOnWheel, opts.keepOnTypingResize])
 }

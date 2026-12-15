@@ -95,12 +95,19 @@ export function LanguageSwitch({
   // the pill variant has no such gate (plain CSS-positioned, never hidden)
   const positionReady = variant !== 'row' || flyoutPos != null
 
-  useOutsideDismiss(open, wrapRef, () => close(false))
+  // #967 — not on the resize of an on-screen keyboard for the search field
+  useOutsideDismiss(open, wrapRef, () => close(false), { keepOnTypingResize: true })
+
+  // #967 — how the list was opened: by a touch or a pen, focus goes to the list, not the search field. Focus in a text
+  // field brings up an on-screen keyboard, which on a tablet closed the list at once; the keyboard comes up only when
+  // the person taps the search field. Opened by a mouse or the keyboard, the search field takes focus as before. Set
+  // by the trigger's own pointerdown, cleared on close and on a keyboard open
+  const openedByTouch = useRef(false)
 
   // put real focus where keystrokes should land, and keep the active option in view
   useEffect(() => {
     if (!open || !positionReady) return
-    ;(showSearch ? searchRef.current : listRef.current)?.focus()
+    ;(showSearch && !openedByTouch.current ? searchRef.current : listRef.current)?.focus()
   }, [open, showSearch, positionReady])
   useEffect(() => {
     if (open) optionRefs.current[focusIdx]?.scrollIntoView({ block: 'nearest' })
@@ -115,6 +122,7 @@ export function LanguageSwitch({
     setOpenState(true)
   }
   function close(returnFocus = true) {
+    openedByTouch.current = false
     setOpenState(false)
     setQuery('')
     if (returnFocus) btnRef.current?.focus()
@@ -129,6 +137,7 @@ export function LanguageSwitch({
   const onTriggerKey = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
+      openedByTouch.current = false
       openMenu(e.key === 'ArrowDown' ? 'first' : e.key === 'ArrowUp' ? 'last' : 'current')
     }
   }
@@ -186,6 +195,9 @@ export function LanguageSwitch({
         title={t('lang.title')}
         data-locale={current.code}
         data-loading={loading || undefined}
+        onPointerDown={(e) => {
+          if (!open) openedByTouch.current = e.pointerType === 'touch' || e.pointerType === 'pen'
+        }}
         onClick={() => (open ? close(false) : openMenu())}
         onKeyDown={onTriggerKey}
       >

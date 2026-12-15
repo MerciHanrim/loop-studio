@@ -36,7 +36,8 @@ export function ViewMenu({ buttonRef }: { buttonRef?: (el: HTMLButtonElement | n
   const toggleActivity = useUiStore((s) => s.toggleActivityOverlay)
   const fitAll = useFitAll(() => document.querySelector<HTMLElement>('.canvas'))
 
-  useOutsideDismiss(open, wrapRef, () => setOpen(false))
+  // #967 — View holds the language list: not closed by the resize of an on-screen keyboard for its search field
+  useOutsideDismiss(open, wrapRef, () => setOpen(false), { keepOnTypingResize: true })
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
