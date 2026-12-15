@@ -50,30 +50,39 @@ type Props = {
 //       a run in progress keeps its progress and Cancel here)
 //   2 — also Speed and Seed, folded into "Run settings" (the same two inputs,
 //       in a popover over the row)
-//   3 — also the Observation view toggle (#538, Lumi 2026-11-10: View ▸
-//       Observation view is always there; in the view the row has room and the
-//       toggle comes back)
-//   4 — last, the steady-state text may shorten (an ellipsis, its whole text
-//       on the tooltip and announced as before)
-// Past step 4, where even the short wording has no room, the step readout gives
+//   3 — the steady-state text takes its short wording (its whole text on the
+//       tooltip and announced as before) and keeps the Observation view toggle
+//       (#957, Lumi 2026-12-15: the toggle is kept where it fits beside the
+//       short wording); the step counts only where that wording is not cut
+//   4 — the Observation view toggle folds and the text is whole again (#538,
+//       Lumi 2026-11-10: View ▸ Observation view is always there; in the view
+//       the row has room and the toggle comes back)
+//   5 — last, the toggle folded, the text takes its short wording and may
+//       shorten (an ellipsis)
+// Past step 5, where even the short wording has no room, the step readout gives
 // up the room it keeps for its ended text (`data-readout`, see `fitRunRow`).
 // The step is the first that fits, measured on the row itself after every
 // render: the step readout, the ended note and a Monte-Carlo progress change
 // its width as a run goes on. The steady-state status keeps its room whether
 // shown or not, so it never moves a control when it appears.
-const RUN_ROW_STEPS = 4
+const RUN_ROW_STEPS = 5
+// the steps at which the state's text takes its short wording and may shrink: fitting is not enough there,
+// the short wording must also be whole
+const SHORT_STATE_STEPS = new Set([3, 5])
+// the first step at which Speed and Seed are folded into Run settings (every later step keeps them folded)
+const SETTINGS_FOLD_STEP = 2
 // the step readout keeps room for a five-digit step with the ended note in the reader's
 // language (the digits are tabular, so any five-digit number has this width); a longer
 // run widens it by a digit at a time
 const READOUT_ROOM_STEP = 10000
 // The step readout keeps room for its ended text (index.css, `.pstrip__step--readout`), so
 // the end of a run moves nothing. Position comes first (Lumi, 2026-11-14): the row takes
-// every one of its fit steps with that room kept, the state's short wording at step 4
-// included (its whole text stays on the tooltip and in the status region a screen reader
+// every one of its fit steps with that room kept, the state's short wording at steps 3 and
+// 5 included (its whole text stays on the tooltip and in the status region a screen reader
 // hears). Only where even the short wording would be cut, or the row is still too long,
 // does the readout give room up, and the end of a run may then move what follows:
-//   kept  — through steps 0 to 4
-//   gives — at step 4, where the state's short text would be cut or the row is too long:
+//   kept  — through steps 0 to 5
+//   gives — at step 5, where the state's short text would be cut or the row is too long:
 //           the readout's box shrinks from its 120 px least width toward the width of its
 //           own text, by as much as the row lacks and no more (index.css), so that the end
 //           of the run moves as little as it can (the narrowest docked column: a 900 px
@@ -82,16 +91,15 @@ const READOUT_ROOM_STEP = 10000
 //           once a run has ended, gives its place ("Schritt 1201 · beendet" at 900 px)
 function fitRunRow(row: HTMLElement): void {
   const chip = row.querySelector<HTMLElement>('.pstrip__steady')
-  // the state's text can shrink at the last step only: there, fitting is not enough
+  // the state's text can shrink at the steps of its short wording only: there, fitting is not enough
   const stateWhole = (): boolean => chip == null || chip.scrollWidth <= chip.clientWidth
   const fitsAt = (step: number): boolean => {
     if (step === 0) delete row.dataset.fit
     else row.dataset.fit = String(step)
-    return fitsRow(row)
+    return fitsRow(row) && (!SHORT_STATE_STEPS.has(step) || stateWhole())
   }
   delete row.dataset.readout
-  for (let step = 0; step < RUN_ROW_STEPS; step++) if (fitsAt(step)) return
-  if (fitsAt(RUN_ROW_STEPS) && stateWhole()) return
+  for (let step = 0; step <= RUN_ROW_STEPS; step++) if (fitsAt(step)) return
   row.dataset.readout = 'gives'
   // an ended run shows neither the steady state nor a phase: its state room is empty,
   // and how narrow it gets cuts nothing; only the row's length counts then
@@ -304,8 +312,8 @@ export function PlayBar({ collapsed, onToggleCollapse }: Props) {
     if (!strip) return
     const measure = () => {
       fitRunRow(strip)
-      // a fold the row no longer needs closes its popover
-      if (strip.dataset.fit !== '2' && strip.dataset.fit !== '3' && strip.dataset.fit !== '4' && settingsOpen) setSettingsOpen(false)
+      // a fold the row no longer needs closes its popover (Speed and Seed are folded from step 2 on)
+      if (Number(strip.dataset.fit ?? 0) < SETTINGS_FOLD_STEP && settingsOpen) setSettingsOpen(false)
       // the open popover stands over its button (2026-10-20: it was pinned to
       // the row's start, and drifted from the button once the steady state
       // took its room beside the step), pulled in where the row's end is near
@@ -397,7 +405,7 @@ export function PlayBar({ collapsed, onToggleCollapse }: Props) {
       if (!a || a === document.body || a.closest('[hidden]')) btn?.focus()
       return
     }
-    // leaving at a width where the row folds the toggle (fit step 3, set by the fit effect
+    // leaving at a width where the row folds the toggle (fit step 4 or 5, set by the fit effect
     // above in this same commit): focus on it would be left on nothing, so it goes to View,
     // the toggle's other way in
     if (btn && document.activeElement === btn && btn.getClientRects().length === 0) document.querySelector<HTMLElement>('.wb-viewmenu > .wb-mb')?.focus()

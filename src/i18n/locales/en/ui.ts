@@ -126,7 +126,7 @@ const ui = {
   'playbar.guide.pausedRoom': 'Auto-play paused at step {step}: {stage} stopped, with no room left in {pool}.',
   'playbar.guide.paused': 'Auto-play paused at step {step}: {stage} stopped.',
   'playbar.guide.checked': 'Past the {days} days this example is checked over ({steps} steps).',
-  // the steady chip's short wording, where the run bar is tight (fit step 3)
+  // the steady chip's short wording, where the run bar is tight (fit steps 3 and 5)
   'playbar.steadyShort': 'Steady',
   'playbar.timeline.show': 'Show timeline',
   'playbar.timeline.hide': 'Hide timeline',

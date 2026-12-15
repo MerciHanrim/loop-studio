@@ -285,9 +285,10 @@ test.describe('run phases — a name that has no room', () => {
     await openCoffee(page, 'en')
     await advanceTo(page, 8)
     expect((await row(page)).form).toBe('name')
-    // a narrow desktop window: the row's last fit step shortens the state room
+    // a narrow desktop window: the row's fit step shortens the state room (#957:
+    // step 3 with the observation view toggle kept, or the last step, 5)
     await page.setViewportSize({ width: 900, height: 800 })
-    await expect.poll(async () => (await row(page)).fit).toBe('4')
+    await expect.poll(async () => (await row(page)).fit).toMatch(/^[35]$/)
     await expect.poll(async () => (await row(page)).form).toBe('button')
     expect((await row(page)).overflow).toBe(false)
     await page.setViewportSize({ width: 1280, height: 800 })

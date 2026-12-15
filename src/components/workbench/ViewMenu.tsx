@@ -77,7 +77,7 @@ export function ViewMenu({ buttonRef }: { buttonRef?: (el: HTMLButtonElement | n
   }
 
   // #538 — the observation view's other way in, always here (Lumi, 2026-11-10): the run row's
-  // toggle gives way when the row is short (PlayBar.tsx fit step 3). The menu closes; focus
+  // toggle gives way when the row is short (PlayBar.tsx fit steps 4 and 5). The menu closes; focus
   // goes to the run row's toggle when it is shown (in the view the row has room), else back to
   // View, so it is never left on a row that is gone
   const observing = useObserve((s) => s.on)

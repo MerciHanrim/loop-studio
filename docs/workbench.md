@@ -473,9 +473,20 @@ way in:
    (pulled in where the row's end is near) holding the same two inputs, closed with
    Escape or a click outside; under a right-to-left reader the pair keeps its physical
    order, as the row does (docs/localization.md §L9.3),
-3. then the Observation view toggle (#538; View ▸ Observation view is always there, and in
-   the view the row has room for the toggle again, §WB1b),
-4. last, the state's text may shorten (an ellipsis, the whole text on its tooltip).
+3. then the state's text takes its short wording ("Steady", the whole text on its tooltip)
+   and the Observation view toggle stays beside it; the step counts only where that
+   wording is not cut (#957, 2026-12-15: on a tablet the toggle is the run's one-tap way
+   into the view),
+4. else the Observation view toggle folds and the state's text is whole again (#538;
+   View ▸ Observation view is always there, and in the view the row has room for the
+   toggle again, §WB1b),
+5. last, the toggle folded, the state's text takes its short wording and may shorten (an
+   ellipsis, the whole text on its tooltip).
+
+Measured 2026-12-15 (#957, touch emulated, default panels, en ko de ja fr ru): of the 18
+size and language pairs between 1024×768 and 1440×900 where the row folded the toggle,
+step 3 keeps it in 12; German at 1024, 1280 and 1366, Russian at 1024 and 1280 and
+English at 1280 still fold it (the short wording would be cut, or the row is too long).
 
 Measured 2026-10-20 (default panels): at 1440, 1600 and 1920 the row keeps everything;
 at 1024 and 1280 it takes step 2, idle or running alike, because the state's room is

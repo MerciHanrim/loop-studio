@@ -62,7 +62,7 @@ test.describe('#538 — the observation view', () => {
       const before = await look(page)
 
       // the run row's toggle when the row has room for it, else View ▸ Observation view
-      // (at 1024 with the properties panel open the row folds it, fit step 3)
+      // (at 1024 with the properties panel open the row may fold it, fit step 4 or 5)
       if (await toggle(page).isVisible()) await toggle(page).click()
       else {
         await openViewMenu(page)
@@ -277,7 +277,7 @@ test.describe('#538 — the observation view', () => {
     const viewBtn = page.locator('.toolbar__actions .wb-viewmenu > .wb-mb')
     const row = page.locator('.wb-viewmenu__pop [data-view-row="observe"]')
     // the medium band: the properties panel takes room, the row is short, the toggle gives way
-    await expect.poll(() => strip.getAttribute('data-fit')).toMatch(/^[34]$/)
+    await expect.poll(() => strip.getAttribute('data-fit')).toMatch(/^[45]$/)
     await expect(page.locator('.pstrip__observe')).toBeHidden()
     const before = await look(page)
 
@@ -325,5 +325,82 @@ test.describe('#538 — the observation view', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await openApp(page)
     await expect(page.locator('.pstrip__observe')).toHaveCount(0)
+  })
+})
+
+// #957 (Lumi, 2026-12-15: A) — on a tablet the run row is the run's one-tap way into the view. Short of room, the
+// row first gives the state its short wording and keeps the toggle beside it (fit step 3); only where that wording
+// would be cut or the row is still too long does the toggle fold (step 4, the whole wording; or 5, the short one),
+// and View ▸ Observation view is the way in. Touch emulated, not a device; default panels; the sizes the study
+// measured (docs/workbench.md, the run row).
+test.describe('#957 — the run row keeps the observation view toggle beside the short state wording', () => {
+  test.use({ hasTouch: true })
+
+  const setLocale = (page: Page, code: string) =>
+    page.evaluate((c) => (window as unknown as Bridge).__loop.i18n.getState().setLocale(c), code)
+  /** the row as it is: its step, the toggle, the state's wordings, anything outside the row's box */
+  const rowNow = (page: Page) =>
+    page.evaluate(() => {
+      const row = document.querySelector('.pstrip:not(.pstrip--mobile)') as HTMLElement
+      const r = row.getBoundingClientRect()
+      const shown = (el: Element | null) => !!el && el.getClientRects().length > 0
+      const chip = row.querySelector('.pstrip__steady') as HTMLElement
+      const outside = [...row.children].filter((c) => {
+        const el = c as HTMLElement
+        if (el.offsetParent === null || getComputedStyle(el).position === 'absolute') return false
+        const b = el.getBoundingClientRect()
+        return b.width > 0 && (b.left < r.left - 0.5 || b.right > r.right + 0.5)
+      }).length
+      return {
+        fit: row.dataset.fit ?? '0',
+        toggle: shown(row.querySelector('.pstrip__observe')),
+        short: shown(row.querySelector('.pstrip__steady-short')),
+        stateWhole: chip.scrollWidth <= chip.clientWidth,
+        outside,
+      }
+    })
+
+  for (const [w, h] of [
+    [1024, 768],
+    [1280, 800],
+  ] as const) {
+    test(`${w} × ${h}: Korean keeps the toggle beside the short wording; German and Russian fold it`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h })
+      await openApp(page)
+
+      await setLocale(page, 'ko')
+      await expect.poll(async () => (await rowNow(page)).fit).toBe('3')
+      expect(await rowNow(page)).toEqual({ fit: '3', toggle: true, short: true, stateWhole: true, outside: 0 })
+
+      for (const code of ['de', 'ru']) {
+        await setLocale(page, code)
+        await expect.poll(async () => (await rowNow(page)).fit, `${code}: the toggle folds`).toMatch(/^[45]$/)
+        const now = await rowNow(page)
+        expect(now.toggle, `${code}: no toggle in the row`).toBe(false)
+        expect(now.stateWhole, `${code}: the state's wording shown is not cut`).toBe(true)
+        expect(now.outside, `${code}: nothing outside the row`).toBe(0)
+      }
+    })
+  }
+
+  test('1024 × 768: the kept toggle enters the view; where it folds, View ▸ Observation view does', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await openApp(page)
+    const btn = page.locator('.pstrip__observe')
+
+    await setLocale(page, 'ko')
+    await expect(btn).toBeVisible()
+    await btn.click()
+    await expect(btn).toHaveAttribute('aria-pressed', 'true')
+    await btn.click()
+    await expect(btn).toHaveAttribute('aria-pressed', 'false')
+    await expect.poll(async () => (await rowNow(page)).fit).toBe('3')
+
+    await setLocale(page, 'de')
+    await expect(btn).toBeHidden()
+    await openViewMenu(page)
+    await page.locator('.wb-viewmenu__pop [data-view-row="observe"]').click()
+    await expect(btn).toHaveAttribute('aria-pressed', 'true')
+    await expect(btn, 'in the view the row has room: the toggle is back').toBeVisible()
   })
 })
