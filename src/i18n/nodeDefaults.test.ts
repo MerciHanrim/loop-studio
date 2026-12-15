@@ -5,7 +5,8 @@ import ko from './locales/ko'
 import { NODE_DEFAULT_KEY, defaultNodeLabel } from './nodeDefaults'
 
 // docs/localization.md §L3.4a — the default NAME a new node gets, per UI
-// language. Distinct from `palette.<kind>.name` (KO 풀 vs 저장소).
+// language. #938 (Lumi, 2026-12-15): in Korean it is the tool row's word for
+// the kind (풀, 소스 …), the same as the Inspector's kind chip.
 const KINDS: NodeKind[] = [
   'pool',
   'source',
@@ -26,17 +27,16 @@ describe('defaultNodeLabel', () => {
     }
   })
 
-  it('EN keeps the English names; KO uses its descriptive names', () => {
+  it('EN keeps the English names; KO uses the tool row words', () => {
     expect(defaultNodeLabel('pool', en)).toBe('Pool')
     expect(defaultNodeLabel('source', en)).toBe('Source')
-    expect(defaultNodeLabel('pool', ko)).toBe('저장소')
-    expect(defaultNodeLabel('source', ko)).toBe('공급원')
-    expect(defaultNodeLabel('drain', ko)).toBe('배출구')
+    expect(KINDS.map((k) => defaultNodeLabel(k, ko))).toEqual(['풀', '소스', '드레인', '게이트', '컨버터', '엔드', '파라미터', '레지스터'])
   })
 
-  it('the KO default name differs from the KO palette button label', () => {
-    // palette button = 풀 / 소스 …; a placed node = 저장소 / 공급원 …
-    expect(defaultNodeLabel('pool', ko)).not.toBe(ko['palette.pool.name'])
-    expect(defaultNodeLabel('source', ko)).not.toBe(ko['palette.source.name'])
+  it('#938 — in KO the default name, the tool row button and the kind chip are one word per kind', () => {
+    for (const k of KINDS) {
+      expect(defaultNodeLabel(k, ko), `${k}: button`).toBe(ko[`palette.${k}.name`])
+      expect(defaultNodeLabel(k, ko), `${k}: kind chip`).toBe(ko[`canvas.nodeKind.${k}`])
+    }
   })
 })

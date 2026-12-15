@@ -1,7 +1,8 @@
 // docs/localization.md §L3.4a — the default NAME a freshly placed node gets,
-// in the UI language at the moment of placement. Distinct from the palette
-// button label (`palette.<kind>.name`, e.g. KO 풀) — a new node reads more
-// naturally with a descriptive name (KO 저장소). Switching the UI language
+// in the UI language at the moment of placement. A separate key from the
+// palette button label (`palette.<kind>.name`); #938 (Lumi, 2026-12-15) made
+// the Korean values the button's words (풀, 소스 …), which the Korean default
+// names used to differ from (저장소, 공급원 …). Switching the UI language
 // later never renames a placed node (§L3.4); a mixed-language graph is fine.
 //
 // This is the ONE shared resolver for a node-creation path. Canvas drop, the

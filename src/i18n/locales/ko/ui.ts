@@ -99,7 +99,7 @@ const ui = {
   'playbar.refused.run.rated': '실행할 수 없어요: 가동 규칙의 100 % 연결이 없거나 시간을 밝힌 유량이 없습니다 ({label})',
   'playbar.refused.run.rule': '실행할 수 없어요: 쓸 수 없는 가동 규칙입니다 ({label})',
   'playbar.refused.kinds': '실행할 수 없어요: 보존 종류에 대한 발견 사항 ({n})',
-  'inspector.refused.splitRejoin': '실행할 수 없어요: 자원이 {split}에서 갈라졌다가 {join}에서 다시 만나요. 이 모델 버전은 분기 후 재합류를 지원하지 않아서 실행하지 않아요. 실행하려면 경로 하나를 지우거나 한쪽 경로에 Pool을 넣어 주세요. Pool은 받은 자원을 담아 두므로, 그 경로는 한 스텝 늦게 움직여요.',
+  'inspector.refused.splitRejoin': '실행할 수 없어요: 자원이 {split}에서 갈라졌다가 {join}에서 다시 만나요. 이 모델 버전은 분기 후 재합류를 지원하지 않아서 실행하지 않아요. 실행하려면 경로 하나를 지우거나 한쪽 경로에 풀을 넣어 주세요. 풀은 받은 자원을 담아 두므로, 그 경로는 한 스텝 늦게 움직여요.',
   'playbar.diag.title': '실행 진단 ({n})',
   'playbar.diag.multiSupplyLoss': '{label}: 이번 스텝에 쓸 수 있는 양보다 {amount}만큼 더 받았고, 그만큼이 사라졌어요.',
   'playbar.diag.movesNotShown': '이번 스텝에 너무 작아서 표시되지 않은 이동: {n}건. 풀을 선택하면 그 풀에 닿은 이동을 볼 수 있어요.',

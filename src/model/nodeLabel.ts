@@ -4,13 +4,13 @@
 // currently in the graph. No hidden counter, no persisted state, no "is this
 // auto-generated" flag — the check is exactly what the user sees.
 //
-//   uniqueNodeLabel('저장소', ['저장소'])            -> '저장소 2'
-//   uniqueNodeLabel('저장소', ['저장소', '저장소 2']) -> '저장소 3'
-//   uniqueNodeLabel('저장소', ['Pool'])              -> '저장소'   (other language: independent)
-//   uniqueNodeLabel('저장소', ['저장소 2'])           -> '저장소'   (base itself is free)
+//   uniqueNodeLabel('풀', ['풀'])          -> '풀 2'
+//   uniqueNodeLabel('풀', ['풀', '풀 2'])  -> '풀 3'
+//   uniqueNodeLabel('풀', ['Pool'])        -> '풀'   (other language: independent)
+//   uniqueNodeLabel('풀', ['풀 2'])        -> '풀'   (base itself is free)
 //
-// Deleting '저장소 2' frees it, so the next create reuses it. A node the user
-// hand-named '저장소 2' is just another taken display name — a fresh auto node
+// Deleting '풀 2' frees it, so the next create reuses it. A node the user
+// hand-named '풀 2' is just another taken display name — a fresh auto node
 // skips past it to the next free number.
 
 /** The smallest un-taken name in the series `base`, `base 2`, `base 3`, … */
