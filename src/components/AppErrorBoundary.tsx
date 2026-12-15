@@ -9,7 +9,8 @@ import { CrashScreen } from './CrashScreen'
 //
 // It catches what React hands an error boundary: an error thrown while a component renders, in a lifecycle method or
 // in an effect. An error thrown in an event handler, a timer, a promise or a worker is not handed to it; such an
-// error does not unmount the page either. Boundaries around single dialogs or panels are not part of this.
+// error does not unmount the page either. #898 step 2: some panels have a boundary of their own (`PanelBoundary`), which
+// passes an error before the diagram opened on to this one; the dialogs have none yet.
 
 type State = { error: Error | null; componentStack: string }
 

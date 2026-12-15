@@ -24,6 +24,8 @@ import { useReadTables } from './useReadTables'
 import { useRunStrips } from './useRunStrips'
 import { DistributionPanel } from './DistributionPanel'
 import { PlayBar } from './PlayBar'
+import { PanelBoundary } from './PanelBoundary'
+import { CrashProbe } from '../dev/crashProbe'
 import { TimelineCsvMenu } from './TimelineCsvMenu'
 import { TimelineSeriesPopover, type SeriesItem } from './TimelineSeriesPopover'
 import { TimelineStepReading, type StepReadingRow } from './TimelineStepReading'
@@ -1165,11 +1167,32 @@ export function TimelineChart() {
       }
     >
       {!collapsed ? <AnalysisSplitter height={height} min={areaMin} max={maxHeight} onHeight={setHeight} label={t('workbench.analysis.resize')} /> : null}
-      <PlayBar
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((c) => !c)}
-      />
+      <RunRow collapsed={collapsed} onToggleCollapse={() => setCollapsed((c) => !c)} />
       {!collapsed ? panel : null}
+    </div>
+  )
+}
+
+/** #898 step 2 — the run row (PlayBar) in a boundary of its own, so an error in it leaves the chart, and an error in
+ *  the chart (`AnalysisStopped`) leaves the run row */
+function RunRow({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggleCollapse: () => void }) {
+  return (
+    <PanelBoundary place="playbar">
+      <PlayBar collapsed={collapsed} onToggleCollapse={onToggleCollapse} />
+      {import.meta.env.DEV ? <CrashProbe at="playbar" /> : null}
+    </PanelBoundary>
+  )
+}
+
+/** #898 step 2 — the analysis area while its chart is stopped on an error (`PanelBoundary` around `TimelineChart`):
+ *  the run row stays, and the error's line takes the chart's place. Folding it to the run row still works; its
+ *  height is the line's (the chart's height and splitter went with the chart). */
+export function AnalysisStopped({ children }: { children: React.ReactNode }) {
+  const [collapsed, setCollapsed] = useState(false)
+  return (
+    <div className={`timeline wb-analysis${collapsed ? ' is-collapsed' : ''}`} data-tour="timeline" data-analysis-stopped="">
+      <RunRow collapsed={collapsed} onToggleCollapse={() => setCollapsed((c) => !c)} />
+      {!collapsed ? children : null}
     </div>
   )
 }

@@ -77,7 +77,7 @@ export async function startApp(): Promise<void> {
       // clears storage before navigating can first settle the debounce (the
       // pagehide flush would otherwise re-persist the graph after the clear)
       autosave: { store: useAutosaveStore, flush: flushAutosave },
-      // #898 — make a component under the root error boundary throw
+      // #898 — make a component under the root error boundary, or inside a panel's boundary, throw
       crash: crashProbe,
       sim: useSimStore,
       mc: useMcStore,
