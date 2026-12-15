@@ -1,5 +1,7 @@
 # SEMANTICS-E — `loop-exact/1`: a step's moves are exact
 
+> Korean translation: [`SEMANTICS-E_KO.md`](SEMANTICS-E_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-exact/1
 Status:  Normative from engine revision 16. Every numbered E-open case is settled: 1, 2 and 4 by engine revisions, 3 and 5 as stops that are meant

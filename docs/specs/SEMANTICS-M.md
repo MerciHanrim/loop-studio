@@ -1,5 +1,7 @@
 # Model language — Parameter, Register, Resource Type
 
+> Korean translation: [`SEMANTICS-M_KO.md`](SEMANTICS-M_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-model/1
 Status:  Frozen
