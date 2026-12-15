@@ -910,6 +910,7 @@ const ui = {
   'workbench.edit.undo': 'Отменить',
   'workbench.edit.redo': 'Повторить',
   'workbench.edit.tidy': 'Выровнять по сетке',
+  'workbench.edit.selectAll': 'Выделить всё',
   'workbench.view.focus': 'Фокус',
   'workbench.view.filter': 'Фильтры',
   'workbench.view.activity': 'Слой активности',

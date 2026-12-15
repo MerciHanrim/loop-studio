@@ -837,6 +837,7 @@ const ui = {
   'workbench.edit.undo': 'Ongedaan maken',
   'workbench.edit.redo': 'Opnieuw uitvoeren',
   'workbench.edit.tidy': 'Uitlijnen op raster',
+  'workbench.edit.selectAll': 'Alles selecteren',
   'workbench.view.focus': 'Focus',
   'workbench.view.filter': 'Filters',
   'workbench.view.activity': 'Activiteitsoverlay',

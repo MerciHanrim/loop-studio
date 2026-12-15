@@ -833,6 +833,7 @@ const ui = {
   'workbench.edit.undo': 'Undo',
   'workbench.edit.redo': 'Redo',
   'workbench.edit.tidy': 'Tidy to grid',
+  'workbench.edit.selectAll': 'Select all',
   'workbench.view.focus': 'Focus',
   'workbench.view.filter': 'Filters',
   'workbench.view.activity': 'Activity overlay',

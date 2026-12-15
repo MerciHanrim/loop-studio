@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useT, type MessageKey } from '../../i18n'
 import type { NodeKind } from '../../model/types'
 import { WORTH_IT_FLOOR } from '../frames/autoFrames'
+import { selectAllDrawn } from '../selectAll'
 import { autoFramesStaleFor, hasAutoFrames, useAutoFrameStore } from '../../store/autoFrameStore'
 import { hasFrames, useFrameStore } from '../../store/frameStore'
 import { useGraphStore } from '../../store/graphStore'
@@ -29,6 +30,7 @@ export function EditMenu() {
   const undo = useGraphStore((s) => s.undo)
   const redo = useGraphStore((s) => s.redo)
   const tidy = useGraphStore((s) => s.tidyToGrid)
+  const hasNodes = useGraphStore((s) => s.nodes.length > 0)
   const framesExist = useFrameStore(hasFrames)
   const clearFrames = useFrameStore((s) => s.clearFrames)
   const autoExist = useAutoFrameStore(hasAutoFrames)
@@ -37,6 +39,9 @@ export function EditMenu() {
     { kind: 'item', key: 'undo', label: t('workbench.edit.undo'), hint: t('toolbar.undo.title'), onSelect: undo, disabled: !canUndo || locked },
     { kind: 'item', key: 'redo', label: t('workbench.edit.redo'), hint: t('toolbar.redo.title'), onSelect: redo, disabled: !canRedo || locked },
     { kind: 'sep', key: 's1' },
+    // #937 (Lumi, 2026-12-15) — the same selection as Ctrl/Cmd+A on the canvas; a selection, so the edit lock leaves it on
+    { kind: 'item', key: 'select-all', label: t('workbench.edit.selectAll'), onSelect: () => void selectAllDrawn(), disabled: !hasNodes },
+    { kind: 'sep', key: 's1b' },
     { kind: 'item', key: 'tidy', label: t('workbench.edit.tidy'), hint: t('canvas.tidy'), onSelect: () => void tidy(), disabled: locked },
     { kind: 'item', key: 'clear-frames', label: t('canvas.frame.clearAll'), onSelect: () => (clearFrames(), clearAuto()), disabled: locked || !(framesExist || autoExist) },
     { kind: 'item', key: 'clear-suggested', label: t('canvas.frame.clearSuggested'), onSelect: clearAuto, disabled: !autoExist },

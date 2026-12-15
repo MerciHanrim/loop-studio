@@ -856,6 +856,7 @@ const ui = {
   'workbench.edit.undo': 'Desfazer',
   'workbench.edit.redo': 'Refazer',
   'workbench.edit.tidy': 'Alinhar ao quadriculado',
+  'workbench.edit.selectAll': 'Selecionar tudo',
   'workbench.view.focus': 'Foco',
   'workbench.view.filter': 'Filtros',
   'workbench.view.activity': 'Camada de atividade',

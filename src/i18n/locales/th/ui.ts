@@ -903,6 +903,7 @@ const ui = {
   'workbench.edit.undo': 'เลิกทำ',
   'workbench.edit.redo': 'ทำซ้ำ',
   'workbench.edit.tidy': 'จัดให้ตรงตาราง',
+  'workbench.edit.selectAll': 'เลือกทั้งหมด',
   'workbench.view.focus': 'โฟกัส',
   'workbench.view.filter': 'ตัวกรอง',
   'workbench.view.activity': 'ชั้นแสดงกิจกรรม',
