@@ -4,6 +4,8 @@ import { selectOverlay, useUiStore } from '../../store/uiStore'
 import { useIsMobile } from '../../ui/media'
 import { useT } from '../../i18n'
 import { Inspector } from '../Inspector'
+import { PanelBoundary } from '../PanelBoundary'
+import { CrashProbe } from '../../dev/crashProbe'
 import { MobileSheet } from './MobileSheet'
 
 // docs/mobile.md §MV5 / §MV-D3 — on mobile the Inspector is a READ-ONLY bottom
@@ -50,9 +52,14 @@ export function MobileInspectorSheet() {
           {t('canvas.regionSelect.count', { n: selectedNodeCount })}
         </p>
       )}
-      <fieldset className="inspector-ro" disabled>
-        <Inspector />
-      </fieldset>
+      {/* #898 step 2 — an error in it leaves a line in its place (PanelBoundary), outside the disabled fieldset so
+          its Try again can be pressed; the sheet still closes */}
+      <PanelBoundary place="inspector">
+        <fieldset className="inspector-ro" disabled>
+          <Inspector />
+          {import.meta.env.DEV ? <CrashProbe at="inspector" /> : null}
+        </fieldset>
+      </PanelBoundary>
     </MobileSheet>
   )
 }

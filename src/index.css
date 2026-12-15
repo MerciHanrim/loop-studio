@@ -8766,8 +8766,10 @@ input[type='number']::-webkit-inner-spin-button {
   flex: 1;
 }
 /* #818 — the refusal with three choices: the text on its own line, the buttons
-   under it, wrapping where the width is short (a phone, a long language) */
-.boot-notice--choices {
+   under it, wrapping where the width is short (a phone, a long language);
+   #898 step 2 — the same for the notice after a panel error */
+.boot-notice--choices,
+.boot-notice--panel-error {
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
@@ -9474,6 +9476,19 @@ input[type='number']::-webkit-inner-spin-button {
 }
 .crash__details > .btn {
   justify-self: start;
+}
+/* #898 step 2 — a panel stopped on an error: one line in its place, with Try again under it */
+.panel-error {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-1);
+}
+.panel-error__text {
+  margin: 0;
 }
 /* #823 — the tables a diagram would open without and the Parameters made from
    them: on the recovery screen, in its confirmation, and (the Parameters whose

@@ -21,20 +21,39 @@ import { stopAutosaveAfterError } from '../store/graphStore'
 import { useSimStore } from '../store/simStore'
 import { noteDidNotOpen } from '../storage/didNotOpenNote'
 import { storageSession } from '../storage/storagePort'
+import { usePanelErrorStore } from './panelErrorStore'
 
 /** each step on its own: one that throws does not keep the next from running */
 function attempt(step: () => void): void {
   try {
     step()
   } catch {
-    /* the page is already on the error screen: there is nobody to tell */
+    /* nothing more can be done for this step, and the error is already being shown */
   }
 }
 
 export function protectAfterRenderError(duringFirstDraw: boolean): void {
+  stopSavingAndRuns()
+  if (duringFirstDraw) noteDidNotOpen()
+}
+
+/**
+ * #898 step 2 (Lumi, 2026-12-15) — a panel's boundary (`PanelBoundary`) caught an error after the diagram opened.
+ * The page stays, but the protection is the root's: a value only a panel draws (measured: a phase name that is an
+ * object, drawn by the run row alone) leaves the canvas drawing as before, and a save made after it wrote that value
+ * into the record. So the save waiting on the debounce is dropped, no save is made from this page again, the work
+ * record is held, a running Play is paused and a running Monte Carlo batch is cancelled. The page says so once
+ * (`usePanelErrorStore`, `PanelErrorNotice`); a panel that draws again on Try again does not end it: only a reload
+ * does. An error before the diagram opened is not handled here: the panel's boundary passes it to the root's.
+ */
+export function protectAfterPanelError(): void {
+  stopSavingAndRuns()
+  attempt(() => usePanelErrorStore.getState().stop())
+}
+
+function stopSavingAndRuns(): void {
   attempt(stopAutosaveAfterError)
   attempt(() => storageSession.holdWork())
   attempt(() => useSimStore.getState().pause())
   attempt(() => useMcStore.getState().cancel())
-  if (duringFirstDraw) noteDidNotOpen()
 }
