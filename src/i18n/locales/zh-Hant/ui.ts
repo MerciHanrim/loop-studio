@@ -858,6 +858,7 @@ const ui = {
   'workbench.edit.undo': '復原',
   'workbench.edit.redo': '重做',
   'workbench.edit.tidy': '對齊格線',
+  'workbench.edit.selectAll': '全選',
   'workbench.view.focus': '聚焦',
   'workbench.view.filter': '篩選',
   'workbench.view.activity': '活動疊層',

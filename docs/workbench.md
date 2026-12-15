@@ -95,7 +95,7 @@ Share at the far end.
 | Menu | Holds |
 | --- | --- |
 | File | New, Import; Templates ▸ and Export ▸ (two submenus, §WB2.2); the two structure rows (save a selected structure, insert a saved one); Set the export author…, Storage & privacy… |
-| Edit | Undo, Redo, Tidy to grid, the two frame clear actions, Edit lock (a check item) |
+| Edit | Undo, Redo, Select all (§WB2.0), Tidy to grid, the two frame clear actions, Edit lock (a check item) |
 | View | Theme, Language, Focus, Filters, Activity overlay, Observation view (§WB1b), Reset view |
 | Insert | The eight node kinds, Group frame, Suggest frames |
 | Data | The spreadsheet import (unchanged) |
@@ -124,6 +124,31 @@ tablet is still open.
 There is no Values table and no Notation entry. A Notation entry is added
 only if the contextual help really explains the symbols and lines. The V / H
 shortcuts are on hold.
+
+### WB2.0 Select all
+
+#937 (Lumi, 2026-12-15). **Edit ▸ Select all** and **Ctrl+A** (Cmd+A on a Mac) on the canvas
+select every node and every connection the canvas draws: the same selection as a box over the
+whole model, and the same for the menu entry and the key (`src/components/selectAll.ts`). What
+the Filter hides stays as it is, as for the Delete key (#854). The frame selection stays as it
+is: a box does not touch it either. A selection is not an edit: no history entry, and the edit
+lock allows it. With no node the menu entry is off and the key changes nothing.
+
+Where the key lands decides what it does:
+
+- A text field: that field's text, as the browser does.
+- The canvas (a node, a frame, the pane after a click): the model, as above.
+- Anywhere else (an open menu, a dialog, the tool row, a side panel, the run row, the status
+  bar, or no control at all, as right after File ▸ New): nothing is selected, the page's text
+  included, and an open menu stays open.
+- The phone layout: nothing outside a text field. It has no canvas editing (§MV3a).
+
+Ctrl+Alt+A (AltGr+A on many layouts) and a key pressed while an input method composes are left
+alone. Selecting text by hand, and copying it, is not touched: an error, a description or a
+result can still be selected and copied. Before, nothing in the app read the key, so the
+browser selected the whole page's text from anywhere outside a text field, and the model's
+selection did not change (`e2e/select-all.spec.ts`). Cmd+A is covered by the automated test;
+it has not been tried on a Mac.
 
 ### WB2.1 No minimap
 

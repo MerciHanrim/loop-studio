@@ -882,6 +882,7 @@ const ui = {
   'workbench.edit.undo': 'تراجع',
   'workbench.edit.redo': 'إعادة',
   'workbench.edit.tidy': 'محاذاة إلى الشبكة',
+  'workbench.edit.selectAll': 'تحديد الكل',
   'workbench.view.focus': 'التركيز',
   'workbench.view.filter': 'المرشّحات',
   'workbench.view.activity': 'طبقة النشاط',

@@ -832,6 +832,7 @@ const ui = {
   'workbench.edit.undo': '撤销',
   'workbench.edit.redo': '重做',
   'workbench.edit.tidy': '对齐网格',
+  'workbench.edit.selectAll': '全选',
   'workbench.view.focus': '聚焦',
   'workbench.view.filter': '筛选',
   'workbench.view.activity': '活动叠加',

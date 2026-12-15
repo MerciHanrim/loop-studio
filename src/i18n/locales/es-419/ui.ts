@@ -840,6 +840,7 @@ const ui = {
   'workbench.edit.undo': 'Deshacer',
   'workbench.edit.redo': 'Rehacer',
   'workbench.edit.tidy': 'Alinear a la cuadrícula',
+  'workbench.edit.selectAll': 'Seleccionar todo',
   'workbench.view.focus': 'Enfoque',
   'workbench.view.filter': 'Filtros',
   'workbench.view.activity': 'Capa de actividad',

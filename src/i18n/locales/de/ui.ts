@@ -916,6 +916,7 @@ const ui = {
   'workbench.edit.undo': 'Rückgängig',
   'workbench.edit.redo': 'Wiederholen',
   'workbench.edit.tidy': 'Am Raster ausrichten',
+  'workbench.edit.selectAll': 'Alles auswählen',
   'workbench.view.focus': 'Fokus',
   'workbench.view.filter': 'Filter',
   'workbench.view.activity': 'Aktivitätsebene',
