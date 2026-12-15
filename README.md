@@ -158,7 +158,29 @@ Additional feature-specific design documents (localization, mobile, module
 system, large-graph readability, simulation playback, edge routing, data
 import, …) live under [`docs/`](docs/).
 
-## Latest — v0.35.0
+## Latest — v0.36.0
+
+Errors that keep your saved work, a Select all for the model, and a tablet that keeps its controls.
+
+- **Errors**: a render error shows an error screen instead of an empty page, an error in a
+  panel or in a dialog that reads the document replaces only that part, and saving stops until
+  a reload so the saved diagram is not overwritten; Save a copy of the document keeps the
+  later changes
+- **Selection and keys**: Ctrl+A on the canvas and Edit ▸ Select all select the whole model;
+  Undo, Redo and Delete wait while you drag, and Delete acts only while the canvas has the
+  keyboard
+- **Tablet**: the language list stays open so a language can be chosen, the run row keeps the
+  Observation view button more often, and a touch pan on the canvas closes an open menu
+- **Runs**: a stage that moved no longer reads as stopped, a stop by a rate of 0 says so, a
+  random Gate's chances match the run, and a step the engine refuses pauses Play and fails a
+  Monte Carlo run with the reason
+- **Opening files**: a node name that is not text, or an entry in the connection list that is
+  not a connection, is refused with the reason; a very large timetable file no longer empties
+  the page
+- **Project revisions**: a revision keeps its run settings, Choose changes offers only lines it
+  can apply, and a language switch no longer marks an open revision as changed
+
+## v0.35.0
 
 Runs, files and saved work you can trust.
 
@@ -222,21 +244,8 @@ Fixes found in a review of the whole code, across running, editing, data and the
 - **Downloads**: in the run and Monte Carlo CSVs, a name that begins with `=`, `+`, `-` or `@`
   opens as text
 
-## v0.33.1
-
-Fixes to what is already there, on the phone and in the right-to-left and Japanese interfaces.
-
-- **Phone**: a pinch keeps what is under your fingers in place; sharing or exporting keeps the
-  canvas lock and the Timeline's series; the first-run tour matches the layout when the phone
-  is held sideways
-- **Save selected structure** works on a selection that holds a delivery line
-- **Data refresh errors** say which table, row, column and cell is wrong
-- **Right-to-left sentences**: a connection in a review line reads from its start to its end,
-  and names and ids inside a few more sentences keep their own direction
-- **Japanese text** is no longer drawn bold everywhere on a computer with Noto Sans JP installed
-  in one weight only
-
-See [`CHANGELOG.md`](CHANGELOG.md) for the full notes of these releases, v0.33.0 (run
+See [`CHANGELOG.md`](CHANGELOG.md) for the full notes of these releases, v0.33.1 (fixes on
+the phone and in the right-to-left and Japanese interfaces), v0.33.0 (run
 engine fixes, documents that say when they cannot run, and a canvas that stays readable when
 zoomed out), v0.32.0
 (timetables, run rules and units, shown in a seawater desalination process example, and a
