@@ -1,0 +1,1 @@
+{"type":"internal","reason":"e2e only (#945): the activator cue test waited for `arrive` with a poll that could sample at the window's edge or miss it; it now waits in the page a frame at a time and pauses in the first frame of `arrive` of the same transition. No product code, build or shipped file changes."}

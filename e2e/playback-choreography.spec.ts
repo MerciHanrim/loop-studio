@@ -714,6 +714,35 @@ async function stepHold(page: Page, minTau = 0.25) {
   await call(page, 'stepOnce')
   await expect.poll(() => stTrans(page).then((s) => s.tau ?? -1), { timeout: 8000 }).toBeGreaterThan(minTau)
 }
+/** #945 — wait for `arrive` of the CURRENT transition in the page, a frame at a
+ *  time, and pause in the first frame that shows it, so the beat is held while
+ *  it is checked. A poll from the test could sample anywhere in the 450 ms
+ *  window (speed 3000), its edge included, or miss it. Returns 'arrive', or why
+ *  not: that transition ended first (no waiting for the next one), or 8 s. */
+function pauseAtArrive(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const sim = (window as any).__loop.sim
+        const id = sim.getState().activeTransitionId
+        if (id == null) return resolve('no transition to wait on')
+        const t0 = performance.now()
+        let last = 'none'
+        const tick = () => {
+          const s = sim.getState()
+          if (s.activeTransitionId !== id || !s.transition) return resolve(`transition ${id} ended before arrive (last ${last})`)
+          if (s.transition.phase === 'arrive') {
+            s.pause()
+            return resolve('arrive')
+          }
+          last = `${s.transition.phase} τ ${s.transition.tau}`
+          if (performance.now() - t0 > 8000) return resolve(`no arrive in 8000 ms (last ${last})`)
+          requestAnimationFrame(tick)
+        }
+        tick()
+      }),
+  )
+}
 
 test.describe('playback — Slice 3b state-event choreography', () => {
   test.afterEach(async ({ page }) => {
@@ -742,8 +771,8 @@ test.describe('playback — Slice 3b state-event choreography', () => {
     const mid = await stCue(page, 'a_pd')
     expect(mid!.moveCount).toBe(0) // never a travelling bead
     expect(mid!.cueCount).toBe(0) // and no target cue yet during `travel`
-    // advance τ into `arrive`
-    await expect.poll(() => stTrans(page).then((s) => (s.phase === 'arrive' ? 1 : -1)), { timeout: 8000 }).toBe(1)
+    // advance τ into `arrive`, held there (#945)
+    expect(await pauseAtArrive(page)).toBe('arrive')
     const arr = await stCue(page, 'a_pd')
     expect(arr!.cueCount).toBe(1)
     expect(arr!.cuePhase).toBe('arrive')
