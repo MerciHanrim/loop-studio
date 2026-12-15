@@ -32,6 +32,9 @@ import { isolateAuto, isolateLtr } from '../i18n/bidiIsolate'
 import { MobileSheet } from './mobile/MobileSheet'
 import { InlineHintNote } from './HintNote'
 import { Icon } from '../ui/icons'
+import { DialogBoundary } from './DialogBoundary'
+import { CrashProbe } from '../dev/crashProbe'
+import { crashInRender } from '../dev/crashProbeArm'
 
 type TFn = ReturnType<typeof useT>
 
@@ -603,8 +606,16 @@ const EMPTY_SELECTION: HunkSelection = { accept: {}, fieldChoices: {} }
 /** #625 item 5 — the dialog is mounted only while a proposal is pending, so the
  *  document subscriptions below cost nothing while Review is closed */
 export function ReviewOverlay() {
+  const t = useT()
   const pending = useReviewStore((s) => s.pending)
-  return pending ? <ReviewDialog pending={pending} /> : null
+  const close = useReviewStore((s) => s.close)
+  // #898 step 3 — an error in Review (its own render included) shows the recovery dialog (`DialogBoundary`), on the
+  // phone too, where Review is a sheet
+  return pending ? (
+    <DialogBoundary open title={t('review.title')} onClose={close}>
+      <ReviewDialog pending={pending} />
+    </DialogBoundary>
+  ) : null
 }
 
 function ReviewDialog({ pending }: { pending: PendingProposal }) {
@@ -845,8 +856,10 @@ function ReviewDialog({ pending }: { pending: PendingProposal }) {
     else openDocNow()
   }
 
+  if (import.meta.env.DEV) crashInRender('dialog-self')
   const body = (
     <div className="review__body">
+      {import.meta.env.DEV ? <CrashProbe at="dialog" /> : null}
       {/* docs/contextual-inline-help.md §CIH3 #3 — first-open orientation for
           a surface the guided tour deliberately skips (§GT11); one insertion
           point covers both the desktop dialog and the mobile sheet below,

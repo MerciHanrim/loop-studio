@@ -22,6 +22,8 @@ import { readUploadedText, type UploadProblem } from '../../ui/readUploadedText'
 import { useDialogFocus } from '../useDialogFocus'
 import { isolateAuto } from '../../i18n/bidiIsolate'
 import { DialogScrim } from '../DialogScrim'
+import { CrashProbe } from '../../dev/crashProbe'
+import { crashInRender } from '../../dev/crashProbeArm'
 import { DraftNumberInput } from '../DraftNumberInput'
 import { issueLocationText } from './issueText'
 
@@ -405,12 +407,14 @@ export function DataImportRefreshWizard({ sourceTableId, onClose }: { sourceTabl
       )
     : null
 
+  if (import.meta.env.DEV) crashInRender('dialog-self')
   return (
     <DialogScrim onMouseDown={onClose}>
       <div ref={ref} className="mcdlg mcdlg--dataimport" role="dialog" aria-modal="true" aria-labelledby={titleId} onMouseDown={(e) => e.stopPropagation()}>
         <div className="mcdlg__head">
           <span id={titleId}>{t('import.refresh.title', { table: isolateAuto(table.label) })}</span>
         </div>
+        {import.meta.env.DEV ? <CrashProbe at="dialog" /> : null}
         <div className="mcdlg__body">
           {step === 'paste' && (
             <div className="import__table">

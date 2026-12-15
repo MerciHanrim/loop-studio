@@ -8,7 +8,7 @@ import { LocaleLoadNotice } from './components/LocaleLoadNotice'
 import { MobileInspectorSheet } from './components/mobile/MobileInspectorSheet'
 import { MobileSelectionPanel } from './components/mobile/MobileSelectionPanel'
 import { MobileRunBar } from './components/mobile/MobileRunBar'
-import { MonteCarloDialog } from './components/MonteCarloDialog'
+import { MonteCarloDialogHost } from './components/MonteCarloDialog'
 import { PanelBoundary } from './components/PanelBoundary'
 import { PanelErrorNotice } from './components/PanelErrorNotice'
 import { PlaybackAnnouncer } from './components/PlaybackAnnouncer'
@@ -92,7 +92,7 @@ export default function App() {
         <MobileRunBar />
         <MobileInspectorSheet />
       </div>
-      <MonteCarloDialog />
+      <MonteCarloDialogHost />
       <ReviewOverlay />
       <PlaybackAnnouncer />
       <ProtectedLinkDialog />

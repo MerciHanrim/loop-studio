@@ -4,6 +4,8 @@
 //   __loop.crash.arm('render')            the next render of the probe at the root throws
 //   __loop.crash.arm('effect')            the next effect of the probe at the root throws
 //   __loop.crash.arm('render', 'left')    the probe in a panel throws (#898 step 2: `CrashPlace`)
+//   __loop.crash.arm('render', 'dialog')  the probe drawn inside the open dialog throws (#898 step 3)
+//   __loop.crash.arm('render', 'dialog-self')  the open dialog's OWN render throws, at its next render (`crashInRender`)
 //   __loop.crash.disarm()                 no probe throws any more (a panel's Try again draws it again)
 //   /?test-crash=render                   the first render throws: an error while the app is drawn for the first time
 //   /?test-crash=render&test-crash-at=left  the same, from the probe in that panel
@@ -11,9 +13,9 @@
 
 export type CrashWhere = 'render' | 'effect'
 /** where a probe is drawn: under the root boundary alone, or inside a panel's boundary (`PanelBoundary`) */
-export type CrashPlace = 'root' | 'left' | 'inspector' | 'chart' | 'playbar'
+export type CrashPlace = 'root' | 'left' | 'inspector' | 'chart' | 'playbar' | 'dialog' | 'dialog-self'
 
-const PLACES: readonly CrashPlace[] = ['root', 'left', 'inspector', 'chart', 'playbar']
+const PLACES: readonly CrashPlace[] = ['root', 'left', 'inspector', 'chart', 'playbar', 'dialog', 'dialog-self']
 
 let armed: { where: CrashWhere; at: CrashPlace } | null = null
 const listeners = new Set<() => void>()
@@ -27,6 +29,12 @@ export const crashProbe = {
     armed = null
     startArm = null
   },
+}
+
+/** #898 step 3 — called in a dialog component's OWN render (not a child): throws there when the place is armed for a
+ *  render. It does not redraw the dialog by itself; the dialog's next render throws. Called only when DEV */
+export function crashInRender(at: CrashPlace): void {
+  if (crashArmed(at) === 'render') throw new Error(`test-crash: a dialog's own render threw`)
 }
 
 /** where the probe at `at` throws: armed by a test, or asked for by the address at start */

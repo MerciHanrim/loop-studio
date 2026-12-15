@@ -7,6 +7,8 @@ import { useGraphStore } from '../../store/graphStore'
 import { Icon } from '../../ui/icons'
 import { readUploadedText, type UploadProblem } from '../../ui/readUploadedText'
 import { DialogScrim } from '../DialogScrim'
+import { CrashProbe } from '../../dev/crashProbe'
+import { crashInRender } from '../../dev/crashProbeArm'
 import { useDialogFocus } from '../useDialogFocus'
 
 // SEMANTICS-M5.md §M5-10 — Data ▸ New timetable. Times and rates come in by paste
@@ -169,6 +171,7 @@ function Form({ rootRef, onClose }: { rootRef: React.RefObject<HTMLDivElement | 
   const columnWord = (i: number) => parsed?.columns[i] || t('timetable.import.column', { n: i + 1 })
   const columnCount = parsed?.columns.length ?? 0
 
+  if (import.meta.env.DEV) crashInRender('dialog-self')
   return (
     <div ref={rootRef} className="mcdlg mcdlg--timetable" role="dialog" aria-modal="true" aria-labelledby={titleId} onMouseDown={(e) => e.stopPropagation()}>
       <div className="mcdlg__head">
@@ -176,6 +179,7 @@ function Form({ rootRef, onClose }: { rootRef: React.RefObject<HTMLDivElement | 
         <button type="button" className="mcdlg__x" onClick={onClose} aria-label={t('dialog.close')}>
           <Icon name="close" />
         </button>
+        {import.meta.env.DEV ? <CrashProbe at="dialog" /> : null}
       </div>
       <div className="mcdlg__body ttable">
         <label className="ttable__field">
