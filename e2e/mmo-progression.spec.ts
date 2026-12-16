@@ -235,7 +235,8 @@ test.describe('Early MMO progression example', () => {
     const menuPop = page.locator('.toolbar__actions .menu').first().locator('.menu__pop')
     const row = menuPop.locator('[data-template="mmo-progression"]')
 
-    // File ▸ Templates ▸ Games lists it first (#545: the game examples are a group, after
+    // File ▸ Templates ▸ Games lists it second, after the 3-zone comparison (2026-12-16;
+    // first until then) (#545: the game examples are a group, after
     // the process and industry Templates), its description the row's own and, pointed at,
     // in the submenu's description area (docs/workbench.md §WB2.2)
     await templatesBtn(page).click()
@@ -245,7 +246,7 @@ test.describe('Early MMO progression example', () => {
     expect(top).toContain('coffee-roastery')
     await menuPop.locator('[data-template-group="games"]').click()
     const ids = await menuPop.locator('[data-template]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.template))
-    expect(ids[0]).toBe('mmo-progression')
+    expect(ids.indexOf('mmo-progression')).toBe(1)
     await expect(row.locator('.menu__name')).toHaveText(EN_NAME)
     const enBlurb = 'Three zones of quests, hunts and rewards — how long reaching level 15 takes.'
     await expect(row).toHaveAccessibleDescription(enBlurb)
