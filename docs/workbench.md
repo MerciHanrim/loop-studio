@@ -36,6 +36,13 @@ the phone layout:
 
 - Each panel folds and opens from the status bar: **List** at its start, **Properties**
   at its end. Each is a disclosure (`aria-expanded`, `aria-controls`).
+- Both states of a toggle read as a button (Lumi, 2026-12-16, after Hanrim could not find
+  the way to reopen a folded panel). Open: the pressed tint and ring, and the fold icon
+  (`fold-start`, `fold-end`). Folded: a control's edge in `--line-control` (taken from the
+  padding, so the button keeps its size) and the open icon (`open-start`, `open-end`). The
+  icon sits on the panel's side of the word. The visible word stays **List** /
+  **Properties**; the name and tooltip are what a press does, the Show string when
+  folded and the Hide string when open.
 - An open panel also folds from its own button (Lumi, 2026-12-16,
   `workbench/PanelFoldButton.tsx`): the list's at the end of its Model / Inputs tab row,
   beside the tablist; the properties' at the canvas side of the panel's head row, away
