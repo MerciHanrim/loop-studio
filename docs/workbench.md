@@ -42,7 +42,8 @@ the phone layout:
   padding, so the button keeps its size) and the open icon (`open-start`, `open-end`). The
   icon sits on the panel's side of the word. The visible word stays **List** /
   **Properties**; the name and tooltip are what a press does, the Show string when
-  folded and the Hide string when open.
+  folded and the Hide string when open. The name holds the visible word in both states
+  (WCAG 2.5.3); Arabic's list strings start with it (`القائمة: إظهار`, Lumi, 2026-12-16).
 - An open panel also folds from its own button (Lumi, 2026-12-16,
   `workbench/PanelFoldButton.tsx`): the list's at the end of its Model / Inputs tab row,
   beside the tablist; the properties' at the canvas side of the panel's head row, away

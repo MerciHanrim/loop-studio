@@ -315,6 +315,22 @@ test.describe("a status-bar toggle reads as a button in both states (§WB1a)", (
       const r = await look(page, 'right')
       expect([l.expanded, l.edge, l.icon, l.iconSide, l.label === l.title, l.label !== l.word], `${locale}: the folded list's toggle`).toEqual(['false', true, 'open-start', 'before', true, true])
       expect([r.expanded, r.noEdge, r.icon, r.iconSide, r.label === r.title, r.label !== r.word], `${locale}: the open properties' toggle`).toEqual(['true', true, 'fold-end', 'after', true, true])
+      // WCAG 2.5.3: the name holds the visible word, in both states (Lumi,
+      // 2026-12-16: Arabic's list toggle had lost it, so its name now starts
+      // with the word)
+      const holds = (x: { label: string | null; word: string | null }) => x.label!.toLocaleLowerCase().includes(x.word!.toLocaleLowerCase())
+      expect([holds(l), holds(r)], `${locale}: the visible word in the name, list folded and properties open`).toEqual([true, true])
+      await toggle(page, 'left').click()
+      await toggle(page, 'right').click()
+      await expect(toggle(page, 'left')).toHaveAttribute('aria-expanded', 'true')
+      await expect(toggle(page, 'right')).toHaveAttribute('aria-expanded', 'false')
+      const [l2, r2] = [await look(page, 'left'), await look(page, 'right')]
+      expect([holds(l2), holds(r2), l2.label !== l.label, r2.label !== r.label], `${locale}: the visible word in the name, list open and properties folded`).toEqual([true, true, true, true])
+      if (locale === 'ar') expect([l.label!.startsWith(l.word!), l2.label!.startsWith(l2.word!)], 'ar: the list toggle\'s name starts with its word').toEqual([true, true])
+      await toggle(page, 'left').click()
+      await toggle(page, 'right').click()
+      await expect(toggle(page, 'left')).toHaveAttribute('aria-expanded', 'false')
+      await expect(toggle(page, 'right')).toHaveAttribute('aria-expanded', 'true')
     }
   })
 })
