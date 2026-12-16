@@ -11,6 +11,13 @@ change — it opens unlocked, fitted whole.
 - In the app, **Help ▸ Example notes ▸ Pickup gacha** says how the guarantee
   turns on, that it applies to the next SSR (not the next pull) and holds
   through SR and R, and what happens when it meets the ceiling.
+- **2026-12-16 (Hanrim and Lumi):** the General and Standard gachas left File ▸
+  Templates and Example notes, so the games are the 3-zone comparison, Early
+  MMO, then this Template. Its first note now explains, without them, the roll
+  by weight (10 · 90 · 900 of 1,000), the Pity counter and the hard ceiling of
+  80, before the guarantee; its last note says when the run ends in its own
+  words. The two docs linked below still describe those models, opened from
+  their files.
 - It reads the shared graph builder of the
   [3-zone comparison](gacha-banner-zones.md) (`src/engine/gachaBannerZonesGraph.ts`,
   its Premium Pickup zone) and changes its structure (below). The run is
@@ -29,7 +36,7 @@ change — it opens unlocked, fitted whole.
 | Pickup SSR, Off-pickup SSR | 픽업 SSR, 픽업 외 SSR | the two SSR results, each with its count; the off-pickup SSR sets Pickup owed = 1, the pickup SSR sets it = 0 |
 | SR / R result → count | SR · R 결과 → 횟수 | +1 Pity, +1 Pulls made; Pickup owed untouched |
 | SSR hit rate, Pickup rate | SSR 적중률, 픽업 적중률 | Registers, SSR count ÷ Target pulls and Pickup SSR count ÷ Target pulls |
-| Completion signal → Pulls complete | 완료 신호 → 뽑기 완료 | the end, as in the General gacha (target 200 → step 202) |
+| Completion signal → Pulls complete | 완료 신호 → 뽑기 완료 | the end: the step after Pulls made reaches the target (target 200 → step 202), as in the General gacha |
 
 The guarantee applies to the **next SSR**, not the next pull: SR and R pulls
 in between leave Pickup owed as it is. When the ceiling is reached with

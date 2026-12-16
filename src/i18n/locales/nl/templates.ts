@@ -8,7 +8,7 @@
 const templates = {
   'templates.menuLabel': 'Sjablonen',
   'templates.group.games': 'Spellen',
-  'templates.group.gamesBlurb': 'De MMO- en gacha-voorbeelden',
+  'templates.group.gamesBlurb': 'Gacha-bannervergelijking, MMO-progressie en pickup-gacha',
   'templates.equilibrium.name': 'Gebalanceerde productielijn',
   'templates.equilibrium.blurb': 'Materiaal in, bewerking en uitval, eindproduct uit — een lijn die na enkele stappen stabiliseert.',
   'templates.deadlock.name': 'Capaciteitsimpasse',

@@ -23,7 +23,7 @@
 const templates = {
   'templates.menuLabel': 'Templates',
   'templates.group.games': 'Jogos',
-  'templates.group.gamesBlurb': 'Os exemplos de MMO e gacha',
+  'templates.group.gamesBlurb': 'Comparação de banners de gacha, progressão de MMO e gacha UP',
   'templates.equilibrium.name': 'Linha de produção equilibrada',
   // Same shape the Spanish blurb was measured into: an action sentence with
   // the four beats intact (material in, goods out, scrap discarded, the line

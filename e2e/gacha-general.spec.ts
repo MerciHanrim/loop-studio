@@ -1,13 +1,16 @@
 import type { Page } from '@playwright/test'
 import { ARROW_ROOM } from '../src/components/edges/orthogonalRoute'
 import { expect, openApp, resetAll, routesSettled, test } from './support/loop'
-import { fileSubmenu, openInputsTab, openTemplateRow, pickLocale, pickTemplate } from './support/workbenchMenus'
+import { openExampleFile } from './support/replaceQuestion'
+import { openFileSubmenu, openInputsTab, pickLocale } from './support/workbenchMenus'
 
-// docs/gacha-general.md — the General gacha Template, opened from File ▸
-// Templates as a user opens it: unlocked and fitted whole, its description in
-// the menu, and a run that does what the description says — a changed target
-// moves the end, the result counts add up to the pulls made, the run stops at
-// the target, and the hit rate is counted against the target.
+// docs/gacha-general.md — the General gacha, opened as a user still can since
+// it left File ▸ Templates (Hanrim / Lumi, 2026-12-16; `menu: false`): its
+// model file, examples/gacha-general.json. Opened unlocked and fitted whole,
+// its labels following the language switch (§TLO11), and a run that does what
+// the description says — a changed target moves the end, the result counts add
+// up to the pulls made, the run stops at the target, and the hit rate is
+// counted against the target.
 
 type Bridge = { __loop: Record<string, { getState: () => any }> & { rf: { getViewport: () => { zoom: number } } } }
 
@@ -31,51 +34,36 @@ const runToEnd = (page: Page, max: number) =>
     return { rows, status: l.sim.getState().status as string }
   }, max)
 
-async function openGeneral(page: Page) {
-  await pickTemplate(page, 'gacha-general')
-  const confirm = page.locator('.mcdlg--confirm .btn--primary')
-  if (await confirm.isVisible().catch(() => false)) await confirm.click()
+/** the model file opened in English, then the language switched to `locale`:
+ *  the official node labels follow it (§TLO11) */
+async function openGeneral(page: Page, locale: 'en' | 'ko' = 'ko') {
+  await openExampleFile(page, 'gacha-general')
   await expect(page.locator('.react-flow__node')).toHaveCount(17)
+  if (locale !== 'en') await pickLocale(page, locale)
 }
 
-test.describe('the General gacha Template', () => {
+test.describe('the General gacha, opened from its model file', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openApp(page)
     await resetAll(page)
-    await pickLocale(page, 'ko')
+    await pickLocale(page, 'en')
   })
 
-  test('the menu describes it — the hit rate’s denominator and the stop — and it opens unlocked with every node inside the canvas bounds', async ({ page }) => {
-    // #545 — through the Templates submenu's Games group
-    const row = await openTemplateRow(page, 'gacha-general')
-    const sub = fileSubmenu(page)
-    await expect(row.locator('.menu__name')).toHaveText('일반 가챠')
-    // its description: the row's own, and in the submenu's description area
-    // when pointed at, whole (docs/workbench.md §WB2.2); the whole explanation
-    // is docs/gacha-general.md
-    const blurb = '천장 없는 배너 하나. 적중률은 목표 뽑기 횟수가 분모이고, 목표에 이르면 끝납니다.'
-    await expect(row).toHaveAccessibleDescription(blurb)
-    await row.hover()
-    await expect(sub.locator('.dmenu__desc.is-shown')).toHaveText(blurb)
-    // the Games group (#545), the submenu, then File
+  test('it is no longer in File ▸ Templates; its file opens unlocked, its names in Korean after the switch', async ({ page }) => {
+    // 2026-12-16 — neither the Templates submenu nor its Games group lists it
+    const sub = await openFileSubmenu(page, 'templates')
+    await sub.locator('[data-template-group="games"]').click()
+    await expect(sub.locator('[data-template="gacha-pickup"]')).toBeVisible()
+    await expect(sub.locator('[data-template="gacha-general"]')).toHaveCount(0)
+    // the Games group, the submenu, then File
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await openGeneral(page)
     await expect(page.locator('.canvas.canvas--locked')).toHaveCount(0)
-    // the whole model fitted: every symbol inside the canvas BOUNDS
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const pane = document.querySelector('.react-flow')!.getBoundingClientRect()
-          return [...document.querySelectorAll('.react-flow__node .nodef__shape')].filter((s) => {
-            const r = s.getBoundingClientRect()
-            return r.left < pane.left || r.right > pane.right || r.top < pane.top || r.bottom > pane.bottom
-          }).length
-        }),
-      )
-      .toBe(0)
+    // a file keeps the view as a file does (the whole-model fit was the
+    // Template's, from the menu); the official names follow the switch
     await expect(page.locator('.react-flow__node[data-id="roll"] .nodef__name')).toHaveText('뽑기 판정')
   })
 
@@ -128,8 +116,7 @@ test.describe('the General gacha Template', () => {
   // going down into the port, and its straight end leaves the arrowhead its room
   for (const locale of ['en', 'ko'] as const) {
     test(`${locale}: the SR result → Pulls made line ends on a straight run of the arrowhead’s room, going down, through its stored bend points`, async ({ page }) => {
-      if (locale === 'en') await pickLocale(page, 'en')
-      await openGeneral(page)
+      await openGeneral(page, locale)
       await page.evaluate(() => document.fonts.ready)
       await routesSettled(page)
       const got = await page.evaluate(() => {

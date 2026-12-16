@@ -1,15 +1,24 @@
 # General gacha
 
-The **General gacha** Template (File ▸ Templates) is one banner with no pity:
-a fixed number of tickets, each rolled once into SSR, SR or R by weight. It is
-a model to learn from and change — it opens unlocked, fitted whole.
+The **General gacha** is one banner with no pity: a fixed number of tickets,
+each rolled once into SSR, SR or R by weight. It is a model to learn from and
+change — it opens unlocked.
+
+> **2026-12-16 (Hanrim and Lumi): out of the menu.** File ▸ Templates no
+> longer lists it, and Help ▸ Example notes no longer has its note: the
+> [3-zone comparison](gacha-banner-zones.md) shows its rule beside the other
+> two, and the [Pickup gacha](gacha-pickup.md) is the single banner to edit.
+> Its Template entry stays (`menu: false` in `src/model/templates.ts`), so a
+> document opened from it still switches language, and its model file below
+> still opens with File ▸ Import. What follows describes the model as before;
+> the menu row and the note it names are history.
 
 - Canonical file: [`examples/gacha-general.json`](../examples/gacha-general.json),
   written by [`scripts/gen-gacha-general-example.ts`](../scripts/gen-gacha-general-example.ts)
   (`GEN_GACHA_GENERAL=1 npx vitest run scripts/gen-gacha-general-example.test.ts`).
-- In the app, **Help ▸ Example notes ▸ General gacha** says the same three
-  points in short: how the roll uses its weights, what the hit rate is counted
-  against, and when the run stops.
+- Until 2026-12-16, **Help ▸ Example notes ▸ General gacha** said the same
+  three points in short: how the roll uses its weights, what the hit rate is
+  counted against, and when the run stops.
 - It reuses the shared graph builder of the
   [3-zone comparison](gacha-banner-zones.md) (`src/engine/gachaBannerZonesGraph.ts`,
   its General / Free zone), and the standalone example's run is checked by

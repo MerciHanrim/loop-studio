@@ -22,10 +22,12 @@ it off.
 
 ## Representative examples
 
-Loop Studio ships with eight Templates from different fields, because the model is about flows
+Loop Studio's menu opens six Templates from different fields, because the model is about flows
 and states, not about one genre: a seawater desalination plant, a coffee roasting batch, a
-coffee roastery's daily operations, and, under Games, an early MMO's levelling economy, three
-single-banner gacha rule sets and a three-zone comparison of them.
+coffee roastery's daily operations, and, under Games, the *3-zone gacha banner comparison*,
+*Early MMO progression* and the *Pickup gacha*. The comparison runs three single-banner gacha
+rule sets side by side; the Pickup gacha is one banner with a hard pity ceiling and a pickup
+guarantee, to open and change on its own.
 
 **Supply, demand and timetables — *Seawater desalination process*.** A day of city demand
 draws water from intake through pretreatment, reverse osmosis and post-treatment, in five

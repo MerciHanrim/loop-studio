@@ -9,7 +9,9 @@ import { expect, importGraph, openApp, resetAll, test } from './support/loop'
 import { fileSubmenu, openFileMenu, openFileSubmenu, pickLocale, pickTemplate } from './support/workbenchMenus'
 
 type Bridge = { __loop: Record<string, any> }
-const GAMES = ['mmo-progression', 'gacha-general', 'gacha-standard', 'gacha-pickup', 'gacha-banner-zones']
+// 2026-12-16 (Hanrim / Lumi): the 3-zone comparison, Early MMO, then the Pickup gacha; the
+// General and Standard gachas left the menu (their files still open)
+const GAMES = ['gacha-banner-zones', 'mmo-progression', 'gacha-pickup']
 const TOP = ['desalination', 'coffee-roasting-batch', 'coffee-roastery']
 
 const shownIds = (page: Page) => fileSubmenu(page).locator('[data-template]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.template))
@@ -128,8 +130,8 @@ test.describe('#545 — the game examples as a group', () => {
     await expect(sub.locator('[data-template-group="games"]')).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(sub.locator(`[data-template="${GAMES[0]}"]`)).toBeFocused()
-    // to the Pickup gacha and open it (an empty document: no confirmation)
-    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+    // to the Pickup gacha, the last game, and open it (an empty document: no confirmation)
+    for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown')
     await expect(sub.locator('[data-template="gacha-pickup"]')).toBeFocused()
     await page.keyboard.press('Enter')
     await expect.poll(() => page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().nodes.length)).toBeGreaterThan(10)
@@ -165,18 +167,19 @@ test.describe('#545 — the game examples as a group', () => {
     await page.keyboard.press('Escape')
     await expect(sheet.locator('[data-template-group="games"]')).toBeFocused()
     await sheet.locator('[data-template-group="games"]').click()
-    // the last game: scrolled to, wholly above the run bar, then chosen
-    const last = sheet.locator('[data-template="gacha-banner-zones"]')
+    // the last game (the Pickup gacha since 2026-12-16): scrolled to, wholly above the run bar, then chosen
+    const lastId = GAMES.at(-1)!
+    const last = sheet.locator(`[data-template="${lastId}"]`)
     await last.scrollIntoViewIfNeeded()
-    const clear = await page.evaluate(() => {
-      const r = document.querySelector('.sheet [data-template="gacha-banner-zones"]')!.getBoundingClientRect()
+    const clear = await page.evaluate((id) => {
+      const r = document.querySelector(`.sheet [data-template="${id}"]`)!.getBoundingClientRect()
       const bar = document.querySelector('.pstrip--mobile')!.getBoundingClientRect()
       return r.top >= 0 && r.bottom <= bar.top + 0.5
-    })
+    }, lastId)
     expect(clear, 'the last game scrolls wholly into view above the run bar').toBe(true)
     await last.click()
     await page.locator('.mcdlg--confirm .btn--primary').click()
-    await expect.poll(() => page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().nodes.length)).toBeGreaterThan(40)
+    await expect.poll(() => page.evaluate(() => (window as unknown as Bridge).__loop.graph.getState().nodes.length)).toBeGreaterThan(10)
   })
 
   test('Help ▸ Example notes: the process and industry notes, then the games under a Games heading', async ({ page }) => {

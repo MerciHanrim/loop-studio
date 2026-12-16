@@ -48,7 +48,8 @@ for (const locale of ['en', 'ko'] as const) {
     await expect(templates.locator('[data-template="equilibrium"], [data-template="deadlock"]')).toHaveCount(0)
     for (const row of await templates.locator('[role="menuitem"]').all()) expect(await oneLine(row)).toBe(true)
     await templates.locator('[data-template-group="games"]').click()
-    await expect(templates.locator('[data-template]')).toHaveCount(5)
+    // 2026-12-16: three — the General and Standard gachas left the Games group
+    await expect(templates.locator('[data-template]')).toHaveCount(3)
     await expect(templates.locator('[data-template="mmo-progression"] .menu__name')).toHaveText(
       locale === 'en' ? 'Early MMO progression (levels 1–15)' : '초반 MMO 성장 (1–15레벨)',
     )
@@ -405,23 +406,24 @@ for (const size of [
     const sub = fileSubmenu(page)
     // #545 — the rows below are in the Games group
     await tap(sub.locator('[data-template-group="games"]'))
-    const pickup = sub.locator('[data-template="gacha-pickup"]')
+    // 2026-12-16: the games are the 3-zone comparison, Early MMO, then the Pickup gacha
+    const zones = sub.locator('[data-template="gacha-banner-zones"]')
     const open = sub.locator('.dmenu__act')
     const descOf = (row: Locator) => row.evaluate((el) => document.getElementById(el.getAttribute('aria-describedby')!)!.textContent)
     // the keyboard: Arrow Down from the selected row
-    await tap(pickup)
+    await tap(zones)
     await expect(open).toBeVisible()
     await page.keyboard.press('ArrowDown')
-    const next = sub.locator('[data-template="gacha-banner-zones"]')
+    const next = sub.locator('[data-template="mmo-progression"]')
     await expect(next).toBeFocused()
     await expect(shown(sub)).toHaveText((await descOf(next))!)
     await expect(open, 'no button for a row that is not the current one').toHaveCount(0)
     // the mouse: pointing at another row
-    await tap(pickup)
+    await tap(zones)
     await expect(open).toBeVisible()
-    const general = sub.locator('[data-template="gacha-general"]')
-    await general.hover()
-    await expect(shown(sub)).toHaveText((await descOf(general))!)
+    const pickup = sub.locator('[data-template="gacha-pickup"]')
+    await pickup.hover()
+    await expect(shown(sub)).toHaveText((await descOf(pickup))!)
     await expect(open).toHaveCount(0)
     // nothing ran
     expect(await page.evaluate(() => (window as any).__loop.graph.getState().nodes.length)).toBe(0)

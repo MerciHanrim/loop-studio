@@ -229,96 +229,13 @@ export const TEMPLATES: Template[] = [
     // 0.52 there.
     initialView: { rect: { x: -64, y: -40, width: 1344, height: 864 }, minZoom: 0.46 },
   },
-  // The "Early MMO progression (levels 1–15)" demo — a connected play economy.
-  // The canonical graph is examples/mmo-progression.json (built + verified by
-  // src/engine/mmo-progression.fixture.ts); this entry loads it, no inline copy
-  // (docs/example-mmo-progression.md §EM11 / §EM12 Q5).
-  // 0.28.1 (Hanrim / Lumi, 2026-10-14) took it out of the Templates menu as a
-  // developer stress / regression fixture; 0.30.0 (Hanrim / Lumi, 2026-10-24)
-  // puts it back in the menu, unchanged — the same graph, start framing and
-  // edit lock. #428 dropped the lock: it opens editable. It is still the largest
-  // bundled graph the checks read.
-  {
-    id: 'mmo-progression',
-    group: 'games',
-    name: 'Early MMO progression (levels 1–15)',
-    blurb:
-      'A connected play economy: three zone lanes, probabilistic combat, categorised loot, a gold economy with repair and resupply costs, and a rising XP-per-level curve.',
-    ...templateFile('mmo-progression', mmoProgressionDoc),
-    // §MML3 — this graph is ~3500 px wide; fit-all opens it as an unreadable
-    // map. Frame just the FIRST steps instead — Character creation → Active
-    // character → the Starter zone's landmark + encounter / first-combat
-    // cluster (bbox ≈ x[40,850] × y[40,400]). Canvas.tsx fits this into the
-    // pane MINUS the fixed overlays (Controls left, where shown),
-    // left-aligned so the graph reads from its start. `minZoom` is a
-    // READABILITY floor (above the L1 threshold `LOD_L1_MIN` = 0.45); tuned
-    // by eye at 1280 / 820 px. The rest of the graph is one pan away. Fixed
-    // graph coords, no locale branch.
-    // issue #344 steps 4–6 (docs/diagram-layout.md §DL5.5–§DL5.6) —
-    // readability first: the rect is sized for a zoom of about 1.05 at
-    // 1600 x 1000 (node text >= 12 px on screen) inside the Controls rail's
-    // reserved column; `keep` holds the core start nodes — Character creation,
-    // Active character, Starter encounters and Starter Lv 1–5 — at their
-    // widest box over the 18 languages (Thai Starter Lv 1–5, 196 px, ends at
-    // 1236), so they open whole at any pane size (1.040 at 1600 x 1000);
-    // later paths may start off screen (Reset view shows the whole graph)
-    initialView: {
-      rect: { x: 44, y: -4, width: 927, height: 368 },
-      minZoom: 0.6,
-      keep: { x: 48, y: 36, width: 1188, height: 200 },
-    },
-  },
-  // docs/gacha-general.md — the general gacha: ONE banner with no pity,
-  // standalone (Lumi, 2026-10-20). The canonical graph is
-  // examples/gacha-general.json, built by scripts/gen-gacha-general-example.ts,
-  // which reuses the 3-zone comparison's shared graph builder (its General /
-  // Free zone); the standalone example's run is checked by its own tests
-  // (src/engine/gacha-general.test.ts, e2e/gacha-general.spec.ts). Opens
-  // UNLOCKED (a model to learn from and edit) and fitted whole: no
-  // `initialView`.
-  {
-    id: 'gacha-general',
-    group: 'games',
-    name: 'General gacha',
-    blurb:
-      'One banner with no pity. For each ticket the roll picks SSR, SR or R by weight (chance = weight ÷ the sum of the weights), and the result counts and the pulls made add up. The SSR hit rate is computed with the target pulls as its denominator. It differs from the ratio over the pulls actually made during a run, and equals the observed hit rate once the target is reached. The completion signal is a pool holding 1; the step after the pulls made reach the target, the end takes that 1 and the run stops.',
-    ...templateFile('gacha-general', gachaGeneralDoc),
-  },
-  // docs/gacha-standard.md — the standard gacha: ONE banner with a hard pity
-  // ceiling, standalone (Lumi, 2026-10-20). The canonical graph is
-  // examples/gacha-standard.json, built by scripts/gen-gacha-standard-example.ts
-  // from the 3-zone comparison's shared graph builder (its Premium Standard
-  // zone), with one reviewed structural change: the forced SSR feeds the SSR
-  // result, which handles every SSR. Checked step by step against the zone's
-  // structure (src/engine/gacha-standard.test.ts) and as opened from the menu
-  // (e2e/gacha-standard.spec.ts). Opens UNLOCKED and fitted whole: no
-  // `initialView`. Its pity block is a saved frame.
-  {
-    id: 'gacha-standard',
-    group: 'games',
-    name: 'Standard gacha',
-    blurb:
-      'One banner with a hard pity ceiling. The pity counter goes up by one on an SR or an R and back to 0 on an SSR; once it reaches the ceiling − 1, the next pull is a forced SSR, which goes through the same SSR result as a natural one and is also counted in the ceiling hits. The hit rate and the end are as in the General gacha.',
-    ...templateFile('gacha-standard', gachaStandardDoc),
-  },
-  // docs/gacha-pickup.md — the pickup gacha: ONE banner with a hard pity
-  // ceiling and a pickup guarantee, standalone (Lumi, 2026-10-20). The
-  // canonical graph is examples/gacha-pickup.json, built by
-  // scripts/gen-gacha-pickup-example.ts from the 3-zone comparison's shared
-  // graph builder (its Premium Pickup zone), with the adopted structure: the
-  // standard gacha's flow into one SSR result, then the guarantee block (the
-  // pickup confirmation when owed, else the pickup split). Its transition
-  // table per state is the zone's (src/engine/gacha-pickup.test.ts); opened from
-  // the menu: e2e/gacha-pickup.spec.ts. Opens UNLOCKED and fitted whole: no
-  // `initialView`. Its two blocks are saved frames.
-  {
-    id: 'gacha-pickup',
-    group: 'games',
-    name: 'Pickup gacha',
-    blurb:
-      'One banner with a hard pity ceiling and a pickup guarantee. Every SSR, natural or forced, goes through one SSR result; while no pickup is owed, the pickup split decides pickup or off-pickup by weight, and an off-pickup SSR makes the next SSR a certain pickup. SR and R pulls keep the guarantee; the pickup SSR uses it. The hit rates and the end are as in the General gacha.',
-    ...templateFile('gacha-pickup', gachaPickupDoc),
-  },
+  // Games order (Hanrim / Lumi, 2026-12-16): the 3-zone comparison first, as the
+  // gacha example that compares rule sets, then Early MMO, then the Pickup
+  // gacha as the one gacha model to change by hand. The General and Standard
+  // gachas left the menu the same day (`menu: false`): the 3-zone comparison
+  // shows their rules side by side. Their entries stay, so documents opened
+  // from them still switch language and their checks still read the files.
+  //
   // docs/gacha-banner-zones.md (GZ) — the 3-zone gacha banner comparison. The
   // canonical graph is examples/gacha-banner-zones.json, built by
   // scripts/gen-gacha-banner-zones-example.ts from the SAME graph builder the
@@ -373,6 +290,98 @@ export const TEMPLATES: Template[] = [
     // the right, Pickup one pan down. Whole view (≈ 0.25 at 1280 × 800) and
     // start screen are judged apart; adopted by Lumi (2026-10-12).
     initialView: { rect: { x: -72, y: -56, width: 1648, height: 1248 }, minZoom: 0.45 },
+  },
+  // The "Early MMO progression (levels 1–15)" demo — a connected play economy.
+  // The canonical graph is examples/mmo-progression.json (built + verified by
+  // src/engine/mmo-progression.fixture.ts); this entry loads it, no inline copy
+  // (docs/example-mmo-progression.md §EM11 / §EM12 Q5).
+  // 0.28.1 (Hanrim / Lumi, 2026-10-14) took it out of the Templates menu as a
+  // developer stress / regression fixture; 0.30.0 (Hanrim / Lumi, 2026-10-24)
+  // puts it back in the menu, unchanged — the same graph, start framing and
+  // edit lock. #428 dropped the lock: it opens editable. It is still the largest
+  // bundled graph the checks read.
+  {
+    id: 'mmo-progression',
+    group: 'games',
+    name: 'Early MMO progression (levels 1–15)',
+    blurb:
+      'A connected play economy: three zone lanes, probabilistic combat, categorised loot, a gold economy with repair and resupply costs, and a rising XP-per-level curve.',
+    ...templateFile('mmo-progression', mmoProgressionDoc),
+    // §MML3 — this graph is ~3500 px wide; fit-all opens it as an unreadable
+    // map. Frame just the FIRST steps instead — Character creation → Active
+    // character → the Starter zone's landmark + encounter / first-combat
+    // cluster (bbox ≈ x[40,850] × y[40,400]). Canvas.tsx fits this into the
+    // pane MINUS the fixed overlays (Controls left, where shown),
+    // left-aligned so the graph reads from its start. `minZoom` is a
+    // READABILITY floor (above the L1 threshold `LOD_L1_MIN` = 0.45); tuned
+    // by eye at 1280 / 820 px. The rest of the graph is one pan away. Fixed
+    // graph coords, no locale branch.
+    // issue #344 steps 4–6 (docs/diagram-layout.md §DL5.5–§DL5.6) —
+    // readability first: the rect is sized for a zoom of about 1.05 at
+    // 1600 x 1000 (node text >= 12 px on screen) inside the Controls rail's
+    // reserved column; `keep` holds the core start nodes — Character creation,
+    // Active character, Starter encounters and Starter Lv 1–5 — at their
+    // widest box over the 18 languages (Thai Starter Lv 1–5, 196 px, ends at
+    // 1236), so they open whole at any pane size (1.040 at 1600 x 1000);
+    // later paths may start off screen (Reset view shows the whole graph)
+    initialView: {
+      rect: { x: 44, y: -4, width: 927, height: 368 },
+      minZoom: 0.6,
+      keep: { x: 48, y: 36, width: 1188, height: 200 },
+    },
+  },
+  // docs/gacha-general.md — the general gacha: ONE banner with no pity,
+  // standalone (Lumi, 2026-10-20). The canonical graph is
+  // examples/gacha-general.json, built by scripts/gen-gacha-general-example.ts,
+  // which reuses the 3-zone comparison's shared graph builder (its General /
+  // Free zone); the standalone example's run is checked by its own tests
+  // (src/engine/gacha-general.test.ts, e2e/gacha-general.spec.ts). Opens
+  // UNLOCKED (a model to learn from and edit) and fitted whole: no
+  // `initialView`.
+  {
+    id: 'gacha-general',
+    group: 'games',
+    name: 'General gacha',
+    blurb:
+      'One banner with no pity. For each ticket the roll picks SSR, SR or R by weight (chance = weight ÷ the sum of the weights), and the result counts and the pulls made add up. The SSR hit rate is computed with the target pulls as its denominator. It differs from the ratio over the pulls actually made during a run, and equals the observed hit rate once the target is reached. The completion signal is a pool holding 1; the step after the pulls made reach the target, the end takes that 1 and the run stops.',
+    ...templateFile('gacha-general', gachaGeneralDoc),
+    menu: false,
+  },
+  // docs/gacha-standard.md — the standard gacha: ONE banner with a hard pity
+  // ceiling, standalone (Lumi, 2026-10-20). The canonical graph is
+  // examples/gacha-standard.json, built by scripts/gen-gacha-standard-example.ts
+  // from the 3-zone comparison's shared graph builder (its Premium Standard
+  // zone), with one reviewed structural change: the forced SSR feeds the SSR
+  // result, which handles every SSR. Checked step by step against the zone's
+  // structure (src/engine/gacha-standard.test.ts) and as opened from the menu
+  // (e2e/gacha-standard.spec.ts). Opens UNLOCKED and fitted whole: no
+  // `initialView`. Its pity block is a saved frame.
+  {
+    id: 'gacha-standard',
+    group: 'games',
+    name: 'Standard gacha',
+    blurb:
+      'One banner with a hard pity ceiling. The pity counter goes up by one on an SR or an R and back to 0 on an SSR; once it reaches the ceiling − 1, the next pull is a forced SSR, which goes through the same SSR result as a natural one and is also counted in the ceiling hits. The hit rate and the end are as in the General gacha.',
+    ...templateFile('gacha-standard', gachaStandardDoc),
+    menu: false,
+  },
+  // docs/gacha-pickup.md — the pickup gacha: ONE banner with a hard pity
+  // ceiling and a pickup guarantee, standalone (Lumi, 2026-10-20). The
+  // canonical graph is examples/gacha-pickup.json, built by
+  // scripts/gen-gacha-pickup-example.ts from the 3-zone comparison's shared
+  // graph builder (its Premium Pickup zone), with the adopted structure: the
+  // standard gacha's flow into one SSR result, then the guarantee block (the
+  // pickup confirmation when owed, else the pickup split). Its transition
+  // table per state is the zone's (src/engine/gacha-pickup.test.ts); opened from
+  // the menu: e2e/gacha-pickup.spec.ts. Opens UNLOCKED and fitted whole: no
+  // `initialView`. Its two blocks are saved frames.
+  {
+    id: 'gacha-pickup',
+    group: 'games',
+    name: 'Pickup gacha',
+    blurb:
+      'One banner with a hard pity ceiling and a pickup guarantee. Every SSR, natural or forced, goes through one SSR result; while no pickup is owed, the pickup split decides pickup or off-pickup by weight, and an off-pickup SSR makes the next SSR a certain pickup. SR and R pulls keep the guarantee; the pickup SSR uses it. The hit rates count against the target pulls, and the run stops the step after the target is reached.',
+    ...templateFile('gacha-pickup', gachaPickupDoc),
   },
 ]
 

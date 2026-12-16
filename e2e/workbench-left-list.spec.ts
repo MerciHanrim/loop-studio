@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, importGraph, openApp, resetAll, routesSettled, test } from './support/loop'
+import { openExampleFile } from './support/replaceQuestion'
 import { pickTemplate } from './support/workbenchMenus'
 
 // docs/workbench.md §WB5 — the left list finds a node and selects it; the view
@@ -30,9 +31,14 @@ const placeOf = (page: Page, id: string) =>
 async function openTemplate(page: Page, key: string) {
   await openApp(page)
   await resetAll(page)
-  await pickTemplate(page, key)
-  const confirm = page.locator('.mcdlg--confirm .mcdlg__foot .btn--primary')
-  if (await confirm.isVisible().catch(() => false)) await confirm.click()
+  if (key === 'gacha-general' || key === 'gacha-standard') {
+    // 2026-12-16 — out of File ▸ Templates (`menu: false`): its model file
+    await openExampleFile(page, key)
+  } else {
+    await pickTemplate(page, key)
+    const confirm = page.locator('.mcdlg--confirm .mcdlg__foot .btn--primary')
+    if (await confirm.isVisible().catch(() => false)) await confirm.click()
+  }
   await expect(page.locator('.react-flow__node').first()).toBeVisible()
   await routesSettled(page)
 }

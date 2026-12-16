@@ -1,13 +1,16 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, resetAll, routesSettled, test } from './support/loop'
-import { fileSubmenu, openInputsTab, openTemplateRow, pickLocale, pickTemplate } from './support/workbenchMenus'
+import { openExampleFile } from './support/replaceQuestion'
+import { openFileSubmenu, openInputsTab, pickLocale } from './support/workbenchMenus'
 
-// docs/gacha-standard.md — the Standard gacha Template, opened from File ▸
-// Templates as a user opens it: unlocked and fitted whole, the pity block
-// framed, no route-point warning on any line (Korean and English names), its
-// description in the menu, and a run that does what the description says —
-// the counter resets on every SSR, at the ceiling the forced SSR takes the
-// pull, the ceiling hits count those, the run stops at the target + 2.
+// docs/gacha-standard.md — the Standard gacha, opened as a user still can since
+// it left File ▸ Templates (Hanrim / Lumi, 2026-12-16; `menu: false`): its
+// model file, examples/gacha-standard.json. Opened unlocked, the pity block
+// framed, its labels following the language switch (§TLO11), no route-point
+// warning on any line (Korean and English names), and a run that does what the
+// description says — the counter resets on every SSR, at the ceiling the
+// forced SSR takes the pull, the ceiling hits count those, the run stops at the
+// target + 2.
 
 type Bridge = { __loop: Record<string, { getState: () => any }> }
 
@@ -25,11 +28,12 @@ const runToEnd = (page: Page, max: number) =>
     return { rows, status: l.sim.getState().status as string }
   }, max)
 
+/** the model file opened in English, then the language switched to Korean:
+ *  the official node and frame labels follow it (§TLO11) */
 async function openStandard(page: Page) {
-  await pickTemplate(page, 'gacha-standard')
-  const confirm = page.locator('.mcdlg--confirm .btn--primary')
-  if (await confirm.isVisible().catch(() => false)) await confirm.click()
+  await openExampleFile(page, 'gacha-standard')
   await expect(page.locator('.react-flow__node')).toHaveCount(21)
+  await pickLocale(page, 'ko')
 }
 
 /** the lines carrying §ER4's flag (a route point inside a node's or a name's clearance) */
@@ -39,43 +43,28 @@ const flagged = async (page: Page) => {
   return page.evaluate(() => [...document.querySelectorAll('.react-flow__edge')].filter((e) => e.querySelector('.route-invalid-flag')).map((e) => (e as HTMLElement).dataset.id))
 }
 
-test.describe('the Standard gacha Template', () => {
+test.describe('the Standard gacha, opened from its model file', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openApp(page)
     await resetAll(page)
-    await pickLocale(page, 'ko')
+    await pickLocale(page, 'en')
   })
 
-  test('the menu describes it; it opens unlocked, every node inside the canvas bounds, the pity block framed, no route-point warning in Korean or English', async ({ page }) => {
-    // #545 — through the Templates submenu's Games group
-    const row = await openTemplateRow(page, 'gacha-standard')
-    const sub = fileSubmenu(page)
-    await expect(row.locator('.menu__name')).toHaveText('상시 가챠')
-    // its description: the row's own, and in the submenu's description area
-    // when pointed at, whole (docs/workbench.md §WB2.2)
-    const blurb = '하드 천장이 있는 배너 하나. 천장에 이르면 다음 뽑기가 확정 SSR이 됩니다.'
-    await expect(row).toHaveAccessibleDescription(blurb)
-    await row.hover()
-    await expect(sub.locator('.dmenu__desc.is-shown')).toHaveText(blurb)
-    // the Games group (#545), the submenu, then File
+  test('it is no longer in File ▸ Templates; its file opens unlocked, the pity block framed, no route-point warning in Korean or English', async ({ page }) => {
+    // 2026-12-16 — neither the Templates submenu nor its Games group lists it
+    const sub = await openFileSubmenu(page, 'templates')
+    await sub.locator('[data-template-group="games"]').click()
+    await expect(sub.locator('[data-template="gacha-pickup"]')).toBeVisible()
+    await expect(sub.locator('[data-template="gacha-standard"]')).toHaveCount(0)
+    // the Games group, the submenu, then File
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await openStandard(page)
     await expect(page.locator('.canvas.canvas--locked')).toHaveCount(0)
-    // the whole model fitted: every symbol inside the canvas BOUNDS
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const pane = document.querySelector('.react-flow')!.getBoundingClientRect()
-          return [...document.querySelectorAll('.react-flow__node .nodef__shape')].filter((s) => {
-            const r = s.getBoundingClientRect()
-            return r.left < pane.left || r.right > pane.right || r.top < pane.top || r.bottom > pane.bottom
-          }).length
-        }),
-      )
-      .toBe(0)
+    // a file keeps the view as a file does (the whole-model fit was the
+    // Template's, from the menu)
     await expect(page.locator('.lgr-frame__label, .lgr-frame__title').filter({ hasText: '천장' })).toHaveCount(1)
     // the Roll's three branches leave its bottom as one fan, so its name is on its free right side
     await expect(page.locator('.react-flow__node[data-id="roll"] .nodef__name')).toHaveText('뽑기 판정')

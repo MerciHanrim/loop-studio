@@ -12,7 +12,7 @@ import type { TemplatesKey } from '../en/templates'
 const templates = {
   'templates.menuLabel': '範本',
   'templates.group.games': '遊戲',
-  'templates.group.gamesBlurb': 'MMO 和轉蛋範例',
+  'templates.group.gamesBlurb': '轉蛋卡池對比、MMO 成長和 UP 轉蛋',
   'templates.equilibrium.name': '平衡的生產線',
   'templates.equilibrium.blurb': '原料進場，加工與廢料，成品出貨——幾步之內就會穩定下來的產線。',
   'templates.deadlock.name': '產能死鎖',

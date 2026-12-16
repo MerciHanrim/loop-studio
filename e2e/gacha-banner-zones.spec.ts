@@ -120,7 +120,7 @@ test.describe('3-zone gacha banner comparison Template', () => {
     await expect(page.locator('.canvas.canvas--locked')).toBeVisible()
   })
 
-  test('menu order: Coffee among the Templates; in the Games group, Early MMO first and this comparison last (Hanrim, 2026-09-13 reorder; MMO back in 0.30.0; the group, #545)', async ({ page }) => {
+  test('menu order: Coffee among the Templates; in the Games group, this comparison first, then Early MMO (2026-12-16: the games menu down to three; the group, #545)', async ({ page }) => {
     await openApp(page)
     await resetAll(page)
     // File ▸ Templates (docs/workbench.md §WB2): the template rows only
@@ -132,10 +132,10 @@ test.describe('3-zone gacha banner comparison Template', () => {
     const names = await sub.locator('[data-template] .menu__name').allInnerTexts()
     const mmoIdx = names.findIndex((n) => n.includes('Early MMO progression'))
     const gachaIdx = names.findIndex((n) => n === EN_NAME)
-    // out of the menu in 0.28.1 (Hanrim / Lumi, 2026-10-14), back in 0.30.0
-    // (2026-10-24), first of the games
-    expect(mmoIdx).toBe(0)
-    expect(gachaIdx).toBe(names.length - 1)
+    // 2026-12-16 (Lumi): the games are this comparison, Early MMO, then the
+    // Pickup gacha; until then Early MMO came first and this comparison last
+    expect(gachaIdx).toBe(0)
+    expect(mmoIdx).toBe(1)
   })
 
   test('runs exactly pulls_per_zone + 1 pull-steps, not yet ended: conserves per zone', async ({ page }) => {

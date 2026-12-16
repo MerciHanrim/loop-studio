@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
-import { menuRow, pickTemplate } from './support/workbenchMenus'
+import { openExampleFile } from './support/replaceQuestion'
+import { menuRow } from './support/workbenchMenus'
 
 // docs/workbench.md — Run ▸ Play is the run bar's primary button in the menu
 // bar: after a run has ended it reads Replay and starts again from step 0, as
@@ -16,9 +17,8 @@ const sim = (page: Page) =>
   })
 
 async function endedGeneral(page: Page): Promise<number> {
-  await pickTemplate(page, 'gacha-general')
-  const confirm = page.locator('.mcdlg--confirm .btn--primary')
-  if (await confirm.isVisible().catch(() => false)) await confirm.click()
+  // the General gacha's model file, since it left File ▸ Templates (2026-12-16)
+  await openExampleFile(page, 'gacha-general')
   await expect(page.locator('.react-flow__node')).toHaveCount(17)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   // run to the end one step at a time (the store's own step, no animation)

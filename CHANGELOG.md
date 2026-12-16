@@ -9,6 +9,7 @@ a release yet is under **Unreleased** ([`docs/release-notes.md`](docs/release-no
 
 ## Unreleased
 
+- **Templates ▸ Games now holds three examples: the 3-zone gacha banner comparison, Early MMO, then the Pickup gacha.** The General and Standard gachas left the menu and Help ▸ Example notes, as their rules are side by side in the 3-zone comparison. The Pickup gacha's note now explains the roll by weight, the pity counter and the hard ceiling itself, and the 3-zone comparison's note no longer points to the General gacha. A document opened from either gacha before still opens and still follows a language switch, and their model files (`examples/gacha-general.json`, `examples/gacha-standard.json`) still open with File ▸ Import.
 - **Send feedback opens GitHub Discussions.** The Help menu item, on the desktop and in the phone's More ▸ Help, is now `Send feedback · GitHub` and opens the project's GitHub Discussions in a new tab instead of the English-only feedback form. The other languages name GitHub in the item too, in place of the note that the form was in English.
 
 ## v0.36.0 — 2026-12-16

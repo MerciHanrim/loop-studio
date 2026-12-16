@@ -162,13 +162,14 @@ test('KO File ▸ Templates: the wide submenu, every description whole in its de
   // 0.30.0: Early MMO is in the menu again; #471 (2026-11-04): the desalination plant;
   // 2026-11-07: the two basic examples left it; #545: the five game Templates are in the
   // Games group, whose row is described too — both lists are read; 2026-11-13: the
-  // coffee roasting batch joined the top list
+  // coffee roasting batch joined the top list; 2026-12-16: the General and Standard gachas
+  // left the menu, three game Templates remain
   const top = await measureOpenMenu(page, '.dmenu--sub .dmenu__desc:not(.dmenu__hint)')
   expect(top.length, 'one description per Template, and the Games row’s').toBe(4)
   await sub.locator('[data-template-group="games"]').click()
   await expect(sub.locator('[data-template-back]')).toBeVisible()
   const games = await measureOpenMenu(page, '.dmenu--sub .dmenu__desc:not(.dmenu__hint)')
-  expect(games.length, 'one description per game Template').toBe(5)
+  expect(games.length, 'one description per game Template').toBe(3)
   const blurbs = [...top, ...games]
   for (const b of blurbs) {
     expect(b.fontPx, `"${b.text}": font size`).toBeGreaterThanOrEqual(BODY_MIN_PX)

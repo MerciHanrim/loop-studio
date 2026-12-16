@@ -1,16 +1,26 @@
 # Standard gacha
 
-The **Standard gacha** Template (File ▸ Templates) is one banner with a hard
-pity ceiling: the [General gacha](gacha-general.md)'s flow, plus a counter of
-pulls without an SSR that forces an SSR at the ceiling. It is a model to learn
-from and change — it opens unlocked, fitted whole.
+The **Standard gacha** is one banner with a hard pity ceiling: the
+[General gacha](gacha-general.md)'s flow, plus a counter of pulls without an
+SSR that forces an SSR at the ceiling. It is a model to learn from and change —
+it opens unlocked.
+
+> **2026-12-16 (Hanrim and Lumi): out of the menu.** File ▸ Templates no
+> longer lists it, and Help ▸ Example notes no longer has its note: the
+> [3-zone comparison](gacha-banner-zones.md) shows its rule beside the other
+> two, and the [Pickup gacha](gacha-pickup.md), whose note now explains the
+> ceiling itself, is the single banner to edit. Its Template entry stays
+> (`menu: false` in `src/model/templates.ts`), so a document opened from it
+> still switches language, and its model file below still opens with File ▸
+> Import. What follows describes the model as before; the menu row and the
+> note it names are history.
 
 - Canonical file: [`examples/gacha-standard.json`](../examples/gacha-standard.json),
   written by [`scripts/gen-gacha-standard-example.ts`](../scripts/gen-gacha-standard-example.ts)
   (`GEN_GACHA_STANDARD=1 npx vitest run scripts/gen-gacha-standard-example.test.ts`).
-- In the app, **Help ▸ Example notes ▸ Standard gacha** says in short how the
-  counter and the ceiling work, that every SSR is handled by the SSR result,
-  and what that changes in the activity cues and the flow record.
+- Until 2026-12-16, **Help ▸ Example notes ▸ Standard gacha** said in short
+  how the counter and the ceiling work, that every SSR is handled by the SSR
+  result, and what that changes in the activity cues and the flow record.
 - It reads the shared graph builder of the
   [3-zone comparison](gacha-banner-zones.md) (`src/engine/gachaBannerZonesGraph.ts`,
   its Premium Standard zone) and changes its structure in one reviewed way
