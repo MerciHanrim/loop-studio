@@ -12,9 +12,9 @@ import { BASE_LOCALE, LOCALES } from './registry'
 //   - `language.*` names a language a reader has to recognise by sight, so a
 //     one-character slip is invisible to every mechanical check and to a
 //     reader of the other language;
-//   - the feedback form is English-only, so every non-English UI says so in the
-//     link itself. `en` carries no such marker, so a locale that omits it
-//     matches the source perfectly and still misinforms its reader;
+//   - the feedback link leads to GitHub Discussions, and every UI, `en`
+//     included, names GitHub in the link itself (until 2026-12-16 it led to an
+//     English-only form and every non-English UI said so instead);
 //   - `inspector.resourceType.placeholder` lists the five BUILTIN_RESOURCE_TYPES,
 //     which the model matches BYTE-EQUAL. Translating them reads perfectly and
 //     tells the user to type a value the product will not recognise.
@@ -27,41 +27,42 @@ import { BASE_LOCALE, LOCALES } from './registry'
 const TRANSLATED = LOCALES.filter((l) => !l.pseudo && l.code !== BASE_LOCALE).map((l) => l.code)
 
 type SurfaceMarkers = {
-  /** how this language says the linked form is in English */
-  englishForm: RegExp
   /** how this language says the link opens in a new tab */
   newTab: RegExp
 }
 
+/** the destination named in every feedback label — a product name, the same
+ *  in every language */
+const GITHUB = / · GitHub$/
+
 /** EXHAUSTIVE over `TRANSLATED` — the assertion below fails the moment a
  *  language is registered without a row here, which is the point: the next
- *  locale must decide how it says "English form" before it can ship. */
+ *  locale must decide how it says "new tab" before it can ship. */
 // locale-subset-file: every table here is over TRANSLATED locales, so `en` is
 // absent file-wide by construction.
-// locale-subset: TRANSLATED only. `en` is the base catalogue and carries no
-// "this form is in English" marker — it IS the English form, so a row for it would
-// assert nothing.
+// locale-subset: TRANSLATED only. `en` is the source the new-tab wording is
+// translated from, so a row for it would assert nothing.
 // §L2.0 (2026-10) — Korean is the one translated locale. The rows of the
 // sixteen archived languages are in
 // `archive/i18n/tests/localeSurfaceCopy.multilocale.test.ts`.
 const MARKERS: Record<string, SurfaceMarkers> = {
-  ko: { englishForm: /영문/, newTab: /새 탭/ },
-  ja: { englishForm: /英語/, newTab: /新しいタブ/ },
-  de: { englishForm: /englisch/i, newTab: /Tab/ },
-  'zh-Hans': { englishForm: /英文/, newTab: /新标签页/ },
-  'zh-Hant': { englishForm: /英文/, newTab: /新分頁/ },
-  fr: { englishForm: /anglais/i, newTab: /onglet/i },
-  it: { englishForm: /inglese/i, newTab: /scheda/i },
-  nl: { englishForm: /Engels/i, newTab: /tabblad/i },
-  'es-419': { englishForm: /inglés/i, newTab: /pestaña/i },
-  'es-ES': { englishForm: /inglés/i, newTab: /pestaña/i },
-  'pt-BR': { englishForm: /inglês/i, newTab: /aba/i },
-  'pt-PT': { englishForm: /inglês/i, newTab: /separador/i },
-  ru: { englishForm: /английск/i, newTab: /вкладк/i },
-  tr: { englishForm: /İngilizce/, newTab: /sekme/i },
-  th: { englishForm: /ภาษาอังกฤษ/, newTab: /แท็บ/ },
-  vi: { englishForm: /tiếng Anh/i, newTab: /tab mới/i },
-  ar: { englishForm: /الإنجليزية/, newTab: /تبويب/ },
+  ko: { newTab: /새 탭/ },
+  ja: { newTab: /新しいタブ/ },
+  de: { newTab: /Tab/ },
+  'zh-Hans': { newTab: /新标签页/ },
+  'zh-Hant': { newTab: /新分頁/ },
+  fr: { newTab: /onglet/i },
+  it: { newTab: /scheda/i },
+  nl: { newTab: /tabblad/i },
+  'es-419': { newTab: /pestaña/i },
+  'es-ES': { newTab: /pestaña/i },
+  'pt-BR': { newTab: /aba/i },
+  'pt-PT': { newTab: /separador/i },
+  ru: { newTab: /вкладк/i },
+  tr: { newTab: /sekme/i },
+  th: { newTab: /แท็บ/ },
+  vi: { newTab: /tab mới/i },
+  ar: { newTab: /تبويب/ },
 }
 
 const catalogOf = async (code: string) => {
@@ -87,33 +88,45 @@ describe('copy contracts that hold ACROSS locales', () => {
     expect([en['language.english'], en['language.korean']]).toEqual(['English', 'Korean'])
   })
 
-  it('tells every non-English reader that the feedback form is in English', async () => {
+  it('names GitHub at the end of every feedback label, English included', async () => {
     const missing: string[] = []
-    for (const code of TRANSLATED) {
+    for (const code of [BASE_LOCALE, ...TRANSLATED]) {
       const cat = await catalogOf(code)
       const label = cat['tour.help.feedback']
-      if (!MARKERS[code]!.englishForm.test(label)) missing.push(`${code}: ${label}`)
+      if (!GITHUB.test(label)) missing.push(`${code}: ${label}`)
     }
-    expect(missing, 'the visible feedback label names the form as English').toEqual([])
+    expect(missing, 'the visible feedback label ends with "· GitHub"').toEqual([])
   })
 
-  it('keeps that marker AND the new-tab notice in the accessible name', async () => {
-    const missingForm: string[] = []
+  it('starts the accessible name with the visible label and keeps the new-tab notice', async () => {
+    const missingLabel: string[] = []
     const missingTab: string[] = []
     for (const code of TRANSLATED) {
       const cat = await catalogOf(code)
       const aria = cat['tour.help.feedbackAria']
-      if (!MARKERS[code]!.englishForm.test(aria)) missingForm.push(`${code}: ${aria}`)
+      if (!aria.startsWith(cat['tour.help.feedback'])) missingLabel.push(`${code}: ${aria}`)
       if (!MARKERS[code]!.newTab.test(aria)) missingTab.push(`${code}: ${aria}`)
     }
-    expect(missingForm, 'the accessible name names the form as English too').toEqual([])
+    expect(missingLabel, 'the accessible name begins with the label, GitHub and all').toEqual([])
     expect(missingTab, 'and still says the link opens in a new tab').toEqual([])
   })
 
-  it('leaves the English source alone — it is the form, so it makes no claim', async () => {
+  it('pins the English source', async () => {
     const en = await catalogOf(BASE_LOCALE)
-    expect(en['tour.help.feedback']).toBe('Send feedback')
-    expect(en['tour.help.feedbackAria']).toContain('new tab')
+    expect(en['tour.help.feedback']).toBe('Send feedback · GitHub')
+    expect(en['tour.help.feedbackAria']).toBe('Send feedback · GitHub — opens in a new tab')
+  })
+
+  it('no catalog still says the feedback link leads to an English form', async () => {
+    const stale = /영문|英語|englisch|英文|anglais|inglese|Engels|inglés|inglês|английск|İngilizce|ภาษาอังกฤษ|tiếng Anh|الإنجليزية/i
+    const hits: string[] = []
+    for (const code of TRANSLATED) {
+      const cat = await catalogOf(code)
+      for (const k of ['tour.help.feedback', 'tour.help.feedbackAria'] as const) {
+        if (stale.test(cat[k])) hits.push(`${code} ${k}: ${cat[k]}`)
+      }
+    }
+    expect(hits).toEqual([])
   })
 })
 

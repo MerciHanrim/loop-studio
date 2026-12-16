@@ -362,7 +362,7 @@ test.describe('guided tour — Help menu', () => {
     const link = page.locator('.menu__pop[role="menu"] a.menu__item', {
       hasText: /Send feedback|피드백 보내기/,
     })
-    await expect(link).toHaveAttribute('href', 'https://tally.so/r/9qkk6Y')
+    await expect(link).toHaveAttribute('href', 'https://github.com/MerciHanrim/loop-studio/discussions')
     await expect(link).toHaveAttribute('target', '_blank')
     const rel = (await link.getAttribute('rel')) ?? ''
     expect(rel).toContain('noopener')

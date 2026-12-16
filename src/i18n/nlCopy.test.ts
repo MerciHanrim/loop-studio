@@ -519,11 +519,13 @@ describe('nl copy — the approved glossary holds', () => {
     }
   })
 
-  it('tells the reader the feedback form is in English', () => {
+  it('names GitHub as the feedback destination', () => {
     // The cross-locale contract in `localeSurfaceCopy.test.ts` requires this
-    // of every non-English catalog. The first draft of this one omitted it.
+    // of every catalog (2026-12-16: the link moved from an English-only form,
+    // which every non-English label used to name, to GitHub Discussions).
     for (const k of ['tour.help.feedback', 'tour.help.feedbackAria']) {
-      expect(NL[k], k).toMatch(/Engels/i)
+      expect(NL[k], k).toMatch(/GitHub/)
+      expect(NL[k], k).not.toMatch(/Engels/i)
     }
   })
 })

@@ -284,7 +284,7 @@ test.describe('mobile view/run — Slice 2 chrome', () => {
     await expect(rows.nth(7)).toHaveText(/About Loop Studio|Loop Studio 정보/)
 
     const link = help.locator('a.sheet__row', { hasText: /Send feedback|피드백 보내기/ })
-    await expect(link).toHaveAttribute('href', 'https://tally.so/r/9qkk6Y')
+    await expect(link).toHaveAttribute('href', 'https://github.com/MerciHanrim/loop-studio/discussions')
     await expect(link).toHaveAttribute('target', '_blank')
     const rel = (await link.getAttribute('rel')) ?? ''
     expect(rel).toContain('noopener')
@@ -292,14 +292,14 @@ test.describe('mobile view/run — Slice 2 chrome', () => {
     await expect(link).toHaveAttribute('aria-label', /new tab|새 탭/)
     await expect(link.locator('.menu__ext')).toHaveAttribute('aria-hidden', 'true')
 
-    // tapping it opens the form in a new tab AND closes the Help sheet (parity
-    // with the desktop menu, which closes on click). The form request is
-    // aborted so CI never actually hits the Tally host.
-    await page.context().route('**tally.so**', (r) => r.abort())
+    // tapping it opens Discussions in a new tab AND closes the Help sheet
+    // (parity with the desktop menu, which closes on click). The request is
+    // aborted so CI never actually hits GitHub.
+    await page.context().route('**github.com/**', (r) => r.abort())
     const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()])
     await popup.close()
     await expect(help).toBeHidden()
-    await page.context().unroute('**tally.so**')
+    await page.context().unroute('**github.com/**')
   })
 
   test('exclusive overlays: opening one closes any other (Timeline / More / Export / MC dialog)', async ({ page }) => {

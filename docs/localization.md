@@ -540,7 +540,7 @@ needs, in one place:
 | 7 | production locale count + list | `e2e/dist.spec.ts` | `npm run e2e:dist` |
 | 8 | dev picker option count **and every earlier locale's spec** | `e2e/i18n.spec.ts` + `e2e/i18n-<code>.spec.ts` | the default e2e run |
 | 9 | rendered-string guards | `icuEscaping.test.ts`, `parserLocation.test.ts` | the unit suite |
-| 10 | **the English-form marker on the feedback link** | `locales/<code>/ui.ts` — `tour.help.feedback` **and** `tour.help.feedbackAria` | `localeSurfaceCopy.test.ts` (registry-derived, exhaustive) |
+| 10 | **the new-tab marker on the feedback link** (and, since 2026-12-16, its `· GitHub` ending; it was the English-form marker before) | `locales/<code>/ui.ts` — `tour.help.feedback` **and** `tour.help.feedbackAria` | `localeSurfaceCopy.test.ts` (registry-derived, exhaustive) |
 
 Items 6 and 9 are the ones a locale PR forgets, because nothing about writing
 a catalog points at them. Each is now derived from the shipped-locale set
@@ -560,6 +560,12 @@ not in the source needs a test that compares locales to EACH OTHER**, which is
 what `src/i18n/localeSurfaceCopy.test.ts` is for. Its marker map is asserted
 exhaustive over the registry's translated locales, so language *N+1* fails
 until it has decided how it says "English form" and "new tab".
+
+**Changed 2026-12-16:** the link now opens the project's GitHub Discussions
+instead of the English-only form, so the English-form marker is gone. Every
+catalog, `en` included, ends the label with `· GitHub`, and the test checks
+that ending, the new-tab marker, and that no catalog still names an English
+form. The marker map now holds only the new-tab word.
 
 **`pt-PT` is the case that proves the map cannot be inherited.** It is the
 same LANGUAGE as `pt-BR`, so the obvious move was to copy its row. That would

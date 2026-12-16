@@ -618,8 +618,8 @@ const ui = {
   // §L2 cross-locale contract: a non-English reader must be told the form
   // itself is in English BEFORE leaving the app, and the accessible name must
   // carry both that and the new-tab notice.
-  'tour.help.feedback': 'إرسال ملاحظات · بالإنجليزية',
-  'tour.help.feedbackAria': 'إرسال ملاحظات · بالإنجليزية — يفتح في تبويب جديد',
+  'tour.help.feedback': 'إرسال ملاحظات · GitHub',
+  'tour.help.feedbackAria': 'إرسال ملاحظات · GitHub — يفتح في تبويب جديد',
   'about.createdBy': 'أنشأه',
   'about.repo': 'مستودع GitHub',
   'about.repoAria': 'مستودع Loop Studio على GitHub',

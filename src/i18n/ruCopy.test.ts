@@ -422,9 +422,9 @@ describe('ru copy — the first Cyrillic catalog', () => {
   // in the v0.29.0 redesign; File ▸ Save / Insert saved structure replaced them)
 
   // ------------------------------------------------------ feedback markers
-  it('names the feedback form English and calls a browser tab a вкладка', () => {
-    expect(ruValues['tour.help.feedback']).toMatch(/английск/i)
-    expect(ruValues['tour.help.feedbackAria']).toMatch(/английск/i)
+  it('names GitHub as the feedback destination and calls a browser tab a вкладка', () => {
+    expect(ruValues['tour.help.feedback']).toMatch(/GitHub/)
+    expect(ruValues['tour.help.feedbackAria']).toMatch(/GitHub/)
     expect(ruValues['tour.help.feedbackAria']).toMatch(/вкладк/i)
   })
 })

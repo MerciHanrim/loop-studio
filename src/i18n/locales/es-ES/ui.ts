@@ -592,9 +592,9 @@ const ui = {
   // The linked form is English-only, so the link says so — every other
   // non-English catalog carries the same marker and `en` carries none, which
   // is exactly why `localeSurfaceCopy.test.ts` has to hold it.
-  'tour.help.feedback': 'Enviar comentarios · en inglés',
+  'tour.help.feedback': 'Enviar comentarios · GitHub',
   'tour.help.feedbackAria':
-    'Enviar comentarios · en inglés: se abre en una pestaña nueva',
+    'Enviar comentarios · GitHub: se abre en una pestaña nueva',
   'about.createdBy': 'Creado por',
   'about.repo': 'Repositorio de GitHub',
   'about.repoAria': 'Repositorio de Loop Studio en GitHub',

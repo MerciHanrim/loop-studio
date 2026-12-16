@@ -635,9 +635,9 @@ const ui = {
   'tour.help.menuLabel': 'Aide',
   'tour.help.takeTour': 'Recommencer la visite',
   'tour.help.about': 'À propos de Loop Studio',
-  'tour.help.feedback': 'Envoyer un retour · en anglais',
+  'tour.help.feedback': 'Envoyer un retour · GitHub',
   'tour.help.feedbackAria':
-    'Envoyer un retour · en anglais — s’ouvre dans un nouvel onglet',
+    'Envoyer un retour · GitHub — s’ouvre dans un nouvel onglet',
   'about.createdBy': 'Créé par',
   'about.repo': 'Dépôt GitHub',
   'about.repoAria': 'Dépôt GitHub de Loop Studio',

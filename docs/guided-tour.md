@@ -404,15 +404,16 @@ the two groups above, was removed in 2026-10 with the in-app release notes
   of the stored key, and per §GT6.4 never rewrites it.
 - **`Turn contextual tips back on`** (was `Contextual help`) — opens the
   inline-help re-arm dialog (added by the inline-help slice; `docs/contextual-inline-help.md` §CIH4).
-- **`Send feedback`** — a fixed **external link** (`src/feedback.ts` `FEEDBACK_URL`
-  — a **Tally form**; the same const in both the desktop menu and the mobile Help
-  sub-sheet) opening the feedback form in a **new tab** (`target="_blank"`,
-  `rel="noopener noreferrer"` — the referring URL is not sent; the new tab gets
-  no `opener`). A decorative `↗` marks the external link; the accessible name
-  says "opens in a new tab". The form itself is **English-only**, so the EN
-  label carries no note at all (`Send feedback`) and every other locale says
-  so briefly in its own language — `피드백 보내기 (영문 양식)`,
-  `フィードバックを送る（英語フォーム）`, `Envoyer un retour (formulaire en anglais)`.
+- **`Send feedback · GitHub`** — a fixed **external link** (`src/feedback.ts`
+  `FEEDBACK_URL` — the project's **GitHub Discussions**; the same const in both
+  the desktop menu and the mobile Help sub-sheet) opening in a **new tab**
+  (`target="_blank"`, `rel="noopener noreferrer"` — the referring URL is not
+  sent; the new tab gets no `opener`). A decorative `↗` marks the external
+  link; the accessible name says "opens in a new tab". Every locale, English
+  included, ends the label with `· GitHub` (`피드백 보내기 · GitHub`,
+  `フィードバックを送る · GitHub`). **Changed 2026-12-16:** the link used to open an
+  English-only **Tally form**, so the EN label carried no note and every other
+  locale named the form's language instead (`피드백 보내기 · 영문`).
   Loop Studio attaches no model content, document data,
   user identifier, or current-page information to the URL — it is a plain link
   with no query string.
@@ -543,8 +544,9 @@ and KO `satisfies MessageCatalog`, e.g.:
   `inspector` · `playback` · `timeline` · `files`
 - `tour.mobile.<step>.title` / `.body` for the six mobile steps
 - `tour.help.menuLabel` · `tour.help.takeTour` · `tour.help.about` ·
-  `tour.help.feedback` (the "Send feedback" link text — every non-English
-  locale notes that the form is in English) · `tour.help.feedbackAria` (its
+  `tour.help.feedback` (the "Send feedback · GitHub" link text — every
+  locale names GitHub; until 2026-12-16 every non-English locale noted that
+  the form was in English) · `tour.help.feedbackAria` (its
   accessible name, which
   repeats the visible text and adds "opens in a new tab")
 - `about.createdBy` (= `"Created by"` / `"제작:"`), `about.repo` (the GitHub
