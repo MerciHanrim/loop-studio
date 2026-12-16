@@ -131,3 +131,109 @@ test.describe('the side panels by width (§WB1a)', () => {
     await expect.poll(() => state(page), 'back in its band, the choice holds').toEqual({ left: 'open', right: 'folded' })
   })
 })
+
+// A panel's own fold, inside the open panel (Lumi, 2026-12-16): Lumi looked at the
+// app and did not see that the status bar's List / Properties toggles fold the
+// panels. The fold sits next to what it folds; folding puts the focus on the
+// status-bar toggle, the way back. Same band rules as the toggles.
+const fold = (page: Page, side: 'left' | 'right') => page.locator(`[data-panel-fold="${side}"]`)
+const sideState = async (page: Page, side: 'left' | 'right') => (await state(page))[side]
+/** which fold, if any, is the topmost element at the centre of its own box */
+const foldOnTop = (page: Page, side: 'left' | 'right') =>
+  fold(page, side).evaluate((el) => {
+    const b = el.getBoundingClientRect()
+    return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('[data-panel-fold]') === el
+  })
+
+test.describe("a panel's own fold (the panel's own button)", () => {
+  test('1280: each panel folds from its own button, the focus goes to its status-bar toggle, Enter opens it again; the canvas does not move or zoom', async ({ page }) => {
+    await load(page, 1280)
+    await expect(fold(page, 'left')).toHaveAccessibleName('Hide the model list')
+    await expect(fold(page, 'left')).toHaveAttribute('title', 'Hide the model list')
+    await expect(fold(page, 'right')).toHaveAccessibleName('Hide the properties')
+    await expect(fold(page, 'right')).toHaveAttribute('title', 'Hide the properties')
+    // the list's fold is at the end of its tab row, beside the tablist and not in it
+    expect(await page.locator('[role="tablist"] [data-panel-fold]').count(), 'a tablist holds only tabs').toBe(0)
+    const tabs = (await left(page).locator('.wb-tabs').boundingBox())!
+    const lf = (await fold(page, 'left').boundingBox())!
+    expect(Math.round(lf.y), 'on the tab row').toBe(Math.round(tabs.y))
+    expect(lf.x, 'after the tabs').toBeGreaterThanOrEqual(tabs.x + tabs.width - 0.5)
+    // at the row's end: the panel's inner edge, inside its 1 px inline-end border
+    const inner = await left(page).evaluate((el) => {
+      const b = el.getBoundingClientRect()
+      return Math.round(b.left + el.clientLeft + el.clientWidth)
+    })
+    expect(Math.round(lf.x + lf.width), "at the row's end").toBe(inner)
+
+    const vp = await viewport(page)
+    const pos = await positions(page)
+    for (const side of ['right', 'left'] as const) {
+      await fold(page, side).click()
+      await expect.poll(() => sideState(page, side)).toBe('folded')
+      await expect(toggle(page, side), 'the focus goes to the way back').toBeFocused()
+      await expect(toggle(page, side)).toHaveAttribute('aria-expanded', 'false')
+      await page.keyboard.press('Enter')
+      await expect.poll(() => sideState(page, side)).toBe('open')
+      await expect(fold(page, side)).toBeVisible()
+    }
+    expect(await viewport(page), 'no fit, no zoom').toEqual(vp)
+    expect(await positions(page), 'no node moved').toEqual(pos)
+  })
+
+  test("1280: the properties' fold is on top at the canvas side, with and without a selection, away from Delete", async ({ page }) => {
+    await load(page, 1280)
+    const atCanvasSide = async (what: string) => {
+      expect(await foldOnTop(page, 'right'), what).toBe(true)
+      const f = (await fold(page, 'right').boundingBox())!
+      const p = (await right(page).boundingBox())!
+      expect(Math.round(f.x), `${what}: at the panel's canvas side`).toBe(Math.round(p.x))
+      expect(Math.round(f.y), `${what}: at the panel's top`).toBe(Math.round(p.y))
+      return f
+    }
+    await atCanvasSide('nothing selected')
+    await clickNode(page, 'pool')
+    await expect(right(page).locator('.wb-panel__name')).toHaveText('Stock')
+    const f = await atCanvasSide('a node selected')
+    const del = (await right(page).locator('.inspector__head').getByRole('button', { name: 'Delete', exact: true }).boundingBox())!
+    expect(del.y, 'Delete is below the fold\'s row').toBeGreaterThanOrEqual(f.y + f.height)
+    expect(del.x - (f.x + f.width), 'and at the far side of the panel').toBeGreaterThanOrEqual(150)
+    // folding with a selection keeps the selection
+    await fold(page, 'right').click()
+    await expect.poll(() => sideState(page, 'right')).toBe('folded')
+    expect(await page.evaluate(() => (window as any).__loop.graph.getState().selectedNodeId)).toBe('pool')
+  })
+
+  test('800: the overlay closes from its own button and the focus goes back to its toggle, for each side', async ({ page }) => {
+    await load(page, 800)
+    for (const side of ['right', 'left'] as const) {
+      await toggle(page, side).click()
+      await expect.poll(() => sideState(page, side)).toBe('overlay')
+      await expect.poll(() => (side === 'left' ? left(page) : right(page)).evaluate((el) => el.contains(document.activeElement))).toBe(true)
+      expect(await foldOnTop(page, side), 'the close is visible over the canvas').toBe(true)
+      await fold(page, side).click()
+      expect(await state(page)).toEqual({ left: 'folded', right: 'folded' })
+      await expect(toggle(page, side)).toBeFocused()
+      // the keyboard opens it again from there; the focus goes in a frame later
+      // (`focusInto`), and only then does Escape belong to the overlay
+      await page.keyboard.press('Enter')
+      await expect.poll(() => sideState(page, side)).toBe('overlay')
+      await expect.poll(() => (side === 'left' ? left(page) : right(page)).evaluate((el) => el.contains(document.activeElement))).toBe(true)
+      await page.keyboard.press('Escape')
+      expect(await state(page)).toEqual({ left: 'folded', right: 'folded' })
+    }
+  })
+
+  test('a fold made from the panel is kept for its band, like the toggle\'s', async ({ page }) => {
+    await load(page, 1280)
+    await fold(page, 'left').click()
+    expect(await state(page)).toEqual({ left: 'folded', right: 'open' })
+    await page.setViewportSize({ width: 1024, height: 800 })
+    await expect.poll(() => state(page)).toEqual({ left: 'folded', right: 'open' })
+    await fold(page, 'right').click()
+    await expect.poll(() => state(page)).toEqual({ left: 'folded', right: 'folded' })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect.poll(() => state(page), 'back at 1280, the list stays folded and the properties are open').toEqual({ left: 'folded', right: 'open' })
+    await page.setViewportSize({ width: 1024, height: 800 })
+    await expect.poll(() => state(page), 'back at 1024, the properties stay folded').toEqual({ left: 'folded', right: 'folded' })
+  })
+})

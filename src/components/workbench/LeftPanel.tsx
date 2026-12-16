@@ -14,6 +14,7 @@ import { KindIcon } from '../nodes/KindIcon'
 import { NodeIcon } from '../nodes/NodeIcon'
 import { readIcon, type NodeIconId } from '../../model/model'
 import { onOverlayKey, PANEL_ID, useWorkbenchPanels } from './panelLayout'
+import { PanelFoldButton } from './PanelFoldButton'
 import './workbench.css'
 
 // The workbench redesign (2026-10), step 5 — the LEFT panel: what the model
@@ -174,29 +175,34 @@ export function LeftPanel() {
       hidden={!leftOpen}
       onKeyDown={overlay ? (e) => onOverlayKey(e, 'left', close) : undefined}
     >
-      <div className="wb-tabs" role="tablist" aria-label={t('workbench.left.label')}>
-        {(['model', 'inputs'] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            id={tabId(k)}
-            aria-selected={tab === k}
-            aria-controls={panelId(k)}
-            tabIndex={tab === k ? 0 : -1}
-            className={`wb-tab${tab === k ? ' is-on' : ''}`}
-            onClick={() => setTab(k)}
-            onKeyDown={(e) => {
-              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-              e.preventDefault()
-              const next = k === 'model' ? 'inputs' : 'model'
-              setTab(next)
-              document.getElementById(tabId(next))?.focus()
-            }}
-          >
-            {t(k === 'model' ? 'workbench.tab.model' : 'workbench.tab.inputs')}
-          </button>
-        ))}
+      {/* the tab row and, at its end, the panel's own fold (PanelFoldButton): beside the
+          tablist, never in it, since a tablist holds only tabs */}
+      <div className="wb-left__head">
+        <div className="wb-tabs" role="tablist" aria-label={t('workbench.left.label')}>
+          {(['model', 'inputs'] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              id={tabId(k)}
+              aria-selected={tab === k}
+              aria-controls={panelId(k)}
+              tabIndex={tab === k ? 0 : -1}
+              className={`wb-tab${tab === k ? ' is-on' : ''}`}
+              onClick={() => setTab(k)}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+                e.preventDefault()
+                const next = k === 'model' ? 'inputs' : 'model'
+                setTab(next)
+                document.getElementById(tabId(next))?.focus()
+              }}
+            >
+              {t(k === 'model' ? 'workbench.tab.model' : 'workbench.tab.inputs')}
+            </button>
+          ))}
+        </div>
+        <PanelFoldButton side="left" />
       </div>
       {tab === 'model' ? (
         <div className="wb-left__body" role="tabpanel" id={panelId('model')} aria-labelledby={tabId('model')}>
