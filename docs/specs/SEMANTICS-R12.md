@@ -19,6 +19,12 @@ nothing `SimState` computes (R12-INV-2).
 **`loop-studio/graph/1` is NOT bumped**: the key is optional, like `accent`, and an older
 build must keep opening the document.
 
+> **Erratum (2026-12-16).** No `"loop-studio/graph/1"` string exists. The document
+> schemas are `"loop-studio/graph"` (v1) and `"loop-studio/graph/2"` (v2)
+> (`MODEL_VERSION_SCHEMAS` in `src/model/modelVersion.ts`), and the same sentence in
+> [`SEMANTICS-R11.md`](SEMANTICS-R11.md) says `loop-studio/graph/2`. The sentence
+> means that the document schema is not bumped.
+
 ---
 
 ## R12-0. Scope

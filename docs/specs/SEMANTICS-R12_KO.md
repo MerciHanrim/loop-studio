@@ -3,8 +3,9 @@
 > - 원문: `docs/specs/SEMANTICS-R12.md`
 > - 번역 기준 커밋: `ca8731302ad34daaaea46b2a2788f9f259d9b314` (이 커밋까지의 원문을 번역했습니다)
 > - 번역 날짜: 2026-12-16
+> - 정오표 반영: 원문에 2026-12-16 정오표를 더한 커밋에서 한국어판에도 같은 정오표를 옮겼습니다.
 >
-> **읽기 전에.** 이 문서는 `loop-revision/12`입니다. 흐름 노드의 이름 앞에 그리는 아이콘(`data.icon`, 화면 표기: 인스펙터의 ‘아이콘’)을 리비전 층에 넣습니다. 아이콘 id(`cloud`, `nuclear-plant` 등)는 파일에 저장되는 문자열이라 그대로 두었습니다. 그림, 고르는 화면, 이름 앞 배치는 노드 껍데기와 인스펙터의 것이며 이 문서의 범위가 아닙니다. 헤더에 쓰는 `semantics` 값은 이후 리비전마다 올라갔습니다([`SEMANTICS-R10_KO.md`](SEMANTICS-R10_KO.md) §R10-6의 번역 주).
+> **읽기 전에.** 이 문서는 `loop-revision/12`입니다. 흐름 노드의 이름 앞에 그리는 아이콘(`data.icon`, 화면 표기: 인스펙터의 ‘아이콘’)을 리비전 층에 넣습니다. 아이콘 id(`cloud`, `nuclear-plant` 등)는 파일에 저장되는 문자열이라 그대로 두었습니다. 그림, 고르는 화면, 이름 앞 배치는 노드 껍데기와 인스펙터의 것이며 이 문서의 범위가 아닙니다. 헤더에 쓰는 `semantics` 값은 이후 리비전마다 올라갔습니다([`SEMANTICS-R10_KO.md`](SEMANTICS-R10_KO.md) §R10-6의 정오표).
 
 # SEMANTICS-R12 — 리비전 층에서 흐름 노드의 아이콘
 
@@ -22,10 +23,12 @@ Spec ID: loop-revision/12
 계산하는 어떤 것도 아닙니다(R12-INV-2).
 
 **`loop-studio/graph/1`은 올리지 않습니다**: 이 키는 `accent`처럼 선택적이며, 이전 빌드가 문서를
-계속 열 수 있어야 합니다. *(번역 주 (2026-12-16): 파일에 `"loop-studio/graph/1"`이라는 문자열은
-없습니다. 코드의 문서 스키마는 v1 `"loop-studio/graph"`와 v2 `"loop-studio/graph/2"` 둘이며
-(`src/model/modelVersion.ts`), [`SEMANTICS-R11.md`](SEMANTICS-R11.md)의 같은 문장은
-`loop-studio/graph/2`라고 적습니다. 여기서는 문서 스키마를 올리지 않는다는 뜻으로 읽으면 됩니다.)*
+계속 열 수 있어야 합니다.
+
+> **정오표 (2026-12-16).** `"loop-studio/graph/1"`이라는 문자열은 없습니다. 문서 스키마는
+> `"loop-studio/graph"`(v1)와 `"loop-studio/graph/2"`(v2)이며(`src/model/modelVersion.ts`의
+> `MODEL_VERSION_SCHEMAS`), [`SEMANTICS-R11.md`](SEMANTICS-R11.md)의 같은 문장은
+> `loop-studio/graph/2`라고 적습니다. 이 문장은 문서 스키마를 올리지 않는다는 뜻입니다.
 
 ---
 

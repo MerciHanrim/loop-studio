@@ -68,6 +68,12 @@ On the eventual fold into `SEMANTICS.md`: edits to §2 (state carries `fired` +
 1. **Signal = `fired`, not `activated`.** A `trigger` source fires when it moved
    / produced / consumed `> epsilon` last step (`report.fired`). `activated`
    includes nodes that evaluated but did nothing — too noisy for a pulse.
+
+   > **Erratum (2026-12-16), engine revision 16 and later.** A node has fired
+   > when the amount it actually moved is above `0`, however small
+   > ([`SEMANTICS-E.md`](SEMANTICS-E.md) §E9): a node that moves `5e-10` is in
+   > `fired` (`src/engine/step.ts`; `src/engine/firedSmallMoves.test.ts`). The
+   > `> epsilon` above is the rule as written for `loop-state/1`.
 2. **Effects apply next step**, via a new **Phase 0** at the top of `step()`
    that reads the *previous* step's committed values `S` and `fired` set. A
    cause in step *t* changes behaviour in step *t+1* at the earliest. This
@@ -179,6 +185,11 @@ step(nodes, edges, prev, seed):
   return state = { step: curStep, values: working, ended,
                    fired, triggerQueue: sortBy(queue'', (deliveryStep, edgeId)) }
 ```
+
+> **Erratum (2026-12-16), engine revision 16 and later.** In the commit above,
+> `fired` is the nodes that moved an amount above `0` this step
+> ([`SEMANTICS-E.md`](SEMANTICS-E.md) §E9; `src/engine/firedSmallMoves.test.ts`).
+> `moved > epsilon` is the rule as written for `loop-state/1`.
 
 - `baseFiring(n)` is the old `firing(n)`: `automatic` every step; `onStart` only
   when `curStep == 1`.
@@ -439,6 +450,12 @@ stateEvents: {
 | **I8-S** | **State iteration-order invariance.** Reversing the `nodes` and/or `edges` arrays yields identical `values`, `fired`, `events`, `stateEvents`, and `triggerQueue` (by canonical order). Via `edge.id` order for `label` / `stateEvents` / queue, and set membership for `triggered` / `enabled`. |
 | **I9-S** | **Monte-Carlo per-run isolation.** No module-level state; each run's `fired` / `triggerQueue` come from its own `initSim` and are discarded at run end. Result of run *i* is independent of any earlier run. |
 | **I10-S** | **State never ends a run.** `ended` comes only from an End node receiving `> epsilon`. An oscillating state cycle is a valid non-terminating run. |
+
+> **Erratum (2026-12-16), engine revision 16 and later.** In I10-S, an End ends
+> the run on any amount above `0` it receives (`got > 0` in
+> `src/engine/step.ts`; in `src/engine/firedSmallMoves.test.ts` an End that
+> takes `5e-10` sets `ended`). The point of the invariant is unchanged: state
+> never ends a run.
 
 ---
 

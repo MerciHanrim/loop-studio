@@ -3,6 +3,7 @@
 > - 원문: `docs/specs/SEMANTICS-W2.md`
 > - 번역 기준 커밋: `ed3ca161635b9ce1d9bed559bb266a2f7e97134f` (이 커밋까지의 원문을 번역했습니다)
 > - 번역 날짜: 2026-12-16
+> - 정오표 반영: 원문에 2026-12-16 정오표를 더한 커밋에서 한국어판에도 같은 정오표를 옮겼습니다.
 >
 > **읽기 전에.** 이 문서는 워크스페이스 파일의 두 번째 형식 `loop-workspace/2`입니다. [`SEMANTICS-W.md`](SEMANTICS-W.md)([한국어판](SEMANTICS-W_KO.md))의 모든 것을 이어받고, 저장된 몬테카를로 결과를 계산한 엔진 리비전을 적는 필드 `mc.engineRevision` 하나와 그것을 읽는 규칙 하나를 더합니다. W2-1의 표는 엔진 리비전마다 무엇이 바뀌었는지 기록한 장부이며, 리비전 16 이후의 행은 [`SEMANTICS-E.md`](SEMANTICS-E.md)([한국어판](SEMANTICS-E_KO.md))와 함께 읽으면 됩니다. 원문의 "§W5.3"은 `SEMANTICS-W.md` §W5의 3번 항목(버전이 정확히 일치할 때만 복원)을 가리킵니다. 표 안의 수치, 파일 이름, 코드 블록은 원문 그대로입니다.
 
@@ -120,7 +121,7 @@ Status:  Frozen
 | `WORKSPACE_VERSION` | `2` | 쓰는 값. 리더는 정확히 `loop-workspace/1` / `1`도 복원함 |
 | `ENGINE_REVISION` | `12` | `src/engine/revision.ts`; 장부는 W2-1 |
 
-> **번역 주 (2026-12-16).** 위 표의 `ENGINE_REVISION` 값 `12`는 원문이 그 시점에 고정한 값입니다. W2-1의 장부는 `27`까지 이어지며, 지금 코드(`src/engine/revision.ts`의 `export const ENGINE_REVISION = 27`)와 테스트(`src/store/workspaceIO.revision.test.ts`가 `27`을 기대함)도 `27`입니다. 저장된 결과가 오래된 것인지는 W2-2 (3)대로 이 현재 값과 비교해 정해집니다. 원문의 값은 그대로 옮겼습니다.
+> **정오표 (2026-12-16).** `12`는 이 표를 쓸 때의 값입니다. 이 상수는 이후 엔진 리비전마다 올라갔고, 2026-12-16 기준으로 `27`입니다(`src/engine/revision.ts`의 `export const ENGINE_REVISION = 27`, `src/store/workspaceIO.revision.test.ts`가 `27`을 기대함). W2-1 장부의 마지막 행입니다. 저장된 결과가 오래된 것인지는 W2-2 (3)대로 현재 값과 비교해 정해집니다.
 
 ---
 

@@ -22,7 +22,7 @@ Engine:  revision 16; §E19's rule for a group is of revision 17, §E20 of revis
 
 `SEMANTICS.md`의 용어를 그대로 씁니다. 풀(Pool), 게이트(Gate), 컨버터(Converter), 소스(Source), 드레인(Drain), 엔드(End), `pull any`, `pull all`, 스냅샷 `S`, 한 단계의 페이즈들, 불변 조건 I1부터 I7까지입니다.
 
-규칙은 E1부터 E22까지(E11a와 E11b 포함) 번호가 붙어 있고 `§E7`처럼 인용합니다. E-open 번호는 이 문서를 쓸 때 정하지 않은 것을 표시하며, 지금은 각각 어떻게 정리되었는지 적혀 있습니다.
+규칙은 E1부터 E23까지(E11a와 E11b 포함) 번호가 붙어 있고 `§E7`처럼 인용합니다. E-open 번호는 이 문서를 쓸 때 정하지 않은 것을 표시하며, 지금은 각각 어떻게 정리되었는지 적혀 있습니다.
 
 ## 한 문단 요약
 

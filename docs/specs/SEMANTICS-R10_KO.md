@@ -3,6 +3,7 @@
 > - 원문: `docs/specs/SEMANTICS-R10.md`
 > - 번역 기준 커밋: `24d0d91412602b3cfb0faeecd3131bc8e3bb86ef` (이 커밋까지의 원문을 번역했습니다)
 > - 번역 날짜: 2026-12-16
+> - 정오표 반영: 원문에 2026-12-16 정오표를 더한 커밋에서 한국어판에도 같은 정오표를 옮겼습니다.
 >
 > **읽기 전에.** 이 문서는 `loop-revision/10`입니다. `loop-revision/3`의 경로 칸(`data.route`)에 값 `"straight"`를 더하고, 리비전 헤더에 기록 당시의 의미를 밝히는 `semantics` 필드를 더합니다. 연결 모양의 화면 표기는 인스펙터의 ‘곡선’ / ‘직선’ / ‘직교’, 직교의 ‘자동 경로’ / ‘수동 경로’, ‘꺾임점’, ‘자동으로 되돌리기’입니다. 레이블 배치 규칙은 `docs/edge-routing.md` §ER15.1을 함께 보십시오.
 
@@ -128,7 +129,7 @@ v0.24.0 이하로 열었다 다시 저장하는 왕복은 지원하지 않으며
   문서에는 프로젝트 헤더가 없으며 기록 규칙을 결코 가지지 않습니다; `layoutVersion`은 계속
   레이아웃 이전 변환만을 뜻합니다.
 
-> **번역 주 (2026-12-16).** 헤더에 쓰는 값은 이후 리비전마다 올라갔습니다. 지금 코드는 `REVISION_SEMANTICS = 'loop-revision/15'`(`src/model/revision.ts`, `revision.r11.test.ts`와 `revision.r13.test.ts`가 고정)를 쓰므로, 지금 빌드가 내보낸 파일의 `semantics`는 `"loop-revision/10"`이 아니라 `"loop-revision/15"`입니다. 읽는 쪽이 받아들이는 형식은 `^loop-revision\/([1-9][0-9]{0,3})$`이며, 레이블 규칙은 "`/10` 이후"라는 비교라서 `/15`도 지금의 배치를 따릅니다.
+> **정오표 (2026-12-16), `loop-revision/11` 이후.** 헤더에 쓰는 값은 이후 리비전마다 올라갔습니다. 지금 코드는 `REVISION_SEMANTICS = 'loop-revision/15'`(`src/model/revision.ts`, `revision.r11.test.ts`와 `revision.r13.test.ts`가 고정)를 쓰므로, 지금 빌드가 내보낸 파일의 `semantics`는 `"loop-revision/10"`이 아니라 `"loop-revision/15"`입니다. 읽는 쪽이 받아들이는 형식은 `^loop-revision\/([1-9][0-9]{0,3})$`이며, 레이블 규칙은 "`/10` 이후"라는 비교라서 `/15`도 지금의 배치를 따릅니다.
 
 ## R10-D. 정해진 결정 (Lumi, 2026-10-09와 2026-10-10)
 

@@ -3,6 +3,7 @@
 > - 원문: `docs/specs/SEMANTICS-M2.md`
 > - 번역 기준 커밋: `56ea0e5a5d574f6478aded2265b89c1b4db6cb8c` (이 커밋까지의 원문을 번역했습니다)
 > - 번역 날짜: 2026-12-16
+> - 정오표 반영: 원문에 2026-12-16 정오표를 더한 커밋에서 한국어판에도 같은 정오표를 옮겼습니다.
 >
 > **읽기 전에.** 이 문서는 모델 언어의 두 번째 판 `loop-model/2`입니다. [`SEMANTICS-M.md`](SEMANTICS-M.md)([한국어판](SEMANTICS-M_KO.md))의 `loop-model/1` 위에 한 가지, 자원 연결의 `flow`가 파라미터(Parameter) 하나를 가리킬 수 있는 기능만 더합니다. 참조 문법은 [`SEMANTICS-X.md`](SEMANTICS-X.md)([한국어판](SEMANTICS-X_KO.md)) §X3의 것입니다. 모델 버전은 이후 `loop-model/7`까지 올라갔고, 각 판은 [`SEMANTICS-M3.md`](SEMANTICS-M3.md)([한국어판](SEMANTICS-M3_KO.md))부터 [`SEMANTICS-M7.md`](SEMANTICS-M7.md)([한국어판](SEMANTICS-M7_KO.md))까지에 있습니다. 음수 값을 가리키는 참조는 엔진 리비전 25부터 실행이 거부됩니다(§M2-3.1). 원문의 절 순서(§M2-8이 §M2-6 앞에 있음)는 그대로 두었습니다.
 
@@ -195,4 +196,4 @@ paramref  = "@" ( safe-id | "{" braced-id "}" )        ; loop-expr/1 §X3, decod
 | **M2-INV-7** | **결정론.** `param` 연결(해석됨, `0`으로 낮아짐, 또는 음수에서 `1`)이 있어도 같은 시드는 같은 궤적을 재현하고, Monte Carlo 실행은 바이트 단위로 같은 `series` / `endedRuns` / `final`을 재현합니다. |
 | **M2-INV-8** | **I7 유지.** 해석 패스는 `nodes[i].data.value`만 읽습니다. 실행 결과는 기존 `loop-model/1` / `SEMANTICS.md` 우선순위 규칙을 통해서만 노드/연결 순서에 의존합니다. |
 
-> **번역 주 (2026-12-16).** M2-INV-7의 "음수에서 `1`"은 같은 문서의 §M2-3, §M2-3.1, M2-INV-3과 어긋납니다. 이슈 #895(엔진 리비전 25)부터 음수 값을 가리키는 참조는 `1`로 실행되지 않고 실행이 거부됩니다. `src/engine/param-flow.test.ts`가 거부(아무것도 이동하지 않고 진단 하나)를 검사합니다. 두 조항은 원문 그대로 옮겼습니다.
+> **정오표 (2026-12-16), 엔진 리비전 25(#895) 이후.** M2-INV-7의 "음수에서 `1`"은 더 이상 일어나지 않습니다. §M2-3, §M2-3.1, M2-INV-3의 말대로 음수 값을 가리키는 참조는 실행을 거부합니다. `src/engine/param-flow.test.ts`가 거부(아무것도 이동하지 않고 진단 하나)를 검사합니다. M2-INV-7이 말하는 결정론은 그대로입니다.

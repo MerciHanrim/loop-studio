@@ -152,6 +152,13 @@ result fields. The CSV exports are unchanged.
 | `WORKSPACE_VERSION` | `2` | written; the reader also restores exact `loop-workspace/1` / `1` |
 | `ENGINE_REVISION` | `12` | `src/engine/revision.ts`; the ledger is W2-1 |
 
+> **Erratum (2026-12-16).** `12` is the value when this table was written. The
+> constant has been raised with each later engine revision: on 2026-12-16 it is
+> `27` (`export const ENGINE_REVISION = 27` in `src/engine/revision.ts`;
+> `src/store/workspaceIO.revision.test.ts` expects `27`), the last row of the
+> W2-1 ledger. Whether a saved result is stale is decided against the current
+> value, as W2-2 (3) says.
+
 ---
 
 ## W2-5. Acceptance vectors

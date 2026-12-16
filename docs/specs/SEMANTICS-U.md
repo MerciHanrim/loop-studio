@@ -151,6 +151,15 @@ dialog / focus state, **theme, language**, or any user-global preference. Same
 rationale as `loop-workspace/1` §W2 — a link is a *document*, not a session.
 View / canvas framing is a `loop-share/2` question.
 
+> **Erratum (2026-12-16).** "Nothing else" is the sentence as frozen. A link
+> carries what a `Graph JSON` export writes, and that includes the saved frames
+> (`frames`) and the imported spreadsheet records (`dataImports`)
+> ([`SEMANTICS-U-ERRATA.md`](SEMANTICS-U-ERRATA.md) E1). Opening a link replaces
+> the receiving document's frames and tables with the link's, and a link with
+> none clears them; the frame and table tests in `src/store/shareLink.test.ts`
+> check this. The principle that a link is a document, not a session, is
+> unchanged.
+
 ---
 
 ## U3. Size limits — measured, all-or-nothing, no truncation
@@ -458,6 +467,12 @@ unsupported link or a Cancel.
 | **U7** | The share wire format is the same `loop-studio/graph` `version: 1` a `Graph JSON` export writes; a graph round-tripped through a link equals the same graph round-tripped through a file. `g1` is **zlib-wrapped DEFLATE**; any conformant decoder inflates any conformant encoder's output; identical bytes / identical URL strings are **not** guaranteed. |
 | **U8** | A successful link load bumps `simulationRev` **exactly once** (the `loadDoc` call); cancel and failure bump it zero times. An active run is stopped safely **only on the success path, immediately before `loadDoc`** — never on cancel or failure. |
 | **U9** | Producing a link and opening a link are both explicit user actions; the app never auto-shares, and never applies a link without the §U5.4 confirmation unless the session is the pristine first-boot sample. |
+
+> **Erratum (2026-12-16).** U2's "`GraphDoc` only" is the sentence as frozen,
+> like §U2: a link also carries the saved frames and the imported spreadsheet
+> records (the erratum to §U2; [`SEMANTICS-U-ERRATA.md`](SEMANTICS-U-ERRATA.md)
+> E1). That it never carries an MC result, a sim snapshot, a seed, a view /
+> canvas hint or a preference is unchanged.
 
 ---
 
