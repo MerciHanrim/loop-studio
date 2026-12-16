@@ -204,7 +204,7 @@ test('the audited Cyrillic copy is what the product shows', async ({ page }) => 
   expect(cat['rf.edge.a11y']).toContain('Enter')
   expect(cat['rf.edge.a11y']).toMatch(/Нажмите/)
   // the feedback markers
-  expect(cat['tour.help.feedbackAria']).toMatch(/английск/i)
+  expect(cat['tour.help.feedbackAria']).toMatch(/GitHub/)
   expect(cat['tour.help.feedbackAria']).toMatch(/вкладк/i)
   // parser position vs table column
   expect(cat['error.EXPR_SYNTAX.message']).toMatch(/символе \{column\}/)

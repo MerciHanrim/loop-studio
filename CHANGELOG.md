@@ -9,6 +9,8 @@ a release yet is under **Unreleased** ([`docs/release-notes.md`](docs/release-no
 
 ## Unreleased
 
+- **Send feedback opens GitHub Discussions.** The Help menu item, on the desktop and in the phone's More ▸ Help, is now `Send feedback · GitHub` and opens the project's GitHub Discussions in a new tab instead of the English-only feedback form. The other languages name GitHub in the item too, in place of the note that the form was in English.
+
 ## v0.36.0 — 2026-12-16
 
 An error no longer empties the page or overwrites your saved diagram; Ctrl+A and Edit ▸ Select all select the whole model; a tablet keeps its language list open and its Observation view button in the run row; run reports say what moved and why a stage stopped; and a Project revision keeps its run settings.

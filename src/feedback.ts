@@ -1,6 +1,9 @@
-// The in-app feedback form — a Tally form (English-language) linked from the Help
-// menu, added after a request on the DCInside promo thread for an in-app
-// feedback channel. (Migrated from Typeform 2026-09; same purpose, new host.)
+// The in-app feedback channel — the project's GitHub Discussions, linked from
+// the Help menu (added after a request on the DCInside promo thread for an
+// in-app feedback channel). It replaced the English-language Tally form
+// (itself moved from Typeform in 2026-09) on 2026-12-16; the label now names GitHub in every
+// language instead of saying the form is in English (`tour.help.feedback` /
+// `tour.help.feedbackAria`).
 //
 // Opened in a new tab with `rel="noreferrer noopener"`, so the referring URL is
 // not sent and the new tab gets no `window.opener` handle. Loop Studio does NOT
@@ -10,9 +13,5 @@
 // user-agent, to that site.)
 //
 // Single source of truth: both the desktop Help menu and the mobile Help
-// sub-sheet import this. The form's content switched from Korean to English on
-// 2026-09-22; the URL did not change with it. The English UI therefore
-// carries no language note, and every other locale says the form is in
-// English — see `tour.help.feedback` / `tour.help.feedbackAria`. If a
-// multilingual form ships later, drop that note from all five.
-export const FEEDBACK_URL = 'https://tally.so/r/9qkk6Y'
+// sub-sheet import this.
+export const FEEDBACK_URL = 'https://github.com/MerciHanrim/loop-studio/discussions'

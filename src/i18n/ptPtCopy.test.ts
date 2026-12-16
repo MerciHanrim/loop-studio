@@ -407,9 +407,9 @@ describe('pt-PT copy — the region audit over pt-BR', () => {
   })
 
   // ---------------------------------------------------------- surface markers
-  it('names the feedback form English and calls a browser tab a separador', () => {
-    expect(ptValues['tour.help.feedback']).toMatch(/inglês/i)
-    expect(ptValues['tour.help.feedbackAria']).toMatch(/inglês/i)
+  it('names GitHub as the feedback destination and calls a browser tab a separador', () => {
+    expect(ptValues['tour.help.feedback']).toMatch(/GitHub/)
+    expect(ptValues['tour.help.feedbackAria']).toMatch(/GitHub/)
     expect(ptValues['tour.help.feedbackAria']).toMatch(/separador/i)
     // `aba` is the Brazilian word and is `pt-BR`'s marker; it must not appear
     expect(ptValues['tour.help.feedbackAria']).not.toMatch(/\baba\b/i)

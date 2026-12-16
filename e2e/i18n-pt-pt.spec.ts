@@ -157,7 +157,7 @@ test('the audited European words are what the product actually shows', async ({ 
   // the browser tab is a `separador`, the one marker that had to differ from
   // `pt-BR`'s (`aba`)
   expect(cat['tour.help.feedbackAria']).toMatch(/separador/)
-  expect(cat['tour.help.feedbackAria']).toMatch(/inglês/)
+  expect(cat['tour.help.feedbackAria']).toMatch(/GitHub/)
   // word-split rather than a pattern: `aba` must be absent as a WORD, and
   // writing that as a boundary escape is what put a real U+0008 into this
   // file the first time round
