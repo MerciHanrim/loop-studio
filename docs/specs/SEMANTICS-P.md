@@ -1,5 +1,7 @@
 # Protected share link
 
+> Korean translation: [`SEMANTICS-P_KO.md`](SEMANTICS-P_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-share-protected/1
 Status:  Frozen on release (v0.17.0)

@@ -49,6 +49,8 @@ Status:  Frozen
 ### S0.1 정해진 결정
 
 1. **신호 = `activated`가 아니라 `fired`.** `trigger`의 출발 노드는 지난 단계에 `> epsilon`을 옮기거나 / 생산하거나 / 소비했을 때 작동한 것입니다(`report.fired`). `activated`에는 평가는 됐지만 아무것도 하지 않은 노드도 들어가므로, 펄스로 쓰기에는 너무 시끄럽습니다.
+
+   > **번역 주 (2026-12-16).** 이 조항의 `> epsilon`은 작성 당시 기준입니다. 엔진 리비전 16부터 노드는 실제로 옮긴 양이 0보다 크면 작동한 것입니다([`SEMANTICS-E.md`](SEMANTICS-E.md) §E9, [한국어판](SEMANTICS-E_KO.md)). 지금 코드(`src/engine/step.ts`)와 테스트(`src/engine/firedSmallMoves.test.ts`: `5e-10`을 옮긴 노드가 `fired`에 들어감)도 그렇게 동작합니다.
 2. **효과는 다음 단계에 적용됩니다.** `step()`의 맨 앞에 새 **0번 페이즈(Phase 0)**를 두고, *이전* 단계의 확정된 값 `S`와 `fired` 집합을 읽습니다. *t*단계의 원인은 빨라야 *t+1*단계의 동작을 바꿉니다. 이렇게 하면 단계 안의 순서 의존이 없어지고, 순환 감지 없이도 상태 순환이 안전합니다.
 3. **`node` 모드는 실행하지 않고 자동 변환하지도 않습니다.** `mode: 'node'`(그리고 알아보지 못하는 모든 `mode`)는 진단 `"state mode '<x>' is not supported; connection has no effect"`와 함께 **작동하지 않는 상태로** 불러옵니다. 예전 `node` 선택지가 라벨 변경을 뜻했다는 근거는 없으며, 가져오기에서 `node → label`로 조용히 바꾸면 이전에 작동하지 않던 연결이 자원을 만들거나 없애기 시작할 수 있습니다. 자동 변환은 고정 값이 의도한 뜻을 보여 줄 때만 승인되며, 그렇지 않으면 이전은 명시적인 UI 동작입니다(§S13 5번).
 
@@ -129,6 +131,8 @@ step(nodes, edges, prev, seed):
   return state = { step: curStep, values: working, ended,
                    fired, triggerQueue: sortBy(queue'', (deliveryStep, edgeId)) }
 ```
+
+> **번역 주 (2026-12-16).** 위 의사 코드의 `fired = { nodes that moved > epsilon this step }`은 작성 당시 기준입니다. 엔진 리비전 16부터 `fired`는 실제로 옮긴 양이 0보다 큰 노드입니다([`SEMANTICS-E.md`](SEMANTICS-E.md) §E9). 코드와 `src/engine/firedSmallMoves.test.ts`에서 확인했습니다.
 
 - `baseFiring(n)`은 예전의 `firing(n)`입니다: `automatic`은 모든 단계, `onStart`는 `curStep == 1`일 때만.
 - `label`의 수정은 페이즈 1 *전에* `working`에 들어가므로, 하류의 당기기, 용량 제한, 역압은 그것을 그 단계의 소스 보내기와 똑같이 다룹니다.
@@ -318,6 +322,8 @@ stateEvents: {
 | **I8-S** | **상태 순회 순서에 대한 불변성.** `nodes` 및/또는 `edges` 배열을 뒤집어도 `values`, `fired`, `events`, `stateEvents`, `triggerQueue`(정규 순서 기준)가 같습니다. `label` / `stateEvents` / 큐는 `edge.id` 순서로, `triggered` / `enabled`는 집합 소속으로 보장합니다. |
 | **I9-S** | **몬테카를로 실행별 격리.** 모듈 수준의 상태가 없습니다. 각 실행의 `fired` / `triggerQueue`는 그 실행 자신의 `initSim`에서 오며 실행이 끝나면 버립니다. 실행 *i*의 결과는 앞선 어떤 실행과도 무관합니다. |
 | **I10-S** | **상태는 실행을 끝내지 않습니다.** `ended`는 엔드 노드가 `> epsilon`을 받을 때만 생깁니다. 진동하는 상태 순환은 끝나지 않는 유효한 실행입니다. |
+
+> **번역 주 (2026-12-16).** I10-S의 "엔드 노드가 `> epsilon`을 받을 때"는 작성 당시 기준입니다. 지금은 엔드가 0보다 큰 양을 받으면 실행이 끝납니다(`src/engine/step.ts`의 `got > 0`. `src/engine/firedSmallMoves.test.ts`: `5e-10`을 받은 엔드에서 `ended`가 참). 상태 연결이 실행을 끝내지 않는다는 이 불변 조건의 요점은 그대로입니다.
 
 ---
 

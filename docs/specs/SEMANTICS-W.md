@@ -1,5 +1,7 @@
 # Workspace Export / Import
 
+> Korean translation: [`SEMANTICS-W_KO.md`](SEMANTICS-W_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-workspace/1
 Status:  Frozen

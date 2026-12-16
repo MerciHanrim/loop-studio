@@ -133,7 +133,7 @@ state(n+1), report      = step(graph, state(n))
 
 **실행**, 위상 순서대로:
 
-- **드레인 `D` / 엔드 `E`** — `got = inbox[node] + pullInputs(node)`를 소비합니다(§10). `E`이고 `got > epsilon`이면 `ended = true`. `moved[node] = got`를 기록합니다.
+- **드레인 `D` / 엔드 `E`** — `got = inbox[node] + pullInputs(node)`를 소비합니다(§10). `E`이고 `got > epsilon`이면 `ended = true`. `moved[node] = got`를 기록합니다. *(번역 주: `got > epsilon`은 동결 당시의 기준입니다. 엔진 리비전 16부터 엔드는 0보다 큰 양을 받으면 실행을 끝냅니다. `src/engine/step.ts`의 `got > 0`과 `src/engine/firedSmallMoves.test.ts`에서 확인했습니다.)*
 
 - **게이트 `G`** (결정론적, 고정 비율 분배기):
   1. `demand = Σ evalDet(inEdge.flow)` (`all` → `S[P] − taken[P]`; `%` → `frac · S[P]`; 상수 → 그 수; 무작위 → `0`)
@@ -413,4 +413,5 @@ Source ───────► Pool V ─────────► Gate ─�
 6. **컨버터** → 단계마다 정확히 한 번 작동, `0 ≤ f ≤ 1`.
 7. **한 풀로 들어가는 여러 생산자** → `(topo, id)` 순서로 `reserved[P]` 장부를 통해 차례로 처리.
 8. **엔드** → `accept = ∞`. `> epsilon`인 도착이 실행을 끝내고 `fired`로 셈.
+   *(번역 주: 이 기록과 §7 표의 엔드 행은 동결 당시의 기준입니다. 지금은 0보다 큰 도착이 실행을 끝내고 `fired`로 셉니다. §6의 엔드 번역 주를 보세요.)*
 9. **I7** → "순회 순서 불변성"(완전한 순서 독립성이 아님).

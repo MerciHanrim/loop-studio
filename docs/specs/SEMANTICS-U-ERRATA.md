@@ -1,5 +1,7 @@
 # Errata to `loop-share/1`
 
+> Korean translation: [`SEMANTICS-U-ERRATA_KO.md`](SEMANTICS-U-ERRATA_KO.md). This English document is authoritative.
+
 [`SEMANTICS-U.md`](SEMANTICS-U.md) is frozen and is not rewritten. This file
 records where its text and the shipped behaviour differ, so that a document
 built on it ([`SEMANTICS-P.md`](SEMANTICS-P.md)) can say what a link really
