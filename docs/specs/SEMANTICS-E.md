@@ -14,7 +14,7 @@ This document changes how a step is **worked out and recorded**, for every model
 
 The words of `SEMANTICS.md` are kept: Pool, Gate, Converter, Source, Drain, End, `pull any`, `pull all`, the snapshot `S`, the phases of a step, the invariants I1 to I7.
 
-Rules are numbered E1 to E22 (with E11a and E11b) and cited as `§E7`. The number E-open marks what this document did not settle when it was written; each now says how it is settled.
+Rules are numbered E1 to E23 (with E11a and E11b) and cited as `§E7`. The number E-open marks what this document did not settle when it was written; each now says how it is settled.
 
 ## The statement in one paragraph
 

@@ -214,6 +214,12 @@ not-yet-executed downstream routers (whose `inbox` is still empty):
 - **Drain `D` / End `E`** — consume `got = inbox[node] + pullInputs(node)`
   (§10). If `E` and `got > epsilon`: `ended = true`. Record `moved[node] = got`.
 
+  *Erratum (2026-12-16), engine revision 16 and later: an End ends the run on
+  any amount above `0` it takes, however small ([`SEMANTICS-E.md`](SEMANTICS-E.md)
+  §E9): `got > 0` in `src/engine/step.ts`, pinned by "an End that takes 5e-10:
+  fired, and the run ends on it" in `src/engine/firedSmallMoves.test.ts`. The
+  `got > epsilon` above is the rule as frozen, for engine revisions before 16.*
+
 - **Gate `G`** (deterministic, fixed-ratio splitter):
   1. `demand = Σ evalDet(inEdge.flow)` (`all` → `S[P] − taken[P]`; `%` →
      `frac · S[P]`; constant → the number; random → `0`)
@@ -743,6 +749,10 @@ not change, nothing fires, and the report has no events and no diagnostics
 | **Drain** | pulls resources and removes them from the system | amount to pull per step | `∞` |
 | **End** | any arrival `> epsilon` ends the run and marks it `fired` | amount to pull per step (if pool-fed) | `∞` |
 
+*Erratum (2026-12-16), engine revision 16 and later: in the End row, any
+arrival above `0` ends the run and marks it `fired` (the erratum to the End in
+§6).*
+
 The number on a resource edge is one value whose role (amount / weight / rate)
 is decided by the active node at that end.
 
@@ -879,6 +889,9 @@ above `epsilon` is a defect, not a correction. The acceptance check
 (`src/engine/conservation.test.ts`) tests these four things separately: every
 Pool's change equals its events, one `f` per Converter, the net loss from the
 recipe, and every Gate ending empty.
+
+| # | Invariant |
+|---|---|
 | **I7** | **Iteration-order invariance.** The result depends on node/edge iteration order only through the explicit `(topo rank, node id)` / `(sourceNodeId, edgeId)` priority rules; any other ordering of the same nodes yields the same `values` and `events`. |
 
 ---
@@ -994,9 +1007,19 @@ Steps 5–7: `accept(G) = accept(C) · Σw/w_C = 0` (P full ⇒ `headroom(P) = 0
    re-pulls that input; every router executes once per step.
 5. **`fired`** → actual moved/produced/consumed `> epsilon`; `activated` is the
    separate "was evaluated" set; the UI pulse uses `fired`.
+
+   *Erratum (2026-12-16), engine revision 16 and later: `fired` is "moved,
+   produced or consumed anything above `0`"; `events` keeps the `epsilon` floor
+   (§2, the engine revision 16 note; [`SEMANTICS-E.md`](SEMANTICS-E.md) §E9 and
+   §E15). The `> epsilon` above is the decision as frozen.*
 6. **Converter** → exactly one activation per step, `0 ≤ f ≤ 1`.
 7. **Multiple producers into one Pool** → serialised via `reserved[P]` ledger in
    `(topo, id)` order.
 8. **End** → `accept = ∞`; a `> epsilon` arrival ends the run and counts as
    `fired`.
+
+   *Erratum (2026-12-16), engine revision 16 and later: an arrival above `0`
+   ends the run and counts as `fired` (the erratum to the End in §6). The
+   `> epsilon` above, and in the End row of the §7 table, is the decision as
+   frozen.*
 9. **I7** → "Iteration-order invariance" (not full order independence).

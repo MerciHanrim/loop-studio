@@ -128,6 +128,14 @@ it: a `/10` record may hold no straight connection. The header therefore declare
   existed reads as `0`. An ordinary document has no Project header and never holds the
   record rule; `layoutVersion` keeps meaning the layout migration only.
 
+> **Erratum (2026-12-16), `loop-revision/11` and later.** The value written in
+> the header has been raised with each later revision. The code writes
+> `REVISION_SEMANTICS = 'loop-revision/15'` (`src/model/revision.ts`, pinned by
+> `revision.r11.test.ts` and `revision.r13.test.ts`), so a file the current build
+> exports carries `"loop-revision/15"`, not `"loop-revision/10"`. A reader
+> accepts `^loop-revision\/([1-9][0-9]{0,3})$` and compares the number, so `/15`
+> takes the current label placement as "`/10` or later" says.
+
 ## R10-D. Settled decisions (Lumi, 2026-10-09 and 2026-10-10)
 
 - Curved keeps today's canonical form: no `route`, never `"bezier"`.

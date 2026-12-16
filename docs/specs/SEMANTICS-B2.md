@@ -140,6 +140,12 @@ holds inside each run.
 `step` sets `state.ended = true` when an End node receives `> epsilon`. In
 Part 2:
 
+> **Erratum (2026-12-16), engine revision 16 and later.** An End sets `ended`
+> on any amount above `0` it receives (`got > 0` in `src/engine/step.ts`; in
+> `src/engine/firedSmallMoves.test.ts` an End that takes `5e-10` ends the run;
+> [`SEMANTICS-E.md`](SEMANTICS-E.md) §E9). The `> epsilon` above is the rule as
+> written for `loop-mc/1`; the list below is unchanged.
+
 - The run **stops** at the step it ends; no further `step` calls.
 - Record `endedAtStep[i]` = the step it ended on, or `null` if it ran the full
   `steps`.

@@ -253,7 +253,7 @@ no non-empty `resourceType` ⇒ the trailing key omitted. Hence a
 `loop-revision/1` graph has the **same** `fullContentDigest` under either
 reading — there is **no discontinuity** at the predicate boundary.
 
-**The golden vector** (committed, drift-guarded — §R2-13 A1/A2):
+**The golden vector** (committed, drift-guarded — §R2-13 items 1 and 2):
 
 - **Fixture `G0`** — a graph exercising every v1 kind (pool with finite
   `capacity`, pool with `null` capacity, source, drain, gate with a

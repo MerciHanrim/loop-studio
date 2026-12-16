@@ -328,3 +328,9 @@ Import.
 | **M2-INV-6** | **Fail-closed.** A reader that does not recognise `"loop-studio/graph/2"` rejects the document; it never runs a v2 document under v1 semantics. |
 | **M2-INV-7** | **Determinism.** With `param` edges present (resolved, degraded-to-`0`, or negative-to-`1`), the same seed reproduces an identical trajectory, and a Monte-Carlo run reproduces byte-identical `series` / `endedRuns` / `final`. |
 | **M2-INV-8** | **I7 preserved.** The resolve pass reads only `nodes[i].data.value`; the run result depends on node/edge order only through the existing `loop-model/1` / `SEMANTICS.md` priority rules. |
+
+> **Erratum (2026-12-16), engine revision 25 (#895) and later.** The
+> "negative-to-`1`" in M2-INV-7 no longer happens: a reference to a negative
+> value refuses the run, as §M2-3, §M2-3.1 and M2-INV-3 say.
+> `src/engine/param-flow.test.ts` checks the refusal (nothing moves, one
+> diagnostic). The determinism M2-INV-7 states is unchanged.

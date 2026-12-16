@@ -444,6 +444,19 @@ Any node `data` key not in its list, any edge `data` key not in its list,
 `positionAbsolute`, and every top-level doc key other than `nodes` / `edges` /
 `recommendedRunConfig` are **excluded**.
 
+> **Erratum (2026-12-16), `loop-revision/2` and later.** The two tables and the
+> list of top-level keys above are the `loop-revision/1` projection. The current
+> projection (`NODE_FIELDS`, `MODEL_NODE_FIELDS`, `EDGE_FIELDS` and
+> `canonicalContent` in `src/model/revision.ts`) appends the fields later
+> revisions added after each list: for example `resourceType`, `accent`,
+> `icon` and `unit` on a `pool`, `run` on a `converter`, `route`, `waypoints`,
+> `accent` and `ports` on a connection; Parameter / Register nodes and the
+> top-level `frames`, `dataImports`, kinds, step length, timetables and phases
+> are projected too. Each is written only when it has a value, so a document
+> with none of them projects to the same bytes as in v1. When each field was
+> added is in [`SEMANTICS-R2.md`](SEMANTICS-R2.md) to
+> [`SEMANTICS-R15.md`](SEMANTICS-R15.md).
+
 ### R4.3 Canonical JSON
 
 `canonicalJson(x)` = `JSON.stringify` with: object keys in the **fixed order
@@ -942,6 +955,12 @@ in `loop-revision/2`.
   hunks?, alsoRunConfig? })` (builds the resulting graph, one
   `graphStore.loadDoc`, records `appliedProposal`), `clear()` (on `New` / a
   plain-file open).
+
+  *Erratum (2026-12-16), #874 and later: `applyProposal` has no
+  `alsoRunConfig` option. An Apply takes no run settings and offers no opt-in
+  to take them (§R7.2, D9); the options in `src/store/projectStore.ts` are
+  `now`, `mint`, `confirmed`, `expectTargetDigest` and `selection` (the
+  per-hunk apply).*
 - **`src/store/revisionIO.ts`** — `collectRevisionPayload()` /
   `collectProposalPayload()`; `serializeRevisionFile()` /
   `serializeProposalFile()` with the `REVISION_FILE_MAX_BYTES` measure;

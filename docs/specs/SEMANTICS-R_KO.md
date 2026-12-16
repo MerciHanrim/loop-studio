@@ -3,8 +3,9 @@
 > - 원문: `docs/specs/SEMANTICS-R.md`
 > - 번역 기준 커밋: `8d83ad5042cc0923a7598c135e9e4603252abc0d` (이 커밋까지의 원문을 번역했습니다)
 > - 번역 날짜: 2026-12-16
+> - 정오표 반영: 원문에 2026-12-16 정오표를 더한 커밋에서 한국어판에도 같은 정오표를 옮겼습니다.
 >
-> **읽기 전에.** 이 문서는 `loop-revision/1`, 곧 프로젝트 리비전과 제안 파일의 첫 계약입니다. 2026-08-29(개정 4)에 동결되었고, 이후의 동작 변경은 `loop-revision/2`부터 `loop-revision/15`까지 별도 문서([`SEMANTICS-R2.md`](SEMANTICS-R2.md) 등)로 더해졌습니다. 본문 안에 날짜와 이슈 번호를 단 문단(#420, #619, #832, #857, #871, #872, #873, #874)은 동결 뒤에 덧붙인 설명입니다. 특히 §R4.2의 필드 목록은 v1의 목록이며, 지금의 투영은 이후 리비전이 덧붙인 필드를 함께 씁니다(§R4.2 아래 번역 주). 화면에서 `Export → Project revision`은 ‘파일 → 프로젝트 리비전’, `Make a proposal`은 ‘제안 만들기’, Review는 ‘제안 검토’, Apply는 ‘제안 적용’, "Open as a document"는 ‘문서로 열기’로 보입니다. 충돌 해결의 **take proposal** / **keep mine**은 ‘상대 것 사용’ / ‘내 것 유지’, `base` / `proposed` / `yours`는 ‘기준’ / ‘상대 것’ / ‘내 것’입니다. 워크스페이스 파일은 [`SEMANTICS-W.md`](SEMANTICS-W.md)([한국어판](SEMANTICS-W_KO.md)), 공유 링크는 [`SEMANTICS-U.md`](SEMANTICS-U.md)([한국어판](SEMANTICS-U_KO.md))를 보세요.
+> **읽기 전에.** 이 문서는 `loop-revision/1`, 곧 프로젝트 리비전과 제안 파일의 첫 계약입니다. 2026-08-29(개정 4)에 동결되었고, 이후의 동작 변경은 `loop-revision/2`부터 `loop-revision/15`까지 별도 문서([`SEMANTICS-R2.md`](SEMANTICS-R2.md) 등)로 더해졌습니다. 본문 안에 날짜와 이슈 번호를 단 문단(#420, #619, #832, #857, #871, #872, #873, #874)은 동결 뒤에 덧붙인 설명입니다. 특히 §R4.2의 필드 목록은 v1의 목록이며, 지금의 투영은 이후 리비전이 덧붙인 필드를 함께 씁니다(§R4.2 아래 정오표). 화면에서 `Export → Project revision`은 ‘파일 → 프로젝트 리비전’, `Make a proposal`은 ‘제안 만들기’, Review는 ‘제안 검토’, Apply는 ‘제안 적용’, "Open as a document"는 ‘문서로 열기’로 보입니다. 충돌 해결의 **take proposal** / **keep mine**은 ‘상대 것 사용’ / ‘내 것 유지’, `base` / `proposed` / `yours`는 ‘기준’ / ‘상대 것’ / ‘내 것’입니다. 워크스페이스 파일은 [`SEMANTICS-W.md`](SEMANTICS-W.md)([한국어판](SEMANTICS-W_KO.md)), 공유 링크는 [`SEMANTICS-U.md`](SEMANTICS-U.md)([한국어판](SEMANTICS-U_KO.md))를 보세요.
 
 # 프로젝트 리비전 / 제안
 
@@ -215,7 +216,7 @@ rrc(c) = present-and-valid keys of { baseSeed, runs, steps, tracked }, coerced
 
 목록에 없는 노드 `data` 키, 목록에 없는 연결 `data` 키, `n.type` / `e.type`, `selected` / `dragging` / `measured` / 너비 / 높이 / `positionAbsolute`, 그리고 `nodes` / `edges` / `recommendedRunConfig`가 아닌 모든 최상위 문서 키는 **제외됩니다**.
 
-> **번역 주 (2026-12-16).** 위 두 표와 최상위 키 목록은 `loop-revision/1`의 것입니다. 지금의 투영(`src/model/revision.ts`의 `NODE_FIELDS`, `MODEL_NODE_FIELDS`, `EDGE_FIELDS`, `canonicalContent`)은 이후 리비전이 덧붙인 필드를 각 목록 뒤에 이어서 씁니다. 예를 들어 `pool`에는 `resourceType`, `accent`, `icon`, `unit`, `converter`에는 `run`, 연결에는 `route`, `waypoints`, `accent`, `ports` 등이 붙고, 파라미터 / 레지스터 노드와 최상위 `frames`, `dataImports`, 종류·단계 길이·시간표·실행 구간도 투영됩니다. 이 필드들은 값이 있을 때만 출력되므로, 그런 값이 하나도 없는 문서는 v1과 같은 바이트로 투영됩니다. 각 필드가 언제 더해졌는지는 [`SEMANTICS-R2.md`](SEMANTICS-R2.md)부터 [`SEMANTICS-R15.md`](SEMANTICS-R15.md)까지를 보세요.
+> **정오표 (2026-12-16), `loop-revision/2` 이후.** 위 두 표와 최상위 키 목록은 `loop-revision/1`의 투영입니다. 지금의 투영(`src/model/revision.ts`의 `NODE_FIELDS`, `MODEL_NODE_FIELDS`, `EDGE_FIELDS`, `canonicalContent`)은 이후 리비전이 덧붙인 필드를 각 목록 뒤에 이어서 씁니다. 예를 들어 `pool`에는 `resourceType`, `accent`, `icon`, `unit`, `converter`에는 `run`, 연결에는 `route`, `waypoints`, `accent`, `ports` 등이 붙고, 파라미터 / 레지스터 노드와 최상위 `frames`, `dataImports`, 종류·단계 길이·시간표·실행 구간도 투영됩니다. 이 필드들은 값이 있을 때만 출력되므로, 그런 값이 하나도 없는 문서는 v1과 같은 바이트로 투영됩니다. 각 필드가 언제 더해졌는지는 [`SEMANTICS-R2.md`](SEMANTICS-R2.md)부터 [`SEMANTICS-R15.md`](SEMANTICS-R15.md)까지를 보세요.
 
 ### R4.3 정규 JSON
 
@@ -475,6 +476,8 @@ rrc(c) = present-and-valid keys of { baseSeed, runs, steps, tracked }, coerced
 
 - **`src/model/revision.ts`** — `project` 스키마; `PROJECT_*` / `REVISION_ID` 검증기; `canonicalContent` / `canonicalJson` / `fullContentDigest`(`src/model/workspace.ts`의 SHA-256 기본 요소를 다시 씀); `computeRevisionDiff`; §R7A.3의 변경 항목별 적용 가능성 검사; 방어적인 `project` 읽기(§R10 3/6단계). `deserialize()`는 `{ …graph, workspace?, project? }`를 반환하도록 커집니다.
 - **`src/store/projectStore.ts`** — 열린 리비전 + `{ baselineDigest, dirty }`; `promote()`, `nextRevision()`(다이제스트로 문을 닫음 — §R2), `makeProposal()`, `openRevision(file)`, `applyProposal(proposal, { hunks?, alsoRunConfig? })`(결과 그래프를 만들고, `graphStore.loadDoc` 한 번, `appliedProposal` 기록), `clear()`(`New` / 일반 파일 열기에서).
+
+  *정오표 (2026-12-16), #874 이후: `applyProposal`에는 `alsoRunConfig` 옵션이 없습니다. 적용은 실행 설정을 가져오지 않으며 가져올지 고르는 선택지도 없습니다(§R7.2, D9). `src/store/projectStore.ts`의 옵션은 `now`, `mint`, `confirmed`, `expectTargetDigest`, `selection`(변경 항목별 적용)입니다.*
 - **`src/store/revisionIO.ts`** — `collectRevisionPayload()` / `collectProposalPayload()`; `REVISION_FILE_MAX_BYTES` 측정을 갖춘 `serializeRevisionFile()` / `serializeProposalFile()`; `workspaceIO.importFile`을 넓히는 `routeImport(text)`(§R10).
 - **작성자 설정** — `AUTHOR_NAME_KEY`를 쓰는 작은 설정 컨트롤, "파일에 실려 간다"는 고지 포함; `Make a proposal` / `Project revision` 내보내기 때 읽음.
 - **UI** — `Export ▾`에 **Project revision** / **Make a proposal**이 생김; 툴바 **리비전 칩**(제목 · 짧은 `revisionId` · `proposal` / `viewing` 배지 · 변경됨 점); RevisionDiff, 변경 항목별 토글 + 충돌 해결기, §R7A.4 동의, Apply / Open-as-document / Cancel을 갖춘 **Review** 패널(데스크톱) / 시트(모바일, §MV3b의 바꾸기 전 확인 경로를 거침).

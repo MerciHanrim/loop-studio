@@ -88,7 +88,7 @@ runSeed(baseSeed, i):
 
 `step`은 엔드(End) 노드가 `> epsilon`을 받으면 `state.ended = true`로 정합니다. 2부에서는:
 
-> **번역 주 (2026-12-16).** 위 문장의 `> epsilon`은 작성 당시 기준입니다. 지금은 엔드가 0보다 큰 양을 받으면 `ended`가 참이 됩니다(`src/engine/step.ts`의 `got > 0`. `src/engine/firedSmallMoves.test.ts`: `5e-10`을 받은 엔드에서 `ended`가 참). 엔진 리비전 16의 변경이며, [`SEMANTICS-E.md`](SEMANTICS-E.md)([한국어판](SEMANTICS-E_KO.md))와 함께 읽으면 됩니다. 아래 목록은 원문 그대로입니다.
+> **정오표 (2026-12-16), 엔진 리비전 16 이후.** 엔드는 0보다 큰 양을 받으면 `ended`를 세웁니다(`src/engine/step.ts`의 `got > 0`. `src/engine/firedSmallMoves.test.ts`에서 `5e-10`을 받은 엔드가 실행을 끝냄. [`SEMANTICS-E.md`](SEMANTICS-E.md) §E9, [한국어판](SEMANTICS-E_KO.md)). 위의 `> epsilon`은 `loop-mc/1`에 쓰인 규칙이며, 아래 목록은 바뀌지 않았습니다.
 
 - 실행은 끝난 단계에서 **멈추며**, 더 이상 `step`을 부르지 않습니다.
 - `endedAtStep[i]` = 끝난 단계를 기록하고, `steps`를 다 실행했으면 `null`입니다.

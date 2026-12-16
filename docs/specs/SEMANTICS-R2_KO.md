@@ -167,7 +167,7 @@ Status:  Frozen
 
 **R2-INV-2 — 보수적 확장.** §R2-1 판정식을 **통과하지 못하는** 그래프에 `canonicalContent`를 실행하면 `loop-revision/1` 투영과 **바이트까지 같은** 출력을 냅니다: `parameter` / `register` 노드가 없음 ⇒ 새 행 없음; 비어 있지 않은 `resourceType`이 없음 ⇒ 끝 키 생략. 그래서 `loop-revision/1` 그래프는 어느 읽기로든 **같은** `fullContentDigest`를 가집니다 — 판정식 경계에 **불연속이 없습니다**.
 
-**골든 벡터**(커밋되어 있고 변동을 감시함 — §R2-13 A1/A2):
+**골든 벡터**(커밋되어 있고 변동을 감시함 — §R2-13의 1번과 2번):
 
 - **픽스처 `G0`** — 모든 v1 종류(유한한 `capacity`의 풀, `null` 용량의 풀, 소스, 드레인, `distribution`이 있는 게이트, 컨버터, 엔드), `resource` 연결 하나 이상과 기본값이 아닌 `delay`의 `state` 연결 하나, 그리고 비어 있지 않은 `recommendedRunConfig`를 갖춘 그래프. `G0`는 모델 레이어 필드를 **쓰지 않으므로** §R2-1 → v1 내용.
   - `canonicalJson(canonicalContent(G0))`가 저장된 `loop-revision/1` 기준 문자열과 **바이트까지 같은지** 단언합니다.

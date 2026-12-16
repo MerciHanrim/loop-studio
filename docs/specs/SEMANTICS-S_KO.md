@@ -3,6 +3,7 @@
 > - 원문: `docs/specs/SEMANTICS-S.md`
 > - 번역 기준 커밋: `816188e67be7a1d08f1bfe055f66ab406dc1b0be` (이 커밋까지의 원문을 번역했습니다)
 > - 번역 날짜: 2026-12-16
+> - 정오표 반영: 원문에 2026-12-16 정오표를 더한 커밋에서 한국어판에도 같은 정오표를 옮겼습니다.
 >
 > **읽기 전에.** 이 문서는 상태 연결의 첫 명세 `loop-state/1`입니다. 이후 개정이 일부를 대체합니다. 라벨의 보고 형태는 [`SEMANTICS-S2.md`](SEMANTICS-S2.md)([한국어판](SEMANTICS-S2_KO.md)), 라벨의 적용 시점과 2.5번 페이즈는 [`SEMANTICS-S3.md`](SEMANTICS-S3.md)([한국어판](SEMANTICS-S3_KO.md)), 액티베이터의 비교 문법은 [`SEMANTICS-S4.md`](SEMANTICS-S4.md)([한국어판](SEMANTICS-S4_KO.md))가 정합니다. 이 문서는 그대로 남아 처음 기준을 보여 줍니다. #645(2026-12-02)의 결정은 본문(§S0.1 3번, §S13 5번)에 이미 들어 있습니다. 또 노드가 **작동했는지**(`fired`)는 엔진 리비전 16부터 실제로 옮긴 양이 0보다 큰지로 정하므로([`SEMANTICS-E.md`](SEMANTICS-E.md) §E9, [한국어판](SEMANTICS-E_KO.md)), 이 문서의 "`> epsilon`"은 그 문서와 함께 읽어 주세요.
 
@@ -50,7 +51,7 @@ Status:  Frozen
 
 1. **신호 = `activated`가 아니라 `fired`.** `trigger`의 출발 노드는 지난 단계에 `> epsilon`을 옮기거나 / 생산하거나 / 소비했을 때 작동한 것입니다(`report.fired`). `activated`에는 평가는 됐지만 아무것도 하지 않은 노드도 들어가므로, 펄스로 쓰기에는 너무 시끄럽습니다.
 
-   > **번역 주 (2026-12-16).** 이 조항의 `> epsilon`은 작성 당시 기준입니다. 엔진 리비전 16부터 노드는 실제로 옮긴 양이 0보다 크면 작동한 것입니다([`SEMANTICS-E.md`](SEMANTICS-E.md) §E9, [한국어판](SEMANTICS-E_KO.md)). 지금 코드(`src/engine/step.ts`)와 테스트(`src/engine/firedSmallMoves.test.ts`: `5e-10`을 옮긴 노드가 `fired`에 들어감)도 그렇게 동작합니다.
+   > **정오표 (2026-12-16), 엔진 리비전 16 이후.** 노드는 실제로 옮긴 양이 0보다 크면 아무리 작아도 작동한 것입니다([`SEMANTICS-E.md`](SEMANTICS-E.md) §E9, [한국어판](SEMANTICS-E_KO.md)). `5e-10`을 옮긴 노드는 `fired`에 들어갑니다(`src/engine/step.ts`, `src/engine/firedSmallMoves.test.ts`). 위의 `> epsilon`은 `loop-state/1`에 쓰인 규칙입니다.
 2. **효과는 다음 단계에 적용됩니다.** `step()`의 맨 앞에 새 **0번 페이즈(Phase 0)**를 두고, *이전* 단계의 확정된 값 `S`와 `fired` 집합을 읽습니다. *t*단계의 원인은 빨라야 *t+1*단계의 동작을 바꿉니다. 이렇게 하면 단계 안의 순서 의존이 없어지고, 순환 감지 없이도 상태 순환이 안전합니다.
 3. **`node` 모드는 실행하지 않고 자동 변환하지도 않습니다.** `mode: 'node'`(그리고 알아보지 못하는 모든 `mode`)는 진단 `"state mode '<x>' is not supported; connection has no effect"`와 함께 **작동하지 않는 상태로** 불러옵니다. 예전 `node` 선택지가 라벨 변경을 뜻했다는 근거는 없으며, 가져오기에서 `node → label`로 조용히 바꾸면 이전에 작동하지 않던 연결이 자원을 만들거나 없애기 시작할 수 있습니다. 자동 변환은 고정 값이 의도한 뜻을 보여 줄 때만 승인되며, 그렇지 않으면 이전은 명시적인 UI 동작입니다(§S13 5번).
 
@@ -132,7 +133,7 @@ step(nodes, edges, prev, seed):
                    fired, triggerQueue: sortBy(queue'', (deliveryStep, edgeId)) }
 ```
 
-> **번역 주 (2026-12-16).** 위 의사 코드의 `fired = { nodes that moved > epsilon this step }`은 작성 당시 기준입니다. 엔진 리비전 16부터 `fired`는 실제로 옮긴 양이 0보다 큰 노드입니다([`SEMANTICS-E.md`](SEMANTICS-E.md) §E9). 코드와 `src/engine/firedSmallMoves.test.ts`에서 확인했습니다.
+> **정오표 (2026-12-16), 엔진 리비전 16 이후.** 위 확정 단계의 `fired`는 이번 단계에 0보다 큰 양을 옮긴 노드입니다([`SEMANTICS-E.md`](SEMANTICS-E.md) §E9, `src/engine/firedSmallMoves.test.ts`). `moved > epsilon`은 `loop-state/1`에 쓰인 규칙입니다.
 
 - `baseFiring(n)`은 예전의 `firing(n)`입니다: `automatic`은 모든 단계, `onStart`는 `curStep == 1`일 때만.
 - `label`의 수정은 페이즈 1 *전에* `working`에 들어가므로, 하류의 당기기, 용량 제한, 역압은 그것을 그 단계의 소스 보내기와 똑같이 다룹니다.
@@ -323,7 +324,7 @@ stateEvents: {
 | **I9-S** | **몬테카를로 실행별 격리.** 모듈 수준의 상태가 없습니다. 각 실행의 `fired` / `triggerQueue`는 그 실행 자신의 `initSim`에서 오며 실행이 끝나면 버립니다. 실행 *i*의 결과는 앞선 어떤 실행과도 무관합니다. |
 | **I10-S** | **상태는 실행을 끝내지 않습니다.** `ended`는 엔드 노드가 `> epsilon`을 받을 때만 생깁니다. 진동하는 상태 순환은 끝나지 않는 유효한 실행입니다. |
 
-> **번역 주 (2026-12-16).** I10-S의 "엔드 노드가 `> epsilon`을 받을 때"는 작성 당시 기준입니다. 지금은 엔드가 0보다 큰 양을 받으면 실행이 끝납니다(`src/engine/step.ts`의 `got > 0`. `src/engine/firedSmallMoves.test.ts`: `5e-10`을 받은 엔드에서 `ended`가 참). 상태 연결이 실행을 끝내지 않는다는 이 불변 조건의 요점은 그대로입니다.
+> **정오표 (2026-12-16), 엔진 리비전 16 이후.** I10-S에서 엔드는 0보다 큰 양을 받으면 실행을 끝냅니다(`src/engine/step.ts`의 `got > 0`. `src/engine/firedSmallMoves.test.ts`에서 `5e-10`을 받은 엔드가 `ended`를 세움). 상태는 실행을 끝내지 않는다는 이 불변 조건의 요점은 그대로입니다.
 
 ---
 
