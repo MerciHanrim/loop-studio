@@ -1,5 +1,7 @@
 # Shareable URL
 
+> Korean translation: [`SEMANTICS-U_KO.md`](SEMANTICS-U_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-share/1
 Status:  Frozen
