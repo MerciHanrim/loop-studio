@@ -1,5 +1,7 @@
 # Project Revision / Proposal — saved-frames extension
 
+> Korean translation: [`SEMANTICS-R5_KO.md`](SEMANTICS-R5_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-revision/5
 Status:  Frozen

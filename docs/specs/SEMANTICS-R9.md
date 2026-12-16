@@ -1,5 +1,7 @@
 # Project Revision / Proposal — flow colour extension
 
+> Korean translation: [`SEMANTICS-R9_KO.md`](SEMANTICS-R9_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-revision/9
 Status:  Frozen

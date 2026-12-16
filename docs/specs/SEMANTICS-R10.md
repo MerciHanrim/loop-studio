@@ -1,5 +1,7 @@
 # Project Revision / Proposal — straight connection extension
 
+> Korean translation: [`SEMANTICS-R10_KO.md`](SEMANTICS-R10_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-revision/10
 Status:  Frozen

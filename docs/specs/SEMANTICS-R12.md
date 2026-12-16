@@ -1,5 +1,7 @@
 # SEMANTICS-R12 — the icon of a flow node in the revision layer
 
+> Korean translation: [`SEMANTICS-R12_KO.md`](SEMANTICS-R12_KO.md). This English document is authoritative.
+
 Spec ID: loop-revision/12
 
 A flow node may carry an icon (`data.icon`): a small mark drawn before its name. This

@@ -1,5 +1,7 @@
 # Project Revision / Proposal — edge-routing extension
 
+> Korean translation: [`SEMANTICS-R3_KO.md`](SEMANTICS-R3_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-revision/3
 Status:  Frozen

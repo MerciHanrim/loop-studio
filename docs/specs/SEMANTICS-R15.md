@@ -1,5 +1,7 @@
 # SEMANTICS-R15 — the mark that phase names were not checked against the timing
 
+> Korean translation: [`SEMANTICS-R15_KO.md`](SEMANTICS-R15_KO.md). This English document is authoritative.
+
 Spec ID: loop-revision/15
 
 An Apply can leave the phase names of a document and the timing they describe on different
