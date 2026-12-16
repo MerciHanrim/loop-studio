@@ -4,7 +4,7 @@ import { useGraphStore } from '../../store/graphStore'
 import { useUiStore } from '../../store/uiStore'
 import { useT } from '../../i18n'
 import { useIsMobile } from '../../ui/media'
-import { Icon } from '../../ui/icons'
+import { ArrowIcon, Icon } from '../../ui/icons'
 import { useFitAll } from '../useFitAll'
 import { connectReasonText } from '../connectReason'
 import { focusInto, PANEL_ID, TOGGLE_ID, useWorkbenchPanels, type Side } from './panelLayout'
@@ -31,9 +31,14 @@ export function StatusBar() {
   const fitAll = useFitAll(useCallback(() => document.querySelector<HTMLElement>('.canvas'), []))
   const panels = useWorkbenchPanels()
   if (isMobile) return null
-  /** a side panel's open / fold — a disclosure of the panel it names */
+  /** a side panel's open / fold — a disclosure of the panel it names. Folded,
+   *  it keeps a button's edge and shows the way the panel opens; open, the
+   *  pressed tint and the way it folds. The icon sits on the panel's side,
+   *  and the name and tooltip say what a press does (docs/workbench.md §WB1a) */
   const toggle = (side: Side) => {
     const open = side === 'left' ? panels.leftOpen : panels.rightOpen
+    const label = t(open ? (side === 'left' ? 'workbench.panel.leftHide' : 'workbench.panel.rightHide') : side === 'left' ? 'workbench.panel.leftShow' : 'workbench.panel.rightShow')
+    const icon = side === 'left' ? (open ? <ArrowIcon unit="fold-start" /> : <ArrowIcon unit="open-start" />) : open ? <ArrowIcon unit="fold-end" /> : <ArrowIcon unit="open-end" />
     return (
       <button
         type="button"
@@ -42,13 +47,16 @@ export function StatusBar() {
         data-panel-toggle={side}
         aria-expanded={open}
         aria-controls={PANEL_ID[side]}
-        title={t(open ? (side === 'left' ? 'workbench.panel.leftHide' : 'workbench.panel.rightHide') : side === 'left' ? 'workbench.panel.leftShow' : 'workbench.panel.rightShow')}
+        aria-label={label}
+        title={label}
         onClick={() => {
           panels.toggle(side)
           if (!open && panels.overlay) focusInto(side)
         }}
       >
+        {side === 'left' && icon}
         <span className="wb-zb__word">{t(side === 'left' ? 'workbench.panel.left' : 'workbench.panel.right')}</span>
+        {side === 'right' && icon}
       </button>
     )
   }

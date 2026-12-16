@@ -1110,6 +1110,18 @@
   outline: 2px dashed var(--ink-1);
   outline-offset: -2px;
 }
+/* a folded panel's toggle still reads as a button (Hanrim and Lumi could not
+   find it, 2026-12-16): a control's edge (WCAG 1.4.11, the --line-control
+   contract), 1 px taken from the padding so the button keeps its size. Open,
+   it has the pressed tint and ring above and no edge. Under forced colours the
+   UA draws this edge in its own colour, so the folded toggle keeps it there. */
+.wb-panel-toggle[aria-expanded='false'] {
+  padding: 0 5px;
+  border: 1px solid var(--line-control);
+}
+.wb-panel-toggle[aria-expanded='false']:hover {
+  border-color: var(--line-control-hover);
+}
 .wb-zoom {
   min-width: 40px;
   text-align: center;

@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, importGraph, openApp, resetAll, routesSettled, test } from './support/loop'
+import { TEMPLATE_LOCALES } from './support/templateFrames'
+import { pickLocale } from './support/workbenchMenus'
 
 // docs/workbench.md §WB1a — the side panels at the window's width (Lumi,
 // 2026-10-20), checked by operating them:
@@ -235,5 +237,100 @@ test.describe("a panel's own fold (the panel's own button)", () => {
     await expect.poll(() => state(page), 'back at 1280, the list stays folded and the properties are open').toEqual({ left: 'folded', right: 'open' })
     await page.setViewportSize({ width: 1024, height: 800 })
     await expect.poll(() => state(page), 'back at 1024, the properties stay folded').toEqual({ left: 'folded', right: 'folded' })
+  })
+})
+
+// §WB1a — both states of a status-bar toggle read as a button (Lumi,
+// 2026-12-16, after Hanrim could not find how to reopen a folded panel).
+// Folded: a control's edge in --line-control and the open icon; open: the
+// pressed tint, no edge, and the fold icon. The icon sits on the panel's side
+// of the word; the word stays, the name and tooltip say what a press does.
+const look = (page: Page, side: 'left' | 'right') =>
+  toggle(page, side).evaluate((b) => {
+    const cs = getComputedStyle(b)
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--line-control)'
+    b.parentElement!.appendChild(probe)
+    const lineControl = getComputedStyle(probe).color
+    probe.remove()
+    const r = b.getBoundingClientRect()
+    const icon = b.querySelector('svg[data-icon]') as SVGElement | null
+    const word = b.querySelector('.wb-zb__word') as HTMLElement
+    const ir = icon?.getBoundingClientRect()
+    const wr = word.getBoundingClientRect()
+    return {
+      expanded: b.getAttribute('aria-expanded'),
+      edge: cs.borderTopWidth === '1px' && cs.borderTopStyle === 'solid' && cs.borderTopColor === lineControl,
+      noEdge: cs.borderTopWidth === '0px',
+      icon: icon?.dataset.icon ?? null,
+      iconSide: ir ? (ir.right <= wr.left ? 'before' : ir.left >= wr.right ? 'after' : 'overlap') : null,
+      word: word.textContent,
+      label: b.getAttribute('aria-label'),
+      title: b.getAttribute('title'),
+      w: Math.round(r.width * 10) / 10,
+      h: Math.round(r.height * 10) / 10,
+    }
+  })
+
+test.describe("a status-bar toggle reads as a button in both states (§WB1a)", () => {
+  test('1024: the folded list shows an edge and the open icon, the open properties the tint and the fold icon; a press swaps them, the size stays', async ({ page }) => {
+    await load(page, 1024)
+    const l0 = await look(page, 'left')
+    const r0 = await look(page, 'right')
+    expect(l0).toMatchObject({ expanded: 'false', edge: true, icon: 'open-start', iconSide: 'before', word: 'List', label: 'Show the model list', title: 'Show the model list' })
+    expect(r0).toMatchObject({ expanded: 'true', noEdge: true, icon: 'fold-end', iconSide: 'after', word: 'Properties', label: 'Hide the properties', title: 'Hide the properties' })
+    await expect(page.getByRole('button', { name: 'Show the model list', exact: true })).toHaveCount(1)
+    await toggle(page, 'left').click()
+    await toggle(page, 'right').click()
+    await expect(toggle(page, 'left')).toHaveAttribute('aria-expanded', 'true')
+    await expect(toggle(page, 'right')).toHaveAttribute('aria-expanded', 'false')
+    // off the button: hovered, the edge darkens to --line-control-hover
+    await page.mouse.move(450, 300)
+    const l1 = await look(page, 'left')
+    const r1 = await look(page, 'right')
+    expect(l1).toMatchObject({ noEdge: true, icon: 'fold-start', iconSide: 'before', label: 'Hide the model list', title: 'Hide the model list' })
+    expect(r1).toMatchObject({ edge: true, icon: 'open-end', iconSide: 'after', label: 'Show the properties', title: 'Show the properties' })
+    expect([l1.w, l1.h, r1.w, r1.h], 'each toggle keeps its size in both states').toEqual([l0.w, l0.h, r0.w, r0.h])
+  })
+
+  test('900, every language: the status bar fits, a toggle at each end, the icon on the panel side; Arabic keeps the left-to-right layout', async ({ page }) => {
+    await load(page, 900)
+    for (const locale of TEMPLATE_LOCALES) {
+      if (locale !== 'en') await pickLocale(page, locale)
+      const bar = await page.locator('.wb-status').evaluate((s) => {
+        const b = s.getBoundingClientRect()
+        const l = document.getElementById('wb-toggle-left')!.getBoundingClientRect()
+        const r = document.getElementById('wb-toggle-right')!.getBoundingClientRect()
+        const counts = s.querySelector('.wb-status__counts')!.getBoundingClientRect()
+        const end = s.querySelector('.wb-status__end')!.getBoundingClientRect()
+        return {
+          fits: s.scrollWidth <= s.clientWidth,
+          leftAtStart: l.left - b.left < 16,
+          rightAtEnd: b.right - r.right < 16,
+          countsClear: counts.right <= end.left,
+        }
+      })
+      expect(bar, `${locale}: the status bar at 900 px`).toEqual({ fits: true, leftAtStart: true, rightAtEnd: true, countsClear: true })
+      const l = await look(page, 'left')
+      const r = await look(page, 'right')
+      expect([l.expanded, l.edge, l.icon, l.iconSide, l.label === l.title, l.label !== l.word], `${locale}: the folded list's toggle`).toEqual(['false', true, 'open-start', 'before', true, true])
+      expect([r.expanded, r.noEdge, r.icon, r.iconSide, r.label === r.title, r.label !== r.word], `${locale}: the open properties' toggle`).toEqual(['true', true, 'fold-end', 'after', true, true])
+      // WCAG 2.5.3: the name holds the visible word, in both states (Lumi,
+      // 2026-12-16: Arabic's list toggle had lost it, so its name now starts
+      // with the word)
+      const holds = (x: { label: string | null; word: string | null }) => x.label!.toLocaleLowerCase().includes(x.word!.toLocaleLowerCase())
+      expect([holds(l), holds(r)], `${locale}: the visible word in the name, list folded and properties open`).toEqual([true, true])
+      await toggle(page, 'left').click()
+      await toggle(page, 'right').click()
+      await expect(toggle(page, 'left')).toHaveAttribute('aria-expanded', 'true')
+      await expect(toggle(page, 'right')).toHaveAttribute('aria-expanded', 'false')
+      const [l2, r2] = [await look(page, 'left'), await look(page, 'right')]
+      expect([holds(l2), holds(r2), l2.label !== l.label, r2.label !== r.label], `${locale}: the visible word in the name, list open and properties folded`).toEqual([true, true, true, true])
+      if (locale === 'ar') expect([l.label!.startsWith(l.word!), l2.label!.startsWith(l2.word!)], 'ar: the list toggle\'s name starts with its word').toEqual([true, true])
+      await toggle(page, 'left').click()
+      await toggle(page, 'right').click()
+      await expect(toggle(page, 'left')).toHaveAttribute('aria-expanded', 'false')
+      await expect(toggle(page, 'right')).toHaveAttribute('aria-expanded', 'true')
+    }
   })
 })

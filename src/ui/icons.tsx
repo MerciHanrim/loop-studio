@@ -16,8 +16,9 @@ import { mirrorPathX } from './mirrorPath'
 // control buttons already used. The size is `1em` by default, so an icon takes
 // the height of the text it replaced and the control it sits in keeps its box.
 //
-// Six icons follow the reader (docs/localization.md §L9.3): the external-link
-// mark, the submenu disclosure, undo, redo and the two side-panel folds. Their
+// Eight icons follow the reader (docs/localization.md §L9.3): the external-link
+// mark, the submenu disclosure, undo, redo, the two side-panel folds and the
+// two side-panel opens. Their
 // RTL drawing is DERIVED from the LTR one by `mirrorPathX`, as data, never by a
 // transform; every other icon
 // has one drawing for every reader (a menu opens downward for everyone, the
@@ -104,6 +105,10 @@ export const ARROW_ICONS = {
   'fold-start': [p('M9.5 4L5.5 8L9.5 12'), p('M2.5 3V13')],
   /** fold the properties toward their edge, the inline-end side */
   'fold-end': [p('M6.5 4L10.5 8L6.5 12'), p('M13.5 3V13')],
+  /** open the folded model list from its edge, the inline-start side */
+  'open-start': [p('M6.5 4L10.5 8L6.5 12'), p('M2.5 3V13')],
+  /** open the folded properties from their edge, the inline-end side */
+  'open-end': [p('M9.5 4L5.5 8L9.5 12'), p('M13.5 3V13')],
 } as const satisfies Record<string, readonly Shape[]>
 
 export type ArrowIconName = keyof typeof ARROW_ICONS

@@ -6,7 +6,7 @@
     "mirroring": 4,
     "jsxSites": 1,
     "keepLiterals": 1,
-    "iconSites": 17,
+    "iconSites": 21,
     "catalogKeysMirror": 11,
     "catalogKeysKeep": 2,
     "catalogPairsPerLocale": 13,
@@ -52,7 +52,9 @@
       "undo": "step back through the edit history",
       "redo": "step forward through the edit history",
       "fold-start": "fold the model list toward its edge, the inline-start side",
-      "fold-end": "fold the properties toward their edge, the inline-end side"
+      "fold-end": "fold the properties toward their edge, the inline-end side",
+      "open-start": "open the folded model list from its edge, the inline-start side",
+      "open-end": "open the folded properties from their edge, the inline-end side"
     },
     "keep": {
       "chevron-down": "a menu opens downward for every reader",
@@ -75,7 +77,11 @@
       { "file": "src/components/Toolbar.tsx", "unit": "undo", "count": 1 },
       { "file": "src/components/Toolbar.tsx", "unit": "redo", "count": 1 },
       { "file": "src/components/workbench/PanelFoldButton.tsx", "unit": "fold-start", "count": 1 },
-      { "file": "src/components/workbench/PanelFoldButton.tsx", "unit": "fold-end", "count": 1 }
+      { "file": "src/components/workbench/PanelFoldButton.tsx", "unit": "fold-end", "count": 1 },
+      { "file": "src/components/workbench/StatusBar.tsx", "unit": "fold-start", "count": 1 },
+      { "file": "src/components/workbench/StatusBar.tsx", "unit": "open-start", "count": 1 },
+      { "file": "src/components/workbench/StatusBar.tsx", "unit": "fold-end", "count": 1 },
+      { "file": "src/components/workbench/StatusBar.tsx", "unit": "open-end", "count": 1 }
     ]
   },
   "jsx": [
