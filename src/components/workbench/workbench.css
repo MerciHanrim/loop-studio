@@ -451,6 +451,67 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
+/* a side panel's own fold (PanelFoldButton). In the list, the tab row keeps its
+   box and the fold takes the row's end, carrying the row's band and rule on;
+   in the properties, a head row of the same height and band, the fold at its
+   canvas side and the panel's name after it. */
+.wb-left__head {
+  flex: none;
+  display: flex;
+}
+.wb-left__head > .wb-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.rightcol__head {
+  flex: none;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline-end: 14px;
+  background: var(--bg-head);
+  border-bottom: 1px solid var(--line-1);
+  font-family: var(--font-sans);
+}
+.rightcol__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.wb-fold {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg-head);
+  color: var(--ink-2);
+  font-size: 16px;
+  cursor: pointer;
+}
+.wb-left__head > .wb-fold {
+  border-bottom: 1px solid var(--line-1);
+}
+.rightcol__head > .wb-fold {
+  height: 33px;
+}
+.wb-fold:hover {
+  background: var(--bg-hover);
+  color: var(--ink-1);
+}
+.wb-fold:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
 .wb-left__body {
   flex: 1 1 auto;
   min-height: 0;

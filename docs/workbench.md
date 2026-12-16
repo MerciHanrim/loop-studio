@@ -36,6 +36,13 @@ the phone layout:
 
 - Each panel folds and opens from the status bar: **List** at its start, **Properties**
   at its end. Each is a disclosure (`aria-expanded`, `aria-controls`).
+- An open panel also folds from its own button (Lumi, 2026-12-16,
+  `workbench/PanelFoldButton.tsx`): the list's at the end of its Model / Inputs tab row,
+  beside the tablist; the properties' at the canvas side of the panel's head row, away
+  from the Inspector's Delete. Its name and tooltip are the toggle's Hide string. Folding
+  from it is the same fold as the toggle's (kept for the band), and the focus goes to
+  the panel's status-bar toggle, the way back. Below 900px it is the overlay's visible
+  close, next to Escape.
 - A choice is kept for the band it was made in. Crossing into another band shows that
   band's defaults again.
 - Below 900px an opened panel is an **overlay** over the canvas column, one at a time.

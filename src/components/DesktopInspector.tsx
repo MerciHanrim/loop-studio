@@ -6,6 +6,7 @@ import { Inspector } from './Inspector'
 import { PanelBoundary } from './PanelBoundary'
 import { CrashProbe } from '../dev/crashProbe'
 import { onOverlayKey, PANEL_ID, useWorkbenchPanels } from './workbench/panelLayout'
+import { PanelFoldButton } from './workbench/PanelFoldButton'
 
 // The desktop right column: the selection's properties (the Inspector), in one
 // scrolling `.rightcol`. The workbench (2026-10, step 5) moved the Inputs /
@@ -42,6 +43,14 @@ export function DesktopInspector() {
       hidden={!rightOpen}
       onKeyDown={overlay ? (e) => onOverlayKey(e, 'right', close) : undefined}
     >
+      {/* the panel's own fold (workbench/PanelFoldButton) at the canvas side of a head row
+          that holds nothing else to press, so it sits away from the Inspector's Delete
+          (at the head's inline end) whether or not anything is selected; outside the
+          PanelBoundary, so a stopped Inspector still folds */}
+      <div className="rightcol__head">
+        <PanelFoldButton side="right" />
+        <span className="rightcol__title">{t('workbench.panel.right')}</span>
+      </div>
       {/* docs/large-graph-readability.md §LGR12.3 — how many nodes are selected,
           shown whenever there is a selection and regardless of the edit-lock
           (it must survive the unlock — that is the moment the user acts on it).
