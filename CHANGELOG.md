@@ -1,3 +1,5 @@
+**English** · [한국어](CHANGELOG_KO.md)
+
 # Changelog
 
 All notable Loop Studio releases, newest first. Behavioral changes are pinned
