@@ -1,5 +1,7 @@
 # Project Revision / Proposal — model-layer extension
 
+> Korean translation: [`SEMANTICS-R2_KO.md`](SEMANTICS-R2_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-revision/2
 Status:  Frozen

@@ -1,5 +1,7 @@
 # SEMANTICS-R11 — the port faces of a connection in the revision layer
 
+> Korean translation: [`SEMANTICS-R11_KO.md`](SEMANTICS-R11_KO.md). This English document is authoritative.
+
 Spec ID: loop-revision/11
 
 **Frozen (2026-10-12).** The node structure's first implementation (share

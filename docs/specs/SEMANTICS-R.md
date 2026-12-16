@@ -1,5 +1,7 @@
 # Project Revision / Proposal
 
+> Korean translation: [`SEMANTICS-R_KO.md`](SEMANTICS-R_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-revision/1
 Status:  Frozen

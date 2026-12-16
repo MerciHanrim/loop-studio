@@ -1,5 +1,7 @@
 # Project Revision / Proposal — CSU (`loop-state/3`) extension
 
+> Korean translation: [`SEMANTICS-R6_KO.md`](SEMANTICS-R6_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-revision/6
 Status:  Frozen

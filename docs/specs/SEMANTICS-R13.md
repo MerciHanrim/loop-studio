@@ -1,5 +1,7 @@
 # SEMANTICS-R13 — the phases of a run in the revision layer
 
+> Korean translation: [`SEMANTICS-R13_KO.md`](SEMANTICS-R13_KO.md). This English document is authoritative.
+
 Spec ID: loop-revision/13
 
 A document may name the phases of its run (`phases`, [`docs/run-phases.md`](../run-phases.md)):

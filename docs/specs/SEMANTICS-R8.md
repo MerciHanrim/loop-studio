@@ -1,5 +1,7 @@
 # Project Revision / Proposal — data-import provenance extension
 
+> Korean translation: [`SEMANTICS-R8_KO.md`](SEMANTICS-R8_KO.md). This English document is authoritative.
+
 ```
 Spec ID: loop-revision/8
 Status:  Frozen

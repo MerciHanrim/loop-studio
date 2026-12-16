@@ -1,5 +1,7 @@
 # SEMANTICS-R14 — the kinds table, the step length and the timetables as chosen units
 
+> Korean translation: [`SEMANTICS-R14_KO.md`](SEMANTICS-R14_KO.md). This English document is authoritative.
+
 Spec ID: loop-revision/14
 
 A proposal can change three things that belong to the whole document and that the run reads:
