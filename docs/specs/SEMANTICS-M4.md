@@ -1,5 +1,7 @@
 # SEMANTICS-M4 — `loop-model/4`: units and the step length
 
+> Korean translation: [`SEMANTICS-M4_KO.md`](SEMANTICS-M4_KO.md). This English document is authoritative.
+
 Status: normative for a document whose `schema` is `loop-studio/graph/4`. Issue #471, U1 stage 2; design record `units-display-design.md` rev 6 (decided 2026-11-03). Extends SEMANTICS-M3.md (the kinds table and per-kind conservation). Numbering continues the model-semantics axis: `loop-model/1` → `/2` → `/3` → `/4`.
 
 ## M4-1. What a document declares

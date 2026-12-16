@@ -1,5 +1,7 @@
 # SEMANTICS-M5 — `loop-model/5`: timetables
 
+> Korean translation: [`SEMANTICS-M5_KO.md`](SEMANTICS-M5_KO.md). This English document is authoritative.
+
 Status: normative for a document whose `schema` is `loop-studio/graph/5`. Issue #505. It extends `loop-model/4` ([`SEMANTICS-M4.md`](SEMANTICS-M4.md)): everything there holds here. A document with no timetable is not written at this version and computes as before, so `ENGINE_REVISION` does not change.
 
 ## M5-1. What a document declares

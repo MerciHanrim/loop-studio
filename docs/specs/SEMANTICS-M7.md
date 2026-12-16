@@ -1,5 +1,7 @@
 # SEMANTICS-M7 — `loop-model/7`: a table of what a line can move
 
+> Korean translation: [`SEMANTICS-M7_KO.md`](SEMANTICS-M7_KO.md). This English document is authoritative.
+
 Status: normative for a document whose `schema` is `loop-studio/graph/7`. Issue #519. It extends `loop-model/6` ([`SEMANTICS-M6.md`](SEMANTICS-M6.md)) and the timetables of [`SEMANTICS-M5.md`](SEMANTICS-M5.md): everything there holds here. A document with no `available` table is not written at this version and computes as before.
 
 ## M7-1. What a table declares

@@ -1,5 +1,7 @@
 # SEMANTICS-M6 — run rules (`loop-model/6`)
 
+> Korean translation: [`SEMANTICS-M6_KO.md`](SEMANTICS-M6_KO.md). This English document is authoritative.
+
 A run rule is a fixed rule on a Converter. It reads one tank, one timetable, or both, and sets the fraction the Converter's group may run at. A recipe is never rewritten: every line of a group moves the same fraction, so a conserved kind still balances.
 
 This is a modelling rule, not a plant controller. It has no integral term, ramp or hold, and it does not compute part-load efficiency, pressure, or the cost of a start. Its result depends on the step length, unlike a timetable's amount.

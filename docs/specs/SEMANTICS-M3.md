@@ -1,5 +1,7 @@
 # SEMANTICS-M3 — `loop-model/3`: resource kinds and per-kind conservation
 
+> Korean translation: [`SEMANTICS-M3_KO.md`](SEMANTICS-M3_KO.md). This English document is authoritative.
+
 Status: normative for a document whose `schema` is `loop-studio/graph/3`. Issue #471; design record `kinds-units-design.md` rev 3 (decided 2026-11-03). Extends SEMANTICS-M.md §M4 (the advisory `resourceType`) and SEMANTICS-M2.md (the model layer). Numbering continues the model-semantics axis: `loop-model/1` → `/2` → `/3`.
 
 ## M3-1. The kinds table — what a document declares
