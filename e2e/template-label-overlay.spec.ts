@@ -137,7 +137,8 @@ test.describe('template label overlay', () => {
     expect(l).not.toContain('생두 재고')
   })
 
-  test('the general gacha opens with KO node labels under a KO locale, EN canonical under EN', async ({ page }) => {
+  // the General gacha until it left the menu (2026-12-16); the Pickup gacha has the same Tickets and Roll
+  test('the pickup gacha opens with KO node labels under a KO locale, EN canonical under EN', async ({ page }) => {
     await openApp(page)
     await resetAll(page)
 
@@ -146,7 +147,7 @@ test.describe('template label overlay', () => {
     const koName = await page.evaluate(
       () =>
         (window as unknown as { __loop: Loop }).__loop.i18n.getState().activeCatalog[
-          'templates.gachaGeneral.name'
+          'templates.gachaPickup.name'
         ] as string,
     )
     await pickTemplate(page, koName)
@@ -158,7 +159,7 @@ test.describe('template label overlay', () => {
     // fresh EN open → the English canonical
     await resetAll(page)
     await setLocale(page, 'en')
-    await pickTemplate(page, 'General gacha')
+    await pickTemplate(page, 'Pickup gacha')
     l = await labels(page)
     expect(l).toContain('Tickets')
     expect(l).toContain('Roll')
@@ -337,7 +338,8 @@ test.describe('official template label — locale switch (§TLO11)', () => {
     await openApp(page)
     const cases = [
       { pick: COFFEE_KO, ko: '생두 재고', ja: '生豆在庫', en: 'Green bean stock' },
-      { pick: '일반 가챠', ko: '티켓', ja: 'チケット', en: 'Tickets' },
+      // the General gacha until it left the menu (2026-12-16); the Pickup gacha has the same Tickets
+      { pick: '픽업 가챠', ko: '티켓', ja: 'チケット', en: 'Tickets' },
     ]
     for (const c of cases) {
       await resetAll(page)

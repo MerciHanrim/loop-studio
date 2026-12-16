@@ -16,7 +16,7 @@
 const templates = {
   'templates.menuLabel': 'Şablonlar',
   'templates.group.games': 'Oyunlar',
-  'templates.group.gamesBlurb': 'MMO ve gacha örnekleri',
+  'templates.group.gamesBlurb': 'Gacha banner karşılaştırması, MMO ilerleyişi ve pickup gacha',
   'templates.equilibrium.name': 'Dengeli üretim hattı',
   'templates.equilibrium.blurb':
     'Giren malzeme, işleme ve fire, çıkan ürün — birkaç adımda dengeye oturan bir hat.',

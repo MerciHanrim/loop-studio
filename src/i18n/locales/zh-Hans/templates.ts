@@ -12,7 +12,7 @@ import type { TemplatesKey } from '../en/templates'
 const templates = {
   'templates.menuLabel': '模板',
   'templates.group.games': '游戏',
-  'templates.group.gamesBlurb': 'MMO 和抽卡示例',
+  'templates.group.gamesBlurb': '抽卡卡池对比、MMO 成长和 UP 抽卡',
   'templates.equilibrium.name': '平衡的生产线',
   'templates.equilibrium.blurb': '原料进入，加工与废料，成品产出——几步之内就能稳定下来的产线。',
   'templates.deadlock.name': '产能死锁',

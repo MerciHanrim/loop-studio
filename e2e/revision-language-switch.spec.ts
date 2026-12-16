@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
+import { openExampleFile } from './support/replaceQuestion'
 import { pickTemplate } from './support/workbenchMenus'
 
 // #858 (docs/template-label-overlay.md §TLO11 / §TLO12) — while a Project revision or proposal header is open, a
@@ -49,15 +50,23 @@ const state = (page: Page) =>
   })
 const chipChanged = (page: Page) => page.locator('.rev-chip.rev-chip--dirty')
 
+/** 2026-12-16 — the General and Standard gachas left File ▸ Templates (`menu: false`); they open from their model
+ *  files, with the file's English labels, which a switch relabels as the Template's (§TLO11) */
+const HIDDEN = new Set(['gacha-general', 'gacha-standard'])
+
 async function exportedTemplate(page: Page, id: string): Promise<string> {
   await page.evaluate(() => {
     const X = (window as unknown as L).__loop
     X.project.getState().clear()
     X.review.getState().close()
   })
-  await pickTemplate(page, id)
-  const confirm = page.locator('.mcdlg--confirm .mcdlg__foot .btn--primary')
-  if (await confirm.isVisible().catch(() => false)) await confirm.click()
+  if (HIDDEN.has(id)) {
+    await openExampleFile(page, id)
+  } else {
+    await pickTemplate(page, id)
+    const confirm = page.locator('.mcdlg--confirm .mcdlg__foot .btn--primary')
+    if (await confirm.isVisible().catch(() => false)) await confirm.click()
+  }
   await expect.poll(() => page.evaluate(() => (window as unknown as L).__loop.graph.getState().nodes.length)).toBeGreaterThan(3)
   return page.evaluate(() => {
     const P = (window as unknown as L).__loop.project.getState()

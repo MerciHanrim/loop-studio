@@ -36,18 +36,19 @@ describe('the Template files, checked without loading src/model/templates.ts', (
       const schema = (JSON.parse(texts[path ?? ''] ?? '{}') as { schema?: unknown }).schema
       return [id, modelVersionForSchema(schema) ?? `unknown schema ${JSON.stringify(schema)}`]
     })
-    // the same list as templates.read.test.ts
+    // the same list as templates.read.test.ts; 2026-12-16: the 3-zone comparison
+    // moved ahead of Early MMO (the games' menu order)
     expect(versions).toEqual([
       ['equilibrium', 1],
       ['deadlock', 1],
       ['desalination', 7],
       ['coffee-roasting-batch', 6],
       ['coffee-roastery', 2],
+      ['gacha-banner-zones', 2],
       ['mmo-progression', 1],
       ['gacha-general', 2],
       ['gacha-standard', 2],
       ['gacha-pickup', 2],
-      ['gacha-banner-zones', 2],
     ])
   })
 })

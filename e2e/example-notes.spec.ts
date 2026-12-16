@@ -61,7 +61,7 @@ test.describe('Help ▸ Example notes', () => {
     // focus is inside the dialog; Tab reaches the first example's row
     expect(await dialog(page).evaluate((d) => d.contains(document.activeElement))).toBe(true)
     const rows = dialog(page).locator('.example-notes__toggle')
-    await expect(rows).toHaveCount(8) // 2026-11-13: + the coffee roasting batch; #471 (2026-11-04): + the desalination plant; 2026-11-07: the two basic examples left
+    await expect(rows).toHaveCount(6) // 2026-12-16: the General and Standard gachas left; 2026-11-13: + the coffee roasting batch; #471 (2026-11-04): + the desalination plant; 2026-11-07: the two basic examples left
     await expect(dialog(page).locator('[data-example="equilibrium"], [data-example="deadlock"]')).toHaveCount(0)
     await rows.first().focus()
     await expect(rows.first()).toHaveAttribute('aria-expanded', 'false')
@@ -83,12 +83,15 @@ test.describe('Help ▸ Example notes', () => {
     await expect(help).toBeFocused()
   })
 
-  test('Korean: every menu Template, in the menu’s order, each with its note; the general gacha’s says the denominator and the stop', async ({ page }) => {
+  test('Korean: every menu Template, in the menu’s order, each with its note; the pickup gacha’s explains the roll, the ceiling and the stop itself', async ({ page }) => {
     await pickLocale(page, 'ko')
     await helpTrigger(page, /^도움말$/).click()
     await page.getByRole('menuitem', { name: '예제 설명' }).click()
     const names = await dialog(page).locator('.example-notes__toggle .contextual-help__name').allTextContents()
-    expect(names).toEqual(['해수 담수화 공정', '커피 로스팅 한 배치', '커피 로스터리 운영 흐름', '초반 MMO 성장 (1–15레벨)', '일반 가챠', '상시 가챠', '픽업 가챠', '3존 가챠 배너 비교'])
+    // 2026-12-16: the games are the 3-zone comparison, Early MMO, then the
+    // Pickup gacha; the General and Standard gachas left the menu, and their notes
+    expect(names).toEqual(['해수 담수화 공정', '커피 로스팅 한 배치', '커피 로스터리 운영 흐름', '3존 가챠 배너 비교', '초반 MMO 성장 (1–15레벨)', '픽업 가챠'])
+    await expect(dialog(page).locator('[data-example="gacha-general"], [data-example="gacha-standard"]')).toHaveCount(0)
     for (let i = 0; i < names.length; i++) {
       await dialog(page).locator('.example-notes__toggle').nth(i).click()
       await expect(dialog(page).locator('.example-notes__text p').first()).not.toBeEmpty()
@@ -96,20 +99,19 @@ test.describe('Help ▸ Example notes', () => {
       // had no `keep-all` and broke "뽑기 횟|수")
       expect(await midWordBreaks(page), `${names[i]}: no word split across lines`).toEqual([])
     }
-    await dialog(page).locator('.example-notes__row[data-example="gacha-general"] .example-notes__toggle').click()
-    const text = dialog(page).locator('.example-notes__row[data-example="gacha-general"] .example-notes__text')
-    await expect(text).toContainText('SSR 적중률은 목표 뽑기 횟수를 분모로 계산합니다.')
-    await expect(text).toContainText('뽑기 횟수가 목표에 도달한 다음 단계에 엔드(뽑기 완료)가 그 1을 가져가고 실행이 끝납니다.')
-    // the standard gacha's: the forced SSR goes through the common SSR result,
-    // and what that shows in the activity cue and the flow record
-    await dialog(page).locator('.example-notes__row[data-example="gacha-standard"] .example-notes__toggle').click()
-    const standard = dialog(page).locator('.example-notes__row[data-example="gacha-standard"] .example-notes__text')
-    await expect(standard).toContainText('확정 SSR은 그 티켓을 SSR 결과로 보내고 천장 도달 횟수를 1 늘립니다.')
-    await expect(standard).toContainText('SSR 결과의 작동 표시와 흐름 기록에는 자연 SSR과 확정 SSR이 함께 나오고')
-    await expect(standard).toContainText('연결 관계에 따라 상류에서 하류로 처리되므로')
-    // the pickup gacha's: the guarantee is for the next SSR, kept through SR / R
-    await dialog(page).locator('.example-notes__row[data-example="gacha-pickup"] .example-notes__toggle').click()
+    // the pickup gacha's, read without the notes that left: the weighted roll,
+    // the hard ceiling and the stop in its own words; then the guarantee is
+    // for the next SSR, kept through SR / R
+    // the loop above left it open (it is the last row): opened only when it is not
+    const pickupToggle = dialog(page).locator('.example-notes__row[data-example="gacha-pickup"] .example-notes__toggle')
+    if ((await pickupToggle.getAttribute('aria-expanded')) !== 'true') await pickupToggle.click()
+    await expect(pickupToggle).toHaveAttribute('aria-expanded', 'true')
     const pickup = dialog(page).locator('.example-notes__row[data-example="gacha-pickup"] .example-notes__text')
+    await expect(pickup).toContainText('결과의 확률은 그 가중치 ÷ 가중치 합계이며, 기본값은 1,000 중 10, 90, 900이라 1%, 9%, 90%입니다.')
+    await expect(pickup).toContainText('SSR 없이 79회 연속 뽑으면 뽑기 판정은 티켓을 받지 않고, 확정 SSR이 다음 티켓을 받아')
+    await expect(pickup).toContainText('실행은 뽑기 횟수가 목표에 도달한 다음 단계에 끝납니다(기본 목표 200이면 202단계).')
+    await expect(pickup).not.toContainText('일반 가챠')
+    await expect(pickup).not.toContainText('상시 가챠')
     await expect(pickup).toContainText('보장은 다음 뽑기가 아니라 다음 SSR에 적용됩니다.')
     await expect(pickup).toContainText('SR이나 R이 나와도 보장 상태는 그대로 유지됩니다.')
     // Early MMO's (back in the menu in 0.30.0): the zones in turn, and why it
@@ -162,7 +164,8 @@ test.describe('Help ▸ Example notes', () => {
     }
     await page.evaluate(() => (window as any).__loop.i18n.getState().setLocale('en'))
     await page.waitForFunction(() => document.documentElement.lang === 'en')
-    // the loop left the last note (the 3-zone comparison's) open; a click would close it
+    // the loop left the last note open (the Pickup gacha's since 2026-12-16; it
+    // was the 3-zone comparison's), so the comparison's is opened when it is not
     const zones = dialog(page).locator('.example-notes__row[data-example="gacha-banner-zones"] .example-notes__toggle')
     if ((await zones.getAttribute('aria-expanded')) !== 'true') await zones.click()
     await expect(zones).toHaveAttribute('aria-expanded', 'true')

@@ -437,7 +437,7 @@ test('French typography reaches the DOM as the exact codepoints', async ({ page 
   const firstConfirm = page.locator('.mcdlg--confirm .btn--primary')
   if (await firstConfirm.isVisible().catch(() => false)) await firstConfirm.click()
   await expect(page.locator('.react-flow__node').first()).toBeVisible()
-  await pickTemplate(page, 'gacha-general')
+  await pickTemplate(page, 'gacha-pickup') // the General gacha until it left the menu (2026-12-16)
 
   const dlg = page.locator('.mcdlg--confirm')
   await expect(dlg).toBeVisible()

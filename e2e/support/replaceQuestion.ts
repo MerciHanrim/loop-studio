@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect } from './loop'
 
@@ -54,6 +55,21 @@ export async function replaceDocument(page: Page, by: ReplaceBy, act: () => Prom
   await replaced()
   await expect(page.locator('.mcdlg--confirm')).toHaveCount(0)
   return asks
+}
+
+/** 2026-12-16 — a Template that has left File ▸ Templates (the General and Standard gachas: `menu: false`) opened the
+ *  way a person still can: its model file `examples/<id>.json` through the toolbar's file input, the replace question
+ *  answered when it comes. The labels are the file's own (English) until the language is switched. Returns the text. */
+export async function openExampleFile(page: Page, id: string): Promise<string> {
+  const file = `examples/${id}.json`
+  const text = readFileSync(file, 'utf8')
+  await replaceDocument(
+    page,
+    { kind: 'file', text },
+    () => page.setInputFiles('.toolbar__actions input[type=file]', file),
+    () => expectDocumentNodes(page, text),
+  )
+  return text
 }
 
 /** the result of opening a revision file: its revision is the open one, with nothing changed since */

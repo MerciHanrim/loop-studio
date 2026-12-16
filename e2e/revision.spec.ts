@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import type { Download, Page } from '@playwright/test'
 import { expect, openApp, resetAll, test } from './support/loop'
-import { openFileSubmenu, pickTemplate } from './support/workbenchMenus'
+import { openExampleFile } from './support/replaceQuestion'
+import { openFileSubmenu } from './support/workbenchMenus'
 
 // SEMANTICS-R.md loop-revision/1 — the Slice 1C surface through the real UI:
 //  • Export ▾ gains "Project revision" / "Make a proposal" (two-phase commit);
@@ -1307,9 +1308,8 @@ async function reviewWithOneUnchecked(page: Page) {
       L.project.getState().clear()
       L.review.getState().close()
     })
-    await pickTemplate(page, 'gacha-general')
-    const confirm = page.locator('.mcdlg--confirm .mcdlg__foot .btn--primary')
-    if (await confirm.isVisible().catch(() => false)) await confirm.click()
+    // its model file since it left File ▸ Templates (2026-12-16)
+    await openExampleFile(page, 'gacha-general')
     await expect.poll(() => page.evaluate(() => (window as unknown as { __loop: any }).__loop.graph.getState().nodes.length)).toBeGreaterThan(5)
     // gacha-general has no saved frames and no phases: a language switch changes node labels only
     expect(await page.evaluate(() => {

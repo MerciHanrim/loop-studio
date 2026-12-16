@@ -11,7 +11,7 @@ import type { TemplatesKey } from '../en/templates'
 const templates = {
   'templates.menuLabel': 'テンプレート',
   'templates.group.games': 'ゲーム',
-  'templates.group.gamesBlurb': 'MMO とガチャの例',
+  'templates.group.gamesBlurb': 'ガチャバナー比較、MMO の序盤進行、ピックアップガチャ',
   'templates.equilibrium.name': 'バランスの取れた生産ライン',
   'templates.equilibrium.blurb':
     '原料の投入から加工、廃棄、出荷まで。数ステップで安定します。',

@@ -20,7 +20,7 @@
 const templates = {
   'templates.menuLabel': 'القوالب',
   'templates.group.games': 'الألعاب',
-  'templates.group.gamesBlurb': 'أمثلة MMO وgacha',
+  'templates.group.gamesBlurb': 'مقارنة بانرات gacha وتقدّم MMO وبانر gacha مع pickup',
   'templates.equilibrium.name': 'خط إنتاج متوازن',
   'templates.equilibrium.blurb': 'مواد داخلة، ومعالجة وهدر، وبضائع تامة خارجة — خط يستقر خلال خطوات قليلة.',
   'templates.deadlock.name': 'جمود السعة',

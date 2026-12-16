@@ -24,7 +24,7 @@
 const templates = {
   'templates.menuLabel': 'Plantillas',
   'templates.group.games': 'Juegos',
-  'templates.group.gamesBlurb': 'Los ejemplos de MMO y gacha',
+  'templates.group.gamesBlurb': 'Comparación de banners gacha, progresión de MMO y gacha con UP',
   'templates.equilibrium.name': 'Línea de producción equilibrada',
   // Measured in the real 272 px box (line-height 16.875, clamp 2): the literal
   // rendering of the English noun-phrase list needed a third line, and a first

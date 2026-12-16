@@ -15,7 +15,7 @@ import type { TemplatesKey } from '../en/templates'
 const templates = {
   'templates.menuLabel': 'Modèles',
   'templates.group.games': 'Jeux',
-  'templates.group.gamesBlurb': 'Les exemples MMO et gacha',
+  'templates.group.gamesBlurb': 'Comparaison de bannières gacha, progression MMO et gacha UP',
   'templates.equilibrium.name': 'Ligne de production équilibrée',
   'templates.equilibrium.blurb':
     'Matière en entrée, transformation et rebut, produits en sortie — stable en quelques pas.',

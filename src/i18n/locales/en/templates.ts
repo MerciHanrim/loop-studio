@@ -7,7 +7,7 @@
 const templates = {
   'templates.menuLabel': 'Templates',
   'templates.group.games': 'Games',
-  'templates.group.gamesBlurb': 'The MMO and gacha examples',
+  'templates.group.gamesBlurb': 'Gacha banner comparison, MMO progression and the Pickup gacha',
   'templates.equilibrium.name': 'Balanced production line',
   'templates.equilibrium.blurb': 'Material in, processing and scrap, finished goods out — a line that settles within a few steps.',
   'templates.deadlock.name': 'Capacity deadlock',

@@ -306,22 +306,15 @@ describe('es-419 copy — mechanical review', () => {
       // 2026-10 four of them, plus their Help ▸ Example notes
       // (`help.examples.gacha*`), both added with the redesign
       gacha: ['templates.gachaBannerZones.name', 'templates.group.gamesBlurb'], // #545: the Games group's description
-      Gacha: [
-        'help.examples.gachaStandard.p1',
-        'help.examples.gachaStandard.p3',
-        'help.examples.gachaPickup.p1',
-        'help.examples.gachaPickup.p3',
-        'help.examples.gachaBannerZones.p3',
-        'templates.gachaGeneral.name',
-        'templates.gachaStandard.name',
-        'templates.gachaPickup.name',
-      ],
+      // 2026-12-16: the General and Standard gacha notes left the catalogs (the
+      // two Templates left the menu); the Pickup gacha's first note now explains
+      // the weighted roll and the hard ceiling itself, and no note names the
+      // General gacha any more
+      Gacha: ['templates.gachaGeneral.name', 'templates.gachaStandard.name', 'templates.gachaPickup.name'],
       banner: [
         'help.examples.gachaBannerZones.p2',
         'help.examples.gachaBannerZones.p3',
-        'help.examples.gachaGeneral.p1',
         'help.examples.gachaPickup.p1',
-        'help.examples.gachaStandard.p1',
         'templates.gachaBannerZones.name',
         'templates.gachaGeneral.blurb',
         'templates.gachaStandard.blurb',
@@ -330,27 +323,24 @@ describe('es-419 copy — mechanical review', () => {
       pity: [
         'help.examples.gachaBannerZones.p1',
         'help.examples.gachaBannerZones.p2',
-        'help.examples.gachaGeneral.p1',
         'templates.gachaBannerZones.blurb',
         'templates.gachaGeneral.blurb',
       ],
       Pity: [
-        'help.examples.gachaStandard.p1',
+        'help.examples.gachaPickup.p1',
         'help.examples.gachaBannerZones.p1',
         'templates.gachaStandard.blurb',
         'templates.gachaPickup.blurb',
       ],
-      Hard: ['help.examples.gachaStandard.p1', 'help.examples.gachaBannerZones.p1', 'templates.gachaStandard.blurb'],
+      Hard: ['help.examples.gachaPickup.p1', 'help.examples.gachaBannerZones.p1', 'templates.gachaStandard.blurb'],
       Premium: ['help.examples.gachaBannerZones.p1'],
-      ticket: ['help.examples.gachaGeneral.p1', 'help.examples.gachaStandard.p2', 'help.examples.gachaStandard.p3'],
-      tickets: ['help.examples.gachaStandard.p2'],
+      // 2026-12-16: the Pickup gacha's first note explains the pity counter, which
+      // in English "goes up"; the Spanish `UP` there is the pickup term
+      UP: ['help.examples.gachaPickup.p1'],
+      ticket: ['help.examples.gachaPickup.p1'],
+      tickets: ['help.examples.gachaPickup.p1'],
       // the rarity tiers, which are names in every locale
       SSR: [
-        'help.examples.gachaGeneral.p1',
-        'help.examples.gachaGeneral.p2',
-        'help.examples.gachaStandard.p1',
-        'help.examples.gachaStandard.p2',
-        'help.examples.gachaStandard.p3',
         'help.examples.gachaPickup.p1',
         'help.examples.gachaPickup.p2',
         'help.examples.gachaPickup.p3',
@@ -359,8 +349,8 @@ describe('es-419 copy — mechanical review', () => {
         'templates.gachaStandard.blurb',
         'templates.gachaPickup.blurb',
       ],
-      SR: ['help.examples.gachaGeneral.p1', 'help.examples.gachaStandard.p1', 'help.examples.gachaPickup.p3'],
-      R: ['help.examples.gachaGeneral.p1', 'help.examples.gachaStandard.p1', 'help.examples.gachaPickup.p3'],
+      SR: ['help.examples.gachaPickup.p1', 'help.examples.gachaPickup.p3'],
+      R: ['help.examples.gachaPickup.p1', 'help.examples.gachaPickup.p3'],
       MMO: ['help.examples.mmoProgression.p1', 'templates.group.gamesBlurb', 'templates.mmoProgression.name'], // #545: the Games group's description
       // 2026-10 — an acronym in the Coffee roastery's example note
       ERP: ['help.examples.coffeeRoastery.p3'],
