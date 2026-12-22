@@ -1,0 +1,4 @@
+{
+  "type": "internal",
+  "reason": "Development and build tools only: Vite 8.2.6, Vitest 4.1.12 and patched versions of packages they bring in, for ten npm audit advisories. No runtime dependency changes and nothing a user does works differently; the shipped third-party notices name the new Vite and Rolldown versions."
+}
