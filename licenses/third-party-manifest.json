@@ -358,7 +358,7 @@
         },
         {
           "name": "rolldown",
-          "version": "1.2.6",
+          "version": "1.2.19",
           "spdx": "MIT",
           "licenceSummary": "MIT + bundled third-party notices",
           "source": "build-tool runtime (module interop helpers)",
@@ -415,7 +415,7 @@
         },
         {
           "name": "vite",
-          "version": "8.2.2",
+          "version": "8.2.6",
           "spdx": "MIT",
           "licenceSummary": "MIT + bundled third-party notices",
           "source": "build-tool runtime (module preload helper)",
@@ -464,7 +464,7 @@
           ]
         }
       ],
-      "noticesSha256": "d1ed113a01970accf4460ab133669a86baa2b481479c5a55631c33370bff97f4"
+      "noticesSha256": "fab449e393adbc5401b4de67af6a1331b352ea90aeed6982c9e41d955656870c"
     },
     "pwa": {
       "entries": [
@@ -855,7 +855,7 @@
         },
         {
           "name": "rolldown",
-          "version": "1.2.6",
+          "version": "1.2.19",
           "spdx": "MIT",
           "licenceSummary": "MIT + bundled third-party notices",
           "source": "build-tool runtime (module interop helpers)",
@@ -912,7 +912,7 @@
         },
         {
           "name": "vite",
-          "version": "8.2.2",
+          "version": "8.2.6",
           "spdx": "MIT",
           "licenceSummary": "MIT + bundled third-party notices",
           "source": "build-tool runtime (module preload helper)",
@@ -1057,7 +1057,7 @@
           ]
         }
       ],
-      "noticesSha256": "5addba45d8ed7f04f0797d485972a3e3b931ac447b57968829ceed38e80f4604"
+      "noticesSha256": "5b2aaa56778ebde252e3f8e5512705dd62ff44b8a5dea15787f2b0dbfe5250a9"
     },
     "web": {
       "entries": [
@@ -1416,7 +1416,7 @@
         },
         {
           "name": "rolldown",
-          "version": "1.2.6",
+          "version": "1.2.19",
           "spdx": "MIT",
           "licenceSummary": "MIT + bundled third-party notices",
           "source": "build-tool runtime (module interop helpers)",
@@ -1473,7 +1473,7 @@
         },
         {
           "name": "vite",
-          "version": "8.2.2",
+          "version": "8.2.6",
           "spdx": "MIT",
           "licenceSummary": "MIT + bundled third-party notices",
           "source": "build-tool runtime (module preload helper)",
@@ -1522,7 +1522,7 @@
           ]
         }
       ],
-      "noticesSha256": "d1ed113a01970accf4460ab133669a86baa2b481479c5a55631c33370bff97f4"
+      "noticesSha256": "fab449e393adbc5401b4de67af6a1331b352ea90aeed6982c9e41d955656870c"
     }
   }
 }
